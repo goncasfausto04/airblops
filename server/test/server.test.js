@@ -1,5 +1,7 @@
 // End-to-end tests: a real server on a random port and real WebSocket clients.
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../../shared/protocol.js';
@@ -7,24 +9,27 @@ import { loadConfig } from '../src/config.js';
 import { createAirblopsServer } from '../src/server.js';
 
 const ORIGIN = 'https://airblops.example';
+const PASSWORD = 'hangar-door';
 let server, port;
 
+const testConfig = (overrides = {}) => ({
+  ...loadConfig({ GAME_PASSWORD: PASSWORD }),
+  host: '127.0.0.1',
+  allowedOrigins: [ORIGIN, 'https://airblops-*.vercel.app'],
+  maxPlayersPerRoom: 3,
+  ...overrides
+});
+
 before(async () => {
-  const config = {
-    ...loadConfig({}),
-    host: '127.0.0.1',
-    allowedOrigins: [ORIGIN, 'https://airblops-*.vercel.app'],
-    maxPlayersPerRoom: 3
-  };
-  server = createAirblopsServer(config);
+  server = createAirblopsServer(testConfig());
   port = await server.listen(0);
 });
 after(() => server.close());
 
 /** Connect a client that queues every message it receives. */
-function connect(origin = ORIGIN) {
+function connect(origin = ORIGIN, toPort = port) {
   return new Promise((resolve, reject) => {
-    const ws = new WebSocket(`ws://127.0.0.1:${port}/ws`, { headers: { Origin: origin } });
+    const ws = new WebSocket(`ws://127.0.0.1:${toPort}/ws`, { headers: { Origin: origin } });
     ws.inbox = [];
     ws.waiters = [];
     ws.on('message', (data) => {
@@ -49,7 +54,10 @@ function next(ws, match, timeout = 2000) {
 }
 
 const send = (ws, msg) => ws.send(JSON.stringify(msg));
-const join = (ws, room, name) => send(ws, { type: 'join', v: PROTOCOL_VERSION, room, name });
+const join = (ws, room, name, password = PASSWORD) => send(ws, { type: 'join', v: PROTOCOL_VERSION, room, name, password });
+const closed = (ws) => new Promise((resolve) => { if (ws.readyState === WebSocket.CLOSED) resolve(); else ws.once('close', resolve); });
+const auth = (password, { origin = ORIGIN, toPort = port } = {}) =>
+  fetch(`http://127.0.0.1:${toPort}/auth`, { method: 'POST', body: password, headers: { Origin: origin } });
 const ofType = (type) => (m) => m.type === type;
 const settle = () => new Promise((r) => setTimeout(r, 150));
 
@@ -67,6 +75,59 @@ test('GET /health reports status with CORS', async () => {
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.protocol, PROTOCOL_VERSION);
+});
+
+test('POST /auth accepts the game password (trimmed) and refuses anything else', async () => {
+  const ok = await auth(PASSWORD);
+  assert.equal(ok.status, 204);
+  assert.equal(ok.headers.get('access-control-allow-origin'), '*');
+  assert.equal((await auth(`  ${PASSWORD}\n`)).status, 204);
+  assert.equal((await auth('wrong')).status, 401);
+  assert.equal((await auth('')).status, 401);
+  assert.equal((await auth('x'.repeat(5000))).status, 413);
+  assert.equal((await auth(PASSWORD, { origin: 'https://evil.example' })).status, 403);
+});
+
+test('joins need the game password, and a wrong one closes the socket', async () => {
+  const wrong = await connect();
+  join(wrong, 'PASS', 'x', 'nope');
+  assert.equal((await next(wrong, ofType('error'))).code, 'bad-password');
+  await closed(wrong);
+
+  const missing = await connect();
+  send(missing, { type: 'join', v: PROTOCOL_VERSION, room: 'PASS', name: 'x' });
+  assert.equal((await next(missing, ofType('error'))).code, 'bad-password');
+  await closed(missing);
+
+  const right = await joined('PASS', 'ok');
+  assert.equal(right.welcome.room, 'PASS');
+  right.close();
+});
+
+test('too many wrong passwords block the address, even for the right one, until the window ends', async () => {
+  const strict = createAirblopsServer(testConfig({ passwordAttempts: { maxFailures: 2, windowMs: 60_000 } }));
+  const strictPort = await strict.listen(0);
+  try {
+    assert.equal((await auth('guess1', { toPort: strictPort })).status, 401);
+    assert.equal((await auth('guess2', { toPort: strictPort })).status, 401);
+    assert.equal((await auth(PASSWORD, { toPort: strictPort })).status, 429);
+    const ws = await connect(ORIGIN, strictPort);
+    join(ws, 'LOCK', 'x');
+    assert.equal((await next(ws, ofType('error'))).code, 'too-many-attempts');
+    await closed(ws);
+  } finally {
+    await strict.close();
+  }
+});
+
+test('the server refuses to start without GAME_PASSWORD', () => {
+  const entry = fileURLToPath(new URL('../src/index.js', import.meta.url));
+  const env = { ...process.env, PORT: '0' };
+  delete env.GAME_PASSWORD;
+  delete env.NODE_TEST_CONTEXT;   // let the child log, so we can check why it stopped
+  const run = spawnSync(process.execPath, [entry], { env, timeout: 10_000, encoding: 'utf8' });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /GAME_PASSWORD is not set/);
 });
 
 test('origins outside the allow-list are refused; wildcard previews are accepted', async () => {

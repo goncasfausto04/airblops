@@ -3,8 +3,14 @@
  *
  * Transport: JSON text frames over a WebSocket at `<server>/ws`.
  *
+ * Game password
+ *   Every player needs the password the server was started with (GAME_PASSWORD).
+ *   The client checks it first with `POST <server>/auth` (body: the password as
+ *   plain text; 204 = right, 401 = wrong, 429 = too many wrong guesses from this
+ *   address, 403 = page origin not allowed) and then sends it with every join.
+ *
  * Control messages
- *   client -> server  { type: 'join', v: PROTOCOL_VERSION, room: 'ABCD', name }
+ *   client -> server  { type: 'join', v: PROTOCOL_VERSION, room: 'ABCD', name, password }
  *                     { type: 'leave' }
  *   server -> client  { type: 'welcome', id, room, peers: [{ id, name }] }
  *                     { type: 'peer-join', id, name }
@@ -28,10 +34,14 @@
  * fine for friendly matches between colleagues but not cheat-proof.
  */
 
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
+/** HTTP endpoint that checks the game password (POST, plain-text body). */
+export const AUTH_PATH = '/auth';
+/** Longest password the server will compare. */
+export const PASSWORD_MAX_LENGTH = 128;
 
 export const ROOM_CODE_LENGTH = 4;
 /** Room codes avoid look-alike characters (no I, O, 0, 1). */
@@ -57,6 +67,8 @@ export const MSG = Object.freeze({
 export const ERROR = Object.freeze({
   BAD_MESSAGE: 'bad-message',
   BAD_VERSION: 'bad-version',
+  BAD_PASSWORD: 'bad-password',
+  TOO_MANY_ATTEMPTS: 'too-many-attempts',
   BAD_ROOM: 'bad-room',
   ROOM_FULL: 'room-full',
   SERVER_FULL: 'server-full',

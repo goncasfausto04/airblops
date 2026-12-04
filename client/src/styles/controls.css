@@ -13,12 +13,13 @@
 .btn.block { width: 100%; }
 .btn.big { padding: 13px 16px; font-size: 16px; }
 
-input[type="text"], select {
+input[type="text"], input[type="password"], select {
   width: 100%; font: inherit; color: var(--text);
   background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--radius);
   padding: 8px 10px; outline: none;
 }
-input[type="text"]:focus, select:focus { border-color: var(--accent); }
+input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: var(--accent); }
+input:disabled, .btn:disabled { opacity: 0.55; cursor: default; }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 .seg { display: flex; padding: 2px; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }

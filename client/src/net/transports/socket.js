@@ -4,18 +4,21 @@
  * The server owns presence (welcome / peer-join / peer-leave) and relays game
  * messages. If the connection drops while in a room, the transport reconnects
  * with exponential backoff (1 s, 2 s, 4 s ... 30 s) and re-joins the same room.
- * Fatal server errors (room full, version mismatch, ...) stop the retries.
+ * Fatal server errors (room full, version mismatch, wrong password, ...) stop
+ * the retries. The game password is sent with every join, including re-joins.
  *
  * Interface shared with transports/local.js — see net/net.js.
  */
 import { ERROR, MSG, PROTOCOL_VERSION, WS_PATH, isGameMessage, sanitizeGameMessage } from '@shared/protocol.js';
 
-const FATAL = new Set([ERROR.BAD_VERSION, ERROR.BAD_ROOM, ERROR.ROOM_FULL, ERROR.SERVER_FULL]);
+const FATAL = new Set([
+  ERROR.BAD_VERSION, ERROR.BAD_ROOM, ERROR.ROOM_FULL, ERROR.SERVER_FULL, ERROR.BAD_PASSWORD, ERROR.TOO_MANY_ATTEMPTS
+]);
 const MAX_BACKOFF_MS = 30_000;
 
 export function createSocketTransport(baseUrl, handlers) {
   let ws = null;
-  let room = null, name = '';
+  let room = null, name = '', password = '';
   let selfId = null;
   let attempt = 0, retryTimer = 0;
 
@@ -23,7 +26,7 @@ export function createSocketTransport(baseUrl, handlers) {
     handlers.onStatus(attempt ? 'reconnecting' : 'connecting');
     const socket = new WebSocket(baseUrl + WS_PATH);
     ws = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ type: MSG.JOIN, v: PROTOCOL_VERSION, room, name }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: MSG.JOIN, v: PROTOCOL_VERSION, room, name, password }));
     socket.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
@@ -65,7 +68,7 @@ export function createSocketTransport(baseUrl, handlers) {
           clearTimeout(retryTimer);
           socket?.close();
           handlers.onReset();
-          handlers.onStatus('error', msg.message);
+          handlers.onStatus('error', msg.message, msg.code);
         }
         break;
       default:
@@ -80,9 +83,9 @@ export function createSocketTransport(baseUrl, handlers) {
     kind: 'online',
     selfId: () => selfId,
 
-    join(code, playerName) {
+    join(code, playerName, gamePassword = '') {
       this.leave();
-      room = code; name = playerName; attempt = 0;
+      room = code; name = playerName; password = gamePassword; attempt = 0;
       connect();
     },
 

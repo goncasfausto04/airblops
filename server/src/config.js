@@ -1,6 +1,8 @@
 /**
  * Server configuration from environment variables (all optional).
  *
+ *   GAME_PASSWORD     password every player must enter (required: index.js
+ *                     refuses to start without it; tests pass it directly)
  *   PORT              port to listen on (Render sets this automatically)    default 8080
  *   HOST              interface to bind                                      default 0.0.0.0
  *   ALLOWED_ORIGINS   comma-separated browser origins allowed to connect,    default: any origin
@@ -21,6 +23,7 @@ const list = (value) => String(value ?? '').split(',').map((s) => s.trim()).filt
 /** Build the configuration from an environment object (defaults to process.env). */
 export function loadConfig(env = process.env) {
   return {
+    gamePassword: String(env.GAME_PASSWORD ?? '').trim(),
     port: int(env.PORT, 8080),
     host: env.HOST || '0.0.0.0',
     allowedOrigins: list(env.ALLOWED_ORIGINS),
@@ -31,6 +34,11 @@ export function loadConfig(env = process.env) {
     heartbeatMs: 15_000,
     /** A connection must join a room within this time or it is closed. */
     joinTimeoutMs: 20_000,
+    /**
+     * Wrong-password budget per client address. Generous because a whole office
+     * can share one public address; it only has to make guessing impractical.
+     */
+    passwordAttempts: { maxFailures: 20, windowMs: 10 * 60_000 },
     /** Per-connection message budget (token bucket). A shotgun blast sends ~10 messages at once. */
     rate: { perSecond: 60, burst: 120 }
   };

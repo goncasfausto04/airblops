@@ -180,6 +180,20 @@
     </div>
   </div>
 
+  <!-- Password gate: the first screen (src/app/gate.js) -->
+  <div id="gate" class="layer center modal gate" hidden>
+    <form id="gate-form" class="panel narrow" novalidate>
+      <header class="brand">
+        <h1>Airblops</h1>
+        <p>Enter the squadron password to play.</p>
+      </header>
+      <label class="field"><span class="label">Password</span>
+        <input id="gate-password" type="password" maxlength="128" autocomplete="current-password" spellcheck="false" /></label>
+      <div id="gate-status" class="small muted" role="status" aria-live="polite"></div>
+      <button id="gate-enter" class="btn primary block" type="submit">Enter</button>
+    </form>
+  </div>
+
   <div id="toast"></div>
 
   <script type="module" src="/src/index.js"></script>

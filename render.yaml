@@ -1,5 +1,5 @@
 # Render Blueprint for the multiplayer server (server/ + shared/).
-# Render dashboard → New → Blueprint → pick this repository. See README.md, "Deploy".
+# Render dashboard → New → Blueprint → pick this repository. Step by step: DEPLOY.md.
 services:
   - type: web
     name: airblops-server
@@ -19,7 +19,12 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # Comma-separated origins allowed to connect, e.g.
+      # The password every player must enter. Required: the server will not start
+      # without it. Render asks for the value when the Blueprint is created; it is
+      # kept out of this file so the password is not in the repository.
+      - key: GAME_PASSWORD
+        sync: false
+      # Optional. Comma-separated origins allowed to connect; empty = any site, e.g.
       # https://airblops.vercel.app,https://airblops-*.vercel.app
       # Render asks for the value when the Blueprint is created.
       - key: ALLOWED_ORIGINS

@@ -7,12 +7,13 @@
  *
  * Transport interface
  *   kind                 'online' | 'local'
- *   join(code, name)     enter a room (leaves the current one)
+ *   join(code, name, password)   enter a room (leaves the current one)
  *   leave()
  *   send(msg)            game message (shared/protocol.js); msg.to = one peer only
  *   selfId()             this client's peer id (null while not connected)
  * and it reports back through the handlers given at creation:
- *   onStatus(status, detail)   'idle' | 'connecting' | 'reconnecting' | 'online' | 'error'
+ *   onStatus(status, detail, code)   'idle' | 'connecting' | 'reconnecting' | 'online' | 'error'
+ *                              (code: the server's ERROR code, for 'error')
  *   onPeerJoin(id, name), onPeerLeave(id), onReset()   presence
  *   onMessage(from, msg)       validated game message from peer `from`
  *
@@ -25,14 +26,19 @@
  *   join(code) -> normalised code | null, host() -> new code, leave()
  *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local'
  *   send(msg), update(dt), peers (Map id -> avatar)
+ *   checkPassword(password) -> Promise<'ok' | 'wrong' | 'blocked' | 'forbidden' | 'unreachable'>
+ *                              asks the server; on 'ok' the password is remembered
+ *                              and sent with every join (see password.js)
+ *   savedPassword()            the password remembered in this browser, or ''
  * ========================================================================== */
 import * as THREE from 'three';
-import { MSG, normalizeRoomCode, randomRoomCode } from '@shared/protocol.js';
+import { ERROR, MSG, normalizeRoomCode, randomRoomCode } from '@shared/protocol.js';
 import { Effects } from '../effects/effects.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
+import { forgetPassword, rememberPassword, savedPassword, verifyPassword } from './password.js';
 import { animateRemotePlayer, applyState, createRemotePlayer, removeRemotePlayer } from './remote-players.js';
 import { httpUrl, serverUrl } from './server-url.js';
 import { createLocalTransport } from './transports/local.js';
@@ -44,6 +50,8 @@ const SYNC_INTERVAL = 0.05;
 const AVATAR_TIMEOUT = 6;
 
 let transport = null;
+let baseUrl = '';
+let password = '';
 let hostScene = null;
 let callbacks = {};
 let roomCode = null;
@@ -62,7 +70,11 @@ function removeAvatar(id) {
 }
 
 const handlers = {
-  onStatus(state, detail = '') { status = { state, detail }; changed(); },
+  onStatus(state, detail = '', code = null) {
+    if (code === ERROR.BAD_PASSWORD) forgetPassword();   // changed on the server: ask again on the next visit
+    status = { state, detail };
+    changed();
+  },
   onPeerJoin(id, name) { members.set(id, name); changed(); },
   onPeerLeave(id) { members.delete(id); removeAvatar(id); changed(); },
   onReset() { members.clear(); [...peers.keys()].forEach(removeAvatar); changed(); },
@@ -98,9 +110,17 @@ const handlers = {
 function init(scene, cbs) {
   hostScene = scene;
   callbacks = cbs;
-  const url = serverUrl();
-  transport = url ? createSocketTransport(url, handlers) : createLocalTransport(handlers);
-  if (url) fetch(httpUrl(url) + '/health', { mode: 'cors', cache: 'no-store' }).catch(() => {});
+  baseUrl = serverUrl();
+  transport = baseUrl ? createSocketTransport(baseUrl, handlers) : createLocalTransport(handlers);
+  if (baseUrl) fetch(httpUrl(baseUrl) + '/health', { mode: 'cors', cache: 'no-store' }).catch(() => {});
+}
+
+/** Check the game password with the server. Only meaningful online (mode() === 'online'). */
+async function checkPassword(candidate) {
+  const result = await verifyPassword(httpUrl(baseUrl), candidate);
+  if (result === 'ok') { password = candidate; rememberPassword(candidate); }
+  else if (result === 'wrong') forgetPassword();
+  return result;
 }
 
 /** Join a room. Returns the normalised code, or null if `code` is not a valid room code. */
@@ -109,7 +129,7 @@ function join(code) {
   if (!c) return null;
   if (roomCode) leave();
   roomCode = c;
-  transport.join(c, Config.profile.name);
+  transport.join(c, Config.profile.name, password);
   changed();
   return c;
 }
@@ -150,7 +170,7 @@ function update(dt) {
 }
 
 export const Net = {
-  init, join, host, leave, send, update, peers,
+  init, join, host, leave, send, update, peers, checkPassword, savedPassword,
   code: () => roomCode,
   count: () => members.size,
   status: () => status,

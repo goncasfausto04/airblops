@@ -3,12 +3,15 @@
  * the tests create their own instances on random ports).
  *
  * Upgrade requests are accepted only on WS_PATH, from an allowed origin, and
- * while below MAX_CONNECTIONS. A heartbeat pings every client and drops the
+ * while below MAX_CONNECTIONS. The game password is checked when a client
+ * joins a room (connection.js) and by POST /auth (http.js), through one shared
+ * check so wrong guesses count the same on both. A heartbeat pings every client and drops the
  * ones that did not answer the previous ping (e.g. a closed laptop lid).
  */
 import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { MAX_MESSAGE_BYTES, WS_PATH } from '../../shared/protocol.js';
+import { clientAddress, createPasswordCheck } from './auth.js';
 import { handleConnection } from './connection.js';
 import { createHttpHandler } from './http.js';
 import { log } from './log.js';
@@ -18,7 +21,8 @@ import { Rooms } from './rooms.js';
 export function createAirblopsServer(config) {
   const rooms = new Rooms(config);
   const originAllowed = createOriginCheck(config.allowedOrigins);
-  const httpServer = http.createServer(createHttpHandler({ rooms }));
+  const auth = createPasswordCheck(config.gamePassword, config.passwordAttempts);
+  const httpServer = http.createServer(createHttpHandler({ rooms, auth, originAllowed }));
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   /** @type {Map<import('ws').WebSocket, ReturnType<typeof handleConnection>>} */
   const clients = new Map();
@@ -36,7 +40,7 @@ export function createAirblopsServer(config) {
     }
     if (clients.size >= config.maxConnections) return reject(503, 'Service Unavailable');
     wss.handleUpgrade(req, socket, head, (ws) => {
-      const client = handleConnection(ws, { rooms, config });
+      const client = handleConnection(ws, { rooms, config, auth, address: clientAddress(req) });
       clients.set(ws, client);
       ws.on('close', () => clients.delete(ws));
     });

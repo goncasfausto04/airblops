@@ -2,7 +2,8 @@
  * Main — boot sequence and the frame loop
  * --------------------------------------------------------------------------
  * Boot order: renderer & scenes -> World + map -> Effects/Viewmodel/UI -> Net
- * -> menus -> input -> loop.
+ * -> menus -> input -> password gate (app/gate.js; it opens the menu) -> loop.
+ * The loop starts right away, so the map orbits behind the password screen.
  *
  * Each frame: advance the match (or orbit the menu camera), update the sky,
  * then render the world and, in a match, the first-person viewmodel on top.
@@ -21,6 +22,7 @@ import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
+import { showGate } from './gate.js';
 import { menuCamera, placeMenuOperators, setOperatorsVisible, showRoom, wireMenus } from './menu.js';
 import { applyQuality, createRenderer, render, warmUp } from './renderer.js';
 
@@ -64,7 +66,7 @@ function boot() {
   wireMenus();
   Player.loadout(Config.profile.classId);
   bindInput(canvas);
-  UI.setScreen('menu');
+  showGate();
 
   let last = performance.now();
   const loop = (ms) => { requestAnimationFrame(loop); frame(ms, last); last = ms; };

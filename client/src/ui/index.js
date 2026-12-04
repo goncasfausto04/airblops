@@ -6,7 +6,7 @@
  *
  * API
  *   init()
- *   setScreen(name)                    'menu' | 'hud' | 'results'
+ *   setScreen(name)                    'gate' | 'menu' | 'hud' | 'results'
  *   renderClasses(onPick)              menu list + in-match picker (+ detail card)
  *   hud(player, game, cls, wep, slot)  per-frame HUD values
  *   minimap(player, game, bots, peers, uav)

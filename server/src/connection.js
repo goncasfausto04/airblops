@@ -4,7 +4,8 @@
  * Every incoming frame goes through the same steps:
  *   1. rate limit (token bucket; excess frames are dropped silently)
  *   2. JSON parse
- *   3. control messages (join / leave) go to the room manager
+ *   3. control messages (join / leave) go to the room manager; a join must
+ *      carry the game password (a wrong one closes the socket)
  *   4. game messages are rebuilt by sanitizeGameMessage(), stamped with the
  *      sender's id, then relayed: `hit` to its target only, the rest to the
  *      other members of the room
@@ -23,7 +24,7 @@ const newId = () => randomBytes(6).toString('base64url');
  * Wire up a freshly upgraded socket. Returns the client record
  * (the server uses `alive` for heartbeats).
  */
-export function handleConnection(socket, { rooms, config }) {
+export function handleConnection(socket, { rooms, config, auth, address }) {
   const client = {
     id: newId(),
     name: 'Player',
@@ -61,6 +62,14 @@ export function handleConnection(socket, { rooms, config }) {
   function onJoin(msg) {
     if (msg.v !== PROTOCOL_VERSION) {
       fail(ERROR.BAD_VERSION, `Game and server versions differ (server v${PROTOCOL_VERSION}). Reload the page.`);
+      return;
+    }
+    const access = auth.check(msg.password, address);
+    if (access !== 'ok') {
+      log.warn('join-refused', { address, blocked: access === 'blocked' });
+      if (access === 'blocked') fail(ERROR.TOO_MANY_ATTEMPTS, 'Too many wrong passwords. Try again in a few minutes.');
+      else fail(ERROR.BAD_PASSWORD, 'Wrong game password. Reload the page and enter the current one.');
+      socket.close(4001, 'password');
       return;
     }
     const code = normalizeRoomCode(msg.room);
