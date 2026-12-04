@@ -1,0 +1,18 @@
+{
+  "name": "airblops-server",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Airblops multiplayer room server (WebSocket relay, deployed to Render).",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/"
+  },
+  "dependencies": {
+    "ws": "^8.23.1"
+  }
+}

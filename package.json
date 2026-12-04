@@ -1,0 +1,22 @@
+{
+  "name": "airblops",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Airblops — Airbus arena shooter. client/ (Vercel) + server/ (Render) + shared/ (protocol).",
+  "type": "module",
+  "scripts": {
+    "setup": "npm install && npm install --prefix client && npm install --prefix server",
+    "dev": "node scripts/dev.js",
+    "lint": "eslint .",
+    "test": "npm test --prefix server",
+    "check": "npm run lint && npm test && npm run build --prefix client"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.16.0",
+    "globals": "^17.15.0"
+  },
+  "engines": {
+    "node": "^20.19.0 || >=22.13.0"
+  }
+}

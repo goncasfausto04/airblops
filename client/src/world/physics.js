@@ -1,0 +1,153 @@
+/**
+ * Physics queries against the analytic box colliders.
+ *
+ * resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
+ * raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface, collider } | null
+ *     The returned object is reused: copy what you need before the next call.
+ * lineClear(a, b), sunVisible(p)
+ * collideSphere(pos, r, vel, bounce) -> hit?   (grenades; mutates pos and vel)
+ */
+import * as THREE from 'three';
+import { Config } from '../core/config.js';
+import { SUN_DIR, colliders } from './state.js';
+
+export function resolveMovement(pos, radius, height, velY) {
+  const stepH = Config.PHYS.stepHeight, rSq = radius * radius, n = colliders.length;
+  for (let i = 0; i < n; i++) {
+    const c = colliders[i];
+    if (!c.move) continue;
+    if (pos.y + height <= c.minY + 0.04 || pos.y >= c.maxY - stepH) continue;
+    if (pos.x + radius <= c.aabbMinX || pos.x - radius >= c.aabbMaxX || pos.z + radius <= c.aabbMinZ || pos.z - radius >= c.aabbMaxZ) continue;
+    const dx = pos.x - c.cx, dz = pos.z - c.cz;
+    let lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
+    const clx = lx < -c.hx ? -c.hx : (lx > c.hx ? c.hx : lx);
+    const clz = lz < -c.hz ? -c.hz : (lz > c.hz ? c.hz : lz);
+    const ddx = lx - clx, ddz = lz - clz, dSq = ddx * ddx + ddz * ddz;
+    if (dSq < rSq) {
+      if (dSq > 1e-8) { const d = Math.sqrt(dSq), push = radius - d; lx += (ddx / d) * push; lz += (ddz / d) * push; }
+      else {
+        const px = c.hx - Math.abs(lx) + radius, pz = c.hz - Math.abs(lz) + radius;
+        if (px < pz) lx += lx >= 0 ? px : -px; else lz += lz >= 0 ? pz : -pz;
+      }
+      pos.x = c.cx + lx * c.cos + lz * c.sin;
+      pos.z = c.cz - lx * c.sin + lz * c.cos;
+    }
+  }
+  let floorY = 0;
+  const fr = radius * 0.7;
+  for (let i = 0; i < n; i++) {
+    const c = colliders[i];
+    if (!c.move) continue;
+    if (pos.x + fr <= c.aabbMinX || pos.x - fr >= c.aabbMaxX || pos.z + fr <= c.aabbMinZ || pos.z - fr >= c.aabbMaxZ) continue;
+    const dx = pos.x - c.cx, dz = pos.z - c.cz;
+    const lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
+    if (Math.abs(lx) < c.hx + fr && Math.abs(lz) < c.hz + fr) {
+      if (c.maxY <= pos.y + stepH && c.maxY > floorY) floorY = c.maxY;
+      if (velY > 0 && pos.y + height > c.minY && pos.y < c.minY) { pos.y = c.minY - height; velY = 0; }
+    }
+  }
+  let grounded = false;
+  if (pos.y <= floorY + 0.06 && velY <= 0) { pos.y = floorY; velY = 0; grounded = true; }
+  return { velY, grounded, floorY };
+}
+
+// Ray vs all colliders + ground plane. Returns {dist, point, normal, surface} or null
+const _hit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: 'concrete', collider: null };
+export function raycast(o, d, maxDist = 200, shotOnly = true) {
+  let best = maxDist, bc = null, bnx = 0, bny = 0, bnz = 0;
+  for (let i = 0, n = colliders.length; i < n; i++) {
+    const c = colliders[i];
+    if (shotOnly && !c.shot) continue;
+    const ox = o.x - c.cx, oz = o.z - c.cz;
+    const lox = ox * c.cos - oz * c.sin, loz = ox * c.sin + oz * c.cos, loy = o.y - c.cy;
+    const ldx = d.x * c.cos - d.z * c.sin, ldz = d.x * c.sin + d.z * c.cos, ldy = d.y;
+    let tmin = -Infinity, tmax = Infinity, ax = -1, sg = 0;
+    // X slab
+    if (Math.abs(ldx) < 1e-9) { if (lox < -c.hx || lox > c.hx) continue; }
+    else {
+      let t1 = (-c.hx - lox) / ldx, t2 = (c.hx - lox) / ldx;
+      if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
+      if (t1 > tmin) { tmin = t1; ax = 0; sg = ldx > 0 ? -1 : 1; }
+      if (t2 < tmax) tmax = t2;
+    }
+    if (Math.abs(ldy) < 1e-9) { if (loy < -c.hy || loy > c.hy) continue; }
+    else {
+      let t1 = (-c.hy - loy) / ldy, t2 = (c.hy - loy) / ldy;
+      if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
+      if (t1 > tmin) { tmin = t1; ax = 1; sg = ldy > 0 ? -1 : 1; }
+      if (t2 < tmax) tmax = t2;
+    }
+    if (Math.abs(ldz) < 1e-9) { if (loz < -c.hz || loz > c.hz) continue; }
+    else {
+      let t1 = (-c.hz - loz) / ldz, t2 = (c.hz - loz) / ldz;
+      if (t1 > t2) { const t = t1; t1 = t2; t2 = t; }
+      if (t1 > tmin) { tmin = t1; ax = 2; sg = ldz > 0 ? -1 : 1; }
+      if (t2 < tmax) tmax = t2;
+    }
+    if (tmin > tmax || tmax < 0 || tmin < 0) continue;
+    if (tmin < best) {
+      best = tmin; bc = c;
+      const lnx = ax === 0 ? sg : 0, lnz = ax === 2 ? sg : 0;
+      bnx = lnx * c.cos + lnz * c.sin; bnz = -lnx * c.sin + lnz * c.cos; bny = ax === 1 ? sg : 0;
+    }
+  }
+  if (d.y < -1e-6) {
+    const tg = -o.y / d.y;
+    if (tg > 0 && tg < best) { best = tg; bc = null; bnx = 0; bny = 1; bnz = 0; }
+  }
+  if (best >= maxDist) return null;
+  _hit.dist = best;
+  _hit.point.copy(o).addScaledVector(d, best);
+  _hit.normal.set(bnx, bny, bnz);
+  _hit.surface = bc ? bc.surface : 'concrete';
+  _hit.collider = bc;
+  return _hit;
+}
+
+const _ro = new THREE.Vector3(), _rd = new THREE.Vector3();
+export function lineClear(a, b) {
+  _rd.subVectors(b, a);
+  const dist = _rd.length();
+  if (dist < 1e-4) return true;
+  _rd.multiplyScalar(1 / dist);
+  return !raycast(a, _rd, dist - 0.05, true);
+}
+export function sunVisible(p) {
+  _ro.copy(p);
+  return !raycast(_ro, SUN_DIR, 120, true) || false;
+}
+
+// Sphere vs boxes (grenades): pushes out and reflects velocity
+export function collideSphere(pos, r, vel, bounce = 0.4) {
+  let hit = false;
+  for (let i = 0, n = colliders.length; i < n; i++) {
+    const c = colliders[i];
+    if (!c.move && !c.shot) continue;
+    if (pos.y + r < c.minY || pos.y - r > c.maxY) continue;
+    if (pos.x + r < c.aabbMinX || pos.x - r > c.aabbMaxX || pos.z + r < c.aabbMinZ || pos.z - r > c.aabbMaxZ) continue;
+    const dx = pos.x - c.cx, dz = pos.z - c.cz, dy = pos.y - c.cy;
+    const lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
+    const qx = Math.max(-c.hx, Math.min(c.hx, lx)), qy = Math.max(-c.hy, Math.min(c.hy, dy)), qz = Math.max(-c.hz, Math.min(c.hz, lz));
+    let nx = lx - qx, ny = dy - qy, nz = lz - qz;
+    const d2 = nx * nx + ny * ny + nz * nz;
+    if (d2 >= r * r) continue;
+    let d = Math.sqrt(d2);
+    if (d < 1e-5) {
+      const px = c.hx - Math.abs(lx), py = c.hy - Math.abs(dy), pz = c.hz - Math.abs(lz);
+      if (py <= px && py <= pz) { nx = 0; ny = Math.sign(dy) || 1; nz = 0; d = -py; }
+      else if (px <= pz) { nx = Math.sign(lx) || 1; ny = 0; nz = 0; d = -px; }
+      else { nx = 0; ny = 0; nz = Math.sign(lz) || 1; d = -pz; }
+    } else { nx /= d; ny /= d; nz /= d; }
+    const push = r - d;
+    const wnx = nx * c.cos + nz * c.sin, wnz = -nx * c.sin + nz * c.cos;
+    pos.x += wnx * push; pos.y += ny * push; pos.z += wnz * push;
+    const vn = vel.x * wnx + vel.y * ny + vel.z * wnz;
+    if (vn < 0) {
+      vel.x -= (1 + bounce) * vn * wnx; vel.y -= (1 + bounce) * vn * ny; vel.z -= (1 + bounce) * vn * wnz;
+      vel.multiplyScalar(0.8);
+      hit = true;
+    }
+  }
+  if (pos.y < r) { pos.y = r; if (vel.y < 0) { vel.y *= -bounce; vel.x *= 0.72; vel.z *= 0.72; hit = true; } }
+  return hit;
+}

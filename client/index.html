@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<!--
+  AIRBLOPS — Airbus arena shooter
+  Markup for every screen (menu, HUD, overlays). Styles live in src/styles/, the
+  game in src/ (entry: src/index.js). Screens are shown and hidden by src/ui/.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="Airblops — a close-quarters arena shooter on an Airbus line-maintenance bay." />
+  <title>Airblops</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121519'/%3E%3Cpath d='M6 19h20l-3-3H17l-5-7h-3l3 7H8l-2-2H4z' fill='%231d9bd7'/%3E%3C/svg%3E" />
+</head>
+<body>
+  <canvas id="view"></canvas>
+
+  <!-- Full-screen tints -->
+  <div id="fx-damage" class="fx"></div>
+  <div id="fx-lowhp" class="fx"></div>
+  <div id="fx-flash" class="fx"></div>
+  <div id="fx-death" class="fx"></div>
+
+  <!-- In-match HUD -->
+  <div id="hud" class="layer" hidden>
+    <canvas id="minimap" width="168" height="168"></canvas>
+    <div class="hud-top">
+      <div id="hud-score" class="hud-score">0 / 25</div>
+      <div id="hud-time" class="hud-time">6:00</div>
+      <div id="hud-tags" class="hud-tags"></div>
+    </div>
+    <ol id="killfeed" class="killfeed"></ol>
+    <div id="banner" class="banner" hidden><strong></strong><span></span></div>
+
+    <div class="hud-bl">
+      <div id="hud-hp" class="hp-num">100</div>
+      <div class="hp-bar"><i id="hud-hp-bar"></i></div>
+      <div id="hud-class" class="hud-sub"></div>
+    </div>
+    <div class="hud-br">
+      <div id="hud-ammo" class="ammo"><span id="hud-mag">30</span><small id="hud-mag-size">/ 30</small></div>
+      <div id="hud-weapon" class="hud-sub"></div>
+      <div class="hud-sub"><span id="hud-slots" class="slots"></span><span id="hud-nades"></span></div>
+    </div>
+
+    <div id="crosshair" class="crosshair"><i class="t"></i><i class="b"></i><i class="l"></i><i class="r"></i><i class="d"></i></div>
+    <div id="hitmarker" class="hitmarker">
+      <svg viewBox="0 0 34 34" width="34" height="34" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square">
+        <path d="M5 5l7 7M29 5l-7 7M5 29l7-7M29 29l-7-7"/>
+      </svg>
+    </div>
+    <div id="kill-pop" class="kill-pop"></div>
+    <div id="progress" class="progress" hidden><span id="progress-label"></span><div><i id="progress-bar"></i></div></div>
+    <div id="hint" class="hint" hidden></div>
+    <div id="dmg-arcs"></div>
+  </div>
+
+  <!-- Sniper scope -->
+  <div id="scope" class="layer" hidden>
+    <div class="mask"></div>
+    <div class="ring"></div>
+    <div class="h"></div><div class="v"></div>
+    <div class="h thick"></div><div class="h thick r"></div><div class="v thick"></div>
+    <div class="dot"></div>
+    <div id="scope-breath" class="breath">Hold Shift to steady</div>
+  </div>
+
+  <!-- Death card -->
+  <div id="death" class="death" hidden>
+    <div class="card">
+      <div class="small muted">Killed by</div>
+      <div id="death-killer" class="who"></div>
+      <div id="death-detail" class="small muted"></div>
+      <div id="death-timer" class="small muted num"></div>
+    </div>
+  </div>
+
+  <div id="pointer-hint" hidden>Click to capture the mouse — or hold a mouse button and drag to aim</div>
+
+  <!-- Scoreboard (hold Tab) -->
+  <div id="scoreboard" class="layer center" hidden style="z-index:35">
+    <div class="panel wide">
+      <div class="result-head"><h2 id="sb-title">Scoreboard</h2><span id="sb-time" class="muted num"></span></div>
+      <table class="scores"><thead><tr><th>Player</th><th>Weapon</th><th>Kills</th><th>Deaths</th><th>K/D</th><th>Score</th></tr></thead><tbody id="sb-body"></tbody></table>
+    </div>
+  </div>
+
+  <!-- Pause menu -->
+  <div id="pause" class="layer center modal" hidden>
+    <div class="panel narrow">
+      <h2>Paused</h2>
+      <div class="stack">
+        <label class="field"><span class="range-head">Mouse sensitivity <output id="out-sens"></output></span><input id="set-sens" type="range" min="0.2" max="3" step="0.05" /></label>
+        <label class="field"><span class="range-head">Field of view <output id="out-fov"></output></span><input id="set-fov" type="range" min="65" max="105" step="1" /></label>
+        <label class="field"><span class="range-head">Volume <output id="out-vol"></output></span><input id="set-vol" type="range" min="0" max="1" step="0.05" /></label>
+        <div class="field"><span class="label">Graphics</span><div id="set-quality" class="seg"><button data-v="HIGH">Quality</button><button data-v="PERF">Performance</button></div></div>
+        <div class="actions">
+          <button id="btn-resume" class="btn primary">Resume</button>
+          <button id="btn-loadout" class="btn">Change loadout</button>
+          <button id="btn-leave" class="btn danger">Leave match</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-match loadout picker (B) -->
+  <div id="loadout" class="layer center modal" hidden>
+    <div class="panel wide">
+      <div class="result-head"><h2>Change loadout</h2><button id="btn-loadout-close" class="btn">Close</button></div>
+      <div id="loadout-list" class="class-list grid"></div>
+    </div>
+  </div>
+
+  <!-- End of match -->
+  <div id="results" class="layer center modal" hidden>
+    <div class="panel wide">
+      <div class="result-head"><div><div id="res-sub" class="small muted"></div><h2 id="res-title">Victory</h2></div><span id="res-mode" class="muted"></span></div>
+      <div id="res-stats" class="stats-row"></div>
+      <table class="scores"><thead><tr><th>Player</th><th>Kills</th><th>Deaths</th><th>Score</th></tr></thead><tbody id="res-body"></tbody></table>
+      <div class="actions row" style="margin-top:18px">
+        <button id="btn-again" class="btn primary">Play again</button>
+        <button id="btn-menu" class="btn">Main menu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main menu -->
+  <div id="lobby" class="lobby">
+    <aside class="lobby-panel">
+      <header class="brand">
+        <h1>Airblops</h1>
+        <p>Close-quarters arena on an Airbus line-maintenance bay.</p>
+      </header>
+
+      <section>
+        <div class="section-title">Loadout</div>
+        <div id="class-list" class="class-list"></div>
+        <div id="class-detail" class="class-detail"></div>
+      </section>
+
+      <section>
+        <div class="section-title">Match</div>
+        <div class="field"><span class="label">Mode</span><div id="opt-mode" class="seg"><button data-v="FFA">Free-for-all</button><button data-v="TDM">Team deathmatch</button></div></div>
+        <div class="field-row">
+          <label class="field"><span class="label">Players</span>
+            <select id="opt-players"><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></label>
+          <label class="field"><span class="label">Bot difficulty</span>
+            <select id="opt-skill"><option value="0.75">Easy</option><option value="1">Normal</option><option value="1.3">Hard</option></select></label>
+        </div>
+        <label class="field"><span class="label">Callsign</span><input id="opt-name" type="text" maxlength="16" /></label>
+      </section>
+
+      <section>
+        <div class="section-title">Squadron room <small id="room-mode"></small></div>
+        <div class="room-row">
+          <button id="room-host" class="btn">Host</button>
+          <input id="room-code" type="text" maxlength="4" placeholder="Code" />
+          <button id="room-join" class="btn">Join</button>
+        </div>
+        <div id="room-status" class="small muted">Not in a room. Bots fill the empty slots.</div>
+        <button id="room-leave" class="btn" hidden>Leave room</button>
+      </section>
+
+      <button id="btn-play" class="btn primary big lobby-play">Play</button>
+    </aside>
+
+    <div class="lobby-side">
+      <div class="map-card">
+        <canvas id="map-preview" width="400" height="286"></canvas>
+        <div class="meta"><strong>Bay 54</strong><span class="small muted">Two ops blocks face off across a fuselage section on its transport cradle. Climb to the upper floors, cut through the cabin, or flank through the cargo yard or the tug lane.</span></div>
+      </div>
+      <div class="keys">
+        <kbd>W A S D</kbd><span>Move — Shift sprint, Space jump</span>
+        <kbd>C / Ctrl</kbd><span>Crouch — slide while sprinting</span>
+        <kbd>Mouse</kbd><span>Fire, aim — Shift steadies the scope</span>
+        <kbd>R · Q · 1–3</kbd><span>Reload · last weapon · select weapon</span>
+        <kbd>G · V · F</kbd><span>Grenade · quick knife · inspect knife</span>
+        <kbd>X · B · Tab</kbd><span>Airstrike · change loadout · scores</span>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script type="module" src="/src/index.js"></script>
+</body>
+</html>

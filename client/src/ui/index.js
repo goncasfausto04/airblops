@@ -1,0 +1,38 @@
+/* ==========================================================================
+ * UI — HUD, menus, scoreboard, results, minimap
+ * --------------------------------------------------------------------------
+ * The only module that touches the DOM. Per-frame HUD updates are dirty-
+ * checked (text is only written when it changes).
+ *
+ * API
+ *   init()
+ *   setScreen(name)                    'menu' | 'hud' | 'results'
+ *   renderClasses(onPick)              menu list + in-match picker (+ detail card)
+ *   hud(player, game, cls, wep, slot)  per-frame HUD values
+ *   minimap(player, game, bots, peers, uav)
+ *   drawMapPreview()
+ *   banner(title, sub), toast(msg), killfeed(killer, victim, weapon, head, mine)
+ *   hitmarker(head, kill, popText), damage(relAngle, strength), flash(strength)
+ *   progress(label | null, fraction), hint(text | null)
+ *   crosshair(visible, gapPx), scope(visible, breathText)
+ *   death(info | null), deathTimer(seconds)
+ *   scoreboard(visible, data), results(data), overlay(name, visible), isOpen(name)
+ *   pointerHint(visible)
+ * ========================================================================== */
+import { initDom } from './dom.js';
+import { banner, crosshair, damage, death, deathTimer, flash, hint, hitmarker, hud, initHud, killfeed, progress, scope, toast } from './hud.js';
+import { drawMapPreview, initMap, minimap } from './map.js';
+import { renderClasses, results, scoreboard } from './menus.js';
+import { isOpen, overlay, pointerHint, setScreen } from './screens.js';
+
+/** Cache DOM elements and create the HUD and minimap resources. */
+function init() {
+  initDom();
+  initHud();
+  initMap();
+}
+
+export const UI = {
+  init, setScreen, overlay, isOpen, renderClasses, hud, banner, toast, killfeed, hitmarker, damage, flash,
+  progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, pointerHint, minimap, drawMapPreview
+};

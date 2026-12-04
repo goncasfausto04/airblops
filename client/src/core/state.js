@@ -1,0 +1,17 @@
+/* --------------------------------------------------------------------------
+ * S — shared runtime state (single source of truth)
+ *   S.three   renderer, world scene/camera, first-person scene/camera
+ *   S.game    match state. phase: 'menu' | 'playing' | 'ending' | 'results'
+ *   S.player  local player state (owned by Player, see Player.createState)
+ * ------------------------------------------------------------------------ */
+
+export const S = {
+  three: { renderer: null, scene: null, camera: null, vmScene: null, vmCamera: null },
+  game: {
+    phase: 'menu', paused: false, mode: 'FFA', scoreLimit: 25, timeLeft: 0,
+    teamScores: { A: 0, B: 0 }, botSkill: 1, players: 6
+  },
+  player: null
+};
+/** True while the simulation should advance (a match is live and not paused). */
+export const isLive = () => (S.game.phase === 'playing' || S.game.phase === 'ending') && !S.game.paused;

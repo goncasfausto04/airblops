@@ -1,0 +1,56 @@
+/* ==========================================================================
+ * AIRBLOPS — client entry point
+ * ==========================================================================
+ * Folder map (each folder holds one component; every file starts with a
+ * comment describing what it owns and its API):
+ *
+ *   core/        utils (U), config (settings, weapon & class tables), shared
+ *                state (S), keyboard state (Input), colour-management patch
+ *   audio/       procedural Web Audio (gunshots, footsteps, UI)
+ *   assets/      geometry kit, procedural textures, gun materials, effect sprites
+ *   weapons/     gun models (one file per gun in models/), optics, hands, flash
+ *   characters/  operator models (IK-posed arms) and procedural animation
+ *   world/       batching, colliders & builders, materials, sky, props,
+ *                physics queries, navigation — facade in world/index.js
+ *   maps/bay54/  the map, one file per area — facade in maps/bay54/index.js
+ *   effects/     pooled tracers, impacts, decals, explosions, grenades
+ *   bots/        bot AI (perception, navigation, combat)
+ *   net/         multiplayer rooms (online via the server, or local tabs)
+ *   ui/          DOM: HUD, menus, scoreboard, minimap
+ *   player/      local player (movement, camera, gunplay) and first-person viewmodel
+ *   match/       match flow, scoring, spawns, killstreaks, explosions
+ *   app/         renderer, input & pointer lock, menu wiring, boot & frame loop
+ *
+ * Conventions
+ *   - Units are metres and seconds. +Y is up. Characters face -Z when yaw = 0;
+ *     forward = (-sin(yaw), 0, -cos(yaw)), right = (cos(yaw), 0, -sin(yaw)).
+ *   - Gun models: origin at the trigger, bore along -Z at y = 0.
+ *   - Colours written as hex are sRGB (see core/color.js).
+ *   - Modules expose one namespace object (World, Player, UI, ...) and talk to
+ *     each other only through those and the shared state object S.
+ *
+ * Extending
+ *   - New weapon: add an entry to Config.WEAPONS and a builder in weapons/models/.
+ *   - New class:  add an entry to Config.CLASSES.
+ *   - New map:    add a folder under maps/ that calls World.B helpers and fills
+ *                 spawns / pois / routes (see maps/bay54/).
+ * ========================================================================== */
+
+// Must stay the first import: it patches THREE.Color before any colour is created.
+import './core/color.js';
+import './styles/main.css';
+import { Main } from './app/main.js';
+import { Bots } from './bots/bots.js';
+import { Config } from './core/config.js';
+import { S } from './core/state.js';
+import { Match } from './match/match.js';
+import { Net } from './net/net.js';
+import { Player } from './player/player.js';
+import { World } from './world/index.js';
+
+// Debug handle for the browser console and automated tests: open the page with ?debug
+if (new URLSearchParams(location.search).has('debug')) {
+  window.airblops = { S, Config, World, Bots, Net, Match, Player };
+}
+
+Main.boot();

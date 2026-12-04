@@ -1,0 +1,26 @@
+# Render Blueprint for the multiplayer server (server/ + shared/).
+# Render dashboard → New → Blueprint → pick this repository. See README.md, "Deploy".
+services:
+  - type: web
+    name: airblops-server
+    runtime: node
+    plan: free
+    region: frankfurt
+    buildCommand: npm ci --prefix server --omit=dev
+    startCommand: node server/src/index.js
+    healthCheckPath: /health
+    autoDeploy: true
+    # Only redeploy when server-side code changes (client edits do not restart the server)
+    buildFilter:
+      paths:
+        - server/**
+        - shared/**
+        - render.yaml
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      # Comma-separated origins allowed to connect, e.g.
+      # https://airblops.vercel.app,https://airblops-*.vercel.app
+      # Render asks for the value when the Blueprint is created.
+      - key: ALLOWED_ORIGINS
+        sync: false

@@ -1,0 +1,175 @@
+# Airblops
+
+A close-quarters arena shooter set on an Airbus line-maintenance bay, playable in the browser. Bots fill the empty slots, and colleagues can join the same match with a 4-character room code.
+
+| Part | What it is | Hosted on |
+|---|---|---|
+| [`client/`](client/) | The game: three.js r128 + plain ES modules, built with Vite into a static site | Vercel |
+| [`server/`](server/) | A small WebSocket room server that relays multiplayer messages | Render |
+| [`shared/`](shared/) | The multiplayer protocol (message types + validation), imported by both | — |
+
+```
+ Browser ──HTTPS──▶ Vercel (static files: index.html, JS, CSS)
+    │
+    └──── WebSocket (wss://…/ws) ────▶ Render: airblops-server
+                                         rooms of up to 8 players,
+                                         validates and relays messages
+```
+
+The server keeps no game state and has no database. The game runs entirely in each browser, and the server only passes messages between players in the same room. Without a server configured, the game still works: rooms then connect only tabs of the same browser.
+
+---
+
+## Run it locally
+
+Requirements: Node.js 20.19+ or 22.13+.
+
+```bash
+npm run setup     # installs root tooling, client and server dependencies
+npm run dev       # server on :8787 + game on http://localhost:5173, wired together
+```
+
+Open http://localhost:5173 in two browser windows, press **Host** in one, and enter the code in the other.
+
+Other commands (from the repository root):
+
+| Command | What it does |
+|---|---|
+| `npm run lint` | ESLint over everything. `no-undef` catches any missing import. |
+| `npm test` | Server tests: protocol validation and end-to-end room tests with real WebSockets. |
+| `npm run check` | Lint, then test, then a production build. Run it before pushing. |
+| `npm run build --prefix client` | Static site in `client/dist/`. |
+| `npm run build:single --prefix client` | The whole game in one file, `client/dist-single/index.html` (see below). |
+
+---
+
+## Deploy
+
+### 1. Put the repository on GitHub
+
+```bash
+git remote add origin git@github.com:<you>/airblops.git
+git push -u origin main
+```
+
+### 2. Server on Render
+
+1. In the Render dashboard, choose **New → Blueprint** and pick the repository. Render reads [`render.yaml`](render.yaml).
+2. When asked for `ALLOWED_ORIGINS`, leave it empty for now. You fill it in at step 4, once you know the Vercel URL.
+3. Wait for the deploy, then open `https://<service>.onrender.com/health`. It should answer `{"ok":true,...}`.
+
+The Blueprint uses the **free** plan in Frankfurt. A free instance sleeps after about 15 minutes without traffic and takes up to a minute to wake. The game starts waking it as soon as the page loads, and the room panel says so while it connects. For an always-on server, switch the plan to Starter in `render.yaml` or the dashboard.
+
+### 3. Client on Vercel
+
+1. In Vercel, choose **Add New → Project** and import the repository. Leave **Root Directory** as `./`; [`vercel.json`](vercel.json) holds the build settings.
+2. Under **Environment Variables**, add `VITE_SERVER_URL` = `https://<service>.onrender.com`, the URL from step 2.
+3. Deploy. Vercel only rebuilds when `client/`, `shared/` or `vercel.json` change.
+
+`VITE_SERVER_URL` is baked in at build time, so redeploy the client after changing it.
+
+### 4. Lock the server to your site
+
+In Render, set `ALLOWED_ORIGINS` to the game's address(es), comma-separated. `*` matches one part of a host name, which covers Vercel preview deployments:
+
+```
+https://airblops.vercel.app,https://airblops-*.vercel.app
+```
+
+This stops other websites from using your server. It is not a login: anyone who can open the game can play.
+
+### Single-file build (Google app / anywhere that takes one HTML file)
+
+```bash
+VITE_SERVER_URL=https://<service>.onrender.com npm run build:single --prefix client
+```
+
+This produces `client/dist-single/index.html`, about 720 kB, with every script and style inlined and no other files needed. If the page that hosts it has a different origin from your Vercel site, add that origin to `ALLOWED_ORIGINS`. Leave `VITE_SERVER_URL` out to get a build whose rooms only connect tabs of one browser.
+
+---
+
+## Configuration reference
+
+**Client** (build time, set in Vercel or in `client/.env`; see [`client/.env.example`](client/.env.example))
+
+| Variable | Meaning |
+|---|---|
+| `VITE_SERVER_URL` | Server URL (`https://…` or `wss://…`). Empty means local rooms only. For testing, `?server=<url>` in the page URL overrides it, and `?server=` forces local mode. |
+
+**Server** (runtime, set in Render)
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `PORT` | 8080 | Set by Render automatically. |
+| `ALLOWED_ORIGINS` | any | Browser origins allowed to connect (comma-separated, `*` = one host-name label). |
+| `MAX_ROOMS` | 200 | Rooms open at once. |
+| `MAX_CONNECTIONS` | 400 | Simultaneous WebSocket connections. |
+
+---
+
+## Repository layout
+
+```
+client/
+  index.html            markup for every screen (menu, HUD, overlays)
+  vite.config.js        build settings (+ single-file mode)
+  src/
+    index.js            entry point; folder map and coding conventions
+    core/               U helpers, Config (settings, weapons, classes), S (shared state), Input, colour patch
+    audio/              procedural Web Audio
+    assets/             geometry kit, procedural textures, gun materials, effect sprites
+    weapons/            gun builder kit, optics, hands, muzzle flash, models/ (one file per gun)
+    characters/         operator models (arms posed with IK on each gun's grip points) and animation
+    world/              batching, colliders & builders, materials, sky/lighting, props, physics, navigation
+    maps/bay54/         the map, one file per area (site, ops buildings, fuselage, cover, backdrop, gameplay data)
+    effects/            pooled tracers, impacts, decals, explosions, grenades
+    bots/               bot AI
+    net/                multiplayer rooms: net.js (facade), remote players, transports/ (socket, local)
+    ui/                 HUD, menus, scoreboard, minimap
+    player/             local player and first-person viewmodel
+    match/              match flow, scoring, spawns, killstreaks
+    app/                renderer, input & pointer lock, menu wiring, boot & frame loop
+    styles/             CSS split by screen (tokens, base, controls, panels, menu, hud, overlays)
+server/
+  src/
+    index.js            entry point (listen + graceful shutdown)
+    server.js           HTTP + WebSocket assembly, origin check, heartbeat
+    connection.js       one socket: rate limit → parse → join/leave or validate and relay
+    rooms.js            room membership, broadcast, direct delivery
+    http.js             /health and /
+    config.js           environment variables
+    origins.js, rate-limit.js, log.js
+  test/                 node:test suites (run with npm test)
+shared/
+  protocol.js           message types, room codes, validation used by both sides
+render.yaml             Render Blueprint (server)
+vercel.json             Vercel build settings (client)
+eslint.config.js        lint rules for the whole repository
+scripts/dev.js          runs server + client together for development
+```
+
+Every source file starts with a comment that says what it owns and, for modules, its public API. Modules expose one namespace object (`World`, `Player`, `UI`, `Net`, …) and talk to each other only through those objects and the shared state `S`.
+
+## Multiplayer protocol
+
+[`shared/protocol.js`](shared/protocol.js) is the single source of truth. In short:
+
+- **Joining:** a client sends `join` with a room code and a callsign. The server answers `welcome` with the client's id and who is already there, then announces `peer-join` and `peer-leave` as people come and go.
+- **Game messages:** during a match each client sends `state` 20 times a second, plus `shoot`, `hit` and `killfeed`. The server rebuilds each one with `sanitizeGameMessage()` (types checked, numbers clamped, strings cut) and stamps it with the sender's id. `hit` goes only to its target; everything else goes to the rest of the room.
+- **Limits:** messages are capped at 2 kB, each connection gets a rate limit (60/s, bursts of 120), and rooms hold up to 8 players.
+
+Hits are decided by the shooter's browser (client-authoritative). That keeps the server tiny and is fine for friendly matches, but it is not cheat-proof.
+
+## Extending
+
+- **New weapon:** add an entry to `Config.WEAPONS` in `client/src/core/config.js`, write a builder in `client/src/weapons/models/`, and add it to `createModel` in `weapons/index.js`. The builder returns `grips` (where the hands go) and `hands` (first-person hands).
+- **New class:** add an entry to `Config.CLASSES`.
+- **New map:** copy the structure of `client/src/maps/bay54/`. Build with the `World.B` helpers and fill `spawns`, `pois` and `routes`.
+- **New message type:** add it to `MSG` and `GAME_MESSAGES` in `shared/protocol.js`, handle it in `client/src/net/net.js`, and add a test in `server/test/protocol.test.js`.
+
+## Known limits
+
+- Mouse capture (pointer lock) can be blocked when the game is embedded in a sandboxed iframe. Holding a mouse button and dragging still aims.
+- Free Render instances sleep when idle (see Deploy, step 2).
+
+three.js is © its authors, MIT License.

@@ -1,0 +1,58 @@
+/**
+ * World materials. Most are vertex-coloured: each placed item carries a tint and
+ * baked ground occlusion in its vertex colours, and textures use world-space UVs
+ * (material.userData.uv = metres per texture repeat).
+ *
+ * `mats` is a live binding: it is null until initMaterials() runs in World.init.
+ */
+import * as THREE from 'three';
+import { markMat } from './builders.js';
+import { finTex, makeTextures } from './textures.js';
+
+let T = null;
+export let mats = null;
+
+/** Generate the world textures and materials (call once, before building a map). */
+export function initMaterials() {
+  T = makeTextures();
+  mats = makeMaterials();
+}
+
+/** The world textures (null before initMaterials). */
+export const getTextures = () => T;
+
+function makeMaterials() {
+  const S = (o) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o));
+  const withUV = (m, uv) => { m.userData.uv = uv; return m; };
+  const m = {
+    concrete:  withUV(S({ map: T.concrete, roughness: 0.92 }), 6),
+    concPlain: withUV(S({ map: T.metal, color: 0xc9c6bd, roughness: 0.9 }), 2),
+    asphalt:   withUV(S({ map: T.asphalt, roughness: 0.95 }), 6),
+    grass:     withUV(S({ map: T.grass, roughness: 1.0 }), 5),
+    corr:      withUV(S({ map: T.corrugated, bumpMap: T.corrBump, bumpScale: 0.02, roughness: 0.55, metalness: 0.35 }), 3),
+    panel:     withUV(S({ map: T.panel, roughness: 0.6, metalness: 0.1 }), 3),
+    steel:     withUV(S({ map: T.metal, roughness: 0.55, metalness: 0.45 }), 2),
+    grating:   withUV(S({ map: T.grating, roughness: 0.6, metalness: 0.6 }), 0.6),
+    paint:     withUV(S({ map: T.metal, roughness: 0.42, metalness: 0.25 }), 2),
+    rubber:    withUV(S({ color: 0x1a1b1d, roughness: 0.92 }), 1),
+    chrome:    withUV(S({ color: 0xdde2e8, roughness: 0.18, metalness: 1.0 }), 1),
+    alu:       withUV(S({ map: T.ribbed, roughness: 0.38, metalness: 0.75 }), 1.6),
+    fabric:    withUV(S({ map: T.fabric, roughness: 0.95 }), 0.8),
+    wood:      withUV(S({ map: T.planks, roughness: 0.8 }), 1.2),
+    louver:    withUV(S({ map: T.louver, roughness: 0.6, metalness: 0.4 }), 2),
+    white:     withUV(S({ map: T.metal, color: 0xf2f4f6, roughness: 0.32, metalness: 0.15 }), 3),
+    interior:  withUV(S({ map: T.panel, color: 0xe8e4dc, roughness: 0.8, emissive: 0x161512 }), 2),
+    seat:      withUV(S({ map: T.fabric, color: 0x1f3a6b, roughness: 0.95, emissive: 0x03060c }), 0.5),
+    dark:      withUV(S({ color: 0x0d0f12, roughness: 0.8 }), 1),
+    hazard:    S({ map: T.hazard, roughness: 0.6 }),
+    lightPanel: S({ color: 0xffffff, emissive: 0xf4f8ff, emissiveIntensity: 1.6, roughness: 1 }),
+    glass:     new THREE.MeshStandardMaterial({ color: 0x8fb8d6, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 1.6 }),
+    chain:     new THREE.MeshStandardMaterial({ map: T.chain, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.7 }),
+    net:       new THREE.MeshStandardMaterial({ map: T.net, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }),
+    wing:      new THREE.MeshStandardMaterial({ map: T.metal, color: 0xe6e9ee, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }),
+    fin:       new THREE.MeshStandardMaterial({ map: finTex(), roughness: 0.32, metalness: 0.12, side: THREE.DoubleSide })
+  };
+  Object.values(m).forEach((x) => { if (x !== m.glass) x.envMapIntensity = x.metalness > 0.5 ? 0.75 : 0.5; });
+  m.yellow = markMat(0xf2c21b); m.red = markMat(0xc8322b); m.whiteLine = markMat(0xe8eaec);
+  return m;
+}

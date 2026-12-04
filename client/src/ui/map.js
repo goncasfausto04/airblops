@@ -1,0 +1,74 @@
+/**
+ * Map drawing: the rotating in-match minimap and the menu preview.
+ */
+import { U } from '../core/utils.js';
+import { Effects } from '../effects/effects.js';
+import { MapBay54 } from '../maps/bay54/index.js';
+import { World } from '../world/index.js';
+import { el } from './dom.js';
+
+let mapCtx = null, lastMinimap = 0;
+
+/** Grab the minimap canvas context (call once after initDom). */
+export function initMap() { mapCtx = el.minimap.getContext('2d'); }
+
+/** Draw the collider footprints in world units on an already-transformed canvas. */
+function drawShapes(ctx) {
+  const b = World.bounds;
+  ctx.fillStyle = 'rgba(148,163,184,0.12)';
+  ctx.fillRect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
+  World.footprints.forEach((f) => {
+    ctx.fillStyle = f.h > 2.5 ? 'rgba(120,132,148,0.9)' : f.h > 1.4 ? 'rgba(160,170,184,0.75)' : 'rgba(205,212,222,0.5)';
+    ctx.save(); ctx.translate(f.cx, f.cz); ctx.rotate(-f.rotY);
+    ctx.fillRect(-f.hx, -f.hz, f.hx * 2, f.hz * 2);
+    ctx.restore();
+  });
+}
+
+export function drawMapPreview() {
+  const c = el['map-preview'], ctx = c.getContext('2d');
+  const b = World.bounds;
+  const scale = Math.min(c.width / (b.maxX - b.minX + 6), c.height / (b.maxZ - b.minZ + 6));
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.fillStyle = '#0a0c0f'; ctx.fillRect(0, 0, c.width, c.height);
+  ctx.setTransform(scale, 0, 0, scale, c.width / 2, c.height / 2);
+  drawShapes(ctx);
+  ctx.fillStyle = 'rgba(72,166,255,0.9)'; ctx.fillRect(b.minX + 0.5, -2, 1.2, 4);
+  ctx.fillStyle = 'rgba(242,100,100,0.9)'; ctx.fillRect(b.maxX - 1.7, -2, 1.2, 4);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(236,238,240,0.85)';
+  MapBay54.LABELS.forEach((l) => ctx.fillText(l.text, c.width / 2 + l.x * scale, c.height / 2 + l.z * scale + 4));
+}
+
+/** Rotating minimap: the player is at the centre facing up. Enemies show while firing or under AWACS. */
+export function minimap(player, game, bots, peers, uav) {
+  const now = U.now();
+  if (now - lastMinimap < 0.05) return;
+  lastMinimap = now;
+  const ctx = mapCtx, W = 168, cx = W / 2, cy = W / 2, S = 2.3;
+  const cs = Math.cos(player.yaw), sn = Math.sin(player.yaw);
+  const a = S * cs, b = S * sn, c = -S * sn, d = S * cs;   // world (x, z) -> screen
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, W);
+  ctx.setTransform(a, b, c, d, cx - (a * player.pos.x + c * player.pos.z), cy - (b * player.pos.x + d * player.pos.z));
+  drawShapes(ctx);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const dot = (x, z, color, r = 3) => {
+    const dx = x - player.pos.x, dz = z - player.pos.z;
+    const sx = cx + a * dx + c * dz, sy = cy + b * dx + d * dz;
+    if (sx < 3 || sy < 3 || sx > W - 3 || sy > W - 3) return;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+  };
+  bots.forEach((bot) => {
+    if (bot.dead) return;
+    const ally = game.mode === 'TDM' && bot.team === player.team;
+    if (ally) dot(bot.pos.x, bot.pos.z, '#48a6ff');
+    else if (uav || now - (bot.lastFireT || -9) < 1.2) dot(bot.pos.x, bot.pos.z, '#f26464');
+  });
+  peers.forEach((p) => { if (!p.dead) dot(p.pos.x, p.pos.z, '#3fb27f', 3.4); });
+  Effects.grenades.forEach((g) => dot(g.mesh.position.x, g.mesh.position.z, '#f0a020', 2.2));
+  ctx.fillStyle = 'rgba(255,255,255,0.08)';
+  ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 32, cy - 64); ctx.lineTo(cx + 32, cy - 64); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath(); ctx.moveTo(cx, cy - 6); ctx.lineTo(cx - 4.5, cy + 4.5); ctx.lineTo(cx + 4.5, cy + 4.5); ctx.closePath(); ctx.fill();
+}

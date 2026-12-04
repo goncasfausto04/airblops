@@ -1,0 +1,35 @@
+/**
+ * ESLint (flat config) for the whole repository.
+ *
+ * The most important rule here is `no-undef`: every module must import what it
+ * uses, so a missing import is caught by `npm run lint` instead of at runtime.
+ */
+import js from '@eslint/js';
+import globals from 'globals';
+
+export default [
+  { ignores: ['**/node_modules/**', '**/dist/**', '**/dist-single/**'] },
+  js.configs.recommended,
+  {
+    files: ['client/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, __APP_VERSION__: 'readonly' } }
+  },
+  {
+    files: ['server/**/*.js', 'scripts/**/*.js', '*.js', 'client/vite.config.js'],
+    languageOptions: { globals: globals.node }
+  },
+  {
+    files: ['shared/**/*.js'],
+    languageOptions: { globals: globals['shared-node-browser'] }
+  },
+  {
+    rules: {
+      'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
+      'no-empty': ['error', { allowEmptyCatch: true }],
+      'no-import-assign': 'error',
+      'no-use-before-define': ['error', { functions: false, classes: false, variables: false }],
+      'prefer-const': ['warn', { destructuring: 'all' }],
+      eqeqeq: ['error', 'smart']
+    }
+  }
+];

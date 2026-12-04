@@ -1,0 +1,83 @@
+/* ==========================================================================
+ * World — static scene construction, physics queries, navigation, sky
+ * --------------------------------------------------------------------------
+ * Map modules describe geometry through the builder API below. Every static
+ * mesh is queued in a batch (one per material) and merged in finish(), so a
+ * whole map costs a few dozen draw calls. Collision uses oriented boxes that
+ * are independent from the visuals; bullets and line-of-sight are analytic
+ * ray/box tests (fast and exact for boxes).
+ *
+ * Lifecycle
+ *   World.init(scene, renderer)   lights, sky, image-based lighting, fog, ground
+ *   <Map>.build(World.B)          the map adds meshes, colliders, spawns, POIs, routes
+ *   World.finish(scene)           merge batches, build the nav grid & minimap footprints
+ *
+ * Builder (World.B)
+ *   mats / tex                    shared world materials & textures (vertex-coloured)
+ *   vis(geo, mat, x,y,z, o)       visual only. o: rx,ry,rz, sx,sy,sz, tint, uv (world-UV scale),
+ *                                 keepUV, cast, ao, order
+ *   box(cx,cy,cz, sx,sy,sz, mat, o)   visual + collider. o: rotY, bevel, noCol, move, shot, surface
+ *   boxMM(x0,y0,z0, x1,y1,z1, mat, o) same with min/max corners
+ *   wall(o)                       wall with door/window openings (see wall())
+ *   collider(cx,cy,cz, sx,sy,sz, rotY, o)
+ *   frame(x, z, rotY)             local coordinate frame for rotated props
+ *   stairs(...), line(...), plane(w,h), signTex(...), decalTex(...), decalMat(tex), markMat(hex)
+ *   props.{vehicle, uld, dolly, pallet, crate, toolChest, cone, jersey, fence, floodlight,
+ *          farHangar, farJet, hills}
+ *   aircraft.{fuselageShell, airfoilLoft, latheX}
+ *   setBounds(minX, maxX, minZ, maxZ)
+ *
+ * Queries
+ *   resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
+ *   raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface } | null
+ *   lineClear(a, b), sunVisible(p), collideSphere(pos, r, vel, bounce)
+ *   findPath(sx, sz, tx, tz) -> Vector3[] | null, randomFreePoint(), walkable(...)
+ *
+ * Data filled by the map: spawns [{x,z,team}], pois [Vector3], routes [{name, deadEnd, pts}]
+ * Collider surfaces ('concrete', 'metal', 'wood', 'glass', 'fabric') pick impact effects.
+ * ========================================================================== */
+import * as THREE from 'three';
+import { airfoilLoft, fuselageShell, latheX } from './aircraft.js';
+import { flush, vis } from './batching.js';
+import { box, boxMM, collider, decalMat, frame, line, markMat, plane, stairs, wall } from './builders.js';
+import { getEnv, initEnvironment, setShadows, update } from './environment.js';
+import { getTextures, initMaterials, mats } from './materials.js';
+import { buildNav, findPath, randomFreePoint, walkable } from './navigation.js';
+import { collideSphere, lineClear, raycast, resolveMovement, sunVisible } from './physics.js';
+import { props } from './props.js';
+import { SUN_DIR, bounds, colliders, footprints, pois, routes, setBounds, spawns } from './state.js';
+import { decalTex, signTex } from './textures.js';
+
+/** Lights, sky, environment, fog, materials and the ground plane. Call before building a map. */
+function init(scene, renderer) {
+  initMaterials();
+  initEnvironment(scene, renderer);
+  vis(plane(1400, 1400), mats.grass, 0, -0.03, 0, { cast: false, uv: 7 });
+}
+
+/** Merge batches, then derive navigation and minimap data from the colliders. */
+function finish(scene) {
+  colliders.forEach((c) => {
+    if (!c.map || !c.move || c.maxY < 0.9 || c.minY > 1.5 || c.hx * c.hz < 0.04) return;
+    footprints.push({ cx: c.cx, cz: c.cz, hx: c.hx, hz: c.hz, rotY: c.rotY, h: c.maxY });
+  });
+  flush(scene);
+  buildNav();
+  routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });
+}
+
+/** Builder API handed to map modules. */
+const B = {
+  get mats() { return mats; }, get tex() { return getTextures(); },
+  vis, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
+  aircraft: { fuselageShell, airfoilLoft, latheX },
+  spawns, pois, routes
+};
+
+export const World = {
+  init, finish, update, setShadows, B,
+  resolveMovement, raycast, lineClear, sunVisible, collideSphere,
+  findPath, walkable, randomFreePoint,
+  colliders, spawns, pois, routes, footprints, bounds, SUN_DIR,
+  getEnv
+};

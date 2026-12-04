@@ -1,0 +1,34 @@
+/* Sniper scope, death card, pointer-lock hint and the end-of-match results. */
+
+/* Sniper scope */
+#scope { z-index: 18; }
+#scope .mask { position: absolute; inset: 0; background: radial-gradient(circle at center, transparent 0, transparent 33.5vmin, #050506 34vmin); }
+#scope .ring { position: absolute; left: 50%; top: 50%; width: 68vmin; height: 68vmin; margin: -34vmin 0 0 -34vmin; border-radius: 50%; box-shadow: inset 0 0 5vmin 1vmin rgba(0, 0, 0, 0.85); }
+#scope .h, #scope .v { position: absolute; background: rgba(0, 0, 0, 0.9); }
+#scope .h { left: 0; right: 0; top: 50%; height: 1px; }
+#scope .v { top: 0; bottom: 0; left: 50%; width: 1px; }
+#scope .h.thick { height: 4px; margin-top: -1.5px; left: 0; right: calc(50% + 12vmin); }
+#scope .h.thick.r { left: calc(50% + 12vmin); right: 0; }
+#scope .v.thick { width: 4px; margin-left: -1.5px; top: calc(50% + 12vmin); bottom: 0; }
+#scope .dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #e5484d; }
+#scope .breath { position: absolute; left: 50%; top: calc(50% + 37vmin); transform: translateX(-50%); font-size: 12px; color: var(--muted); }
+
+/* Death card */
+.death { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 25; text-align: center; pointer-events: none; }
+.death .card { background: rgba(12, 14, 17, 0.88); border: 1px solid var(--line); border-radius: 10px; padding: 14px 22px; min-width: 280px; }
+.death .who { font-size: 20px; font-weight: 650; margin: 2px 0; }
+
+#pointer-hint { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 30; font-size: 13px; background: rgba(12, 14, 17, 0.88); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 12px; pointer-events: none; }
+
+.result-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
+.result-head h2 { font-size: 30px; margin: 0; }
+.result-head h2.win { color: #fff; }
+.result-head h2.loss { color: #ff9a9d; }
+.stats-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
+.stats-row div { background: var(--surface-2); border-radius: var(--radius); padding: 8px 10px; }
+.stats-row small { display: block; font-size: 11px; color: var(--faint); }
+.stats-row b { font-size: 18px; font-weight: 650; font-variant-numeric: tabular-nums; }
+
+@media (max-width: 900px) {
+  .stats-row { grid-template-columns: repeat(3, 1fr); }
+}

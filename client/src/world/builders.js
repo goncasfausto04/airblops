@@ -1,0 +1,104 @@
+/**
+ * Map building blocks: colliders, boxes, local frames, walls with openings,
+ * stairs, painted lines and decal materials. Exposed to maps through World.B.
+ */
+import * as THREE from 'three';
+import { Assets } from '../assets/index.js';
+import { addGeo, compose, vis } from './batching.js';
+import { mats } from './materials.js';
+import { colliders } from './state.js';
+
+/** Oriented box collider. o: move (blocks players), shot (blocks bullets), surface, map (show on minimap). */
+export function collider(cx, cy, cz, sx, sy, sz, rotY = 0, o = {}) {
+  const hx = sx / 2, hy = sy / 2, hz = sz / 2;
+  const cos = Math.cos(rotY), sin = Math.sin(rotY);
+  const ex = hx * Math.abs(cos) + hz * Math.abs(sin), ez = hx * Math.abs(sin) + hz * Math.abs(cos);
+  const c = {
+    cx, cy, cz, hx, hy, hz, cos, sin, rotY, minY: cy - hy, maxY: cy + hy,
+    aabbMinX: cx - ex, aabbMaxX: cx + ex, aabbMinZ: cz - ez, aabbMaxZ: cz + ez,
+    move: o.move !== false, shot: o.shot !== false, surface: o.surface || 'concrete', map: o.map !== false
+  };
+  colliders.push(c);
+  return c;
+}
+export function box(cx, cy, cz, sx, sy, sz, mat, o = {}) {
+  const geo = o.bevel ? Assets.chamferBox(sx, sy, sz, o.bevel) : Assets.boxGeo(sx, sy, sz);
+  addGeo(geo, mat, compose(cx, cy, cz, 0, o.rotY || 0, 0), o);
+  if (!o.noCol) collider(cx, cy, cz, sx, sy, sz, o.rotY || 0, o);
+}
+export function boxMM(x0, y0, z0, x1, y1, z1, mat, o = {}) {
+  box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), mat, o);
+}
+/** Local frame at (ox, oz) rotated by rotY: lets props be authored in their own coordinates. */
+export function frame(ox, oz, rotY) {
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  const tx = (lx, lz) => ox + lx * c + lz * s, tz = (lx, lz) => oz - lx * s + lz * c;
+  return {
+    box: (lx, ly, lz, sx, sy, sz, mat, o = {}) => box(tx(lx, lz), ly, tz(lx, lz), sx, sy, sz, mat, Object.assign({}, o, { rotY: rotY + (o.rotY || 0) })),
+    vis: (geo, mat, lx, ly, lz, o = {}) => vis(geo, mat, tx(lx, lz), ly, tz(lx, lz), Object.assign({}, o, { ry: rotY + (o.ry || 0), order: 'YXZ' })),
+    col: (lx, ly, lz, sx, sy, sz, o = {}) => collider(tx(lx, lz), ly, tz(lx, lz), sx, sy, sz, rotY, o),
+    pt: (lx, lz) => [tx(lx, lz), tz(lx, lz)]
+  };
+}
+/**
+ * Straight wall with rectangular openings (doors/windows on any floor).
+ * o: { axis: 'x' | 'z' (direction the wall runs), at (the other horizontal coordinate),
+ *      from, to (extent along the wall), height, thickness, mat, tint, surface,
+ *      openings: [{ a, b (along-wall range), y0, y1, glass }] }
+ * The wall is split at every opening edge; each strip keeps only its solid height ranges.
+ */
+export function wall(o) {
+  const { axis, at, from, to, height, thickness = 0.3, openings = [], mat, tint, surface = 'concrete' } = o;
+  const piece = (a, b, y0, y1, m, opts, t = thickness) => {
+    if (axis === 'z') boxMM(at - t / 2, y0, a, at + t / 2, y1, b, m, opts);
+    else boxMM(a, y0, at - t / 2, b, y1, at + t / 2, m, opts);
+  };
+  const cuts = [...new Set([from, to, ...openings.flatMap((p) => [p.a, p.b])])].filter((u) => u >= from && u <= to).sort((p, q) => p - q);
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const a = cuts[i], b = cuts[i + 1];
+    if (b - a < 1e-3) continue;
+    const mid = (a + b) / 2;
+    const holes = openings.filter((p) => p.a < mid && p.b > mid).map((p) => [p.y0, p.y1]).sort((p, q) => p[0] - q[0]);
+    let y = 0;
+    holes.forEach(([y0, y1]) => { if (y0 > y + 1e-3) piece(a, b, y, y0, mat, { tint, surface }); y = Math.max(y, y1); });
+    if (y < height - 1e-3) piece(a, b, y, height, mat, { tint, surface });
+  }
+  openings.filter((p) => p.glass).forEach((p) => {
+    piece(p.a, p.b, p.y0, p.y1, mats.glass, { surface: 'glass', shot: false, cast: false }, 0.04);
+    piece(p.a, p.b, p.y0 - 0.03, p.y0 + 0.03, mats.steel, { tint: 0x30343a, noCol: true }, thickness + 0.04);
+    piece(p.a, p.b, p.y1 - 0.03, p.y1 + 0.03, mats.steel, { tint: 0x30343a, noCol: true }, thickness + 0.04);
+  });
+}
+export const plane = (w, h) => Assets.getGeo(`pl_${w}_${h}`, () => { const g = new THREE.PlaneGeometry(w, h); g.rotateX(-Math.PI / 2); return g; });
+export const markMat = (hex) => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.7, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+export const decalMat = (tex) => new THREE.MeshStandardMaterial({ map: tex, transparent: true, roughness: 0.75, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
+/** Painted ground line from (x0, z0) to (x1, z1). */
+export function line(x0, z0, x1, z1, width, mat, y = 0.012) {
+  const len = Math.hypot(x1 - x0, z1 - z0);
+  vis(plane(width, len), mat, (x0 + x1) / 2, y, (z0 + z1) / 2, { ry: Math.atan2(x1 - x0, z1 - z0), cast: false, keepUV: true });
+}
+
+/**
+ * Staircase: bottom centre (x, z), ascending direction (dx, dz), width, total rise, steps & run.
+ * Solid stepped colliders, visual treads/risers, sloped stringers, and optional handrails with
+ * shot-through side guards. sides = [-X, +X] flags in the stair's local frame
+ * (local +Z points up the stairs).
+ */
+export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 1]) {
+  const ry = Math.atan2(dx, dz), f = frame(x, z, ry), h = rise / steps;
+  for (let i = 0; i < steps; i++) {
+    const top = h * (i + 1), lz = (i + 0.5) * run;
+    f.col(0, top / 2, lz, width, top, run, { surface: 'metal' });
+    f.vis(Assets.boxGeo(width, 0.05, run + 0.02), mats.grating, 0, top - 0.025, lz, { tint: 0xc4cbd3 });
+    f.vis(Assets.boxGeo(width, h, 0.02), mats.steel, 0, top - h / 2, lz - run / 2, { tint: 0x6b7280 });
+  }
+  const len = Math.hypot(steps * run, rise), pitch = Math.atan2(rise, steps * run);
+  [-1, 1].forEach((sx, k) => {
+    f.vis(Assets.boxGeo(0.08, 0.3, len), mats.steel, sx * (width / 2 + 0.04), rise / 2 - 0.05, steps * run / 2, { rx: -pitch, tint });
+    if (sides[k]) {
+      f.vis(Assets.boxGeo(0.05, 0.05, len), mats.steel, sx * (width / 2 + 0.04), rise / 2 + 0.95, steps * run / 2, { rx: -pitch, tint });
+      for (let t = 0.15; t < 1; t += 0.28) f.vis(Assets.boxGeo(0.04, 1.0, 0.04), mats.steel, sx * (width / 2 + 0.04), rise * t + 0.5, steps * run * t, { tint });
+      f.col(sx * (width / 2 + 0.06), (rise + 1.2) / 2, steps * run / 2, 0.06, rise + 1.2, steps * run, { shot: false, surface: 'metal', map: false });
+    }
+  });
+}

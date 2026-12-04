@@ -1,0 +1,143 @@
+/**
+ * In-match HUD: health, ammo, score, banners, toasts, kill feed, hit markers,
+ * damage indicators, screen flashes, progress bar, crosshair, scope and death card.
+ */
+import { U } from '../core/utils.js';
+import { el, html, show, shown, text } from './dom.js';
+
+const arcs = [];
+let arcIdx = 0;
+let bannerTimer = 0, toastTimer = 0;
+
+/** Create the pool of damage-direction arcs. */
+export function initHud() {
+  for (let i = 0; i < 6; i++) {
+    const d = document.createElement('div'); d.className = 'dmg-arc';
+    el['dmg-arcs'].appendChild(d); arcs.push(d);
+  }
+}
+
+export function hud(player, game, cls, wep, slot) {
+  text('hud-hp', String(Math.max(0, Math.ceil(player.hp))));
+  const pct = `${Math.max(0, player.hp / player.maxHp * 100).toFixed(1)}%`;
+  if (shown.hpPct !== pct) {
+    shown.hpPct = pct;
+    el['hud-hp-bar'].style.width = pct;
+    el['hud-hp-bar'].style.background = player.hp < player.maxHp * 0.35 ? 'var(--danger)' : '#fff';
+  }
+  const lowHp = !player.dead && player.hp < player.maxHp * 0.35;
+  if (shown.lowHp !== lowHp) { shown.lowHp = lowHp; el['fx-lowhp'].style.opacity = lowHp ? '1' : '0'; }
+  text('hud-class', `${cls.name} · ${cls.perk}`);
+
+  if (wep.isMelee) { text('hud-mag', '—'); text('hud-mag-size', ''); }
+  else { text('hud-mag', String(slot.mag)); text('hud-mag-size', `/ ${wep.magSize}`); }
+  const low = !wep.isMelee && slot.mag <= Math.ceil(wep.magSize * 0.25);
+  if (shown.ammoLow !== low) { shown.ammoLow = low; el['hud-ammo'].classList.toggle('low', low); }
+  text('hud-weapon', wep.name);
+  html('hud-slots', [1, 2, 3].map((n) => `<b class="${player.activeSlot === n ? 'on' : ''}">${n}</b>`).join(''));
+  text('hud-nades', `Frag ×${player.grenades}`);
+
+  if (game.mode === 'FFA') text('hud-score', `${player.kills} / ${game.scoreLimit}`);
+  else html('hud-score', `<span class="a">${game.teamScores.A}</span> – <span class="b">${game.teamScores.B}</span>`);
+  text('hud-time', U.fmtTime(game.timeLeft));
+
+  const now = U.now(), tags = [];
+  if (now < player.uavUntil) tags.push(`AWACS ${Math.ceil(player.uavUntil - now)}s`);
+  if (now < player.overdriveUntil) tags.push(`Afterburner ${Math.ceil(player.overdriveUntil - now)}s`);
+  if (player.airstrikeReady) tags.push('Airstrike ready · X');
+  html('hud-tags', tags.map((t) => `<span>${U.esc(t)}</span>`).join(''));
+}
+
+export function banner(title, sub = '') {
+  el.banner.querySelector('strong').textContent = title;
+  el.banner.querySelector('span').textContent = sub;
+  el.banner.hidden = false;
+  clearTimeout(bannerTimer);
+  bannerTimer = setTimeout(() => { el.banner.hidden = true; }, 2600);
+}
+
+export function toast(msg) {
+  el.toast.textContent = msg;
+  el.toast.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.toast.classList.remove('show'), 2200);
+}
+
+export function killfeed(killer, victim, weapon, head = false, mine = false) {
+  const li = document.createElement('li');
+  if (mine) li.className = 'mine';
+  li.innerHTML = `${U.esc(killer)}<span class="w">${U.esc(weapon)}</span>${head ? '<span class="hs">HS</span>' : ''}${U.esc(victim)}`;
+  el.killfeed.prepend(li);
+  while (el.killfeed.children.length > 5) el.killfeed.lastChild.remove();
+  setTimeout(() => li.remove(), 5000);
+}
+
+export function hitmarker(head = false, kill = false, popText = '') {
+  const h = el.hitmarker;
+  h.classList.remove('show', 'kill');
+  h.style.color = kill ? '' : (head ? 'var(--accent)' : '#fff');
+  void h.offsetWidth;   // restart the CSS animation
+  h.classList.add(kill ? 'kill' : 'show');
+  if (kill && popText) {
+    const p = el['kill-pop'];
+    p.textContent = popText;
+    p.classList.remove('show'); void p.offsetWidth; p.classList.add('show');
+  }
+}
+
+/** Red arc pointing toward the damage source; relAngle 0 = in front, + = to the right. */
+export function damage(relAngle, strength = 1) {
+  const a = arcs[arcIdx++ % arcs.length];
+  a.style.transition = 'none';
+  a.style.transform = `rotate(${relAngle}rad)`;
+  a.style.opacity = String(Math.min(1, 0.45 + strength));
+  void a.offsetWidth;
+  a.style.transition = 'opacity 1.1s ease-out';
+  a.style.opacity = '0';
+  const v = el['fx-damage'];
+  v.style.opacity = String(Math.min(0.9, 0.3 + strength * 0.6));
+  clearTimeout(v._t);
+  v._t = setTimeout(() => { v.style.opacity = '0'; }, 160);
+}
+
+export function flash(strength) {
+  const f = el['fx-flash'];
+  f.style.transition = 'none'; f.style.opacity = String(strength);
+  void f.offsetWidth;
+  f.style.transition = 'opacity 0.5s ease-out'; f.style.opacity = '0';
+}
+
+export function progress(label, fraction = 0) {
+  show('progress', label !== null);
+  if (label === null) return;
+  text('progress-label', label);
+  el['progress-bar'].style.width = `${Math.round(U.clamp(fraction, 0, 1) * 100)}%`;
+}
+export function hint(t) { show('hint', !!t); if (t) text('hint', t); }
+
+export function crosshair(visible, gap = 8) {
+  show('crosshair', visible);
+  if (!visible) return;
+  const g = Math.round(gap);
+  if (shown.chGap === g) return;
+  shown.chGap = g;
+  const c = el.crosshair;
+  c.querySelector('.t').style.top = `${-g - 9}px`;
+  c.querySelector('.b').style.top = `${g}px`;
+  c.querySelector('.l').style.left = `${-g - 9}px`;
+  c.querySelector('.r').style.left = `${g}px`;
+}
+
+export function scope(visible, breathText = '') {
+  show('scope', visible);
+  if (visible) text('scope-breath', breathText);
+}
+
+export function death(info) {
+  show('death', !!info);
+  el['fx-death'].style.opacity = info ? '1' : '0';
+  if (!info) return;
+  el['death-killer'].textContent = info.killer;
+  el['death-detail'].textContent = info.detail;
+}
+export function deathTimer(t) { text('death-timer', `Respawning in ${Math.max(0, t).toFixed(1)} s`); }

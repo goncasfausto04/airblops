@@ -1,0 +1,21 @@
+/* Design tokens: colours, radius, font stack. Everything else reads these variables. */
+
+:root {
+  --bg: #0c0e11;
+  --surface: #121519;
+  --surface-2: #181c21;
+  --surface-3: #20252b;
+  --line: rgba(255, 255, 255, 0.08);
+  --line-2: rgba(255, 255, 255, 0.15);
+  --text: #eceef0;
+  --muted: #9ba1a8;
+  --faint: #6b7179;
+  --accent: #1d9bd7;
+  --accent-hover: #33ace4;
+  --danger: #e5484d;
+  --warn: #f0a020;
+  --team-a: #48a6ff;
+  --team-b: #f26464;
+  --radius: 6px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
