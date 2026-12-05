@@ -15,7 +15,7 @@
  *   hitmarker(head, kill, popText), damage(relAngle, strength), flash(strength)
  *   progress(label | null, fraction), hint(text | null)
  *   crosshair(visible, gapPx), scope(visible, breathText)
- *   death(info | null), deathTimer(seconds)
+ *   death(info | null), deathTimer(seconds, nextClassName | null)
  *   scoreboard(visible, data), results(data), overlay(name, visible), isOpen(name)
  *   pointerHint(visible)
  * ========================================================================== */

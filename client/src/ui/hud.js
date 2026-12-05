@@ -141,4 +141,7 @@ export function death(info) {
   el['death-killer'].textContent = info.killer;
   el['death-detail'].textContent = info.detail;
 }
-export function deathTimer(t) { text('death-timer', `Respawning in ${Math.max(0, t).toFixed(1)} s`); }
+export function deathTimer(t, nextClass) {
+  text('death-timer', `Respawning in ${Math.max(0, t).toFixed(1)} s`);
+  text('death-next', nextClass ? `Next spawn: ${nextClass}` : 'Esc to change class');
+}

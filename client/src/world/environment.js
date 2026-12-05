@@ -13,7 +13,7 @@ let sunLight = null, skyMesh = null, skyMat = null, envTex = null, rendererRef =
 const _size = new THREE.Vector2();
 
 /** Horizontal direction of the mushroom cloud (south-west, beyond the river and the bridge). */
-const BOMB_DIR = new THREE.Vector2(-0.87, 0.5).normalize();
+const BOMB_DIR = new THREE.Vector2(-0.34, 0.94).normalize();   // far up the estuary (game south-south-west)
 
 function makeSky() {
   skyMat = new THREE.ShaderMaterial({
@@ -125,7 +125,7 @@ export function initEnvironment(scene, renderer) {
   scene.add(sunLight, sunLight.target);
   scene.add(makeSky());
   scene.environment = makeEnvironment(renderer);
-  scene.fog = new THREE.FogExp2(0xc2c8c8, 0.0012);
+  scene.fog = new THREE.FogExp2(0xc2c8c8, 0.0009);
   createAsh(scene);
 }
 

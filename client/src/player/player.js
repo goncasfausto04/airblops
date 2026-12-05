@@ -9,7 +9,8 @@
  *   updateFeedback   crosshair, scope overlay, reload progress, viewmodel
  *
  * API
- *   reset(), loadout(classId), switchSlot(n), spawnAt(spawn), update(dt)
+ *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
+ *   switchSlot(n), spawnAt(spawn), update(dt)
  *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   currentWeapon(), currentSlot(), currentClass()
@@ -38,7 +39,7 @@ const THROW_TIME = 0.52;
 function createState() {
   return {
     // identity
-    name: Config.profile.name, team: 'A', classId: Config.profile.classId,
+    name: Config.profile.name, team: 'A', classId: Config.profile.classId, nextClass: null,
     // body
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, smoothY: 0,
     hp: 100, maxHp: 100, lastDamageAt: -10, dead: false, respawnTimer: 0, killer: null,
@@ -74,7 +75,7 @@ function reset() {
   Object.assign(P, {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
-    crouching: false, sliding: false, team: 'A'
+    crouching: false, sliding: false, team: 'A', nextClass: null
   });
   P.slots[4] = null;
   P.vel.set(0, 0, 0);
@@ -92,6 +93,12 @@ function loadout(classId) {
   P.activeSlot = 1; P.lastSlot = 2;
   P.maxGrenades = cls.grenades; P.grenades = cls.grenades;
   equipCurrent();
+}
+
+/** Pick a class during a match. It is not equipped on the spot: the next spawn brings it (spawnAt). */
+function chooseClass(classId) {
+  P.nextClass = classId === P.classId ? null : classId;
+  Config.profile.classId = classId; Config.saveProfile();
 }
 
 function equipCurrent() {
@@ -121,6 +128,7 @@ function stopActions() {
 
 /** Place the player at a spawn with full health and ammo. */
 function spawnAt(sp) {
+  if (P.nextClass) { const id = P.nextClass; P.nextClass = null; loadout(id); }
   P.pos.set(sp.x, 0.05, sp.z); P.vel.set(0, 0, 0); P.smoothY = 0.05;
   P.yaw = sp.yaw ?? 0; P.pitch = 0;
   P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades;
@@ -635,7 +643,7 @@ function updateFeedback(dt, wep, slot, move, aim) {
 function updateDeathCam(dt) {
   const cam = camera();
   P.respawnTimer -= dt;
-  UI.deathTimer(P.respawnTimer);
+  UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
   cam.position.lerp(_v1.set(P.pos.x, P.smoothY + 0.35, P.pos.z), Math.min(1, dt * 4));
   if (P.killer && P.killer.pos) {
     _v2.set(P.killer.pos.x, P.killer.pos.y + 1.3, P.killer.pos.z);
@@ -655,6 +663,6 @@ function update(dt) {
 }
 
 export const Player = {
-  reset, loadout, switchSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
+  reset, loadout, chooseClass, switchSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass
 };

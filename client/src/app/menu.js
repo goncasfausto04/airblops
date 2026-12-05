@@ -107,10 +107,10 @@ function wireLoadout() {
   const pickClass = (c) => {
     Sfx.play('ui');
     if (inMatch()) {
-      Player.loadout(c.id);
-      if (!S.player.dead) Player.spawnAt(Match.pickSpawn(S.player.team, S.player));
+      // Like the classic shooters: a new class only comes with the next spawn
+      Player.chooseClass(c.id);
       setLoadoutPicker(false);
-      UI.banner(c.name, c.perk);
+      UI.banner(c.name, S.player.nextClass ? 'Equipped on your next spawn' : 'Your current class');
     } else { prof.classId = c.id; Config.saveProfile(); }
     UI.renderClasses(pickClass);
   };

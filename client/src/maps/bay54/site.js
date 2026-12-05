@@ -1,17 +1,13 @@
 /**
- * Ground (dead land, aprons, the river and its sea wall) and the perimeter
+ * Ground (the bay's slab, the aprons and their markings) and the perimeter
  * (a blast fence torn in places, hangar walls, service alleys).
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { HALF_X, HALF_Z, OPS, SHORE } from './layout.js';
+import { HALF_X, HALF_Z, OPS } from './layout.js';
 
 export function ground(B, M) {
-  // Dead land north of the shore; the river south of it behind a sea wall
-  B.vis(B.plane(1400, 700 + SHORE.z), M.grass, 0, -0.03, (SHORE.z - 700) / 2, { cast: false, uv: 16 });
-  B.vis(B.plane(1400, 900), M.water, 0, SHORE.water, SHORE.z + 450, { cast: false });
-  B.vis(Assets.boxGeo(1400, 4, 1.6), M.concPlain, 0, -1.8, SHORE.z + 0.8, { cast: false, tint: 0x8d867c });
-
+  // The platform's own ground is the terrain (terrain.js); the bay's slab and the aprons lie on it
   B.vis(Assets.boxGeo(HALF_X * 2 + 4, 0.2, HALF_Z * 2 + 4), M.concrete, 0, -0.1, 0, { cast: false });
   B.vis(B.plane(300, 130), M.concrete, 0, -0.012, -89, { cast: false });
   B.vis(B.plane(260, 46), M.asphalt, 0, -0.01, 62, { cast: false });

@@ -20,7 +20,7 @@ export function createRenderer(canvas) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.autoClear = false;
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(Config.settings.fov, innerWidth / innerHeight, 0.05, 1200);
+  const camera = new THREE.PerspectiveCamera(Config.settings.fov, innerWidth / innerHeight, 0.05, 2400);
   camera.rotation.order = 'YXZ';
   const vmScene = new THREE.Scene();
   const vmCamera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.01, 10);

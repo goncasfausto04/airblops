@@ -1,6 +1,8 @@
 /**
  * Player input: keyboard, mouse, pointer lock, and the in-match overlays they open
- * (pause menu, loadout picker, scoreboard).
+ * (pause menu, class picker, scoreboard). There is no key to change class: the
+ * picker opens from the pause menu, and the class it picks is equipped at the
+ * next spawn (Player.chooseClass).
  *
  * Cheat: typing "ninja" during a match gives the shuriken (Player.ninja).
  *
@@ -88,7 +90,6 @@ function onKeyDown(e) {
     if (UI.isOpen('loadout')) setLoadoutPicker(false); else setPause(!UI.isOpen('pause'));
     return;
   }
-  if (e.code === 'KeyB') { setLoadoutPicker(!UI.isOpen('loadout')); return; }
   if (!canPlay()) return;
   if (e.key && /^[a-z]$/i.test(e.key)) {
     typed = (typed + e.key.toLowerCase()).slice(-CHEAT.length);

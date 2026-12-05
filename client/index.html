@@ -103,6 +103,7 @@
       <div id="death-killer" class="who"></div>
       <div id="death-detail" class="small muted"></div>
       <div id="death-timer" class="small muted num"></div>
+      <div id="death-next" class="small muted"></div>
     </div>
   </div>
 
@@ -127,17 +128,17 @@
         <div class="field"><span class="label">Graphics</span><div id="set-quality" class="seg"><button data-v="HIGH">Quality</button><button data-v="PERF">Performance</button></div></div>
         <div class="actions">
           <button id="btn-resume" class="btn primary">Resume</button>
-          <button id="btn-loadout" class="btn">Change loadout</button>
+          <button id="btn-loadout" class="btn">Change class</button>
           <button id="btn-leave" class="btn danger">Leave match</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- In-match loadout picker (B) -->
+  <!-- In-match class picker (opened from the pause menu): the class is equipped at the next spawn -->
   <div id="loadout" class="layer center modal" hidden>
     <div class="panel wide">
-      <div class="result-head"><h2>Change loadout</h2><button id="btn-loadout-close" class="btn">Close</button></div>
+      <div class="result-head"><h2>Change class <span class="small muted">· from your next spawn</span></h2><button id="btn-loadout-close" class="btn">Close</button></div>
       <div id="loadout-list" class="class-list grid"></div>
     </div>
   </div>
@@ -202,7 +203,7 @@
     <div class="lobby-side">
       <div class="map-card">
         <canvas id="map-preview" width="400" height="286"></canvas>
-        <div class="meta"><strong>Bay 54</strong><span class="small muted">Lisbon after the war: two ops blocks with backyards face off across a fuselage section on its cradle, between the city on its hills and the broken 25 de Abril bridge, with Cristo Rei across the river. Climb to the upper floors, cut through the cabin, shoot out the windows, or flank through the cargo yard or the tug lane.</span></div>
+        <div class="meta"><strong>Bay 54</strong><span class="small muted">An airbase on the Tagus after the war: two ops blocks with backyards face off across a fuselage section on its cradle. North, the broken 25 de Abril bridge, with Cristo Rei at its Almada end and Lisbon at the other; south, downtown Lisbon across the river. Climb to the upper floors, cut through the cabin, shoot out the windows, or flank through the cargo yard or the tug lane. Scenery from map data © OpenStreetMap contributors.</span></div>
       </div>
       <div class="keys">
         <kbd>W A S D</kbd><span>Move — Shift sprint, Space jump</span>
@@ -210,7 +211,8 @@
         <kbd>Mouse</kbd><span>Fire, aim — Shift steadies the scope</span>
         <kbd>R · Q · 1–3</kbd><span>Reload · last weapon · select weapon</span>
         <kbd>G · V · F</kbd><span>Grenade · quick knife · inspect knife</span>
-        <kbd>X · B · Tab</kbd><span>Airstrike · change loadout · scores</span>
+        <kbd>X · Tab</kbd><span>Airstrike · scores</span>
+        <kbd>Esc</kbd><span>Pause — change class for your next spawn</span>
       </div>
     </div>
   </div>

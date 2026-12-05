@@ -28,7 +28,12 @@ export function compose(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1,
 export function vis(geo, mat, x, y, z, o = {}) {
   addGeo(geo, mat, compose(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, o.sx || 1, o.sy || 1, o.sz || 1, o.order || 'XYZ'), o);
 }
+/** Queue a ready-made mesh (one with its own vertex attributes, e.g. terrain) to be added at flush. */
+const loose = [];
+export function addMesh(mesh) { loose.push(mesh); }
 export function flush(scene) {
+  loose.forEach((m) => scene.add(m));
+  loose.length = 0;
   batches.forEach((b) => {
     const mesh = new THREE.Mesh(Assets.mergeGeometries(b.items, !!b.mat.vertexColors), b.mat);
     mesh.castShadow = b.cast; mesh.receiveShadow = !b.mat.transparent;

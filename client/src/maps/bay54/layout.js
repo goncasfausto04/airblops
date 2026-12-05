@@ -3,11 +3,14 @@
  * --------------------------------------------------------------------------
  * An airbase maintenance bay on the Tagus estuary, abandoned after a nuclear
  * strike, under a clear Lisbon sky: scorch marks, sandbags, a torn blast
- * fence, radiation and fallout-shelter signs. Outside the play area: Lisbon on
- * its hills to the north (castle, domed church, cathedral) with a derelict
- * A380 kneeling on the apron in front of it; to the south the river, the
- * 25 de Abril bridge with a fallen deck section, Cristo Rei on the far bank,
- * and a distant mushroom cloud.
+ * fence, radiation and fallout-shelter signs. The base stands on the Almada
+ * bank, and the scenery around it is real Lisbon geography (geo.js, from
+ * OpenStreetMap and SRTM, compass turned so that real west is about game
+ * north): to the north a derelict A380 kneeling on the apron, then the river
+ * and the 25 de Abril bridge with a fallen deck section, Cristo Rei at its
+ * Almada end and Lisbon (Alcântara, Monsanto, Belém) at the other; to the
+ * south, downtown Lisbon across the river (Praça do Comércio, the castle,
+ * Alfama) and Cacilhas; a distant mushroom cloud up the estuary.
  *
  * Top-down (north = -Z):
  *
@@ -38,10 +41,6 @@ export const HALF_X = 36, HALF_Z = 26;
 export const OPS = { front: 18.5, depth: 11, floor: 3.4, height: 6.6, halfZ: 6.5 };   // ops building: |x| of the front facade, depth, floors
 export const FUSE = { R: 2.0, cy: 3.9, floor: 3.1, halfLen: 5.0, door: 0.6 };        // fuselage section, axis along Z
 export const FUSE_STAIRS = { steps: 11, run: 0.5 };
-/** The river shore (z) and water level, south of the map. */
-export const SHORE = { z: 105, water: -1.6 };
-/** Ponte 25 de Abril (scaled down): axis z, centre x, main span, side spans, tower height, deck level. */
-export const BRIDGE = { z: 290, cx: -20, span: 380, side: 140, towerH: 105, deckY: 40 };
 
 /** Labels for the menu preview (world coordinates). */
 export const LABELS = [

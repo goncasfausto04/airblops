@@ -13,7 +13,8 @@ Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54*
 - **Six classes named after aircraft:** A320 Striker (rifleman), A350 Marksman (sniper), A220 Recon (rusher), A380 Heavy (gunner), A330 Breacher (shotgun) and Beluga Ghost (suppressed infiltrator). Each has its own weapons, health, speed and perk.
 - **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife (plus a secret tenth, see below). All have first-person animations: reloads, bolt and pump actions, knife flips.
 - **Modes:** free-for-all or team deathmatch, with bots filling the empty slots. A 7-kill streak calls in an A400M airstrike.
-- **The setting:** Lisbon on its hills to the north, with the castle and the cathedral; the 25 de Abril bridge to the south, with a collapsed span, and Cristo Rei across the river; a burnt-out A380 kneeling on the apron; a mushroom cloud far away, radiation and fallout-shelter signs in Portuguese, sandbags and rubble.
+- **Changing class mid-match:** pause (Esc) → **Change class**. As in the classic shooters, the new class is equipped when you next spawn, never on the spot; the death card shows what you'll spawn as.
+- **The setting:** real Lisbon around the base, built from OpenStreetMap and elevation data. Over the north fence you see the 25 de Abril bridge, with a collapsed span, Cristo Rei at its Almada end and Lisbon (Alcântara, Monsanto, Belém) at the other. Over the south fence, downtown across the river: Praça do Comércio, the castle, Alfama and the Sé. There's a burnt-out A380 kneeling on the apron, a mushroom cloud far up the estuary, radiation and fallout-shelter signs in Portuguese, sandbags and rubble.
 - **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
 - **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the lobby.
 - **A cheat:** type `ninja` during a match to get shurikens (key 4): unlimited, and each one kills in one hit.
@@ -29,7 +30,8 @@ Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54*
 | Mouse | Fire and aim (Shift steadies the sniper scope) |
 | R · Q · 1–3 | Reload · last weapon · select weapon |
 | G · V · F | Grenade · quick knife · inspect knife |
-| X · B · Tab | Airstrike · change loadout · scoreboard |
+| X · Tab | Airstrike · scoreboard |
+| Esc | Pause; **Change class** there applies on your next spawn |
 
 ## How it works
 
@@ -126,10 +128,11 @@ server/            accounts + room relay (Node, ws, pg)
                    passwords, auth, store/ (postgres, local file), config
   test/            node:test suites
 shared/protocol.js message types, validation and account rules used by both sides
+scripts/bake-lisbon.js  rebuilds the Lisbon scenery data (OpenStreetMap + SRTM)
 render.yaml        Render Blueprint · vercel.json  Vercel settings
 CLAUDE.md          project notes that Claude Code reads at the start of each session
 ```
 
 Every source file starts with a comment describing what it owns and its API. Modules expose one namespace object (`World`, `Player`, `UI`, `Net`…) and talk to each other only through those objects and the shared state `S`.
 
-three.js is © its authors, MIT License.
+three.js is © its authors, MIT License. The Lisbon scenery is built from map data © OpenStreetMap contributors, available under the Open Database License (openstreetmap.org/copyright), and SRTM elevation data (NASA, public domain) served by OpenTopoData. `scripts/bake-lisbon.js` turns them into `client/src/maps/bay54/geo-data.js`.

@@ -92,17 +92,22 @@ export function line(x0, z0, x1, z1, width, mat, y = 0.012) {
 
 /**
  * Staircase: bottom centre (x, z), ascending direction (dx, dz), width, total rise, steps & run.
- * Solid stepped colliders, visual treads/risers, sloped stringers, and optional handrails with
- * shot-through side guards. sides = [-X, +X] flags in the stair's local frame
- * (local +Z points up the stairs).
+ * Each step is a solid slab only as deep as its riser, so the space under the stairs stays open: you
+ * can walk (or crouch) under the high end and shoot through underneath. Visual treads/risers, sloped
+ * stringers, and optional handrails with shot-through side guards, one guard per step from the
+ * slab's underside to 1.2 m above the tread (no wall below the stairs). sides = [-X, +X] flags in
+ * the stair's local frame (local +Z points up the stairs).
  */
 export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 1]) {
   const ry = Math.atan2(dx, dz), f = frame(x, z, ry), h = rise / steps;
   for (let i = 0; i < steps; i++) {
     const top = h * (i + 1), lz = (i + 0.5) * run;
-    f.col(0, top / 2, lz, width, top, run, { surface: 'metal' });
+    f.col(0, top - h / 2, lz, width, h, run, { surface: 'metal' });
     f.vis(Assets.boxGeo(width, 0.05, run + 0.02), mats.grating, 0, top - 0.025, lz, { tint: 0xc4cbd3 });
     f.vis(Assets.boxGeo(width, h, 0.02), mats.steel, 0, top - h / 2, lz - run / 2, { tint: 0x6b7280 });
+    [-1, 1].forEach((sx, k) => {
+      if (sides[k]) f.col(sx * (width / 2 + 0.06), top - h + (h + 1.2) / 2, lz, 0.06, h + 1.2, run, { shot: false, surface: 'metal', map: false });
+    });
   }
   const len = Math.hypot(steps * run, rise), pitch = Math.atan2(rise, steps * run);
   [-1, 1].forEach((sx, k) => {
@@ -110,7 +115,6 @@ export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 
     if (sides[k]) {
       f.vis(Assets.boxGeo(0.05, 0.05, len), mats.steel, sx * (width / 2 + 0.04), rise / 2 + 0.95, steps * run / 2, { rx: -pitch, tint });
       for (let t = 0.15; t < 1; t += 0.28) f.vis(Assets.boxGeo(0.04, 1.0, 0.04), mats.steel, sx * (width / 2 + 0.04), rise * t + 0.5, steps * run * t, { tint });
-      f.col(sx * (width / 2 + 0.06), (rise + 1.2) / 2, steps * run / 2, 0.06, rise + 1.2, steps * run, { shot: false, surface: 'metal', map: false });
     }
   });
 }

@@ -14,7 +14,7 @@ const IDS = [
   'hud', 'minimap', 'hud-score', 'hud-time', 'hud-tags', 'killfeed', 'banner', 'hud-hp', 'hud-hp-bar', 'hud-class',
   'hud-ammo', 'hud-mag', 'hud-mag-size', 'hud-weapon', 'hud-slots', 'hud-nades', 'crosshair', 'hitmarker', 'kill-pop',
   'progress', 'progress-label', 'progress-bar', 'hint', 'dmg-arcs', 'scope', 'scope-breath', 'death', 'death-killer',
-  'death-detail', 'death-timer', 'pointer-hint', 'scoreboard', 'sb-title', 'sb-time', 'sb-body', 'pause', 'loadout',
+  'death-detail', 'death-timer', 'death-next', 'pointer-hint', 'scoreboard', 'sb-title', 'sb-time', 'sb-body', 'pause', 'loadout',
   'loadout-list', 'results', 'res-sub', 'res-title', 'res-mode', 'res-stats', 'res-body', 'lobby', 'class-list',
   'class-detail', 'map-preview', 'toast', 'fx-damage', 'fx-lowhp', 'fx-flash', 'fx-death', 'boot', 'login'
 ];

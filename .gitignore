@@ -9,3 +9,6 @@ server/.data/
 .DS_Store
 .vscode/
 .idea/
+
+# Raw downloads of scripts/bake-lisbon.js
+.geo-cache/

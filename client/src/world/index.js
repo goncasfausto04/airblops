@@ -18,6 +18,7 @@
  *                                 keepUV, cast, ao, order
  *   group(object3D, o)            batch every mesh of a posed three.js group (options per mesh
  *                                 in mesh.userData) — for large scenery pieces
+ *   mesh(mesh)                    add a ready-made mesh as is (own vertex colours, e.g. terrain)
  *   box(cx,cy,cz, sx,sy,sz, mat, o)   visual + collider. o: rotY, bevel, noCol, move, shot, surface
  *   boxMM(x0,y0,z0, x1,y1,z1, mat, o) same with min/max corners
  *   wall(o)                       wall with door/window openings (see wall())
@@ -46,7 +47,7 @@
  * ========================================================================== */
 import * as THREE from 'three';
 import { airfoilLoft, fuselageShell, latheX } from './aircraft.js';
-import { flush, vis } from './batching.js';
+import { addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
 import { getEnv, initEnvironment, setShadows, update } from './environment.js';
 import { buildPanes, panesAlong, panesNear, resetPanes } from './glass.js';
@@ -78,7 +79,7 @@ function finish(scene) {
 /** Builder API handed to map modules. */
 const B = {
   get mats() { return mats; },
-  vis, group, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
+  vis, group, mesh: addMesh, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
   aircraft: { fuselageShell, airfoilLoft, latheX },
   spawns, pois, routes
 };

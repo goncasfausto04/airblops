@@ -8,15 +8,17 @@
 import { a380 } from './a380.js';
 import { backdrop } from './backdrop.js';
 import { bridge } from './bridge.js';
-import { southBank } from './cristo-rei.js';
+import { city } from './city.js';
+import { cristoRei } from './cristo-rei.js';
 import { apron, backyards, cargoYard, tugLane } from './cover.js';
 import { dressing } from './dressing.js';
 import { fuselage } from './fuselage.js';
 import { gameplayData } from './gameplay.js';
 import { HALF_X, LABELS, NAME, HALF_Z } from './layout.js';
-import { lisbon } from './lisbon.js';
+import { landmarks } from './landmarks.js';
 import { opsBuilding } from './ops-building.js';
 import { ground, perimeter } from './site.js';
+import { terrain } from './terrain.js';
 
 function build(B) {
   const M = B.mats;
@@ -32,9 +34,11 @@ function build(B) {
   backyards(B, M);
   dressing(B);
   backdrop(B, M);
+  terrain(B, M);
   bridge(B, M);
-  southBank(B, M);
-  lisbon(B, M);
+  city(B, M);
+  landmarks(B, M);
+  cristoRei(B, M);
   a380(B, M);
   gameplayData(B);
 }

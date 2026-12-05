@@ -2,7 +2,7 @@
  * Prop library shared by maps: ground-support vehicles, cargo containers,
  * dollies, pallets, crates, cones, barriers, floodlights, post-war
  * dressing (sandbags, rubble, signs, concertina wire, scorch marks) and the
- * low-detail backdrop (far hangars, wrecked jets, hills).
+ * low-detail backdrop (far hangars, wrecked jets).
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
@@ -159,15 +159,6 @@ export const props = {
     f.vis(Assets.cylGeo(R * 0.9, R * 0.5, 8 * s, 14), mats.white, -2.5 * s, R * 0.9, 16 * s, { rx: Math.PI / 2 - 0.1, rz: 0.3, tint: paint, ...c });
     f.vis(Assets.boxGeo(0.4, 6 * s, 4.5 * s), mats.paint, -2.4 * s, R * 0.9 + 3.6 * s, 17 * s, { rz: 0.3, tint: 0x2b2f3a, ...c });
     f.vis(Assets.cylGeo(1.1 * s, 1.1 * s, 3.6 * s, 12), mats.paint, 14 * s, 1.1 * s, -4 * s, { rx: Math.PI / 2, ry: 0.7, tint: 0x35322f, ...c });
-  },
-  /** Fogged hills on the horizon; keep(x, z) can leave gaps (water, bridge approaches). */
-  hills(keep = () => true) {
-    for (let i = 0; i < 26; i++) {
-      const a = (i / 26) * Math.PI * 2, r = 380 + (i % 3) * 40, h = 22 + Assets.hash(i, 3, 9) * 40;
-      const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      const w = 90 + (i % 4) * 20;
-      if (keep(x, z)) vis(Assets.sphGeo(1, 20, 8), mats.grass, x, -h * 0.25, z, { sx: w, sy: h * 1.25, sz: w * 0.8, ry: a, cast: false, tint: 0x84905a, uv: 12 });
-    }
   }
 };
 
