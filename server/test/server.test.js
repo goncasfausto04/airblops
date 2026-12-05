@@ -7,13 +7,14 @@ import WebSocket from 'ws';
 import { PROTOCOL_VERSION } from '../../shared/protocol.js';
 import { loadConfig } from '../src/config.js';
 import { createAirblopsServer } from '../src/server.js';
+import { createLocalStore } from '../src/store/local.js';
 
 const ORIGIN = 'https://airblops.example';
-const PASSWORD = 'hangar-door';
+const TEAM = 'hangar-door';
 let server, port;
 
 const testConfig = (overrides = {}) => ({
-  ...loadConfig({ GAME_PASSWORD: PASSWORD }),
+  ...loadConfig({ GAME_PASSWORD: TEAM }),
   host: '127.0.0.1',
   allowedOrigins: [ORIGIN, 'https://airblops-*.vercel.app'],
   maxPlayersPerRoom: 3,
@@ -21,10 +22,25 @@ const testConfig = (overrides = {}) => ({
 });
 
 before(async () => {
-  server = createAirblopsServer(testConfig());
+  server = createAirblopsServer(testConfig(), { store: createLocalStore() });
   port = await server.listen(0);
 });
 after(() => server.close());
+
+const post = (path, body, { origin = ORIGIN, toPort = port, raw = false } = {}) =>
+  fetch(`http://127.0.0.1:${toPort}${path}`, {
+    method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: raw ? body : JSON.stringify(body)
+  });
+const signup = (username, password = 'secret1', teamPassword = TEAM, opts) => post('/account/signup', { username, password, teamPassword }, opts);
+const login = (username, password, opts) => post('/account/login', { username, password }, opts);
+
+let accountCount = 0;
+/** Create a fresh account and return its session token. */
+async function newAccount(prefix = 'user') {
+  const res = await signup(`${prefix}${++accountCount}`);
+  assert.equal(res.status, 201);
+  return (await res.json()).token;
+}
 
 /** Connect a client that queues every message it receives. */
 function connect(origin = ORIGIN, toPort = port) {
@@ -54,16 +70,14 @@ function next(ws, match, timeout = 2000) {
 }
 
 const send = (ws, msg) => ws.send(JSON.stringify(msg));
-const join = (ws, room, name, password = PASSWORD) => send(ws, { type: 'join', v: PROTOCOL_VERSION, room, name, password });
+const join = (ws, room, token) => send(ws, { type: 'join', v: PROTOCOL_VERSION, room, token });
 const closed = (ws) => new Promise((resolve) => { if (ws.readyState === WebSocket.CLOSED) resolve(); else ws.once('close', resolve); });
-const auth = (password, { origin = ORIGIN, toPort = port } = {}) =>
-  fetch(`http://127.0.0.1:${toPort}/auth`, { method: 'POST', body: password, headers: { Origin: origin } });
 const ofType = (type) => (m) => m.type === type;
 const settle = () => new Promise((r) => setTimeout(r, 150));
 
-async function joined(room, name) {
+async function joined(room, prefix) {
   const ws = await connect();
-  join(ws, room, name);
+  join(ws, room, await newAccount(prefix));
   ws.welcome = await next(ws, ofType('welcome'));
   return ws;
 }
@@ -75,59 +89,113 @@ test('GET /health reports status with CORS', async () => {
   const body = await res.json();
   assert.equal(body.ok, true);
   assert.equal(body.protocol, PROTOCOL_VERSION);
+  assert.equal(body.accounts, 'ok');
 });
 
-test('POST /auth accepts the game password (trimmed) and refuses anything else', async () => {
-  const ok = await auth(PASSWORD);
-  assert.equal(ok.status, 204);
-  assert.equal(ok.headers.get('access-control-allow-origin'), '*');
-  assert.equal((await auth(`  ${PASSWORD}\n`)).status, 204);
-  assert.equal((await auth('wrong')).status, 401);
-  assert.equal((await auth('')).status, 401);
-  assert.equal((await auth('x'.repeat(5000))).status, 413);
-  assert.equal((await auth(PASSWORD, { origin: 'https://evil.example' })).status, 403);
+test('sign up needs a valid username, a password and the team password', async () => {
+  let res = await signup('Maverick', 'secret1', 'wrong');
+  assert.equal(res.status, 401);
+  assert.equal((await res.json()).error, 'team-password');
+  res = await signup('a', 'secret1');
+  assert.equal((await res.json()).error, 'username');
+  res = await signup('bad name!', 'secret1');
+  assert.equal(res.status, 400);
+  res = await signup('Maverick', '123');
+  assert.equal((await res.json()).error, 'password');
+
+  res = await signup('Maverick', 'secret1', `  ${TEAM} `);
+  assert.equal(res.status, 201);
+  const body = await res.json();
+  assert.equal(body.username, 'Maverick');
+  assert.match(body.token, /^[\w-]+\.[\w-]+$/);
+
+  res = await signup('maverick', 'other12');
+  assert.equal(res.status, 409, 'usernames are unique ignoring case');
 });
 
-test('joins need the game password, and a wrong one closes the socket', async () => {
-  const wrong = await connect();
-  join(wrong, 'PASS', 'x', 'nope');
-  assert.equal((await next(wrong, ofType('error'))).code, 'bad-password');
-  await closed(wrong);
+test('log in with the right password (username in any case), refuse a wrong one', async () => {
+  assert.equal((await signup('Goose', 'pass-word')).status, 201);
+  let res = await login('GOOSE', 'pass-word');
+  assert.equal(res.status, 200);
+  const { token, username } = await res.json();
+  assert.equal(username, 'Goose', 'keeps the spelling chosen at sign-up');
+
+  res = await post('/account/session', { token });
+  assert.deepEqual(await res.json(), { username: 'Goose' });
+  assert.equal((await post('/account/session', { token: token + 'x' })).status, 401);
+  assert.equal((await post('/account/session', {})).status, 401);
+
+  assert.equal((await login('Goose', 'Pass-word')).status, 401);
+  assert.equal((await login('Nobody', 'pass-word')).status, 401);
+  assert.equal((await login('Goose', 42)).status, 401);
+});
+
+test('account routes check the origin, the JSON and the size', async () => {
+  assert.equal((await login('Goose', 'pass-word', { origin: 'https://evil.example' })).status, 403);
+  assert.equal((await post('/account/login', 'not json', { raw: true })).status, 400);
+  assert.equal((await post('/account/login', JSON.stringify({ username: 'x'.repeat(6000) }), { raw: true })).status, 413);
+  const pre = await fetch(`http://127.0.0.1:${port}/account/login`, { method: 'OPTIONS' });
+  assert.equal(pre.status, 204);
+  assert.match(pre.headers.get('access-control-allow-headers'), /Content-Type/);
+});
+
+test('joins need a valid session, and the name comes from the account', async () => {
+  const bad = await connect();
+  join(bad, 'PASS', 'forged.token');
+  assert.equal((await next(bad, ofType('error'))).code, 'bad-session');
+  await closed(bad);
 
   const missing = await connect();
-  send(missing, { type: 'join', v: PROTOCOL_VERSION, room: 'PASS', name: 'x' });
-  assert.equal((await next(missing, ofType('error'))).code, 'bad-password');
+  send(missing, { type: 'join', v: PROTOCOL_VERSION, room: 'PASS', name: 'Iceman' });
+  assert.equal((await next(missing, ofType('error'))).code, 'bad-session');
   await closed(missing);
 
-  const right = await joined('PASS', 'ok');
-  assert.equal(right.welcome.room, 'PASS');
-  right.close();
+  const res = await login('Goose', 'pass-word');
+  const a = await connect();
+  join(a, 'NAME', (await res.json()).token);
+  await next(a, ofType('welcome'));
+  const b = await joined('NAME', 'wing');
+  assert.deepEqual(b.welcome.peers.map((p) => p.name), ['Goose']);
+
+  // a client cannot pose as someone else in its state messages
+  send(a, { type: 'state', name: 'Iceman', x: 1 });
+  assert.equal((await next(b, ofType('state'))).name, 'Goose');
+  a.close(); b.close();
 });
 
-test('too many wrong passwords block the address, even for the right one, until the window ends', async () => {
-  const strict = createAirblopsServer(testConfig({ passwordAttempts: { maxFailures: 2, windowMs: 60_000 } }));
+test('too many wrong team passwords or logins block the address, even for the right ones', async () => {
+  const strict = createAirblopsServer(testConfig({ passwordAttempts: { maxFailures: 2, windowMs: 60_000 } }), { store: createLocalStore() });
   const strictPort = await strict.listen(0);
   try {
-    assert.equal((await auth('guess1', { toPort: strictPort })).status, 401);
-    assert.equal((await auth('guess2', { toPort: strictPort })).status, 401);
-    assert.equal((await auth(PASSWORD, { toPort: strictPort })).status, 429);
-    const ws = await connect(ORIGIN, strictPort);
-    join(ws, 'LOCK', 'x');
-    assert.equal((await next(ws, ofType('error'))).code, 'too-many-attempts');
-    await closed(ws);
+    assert.equal((await signup('Viper', 'secret1', TEAM, { toPort: strictPort })).status, 201);
+    assert.equal((await signup('Jester', 'secret1', 'guess1', { toPort: strictPort })).status, 401);
+    assert.equal((await login('Viper', 'guess2', { toPort: strictPort })).status, 401);
+    assert.equal((await login('Viper', 'secret1', { toPort: strictPort })).status, 429);
+    assert.equal((await signup('Jester', 'secret1', TEAM, { toPort: strictPort })).status, 429);
   } finally {
     await strict.close();
   }
 });
 
-test('the server refuses to start without GAME_PASSWORD', () => {
+/** Run the real entry point with `env` and return the result (it should refuse to start). */
+function runEntry(env) {
   const entry = fileURLToPath(new URL('../src/index.js', import.meta.url));
-  const env = { ...process.env, PORT: '0' };
-  delete env.GAME_PASSWORD;
-  delete env.NODE_TEST_CONTEXT;   // let the child log, so we can check why it stopped
-  const run = spawnSync(process.execPath, [entry], { env, timeout: 10_000, encoding: 'utf8' });
+  const full = { ...process.env, PORT: '0', ...env };
+  Object.keys(full).forEach((k) => { if (full[k] === undefined) delete full[k]; });
+  delete full.NODE_TEST_CONTEXT;   // let the child log, so we can check why it stopped
+  return spawnSync(process.execPath, [entry], { env: full, timeout: 10_000, encoding: 'utf8' });
+}
+
+test('the server refuses to start without GAME_PASSWORD', () => {
+  const run = runEntry({ GAME_PASSWORD: undefined });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /GAME_PASSWORD is not set/);
+});
+
+test('on Render the server refuses to start without DATABASE_URL', () => {
+  const run = runEntry({ GAME_PASSWORD: TEAM, RENDER: 'true', DATABASE_URL: undefined });
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /DATABASE_URL is not set/);
 });
 
 test('origins outside the allow-list are refused; wildcard previews are accepted', async () => {
@@ -138,18 +206,18 @@ test('origins outside the allow-list are refused; wildcard previews are accepted
 });
 
 test('join, relay, unicast hits and leave', async () => {
-  const a = await joined('abcd', 'Alice');
+  const a = await joined('abcd', 'alice');
   assert.equal(a.welcome.room, 'ABCD');
   assert.deepEqual(a.welcome.peers, []);
 
-  const b = await joined('ABCD', 'Bob');
-  assert.deepEqual(b.welcome.peers, [{ id: a.welcome.id, name: 'Alice' }]);
-  assert.deepEqual(await next(a, ofType('peer-join')), { type: 'peer-join', id: b.welcome.id, name: 'Bob' });
+  const b = await joined('ABCD', 'bob');
+  assert.deepEqual(b.welcome.peers.map((p) => p.id), [a.welcome.id]);
+  assert.equal((await next(a, ofType('peer-join'))).id, b.welcome.id);
 
-  const c = await joined('ABCD', 'Cy');
+  const c = await joined('ABCD', 'cy');
 
   // state: relayed to the others, rebuilt by the validator and stamped with the sender id
-  send(a, { type: 'state', name: 'Alice', x: 1, y: 2, z: 3, hacked: true });
+  send(a, { type: 'state', x: 1, y: 2, z: 3, hacked: true });
   const sb = await next(b, ofType('state'));
   assert.equal(sb.from, a.welcome.id);
   assert.equal(sb.x, 1);
@@ -175,17 +243,18 @@ test('join, relay, unicast hits and leave', async () => {
 });
 
 test('full rooms, bad versions, bad codes and messages outside a room are refused', async () => {
-  const members = [await joined('FULL', 'p1'), await joined('FULL', 'p2'), await joined('FULL', 'p3')];
+  const members = [await joined('FULL', 'pl'), await joined('FULL', 'pl'), await joined('FULL', 'pl')];
+  const token = await newAccount('late');
   const late = await connect();
-  join(late, 'FULL', 'p4');
+  join(late, 'FULL', token);
   assert.equal((await next(late, ofType('error'))).code, 'room-full');
 
   const old = await connect();
-  send(old, { type: 'join', v: PROTOCOL_VERSION + 1, room: 'ABCD', name: 'x' });
+  send(old, { type: 'join', v: PROTOCOL_VERSION - 1, room: 'ABCD', token });
   assert.equal((await next(old, ofType('error'))).code, 'bad-version');
 
   const bad = await connect();
-  join(bad, 'AB', 'x');
+  join(bad, 'AB', token);
   assert.equal((await next(bad, ofType('error'))).code, 'bad-room');
   send(bad, { type: 'state', x: 1 });
   assert.equal((await next(bad, ofType('error'))).code, 'not-in-room');

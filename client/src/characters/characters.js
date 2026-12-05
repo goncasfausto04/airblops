@@ -9,8 +9,12 @@
  * Invisible box hitboxes ride on the bones; each carries
  * userData.hitZone = 'head' | 'body' | 'limb'.
  *
- * Holding the gun: the stock butt is placed in the right shoulder pocket,
- * gloves are placed exactly on the weapon's grip points (Weapons.info().grips)
+ * Holding the gun depends on the weapon's info.hold:
+ *   'rifle'   (default) the stock butt sits in the right shoulder pocket, cheek
+ *             on the stock; the support hand reaches the handguard
+ *   'pistol'  two-handed isosceles stance at arm's length in front of the face
+ *   'knife'   one-handed low ready, blade forward; the free hand up as a guard
+ * Gloves are placed exactly on the weapon's grip points (Weapons.info().grips)
  * and the arms are solved with two-bone IK to wrist points just behind the
  * gloves. Because the gun is a child of the spine, the pose survives aiming
  * up/down (spine pitch) without re-solving.
@@ -38,11 +42,37 @@ const SKINS = {
 };
 
 // Body proportions (metres)
-const HIP_Y = 0.95, THIGH = 0.43, UPPER_ARM = 0.30, FOREARM = 0.28;
+const HIP_Y = 0.95, THIGH = 0.43, UPPER_ARM = 0.31, FOREARM = 0.29;
 const SHOULDER_R = new THREE.Vector3(0.19, 0.46, 0.0);
-const SHOULDER_L = new THREE.Vector3(-0.17, 0.46, -0.08);   // left shoulder rolled forward (shooting stance)
-const STOCK_POCKET = new THREE.Vector3(0.1, 0.52, -0.07);    // where the butt meets the shoulder / bore height
-const HEAD_AIM_TILT = -0.16;                                  // head leans onto the stock
+const SHOULDER_L = new THREE.Vector3(-0.15, 0.455, -0.12);  // left shoulder rolled forward (bladed shooting stance)
+const STOCK_POCKET = new THREE.Vector3(0.1, 0.52, -0.05);    // where the butt meets the shoulder / bore height
+
+/**
+ * Per hold type: where the right glove (or, for rifles, the butt) goes in spine
+ * space, the gun's tilt, the head tilt, a free left-hand target (knife), and
+ * glove shapes / elbow directions for both arms.
+ */
+const HOLDS = {
+  rifle: {
+    headTilt: -0.16,                       // cheek on the stock
+    right: { wristOffset: [0.012, -0.035, 0.06], pole: [0.6, -0.8, 0.3], glove: { size: [0.07, 0.095, 0.085], rot: [-0.26, 0, 0], offset: [0.004, 0, 0] } },
+    left: { wristOffset: [-0.03, -0.03, 0.065], pole: [-0.7, -0.8, -0.1], glove: { size: [0.075, 0.07, 0.1], rot: [0, 0, 0.35], offset: [-0.012, -0.006, 0] } }
+  },
+  pistol: {
+    headTilt: -0.07,
+    grip: [0.035, 0.475, -0.5],            // right glove, arms almost straight
+    right: { wristOffset: [0.01, -0.03, 0.065], pole: [0.75, -0.65, 0.1], glove: { size: [0.07, 0.09, 0.085], rot: [-0.3, 0, 0], offset: [0.004, -0.004, 0.004] } },
+    left: { wristOffset: [-0.035, -0.03, 0.06], pole: [-0.75, -0.65, 0.1], glove: { size: [0.07, 0.075, 0.09], rot: [-0.2, 0, 0.45], offset: [-0.016, -0.01, -0.006] } }
+  },
+  knife: {
+    headTilt: -0.04,
+    grip: [0.17, 0.22, -0.33],             // right glove: low, in front of the hip
+    tilt: 0.35,                            // blade angled up
+    free: [-0.07, 0.3, -0.27],             // left glove: guard in front of the chest
+    right: { wristOffset: [0.01, -0.02, 0.07], pole: [0.6, -0.8, 0.35], glove: { size: [0.08, 0.085, 0.085], rot: [0.35, 0, 0], offset: [0, 0, 0] } },
+    left: { wristOffset: [-0.01, -0.04, 0.06], pole: [-0.6, -0.8, 0.3], glove: { size: [0.08, 0.085, 0.08], rot: [0.2, 0, 0.2], offset: [0, 0, 0] } }
+  }
+};
 
 const fabricBump = Assets.gun.sleeve.bumpMap;
 const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -163,26 +193,35 @@ function create(skinKey, weaponId, tone = 0) {
   part(t, Assets.sphGeo(0.072, 10, 8), M.uniform, SHOULDER_R.x, SHOULDER_R.y, SHOULDER_R.z);
   part(t, Assets.sphGeo(0.072, 10, 8), M.uniform, SHOULDER_L.x, SHOULDER_L.y, SHOULDER_L.z);
 
-  // ---- Weapon: butt in the shoulder pocket ----
+  // ---- Weapon: placed by hold type ----
   const info = Weapons.info(weaponId);
+  const hold = HOLDS[info.hold] || HOLDS.rifle;
+  const grips = info.grips;
   const gun = Weapons.build(weaponId, false);
-  const gunPos = new THREE.Vector3(STOCK_POCKET.x, STOCK_POCKET.y, STOCK_POCKET.z - buttZ(weaponId, gun));
+  const gunPos = hold.grip
+    ? new THREE.Vector3().fromArray(hold.grip).sub(new THREE.Vector3().fromArray(grips.right))
+    : new THREE.Vector3(STOCK_POCKET.x, STOCK_POCKET.y, STOCK_POCKET.z - buttZ(weaponId, gun));
   gun.position.copy(gunPos);
+  if (hold.tilt) {
+    // tilt about the right grip so the hand stays where it is
+    const pivot = gunPos.clone().add(new THREE.Vector3().fromArray(grips.right));
+    gun.rotation.x = hold.tilt;
+    gun.position.sub(pivot).applyAxisAngle(new THREE.Vector3(1, 0, 0), hold.tilt).add(pivot);
+  }
   spine.add(gun);
+  gun.updateMatrix();
+  const onGun = (p) => new THREE.Vector3().fromArray(p).applyMatrix4(gun.matrix);
 
   // ---- Arms: gloves on the grips, IK to wrists just behind the gloves ----
-  const grips = info.grips;
   const upperGeo = new THREE.CylinderGeometry(0.05, 0.062, 1, 10);   // top = elbow end
   const foreGeo = new THREE.CylinderGeometry(0.042, 0.05, 1, 10);    // top = wrist end
   const bandGeo = new THREE.CylinderGeometry(0.064, 0.064, 1, 10);
   const arms = [
-    { shoulder: SHOULDER_R, grip: grips.right, wristOffset: [0.012, -0.035, 0.06], pole: [0.6, -0.8, 0.3],
-      glove: { size: [0.07, 0.095, 0.085], rot: [-0.26, 0, 0], offset: [0.004, 0, 0] } },
-    { shoulder: SHOULDER_L, grip: grips.left || grips.right, wristOffset: [-0.03, -0.03, 0.065], pole: [-0.7, -0.8, -0.1],
-      glove: { size: [0.075, 0.07, 0.1], rot: [0, 0, 0.35], offset: [-0.012, -0.006, 0] } }
+    { shoulder: SHOULDER_R, gripPos: onGun(grips.right), ...hold.right },
+    { shoulder: SHOULDER_L, gripPos: hold.free ? new THREE.Vector3().fromArray(hold.free) : onGun(grips.left || grips.right), ...hold.left }
   ];
   arms.forEach((a) => {
-    const gripPos = gunPos.clone().add(new THREE.Vector3().fromArray(a.grip));
+    const gripPos = a.gripPos;
     const target = gripPos.clone().add(new THREE.Vector3().fromArray(a.wristOffset));
     const { elbow, wrist } = solveArm(a.shoulder, target, new THREE.Vector3().fromArray(a.pole));
     const upper = new THREE.Mesh(upperGeo, M.uniform); Assets.placeLimb(upper, a.shoulder, elbow); t.add(upper);
@@ -220,7 +259,7 @@ function create(skinKey, weaponId, tone = 0) {
   bake(head, t);
   hitbox(head, 0.25, 0.29, 0.27, 0, 0.13, -0.005, 'head');
 
-  root.userData.rig = { hips, spine, head, L, R, gun, gunZ: gunPos.z, phase: Math.random() * 6, hipYaw: 0 };
+  root.userData.rig = { hips, spine, head, L, R, gun, gunZ: gun.position.z, headTilt: hold.headTilt, phase: Math.random() * 6, hipYaw: 0 };
   root.userData.hitMeshes = hitMeshes;
   return root;
 }
@@ -253,7 +292,7 @@ function animate(rig, dt, pose) {
 
   // Upper body aims (pitch), flinches when hit and kicks when firing.
   rig.spine.rotation.set(pitch * 0.65 + crouch * 0.1 + run * 0.06 - flinch * 0.5, -rig.hipYaw, flinch * 0.18);
-  rig.head.rotation.set(pitch * 0.35 + HEAD_AIM_TILT, 0, 0);
+  rig.head.rotation.set(pitch * 0.35 + rig.headTilt, 0, 0);
   rig.gun.position.z = rig.gunZ + (pose.kick || 0) * 0.05;
 }
 

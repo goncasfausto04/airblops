@@ -98,7 +98,7 @@ function orientHand(hand, palm, fingers) {
   hand.quaternion.setFromRotationMatrix(_bm);
 }
 
-const armGeo = () => Assets.getGeo('vm_arm', () => new THREE.CylinderGeometry(0.047, 0.034, 1, 14, 1, true));
+const armGeo = () => Assets.getGeo('vm_arm', () => new THREE.CylinderGeometry(0.047, 0.034, 1, 14));
 export function addHands(root, parts, spec) {
   if (!spec) return;
   const mk = (key, side, watch) => {

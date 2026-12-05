@@ -1,6 +1,7 @@
 node_modules/
 client/dist/
 client/dist-single/
+server/.data/
 .env
 .env.*
 !.env.example

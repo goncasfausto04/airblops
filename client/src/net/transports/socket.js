@@ -4,21 +4,20 @@
  * The server owns presence (welcome / peer-join / peer-leave) and relays game
  * messages. If the connection drops while in a room, the transport reconnects
  * with exponential backoff (1 s, 2 s, 4 s ... 30 s) and re-joins the same room.
- * Fatal server errors (room full, version mismatch, wrong password, ...) stop
- * the retries. The game password is sent with every join, including re-joins.
+ * Fatal server errors (room full, version mismatch, expired login, ...) stop
+ * the retries. The login session token is sent with every join, including
+ * re-joins; the server takes the player's name from it.
  *
  * Interface shared with transports/local.js — see net/net.js.
  */
 import { ERROR, MSG, PROTOCOL_VERSION, WS_PATH, isGameMessage, sanitizeGameMessage } from '@shared/protocol.js';
 
-const FATAL = new Set([
-  ERROR.BAD_VERSION, ERROR.BAD_ROOM, ERROR.ROOM_FULL, ERROR.SERVER_FULL, ERROR.BAD_PASSWORD, ERROR.TOO_MANY_ATTEMPTS
-]);
+const FATAL = new Set([ERROR.BAD_VERSION, ERROR.BAD_ROOM, ERROR.ROOM_FULL, ERROR.SERVER_FULL, ERROR.BAD_SESSION]);
 const MAX_BACKOFF_MS = 30_000;
 
 export function createSocketTransport(baseUrl, handlers) {
   let ws = null;
-  let room = null, name = '', password = '';
+  let room = null, token = '';
   let selfId = null;
   let attempt = 0, retryTimer = 0;
 
@@ -26,7 +25,7 @@ export function createSocketTransport(baseUrl, handlers) {
     handlers.onStatus(attempt ? 'reconnecting' : 'connecting');
     const socket = new WebSocket(baseUrl + WS_PATH);
     ws = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ type: MSG.JOIN, v: PROTOCOL_VERSION, room, name, password }));
+    socket.onopen = () => socket.send(JSON.stringify({ type: MSG.JOIN, v: PROTOCOL_VERSION, room, token }));
     socket.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
@@ -83,9 +82,9 @@ export function createSocketTransport(baseUrl, handlers) {
     kind: 'online',
     selfId: () => selfId,
 
-    join(code, playerName, gamePassword = '') {
+    join(code, playerName, sessionToken = '') {
       this.leave();
-      room = code; name = playerName; password = gamePassword; attempt = 0;
+      room = code; token = sessionToken; attempt = 0;
       connect();
     },
 

@@ -3,14 +3,20 @@
  *
  * Transport: JSON text frames over a WebSocket at `<server>/ws`.
  *
- * Game password
- *   Every player needs the password the server was started with (GAME_PASSWORD).
- *   The client checks it first with `POST <server>/auth` (body: the password as
- *   plain text; 204 = right, 401 = wrong, 429 = too many wrong guesses from this
- *   address, 403 = page origin not allowed) and then sends it with every join.
+ * Accounts (HTTP, JSON bodies; see server/src/http.js)
+ *   POST /account/signup   { username, password, teamPassword } -> 201 { token, username }
+ *                          creating an account needs the team password (GAME_PASSWORD)
+ *   POST /account/login    { username, password }               -> 200 { token, username }
+ *   POST /account/session  { token }                            -> 200 { username } | 401
+ *   Errors answer { error, message } with 400 (invalid input), 401 (wrong team
+ *   password / credentials / session), 409 (username taken), 429 (too many wrong
+ *   guesses from this address), 403 (page origin not allowed) or 503 (account
+ *   database unavailable). The token is a signed session (30 days) that the
+ *   client keeps in browser storage and sends with every join.
  *
  * Control messages
- *   client -> server  { type: 'join', v: PROTOCOL_VERSION, room: 'ABCD', name, password }
+ *   client -> server  { type: 'join', v: PROTOCOL_VERSION, room: 'ABCD', token }
+ *                     (the player's name comes from the account, not the message)
  *                     { type: 'leave' }
  *   server -> client  { type: 'welcome', id, room, peers: [{ id, name }] }
  *                     { type: 'peer-join', id, name }
@@ -34,13 +40,17 @@
  * fine for friendly matches between colleagues but not cheat-proof.
  */
 
-export const PROTOCOL_VERSION = 2;
+export const PROTOCOL_VERSION = 3;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
-/** HTTP endpoint that checks the game password (POST, plain-text body). */
-export const AUTH_PATH = '/auth';
-/** Longest password the server will compare. */
+/** HTTP endpoints for accounts (POST, JSON bodies). */
+export const ACCOUNT_PATHS = Object.freeze({ signup: '/account/signup', login: '/account/login', session: '/account/session' });
+
+/** Usernames: 3-16 letters, digits, _ or - (they are also the in-game callsign). */
+export const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,16}$/;
+export const PASSWORD_MIN_LENGTH = 6;
+/** Longest password (account or team) the server will look at. */
 export const PASSWORD_MAX_LENGTH = 128;
 
 export const ROOM_CODE_LENGTH = 4;
@@ -67,8 +77,7 @@ export const MSG = Object.freeze({
 export const ERROR = Object.freeze({
   BAD_MESSAGE: 'bad-message',
   BAD_VERSION: 'bad-version',
-  BAD_PASSWORD: 'bad-password',
-  TOO_MANY_ATTEMPTS: 'too-many-attempts',
+  BAD_SESSION: 'bad-session',
   BAD_ROOM: 'bad-room',
   ROOM_FULL: 'room-full',
   SERVER_FULL: 'server-full',
@@ -81,6 +90,18 @@ export const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shot
 // ---------------------------------------------------------------------------
 // Room codes and names
 // ---------------------------------------------------------------------------
+
+/** Problem with a username, as a sentence for the player, or null if it is fine. */
+export function usernameProblem(username) {
+  if (typeof username !== 'string' || !username.trim()) return 'Choose a username.';
+  return USERNAME_PATTERN.test(username.trim()) ? null : 'Usernames are 3-16 letters, digits, _ or -.';
+}
+
+/** Problem with a new account password, or null if it is fine. */
+export function passwordProblem(password) {
+  if (typeof password !== 'string' || password.length < PASSWORD_MIN_LENGTH) return `Passwords need at least ${PASSWORD_MIN_LENGTH} characters.`;
+  return password.length > PASSWORD_MAX_LENGTH ? `Passwords can have at most ${PASSWORD_MAX_LENGTH} characters.` : null;
+}
 
 /** Upper-case and strip a user-typed code. Returns null unless it is exactly ROOM_CODE_LENGTH long. */
 export function normalizeRoomCode(code) {

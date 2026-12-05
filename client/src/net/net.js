@@ -7,7 +7,7 @@
  *
  * Transport interface
  *   kind                 'online' | 'local'
- *   join(code, name, password)   enter a room (leaves the current one)
+ *   join(code, name, token)   enter a room (leaves the current one); token = login session
  *   leave()
  *   send(msg)            game message (shared/protocol.js); msg.to = one peer only
  *   selfId()             this client's peer id (null while not connected)
@@ -24,12 +24,14 @@
  * API
  *   init(scene, { onRoomChange, onHit, onKillfeed })
  *   join(code) -> normalised code | null, host() -> new code, leave()
- *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local'
+ *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local' (usable before init)
  *   send(msg), update(dt), peers (Map id -> avatar)
- *   checkPassword(password) -> Promise<'ok' | 'wrong' | 'blocked' | 'forbidden' | 'unreachable'>
- *                              asks the server; on 'ok' the password is remembered
- *                              and sent with every join (see password.js)
- *   savedPassword()            the password remembered in this browser, or ''
+ *   Accounts (online only; see account.js)
+ *   wake() -> Promise<health>  start waking the server (idempotent; call it early)
+ *   signup(fields, remember), login(fields, remember) -> Promise<result>
+ *                              on success the session is kept and used for joins
+ *   resume() -> Promise<'ok' | 'none' | 'expired'>   continue a saved session
+ *   logout(), username() -> name of the logged-in account | null
  * ========================================================================== */
 import * as THREE from 'three';
 import { ERROR, MSG, normalizeRoomCode, randomRoomCode } from '@shared/protocol.js';
@@ -38,7 +40,7 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
-import { forgetPassword, rememberPassword, savedPassword, verifyPassword } from './password.js';
+import * as Account from './account.js';
 import { animateRemotePlayer, applyState, createRemotePlayer, removeRemotePlayer } from './remote-players.js';
 import { httpUrl, serverUrl } from './server-url.js';
 import { createLocalTransport } from './transports/local.js';
@@ -50,8 +52,9 @@ const SYNC_INTERVAL = 0.05;
 const AVATAR_TIMEOUT = 6;
 
 let transport = null;
-let baseUrl = '';
-let password = '';
+const baseUrl = serverUrl();
+let session = null;          // { token, username } while logged in
+let waking = null;
 let hostScene = null;
 let callbacks = {};
 let roomCode = null;
@@ -71,9 +74,9 @@ function removeAvatar(id) {
 
 const handlers = {
   onStatus(state, detail = '', code = null) {
-    if (code === ERROR.BAD_PASSWORD) forgetPassword();   // changed on the server: ask again on the next visit
     status = { state, detail };
     changed();
+    if (code === ERROR.BAD_SESSION) { session = null; Account.clearSession(); callbacks.onSessionExpired?.(); }
   },
   onPeerJoin(id, name) { members.set(id, name); changed(); },
   onPeerLeave(id) { members.delete(id); removeAvatar(id); changed(); },
@@ -106,21 +109,40 @@ const handlers = {
   }
 };
 
-/** Pick the transport and start waking the server (free Render instances sleep when idle). */
+/** Pick the transport. */
 function init(scene, cbs) {
   hostScene = scene;
   callbacks = cbs;
-  baseUrl = serverUrl();
   transport = baseUrl ? createSocketTransport(baseUrl, handlers) : createLocalTransport(handlers);
-  if (baseUrl) fetch(httpUrl(baseUrl) + '/health', { mode: 'cors', cache: 'no-store' }).catch(() => {});
 }
 
-/** Check the game password with the server. Only meaningful online (mode() === 'online'). */
-async function checkPassword(candidate) {
-  const result = await verifyPassword(httpUrl(baseUrl), candidate);
-  if (result === 'ok') { password = candidate; rememberPassword(candidate); }
-  else if (result === 'wrong') forgetPassword();
+// ---- Accounts (online only) ----
+const http = () => httpUrl(baseUrl);
+/** Start waking the server: free Render instances sleep when idle and take ~1 min to start. */
+const wake = () => (waking ??= Account.wakeServer(http()));
+
+async function enter(promise, remember) {
+  const result = await promise;
+  if (result.ok) { session = { token: result.token, username: result.username }; Account.saveSession(session, remember); }
   return result;
+}
+const signup = (fields, remember) => enter(Account.signup(http(), fields), remember);
+const login = (fields, remember) => enter(Account.login(http(), fields), remember);
+
+/** Continue the session saved in this browser, if the server still accepts it. */
+async function resume() {
+  const saved = Account.savedSession();
+  if (!saved) return 'none';
+  const check = await Account.checkSession(http(), saved.token);
+  if (check === 'expired') { Account.clearSession(); return 'expired'; }
+  session = saved;   // 'ok', or the check could not run: the server verifies the token again on join
+  return 'ok';
+}
+
+function logout() {
+  leave();
+  session = null;
+  Account.clearSession();
 }
 
 /** Join a room. Returns the normalised code, or null if `code` is not a valid room code. */
@@ -129,7 +151,7 @@ function join(code) {
   if (!c) return null;
   if (roomCode) leave();
   roomCode = c;
-  transport.join(c, Config.profile.name, password);
+  transport.join(c, Config.profile.name, session ? session.token : '');
   changed();
   return c;
 }
@@ -170,9 +192,10 @@ function update(dt) {
 }
 
 export const Net = {
-  init, join, host, leave, send, update, peers, checkPassword, savedPassword,
+  init, join, host, leave, send, update, peers, wake, signup, login, resume, logout,
+  username: () => (session ? session.username : null),
   code: () => roomCode,
   count: () => members.size,
   status: () => status,
-  mode: () => transport.kind
+  mode: () => (baseUrl ? 'online' : 'local')
 };

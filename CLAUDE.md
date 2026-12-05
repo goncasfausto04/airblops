@@ -1,6 +1,6 @@
 # Airblops — project context for Claude
 
-Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill empty slots; colleagues join the same match with a 4-character room code. Everyone must enter a shared game password first. The user's company runs it inside a Google app.
+Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill empty slots; colleagues join the same match with a 4-character room code. Everyone plays under their own account (username + password); creating one needs the team password. The user's company runs it inside a Google app.
 
 ## How we got here
 1. **Gemini original.** The game started as a single self-contained HTML file in another repo (`~/Documents/GitHub/Goncas-Repository/airblops_airbus_tactical_arena.html`), first written by Gemini.
@@ -18,10 +18,21 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
    - On Vercel, a build fails if `VITE_SERVER_URL` is missing. The `?server=` override only works in dev builds. A production build without a server stays locked.
    - The step-by-step setup guide is `DEPLOY.md`.
    - The actual password is kept out of every committed file. On Render it's set as an env var (`sync: false` in `render.yaml`); locally it's in `server/.env`, which is git-ignored.
+   - The user deployed this version themselves: Render server at `https://airblops-server.onrender.com`, client on Vercel (Application Preset "Other").
+6. **Round 5.** The user asked for a loading screen while the server wakes up, accounts (username, password, confirm; stay logged in), and a better way of holding the guns.
+   - **Accounts** (the user chose Supabase, and the team password only at sign-up). Routes `POST /account/signup|login|session` in `server/src/http.js`, rules in `accounts.js`, scrypt hashes in `passwords.js`, signed 30-day tokens in `sessions.js` (no server-side session table).
+     - Stores: `store/postgres.js` (`pg`, table `airblops_accounts`, created on start, row-level security on), `store/local.js` (JSON file `server/.data/accounts.json`, or memory in tests).
+     - On Render (`RENDER` set), the server refuses to start without `DATABASE_URL`. A database that is down gives 503 on account routes, but logged-in players keep playing.
+     - The session key is `SESSION_SECRET`, or derived from `GAME_PASSWORD` + `DATABASE_URL`: changing either logs everyone out.
+     - Protocol v3: `join` carries `token` instead of name + password; the server sets the name from the session and stamps `state.name`. Error `bad-session`.
+   - **Client.** `net/account.js` (wake-up polling, sign-up, login, session in localStorage or sessionStorage; not a cookie, because Render and Vercel are different sites). `app/loading.js` (the `#boot` screen, whose markup and CSS are inline in `index.html` so it shows before JS runs) and `app/login.js` (Create account / Log in). `Net.wake()` starts at the very beginning of boot. The lobby callsign is the username, with a Log out button. `gate.js` and `password.js` were removed.
+   - **Gun holds.** Third person (`characters.js`): `HOLDS` by `info.hold` (`rifle` default, `pistol` two-handed at eye level, `knife` low ready with a free guard hand); per-hold head tilt; longer arms and the left shoulder forward so the support hand reaches. First person: long guns grip under the handguard (palm up), pistol forearms run back along the hand line, the MP5K hand wraps its vertical grip, closed arm cylinders, knife raised into view.
 
 ## Status
 - **Verified:**
-  - `npm run check` passes (ESLint, 18 server tests with `node:test`, production build).
+  - `npm run check` passes (ESLint, 27 server tests with `node:test` (1 skipped: the Postgres store test needs `TEST_DATABASE_URL`), production build); `build:single` works.
+  - Round 5 in headless Firefox (production build + local server): the cold-start loading screen, sign-up validation, wrong team password, a taken username, stay logged in / log out / log in, two accounts meeting in a room under their usernames, "Stay logged in" unticked, the Postgres store (PGlite through `@electric-sql/pglite-socket`), the database-down note and 503, and a logged-in player getting in while the database is down. The Postgres store test also passed against PGlite.
+  - Gun holds checked with screenshots, in first and third person, for every weapon.
   - In headless Firefox (earlier rounds): a full match from the menu; online play between two browsers through a local server (presence, avatars, a hit delivered only to its target, leave); local-tab rooms; the single-file build opened from disk.
   - In headless Firefox (round 4, production build against a local server), the password gate:
     - wrong, empty and right passwords; a remembered password on reload;
@@ -30,11 +41,10 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
     - `?server=` ignored in production; the build without a server stays locked;
     - two browsers in one room; a bot match after unlocking.
 - **Not done yet:**
-  - The repo is not pushed to GitHub (no `gh` CLI on this machine).
-  - Nothing has been deployed to Render or Vercel.
-  - It has not been tested inside the Google app (pointer lock may be blocked in a sandboxed iframe; drag-to-aim is the fallback).
+  - Round 5 is not committed or deployed. The user pushes themselves (no GitHub credentials on this machine).
+  - It has not been tested inside the Google app (pointer lock may be blocked in a sandboxed iframe; drag-to-aim is the fallback; storage may be blocked, so logins wouldn't be remembered).
 - **Next steps:**
-  - Follow `DEPLOY.md`: push to GitHub, then a Render Blueprint (enter `GAME_PASSWORD`), then Vercel with `VITE_SERVER_URL`.
+  - Follow "Upgrading from the password-only version" in `DEPLOY.md`: create the Supabase project, add `DATABASE_URL` in Render → Environment **before** pushing, then push.
   - Optionally set `ALLOWED_ORIGINS` on Render.
   - Try the game in the Google app.
 
@@ -44,11 +54,11 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
   - `world/`: batching, builders, materials, environment, props, physics, navigation; `index.js` is the `World` facade.
   - `maps/bay54/`: one file per area.
   - `weapons/models/`: one file per gun.
-  - `net/`: `net.js` facade, `remote-players.js`, `transports/{socket,local}.js`.
+  - `net/`: `net.js` facade, `account.js`, `server-url.js`, `remote-players.js`, `transports/{socket,local}.js`.
   - `ui/`, `player/`, `match/`, `bots/`, `effects/`, `characters/`, `assets/`, `audio/`.
-  - `app/`: renderer, controls, menu, and `main.js` (boot and frame loop).
-- `server/src/`: `index.js` (entry; exits if `GAME_PASSWORD` is unset), `server.js` (HTTP + WebSocket, origin check, heartbeat), `connection.js` (rate limit → parse → join with password check / leave, or validate and relay), `rooms.js`, `http.js` (`/health`, `POST /auth`), `auth.js` (password check + wrong-guess limit), `config.js` (environment variables).
-- `shared/protocol.js` is the single source of truth for message types and `sanitizeGameMessage()`. Both sides import it; the client uses the `@shared` alias.
+  - `app/`: renderer, controls, menu, `loading.js`, `login.js`, and `main.js` (boot and frame loop).
+- `server/src/`: `index.js` (entry; exits if `GAME_PASSWORD` is unset, or on Render without `DATABASE_URL`), `server.js` (HTTP + WebSocket, origin check, heartbeat), `connection.js` (rate limit → parse → join with session check / leave, or validate and relay), `rooms.js`, `http.js` (`/health` with database status, account routes), `accounts.js`, `passwords.js`, `sessions.js`, `auth.js` (`sameSecret`, wrong-attempt limiter, `clientAddress`), `store/` (`index.js`, `postgres.js`, `local.js`), `config.js` (environment variables).
+- `shared/protocol.js` is the single source of truth for message types, account paths and rules (`usernameProblem`, `passwordProblem`), and `sanitizeGameMessage()`. Both sides import it; the client uses the `@shared` alias.
 
 ## Rules and gotchas
 - **Single-file build:** `npm run build:single --prefix client` must keep working, because the Google app may only accept one HTML file.
@@ -58,13 +68,15 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
   - Units are metres. +Y is up.
   - Yaw 0 faces -Z.
   - Gun models have their origin at the trigger, with the bore along -Z.
-  - Each weapon's `grips` (third-person hand targets for IK) and `hands` (viewmodel) live in its model file.
+  - Each weapon's `grips` (third-person hand targets for IK), `hold` (third-person stance) and `hands` (viewmodel) live in its model file.
+  - Viewmodel hands: the wrist is the hand's origin, so a forearm (wrist → elbow) should continue roughly along the hand's axis. Otherwise the glove cuff shows end-on as a dark disc. The viewmodel camera is 58° vertical with near 0.01.
 - **Module communication:** modules expose one namespace object (`World`, `Player`, `UI`, `Net`, …) and talk only through those objects and `S`. Circular imports exist, but they are only touched at runtime, never while a module is being evaluated.
 - **Lint:** ESLint `no-undef` is the safety net for missing imports. Run `npm run lint` after moving code.
 - **Deploy config:** Vercel builds from the repo root using `vercel.json`. Render uses no `rootDir`, so `shared/` is importable from the server.
 - **Multiplayer model:** gameplay is client-authoritative (the shooter decides hits). The server only validates and relays messages and keeps no state.
 - **Map designs:** don't recreate specific existing games' levels or assets. Build original designs.
-- **Game password:** never commit the real password: not in `render.yaml`, docs, tests or the client. Only the server knows it (`GAME_PASSWORD`); the client asks the server through `/auth`. `npm run dev` reads `server/.env` and refuses to run without `GAME_PASSWORD`.
+- **Team password:** never commit the real password: not in `render.yaml`, docs, tests or the client. Only the server knows it (`GAME_PASSWORD`); the client sends what the player typed to `/account/signup`. `npm run dev` reads `server/.env` and refuses to run without `GAME_PASSWORD`.
+- **Database URL:** never commit `DATABASE_URL` either (it contains the Supabase database password). It is `sync: false` in `render.yaml`. New `sync: false` variables on an existing Blueprint must be added in the Render dashboard by hand.
 
 ## Commands (repo root)
 `npm run setup` · `npm run dev` (server on :8787 + Vite on :5173) · `npm run lint` · `npm test` · `npm run check` · `npm run build --prefix client` · `npm run build:single --prefix client`
@@ -72,5 +84,5 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
 ## Testing in a browser
 - **Debug handle:** add `?debug` to the page URL to expose `window.airblops = { S, Config, World, Bots, Net, Match, Player }`.
 - **Server override (dev builds only):** `?server=<url>` overrides `VITE_SERVER_URL`; `?server=` (empty) forces local mode and skips the password gate. To test a production build, build it with `VITE_SERVER_URL=http://localhost:8787` and serve it with `vite preview` (add `--bypass-lock` if another preview is already running).
-- **Password in tests:** browser tests must type the password into `#gate-password` (or use a browser that already has it saved). The server's test suite passes its own password through `loadConfig({ GAME_PASSWORD })`.
+- **Accounts in tests:** browser tests fill `#acc-username`, `#acc-password`, `#acc-confirm` and `#acc-team` (sign-up) and click `#login-submit`. Without `DATABASE_URL`, set `ACCOUNTS_FILE` to a scratch file. The server's test suite passes its own password through `loadConfig({ GAME_PASSWORD })` and uses the memory store. For a real Postgres, PGlite with `@electric-sql/pglite-socket` works as `TEST_DATABASE_URL`.
 - **Automated tests:** previous sessions used `puppeteer-core` with the system Firefox (`browser: 'firefox'`, `executablePath: '/usr/bin/firefox'`, headless). Those harness scripts were in a temporary scratchpad and are gone, so recreate them as needed.

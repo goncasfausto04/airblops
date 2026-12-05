@@ -1,13 +1,14 @@
 /**
  * Screen and overlay switching.
  *
- * setScreen('gate' | 'menu' | 'hud' | 'results'), overlay(id, visible), isOpen(id), pointerHint(visible)
- * ('gate' is the password screen shown before the menu; see app/gate.js)
+ * setScreen('loading' | 'login' | 'menu' | 'hud' | 'results'), overlay(id, visible), isOpen(id), pointerHint(visible)
+ * ('loading' and 'login' come before the menu; see app/loading.js and app/login.js)
  */
 import { el, show, shown } from './dom.js';
 
 export function setScreen(name) {
-  show('gate', name === 'gate');
+  show('boot', name === 'loading');
+  show('login', name === 'login');
   show('lobby', name === 'menu');
   show('hud', name === 'hud');
   show('results', name === 'results');

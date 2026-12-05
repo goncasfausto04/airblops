@@ -46,7 +46,7 @@ export function buildMP5(K, R, parts) {
     muzzleZ: -0.318, muzzleY: 0.004, ejector: [0.022, 0.016, 0.0], flashScale: 0.85,
     hands: {
       right: { pose: 'trigger', pos: [0.027, -0.044, 0.117], palm: [-1, 0, 0], fingers: [0, -0.25, -0.97], elbow: [0.11, -0.25, 0.42] },
-      left:  { pose: 'wrap', pos: [-0.03, -0.02, -0.16], palm: [0.85, 0, -0.5], fingers: [-0.45, -0.05, -0.85], elbow: [-0.4, -0.22, 0.02] }
+      left:  { pose: 'wrap', pos: [-0.034, -0.035, -0.138], palm: [1, 0, 0.1], fingers: [0.1, 0, -1], elbow: [-0.14, -0.17, 0.1] }
     },
     magWell: [0, -0.05, -0.068]
   };

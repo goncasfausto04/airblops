@@ -28,11 +28,12 @@ export function buildUSP(K, R, parts) {
   K.box(mag, 0.026, 0.009, 0.04, M.polymer, 0, -0.09, 0.022, 0.002, 0.2);
   parts.mag = mag;
   return {
+    hold: 'pistol',
     grips: { right: [0, -0.072, 0.058], left: [-0.02, -0.082, 0.056] },
     muzzleZ: -0.298, muzzleY: 0.007, ejector: [0.016, 0.02, -0.02], flashScale: 0,
     hands: {
-      right: { pose: 'trigger', pos: [0.026, -0.05, 0.115], palm: [-1, 0, 0], fingers: [0, -0.23, -0.97], elbow: [0.1, -0.25, 0.42] },
-      left:  { pose: 'wrap', pos: [-0.04, -0.07, 0.093], palm: [0.97, 0.2, 0.12], fingers: [-0.1, -0.42, -0.9], elbow: [-0.17, -0.24, 0.4] }
+      right: { pose: 'trigger', pos: [0.026, -0.058, 0.113], palm: [-1, 0, 0], fingers: [0, -0.06, -1], elbow: [0.075, -0.2, 0.37] },
+      left:  { pose: 'wrap', pos: [-0.04, -0.07, 0.093], palm: [0.97, 0.2, 0.12], fingers: [-0.12, -0.3, -0.95], elbow: [-0.1, -0.22, 0.35] }
     },
     magWell: [0, -0.12, 0.075]
   };

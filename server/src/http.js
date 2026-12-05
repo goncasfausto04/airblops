@@ -1,29 +1,39 @@
 /**
  * Plain HTTP routes (everything that is not the WebSocket upgrade).
  *
- *   GET  /health  JSON status, used by Render's health check and by the game
- *                 client to wake a sleeping free-tier instance (CORS-enabled)
- *   POST /auth    check the game password (body: the password as plain text)
- *                 204 right · 401 wrong · 429 too many wrong guesses
- *                 403 page origin not in ALLOWED_ORIGINS · 413 body too large
- *   GET  /        short description
+ *   GET  /health            JSON status, used by Render's health check and by the
+ *                           game's loading screen to wake a sleeping free instance.
+ *                           `accounts` is 'ok' or 'unavailable' (database reachable?)
+ *   POST /account/signup    { username, password, teamPassword } -> 201 { token, username }
+ *   POST /account/login     { username, password }               -> 200 { token, username }
+ *   POST /account/session   { token }                            -> 200 { username }
+ *                           errors: { error, message } with 400 / 401 / 409 / 429 / 503
+ *                           (see accounts.js), 403 if the page origin is not in
+ *                           ALLOWED_ORIGINS, 413 if the body is too large
+ *   GET  /                  short description
  */
-import { AUTH_PATH, PASSWORD_MAX_LENGTH, PROTOCOL_VERSION } from '../../shared/protocol.js';
+import { ACCOUNT_PATHS, PROTOCOL_VERSION } from '../../shared/protocol.js';
 import { clientAddress } from './auth.js';
 import { log } from './log.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type'
+  'Access-Control-Allow-Headers': 'Content-Type',
+  'Access-Control-Max-Age': '600'
 };
-/** Largest /auth body read (UTF-8 bytes); anything longer cannot be the password anyway. */
-const MAX_AUTH_BYTES = PASSWORD_MAX_LENGTH * 4;
+/** Largest account request body; real ones are well under 1 kB. */
+const MAX_BODY_BYTES = 4096;
+/** How often /health may check the database (it is called every few seconds). */
+const DB_CHECK_MS = 30_000;
+/** A database check slower than this counts as unavailable. */
+const DB_CHECK_TIMEOUT_MS = 3000;
 
 function send(res, status, body, type) {
   res.writeHead(status, { 'Content-Type': type, 'Cache-Control': 'no-store', ...CORS });
   res.end(body);
 }
+const sendJson = (res, status, obj) => send(res, status, JSON.stringify(obj), 'application/json');
 const sendText = (res, status, body) => send(res, status, body + '\n', 'text/plain; charset=utf-8');
 
 /** Read a small request body. Resolves with the text, or null if it is larger than `limit` bytes. */
@@ -41,29 +51,65 @@ function readBody(req, limit) {
   });
 }
 
-async function handleAuth(req, res, { auth, originAllowed }) {
-  if (!originAllowed(req.headers.origin)) { sendText(res, 403, 'This site is not allowed to use the server.'); return; }
-  const body = await readBody(req, MAX_AUTH_BYTES).catch(() => null);
-  if (body === null) { sendText(res, 413, 'Too long.'); return; }
-  const address = clientAddress(req);
-  const result = auth.check(body, address);
-  if (result === 'ok') { res.writeHead(204, { 'Cache-Control': 'no-store', ...CORS }); res.end(); return; }
-  log.warn('auth-failed', { address, blocked: result === 'blocked' });
-  if (result === 'blocked') sendText(res, 429, 'Too many wrong passwords. Try again in a few minutes.');
-  else sendText(res, 401, 'Wrong password.');
+function withTimeout(promise, ms) {
+  let timer;
+  const timeout = new Promise((resolve, reject) => { timer = setTimeout(() => reject(new Error(`no answer in ${ms} ms`)), ms); });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
 
-export function createHttpHandler({ rooms, auth, originAllowed, startedAt = Date.now() }) {
+/**
+ * Database reachability for /health: 'ok' | 'unavailable'. The first call waits
+ * for a real check (the loading screen asks once); later calls answer from the
+ * last check and refresh it in the background at most every DB_CHECK_MS.
+ */
+function createDbStatus(store) {
+  let state = null, checkedAt = 0, pending = null;
+  const check = () => (pending ??= withTimeout(store.ping(), DB_CHECK_TIMEOUT_MS)
+    .then(() => 'ok', (err) => {
+      if (state !== 'unavailable') log.warn('accounts-unavailable', { message: err.message });
+      return 'unavailable';
+    })
+    .then((result) => { state = result; checkedAt = Date.now(); pending = null; return result; }));
+  return async () => {
+    if (state === null) return check();
+    if (Date.now() - checkedAt > DB_CHECK_MS) check();
+    return state;
+  };
+}
+
+const ROUTES = { [ACCOUNT_PATHS.signup]: 'signup', [ACCOUNT_PATHS.login]: 'login', [ACCOUNT_PATHS.session]: 'session' };
+
+async function handleAccount(req, res, action, { accounts, originAllowed }) {
+  if (!originAllowed(req.headers.origin)) {
+    sendJson(res, 403, { error: 'origin', message: 'This site is not allowed to use the game server.' });
+    return;
+  }
+  const text = await readBody(req, MAX_BODY_BYTES).catch(() => null);
+  if (text === null) { sendJson(res, 413, { error: 'too-large', message: 'Request too large.' }); return; }
+  let input;
+  try { input = JSON.parse(text); } catch { input = null; }
+  if (!input || typeof input !== 'object') { sendJson(res, 400, { error: 'bad-request', message: 'Expected a JSON object.' }); return; }
+  const { status, body } = await accounts[action](input, clientAddress(req));
+  sendJson(res, status, body);
+}
+
+export function createHttpHandler({ rooms, accounts, store, originAllowed, startedAt = Date.now() }) {
+  const dbStatus = createDbStatus(store);
   return (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS);
       res.end();
-    } else if (req.method === 'POST' && pathname === AUTH_PATH) {
-      handleAuth(req, res, { auth, originAllowed });
+    } else if (req.method === 'POST' && ROUTES[pathname]) {
+      handleAccount(req, res, ROUTES[pathname], { accounts, originAllowed }).catch((err) => {
+        log.error('account-route', { message: err.message });
+        if (!res.headersSent) sendJson(res, 500, { error: 'server', message: 'Something went wrong. Try again.' });
+      });
     } else if (req.method === 'GET' && pathname === '/health') {
-      const body = { ok: true, protocol: PROTOCOL_VERSION, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000), ...rooms.stats() };
-      send(res, 200, JSON.stringify(body), 'application/json');
+      dbStatus().then((accounts) => sendJson(res, 200, {
+        ok: true, protocol: PROTOCOL_VERSION, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
+        accounts, ...rooms.stats()
+      }));
     } else if (req.method === 'GET' && pathname === '/') {
       sendText(res, 200, 'Airblops multiplayer server. Game clients connect with a WebSocket to /ws.');
     } else {

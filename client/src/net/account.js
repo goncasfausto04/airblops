@@ -1,0 +1,86 @@
+/**
+ * Accounts and server wake-up, client side (the server routes are in
+ * server/src/http.js; the protocol in shared/protocol.js).
+ *
+ * The session is a signed token from the server. It is kept in browser
+ * storage rather than a cookie: the server (Render) and the game (Vercel)
+ * live on different sites, and browsers block or partition cookies set
+ * across sites, especially inside embedded apps. "Stay logged in" keeps it in
+ * localStorage (30 days); otherwise sessionStorage (until the tab closes).
+ *
+ * API
+ *   wakeServer(httpBase) -> Promise<health>   polls GET /health until the server
+ *                          answers (a sleeping free Render instance takes ~1 min);
+ *                          never gives up, so the loading screen decides what to say
+ *   signup(httpBase, { username, password, teamPassword }) -> Promise<result>
+ *   login(httpBase, { username, password })                -> Promise<result>
+ *        result: { ok: true, username, token } | { ok: false, error, message }
+ *   checkSession(httpBase, token) -> Promise<'ok' | 'expired' | 'unreachable'>
+ *   savedSession() -> { token, username } | null
+ *   saveSession({ token, username }, remember), clearSession()
+ */
+import { ACCOUNT_PATHS } from '@shared/protocol.js';
+
+const STORAGE_KEY = 'airblops.session';
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+export async function wakeServer(httpBase) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      const res = await fetch(httpBase + '/health', { cache: 'no-store', signal: AbortSignal.timeout(70_000) });
+      if (res.ok) return await res.json();
+    } catch { /* still starting, offline, or a timeout: try again */ }
+    await pause(Math.min(5000, 1000 * 2 ** attempt));
+  }
+}
+
+const NETWORK_ERROR = { ok: false, error: 'network', message: 'Could not reach the game server. Check your connection and try again.' };
+
+async function post(httpBase, path, body) {
+  let res;
+  try {
+    res = await fetch(httpBase + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      cache: 'no-store', signal: AbortSignal.timeout(30_000)
+    });
+  } catch {
+    return NETWORK_ERROR;
+  }
+  let data = null;
+  try { data = await res.json(); } catch { /* not JSON: not an Airblops server */ }
+  if (res.ok && data && data.token) return { ok: true, username: data.username, token: data.token };
+  if (res.ok && data && data.username) return { ok: true, username: data.username };
+  if (data && data.message) return { ok: false, error: data.error, message: data.message, status: res.status };
+  return { ok: false, error: 'server', status: res.status, message: `The game server answered with an error (${res.status}).` };
+}
+
+export const signup = (httpBase, fields) => post(httpBase, ACCOUNT_PATHS.signup, fields);
+export const login = (httpBase, fields) => post(httpBase, ACCOUNT_PATHS.login, fields);
+
+export async function checkSession(httpBase, token) {
+  const result = await post(httpBase, ACCOUNT_PATHS.session, { token });
+  if (result.ok) return 'ok';
+  return result.status === 401 ? 'expired' : 'unreachable';
+}
+
+/** Read the session from localStorage or sessionStorage (merely touching either can throw when storage is blocked). */
+function read(name) {
+  try {
+    const s = JSON.parse(window[name].getItem(STORAGE_KEY) || 'null');
+    return s && typeof s.token === 'string' && typeof s.username === 'string' ? s : null;
+  } catch { return null; }
+}
+
+export function savedSession() {
+  return read('localStorage') || read('sessionStorage');
+}
+
+export function saveSession(session, remember) {
+  clearSession();
+  try { (remember ? localStorage : sessionStorage).setItem(STORAGE_KEY, JSON.stringify({ token: session.token, username: session.username })); } catch { /* storage disabled: log in again next time */ }
+}
+
+export function clearSession() {
+  try { localStorage.removeItem(STORAGE_KEY); sessionStorage.removeItem(STORAGE_KEY); } catch { /* nothing stored */ }
+  try { localStorage.removeItem('airblops.password'); } catch { /* left over from the password-only version */ }
+}

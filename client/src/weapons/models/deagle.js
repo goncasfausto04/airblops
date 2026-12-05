@@ -32,11 +32,12 @@ export function buildDeagle(K, R, parts) {
   K.box(mag, 0.03, 0.01, 0.046, M.stainDark, 0, -0.094, 0.022, 0.002, 0.2);
   parts.mag = mag;
   return {
+    hold: 'pistol',
     grips: { right: [0, -0.075, 0.062], left: [-0.022, -0.085, 0.06] },
     muzzleZ: -0.18, muzzleY: 0.008, ejector: [0.018, 0.024, -0.02], flashScale: 1.0,
     hands: {
-      right: { pose: 'trigger', pos: [0.029, -0.052, 0.12], palm: [-1, 0, 0], fingers: [0, -0.23, -0.97], elbow: [0.1, -0.25, 0.42] },
-      left:  { pose: 'wrap', pos: [-0.042, -0.072, 0.098], palm: [0.97, 0.2, 0.12], fingers: [-0.1, -0.42, -0.9], elbow: [-0.17, -0.24, 0.4] }
+      right: { pose: 'trigger', pos: [0.029, -0.06, 0.118], palm: [-1, 0, 0], fingers: [0, -0.06, -1], elbow: [0.08, -0.2, 0.38] },
+      left:  { pose: 'wrap', pos: [-0.042, -0.072, 0.098], palm: [0.97, 0.2, 0.12], fingers: [-0.12, -0.3, -0.95], elbow: [-0.1, -0.22, 0.36] }
     },
     magWell: [0, -0.13, 0.08]
   };

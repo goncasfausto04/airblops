@@ -20,6 +20,9 @@ input[type="text"], input[type="password"], select {
 }
 input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: var(--accent); }
 input:disabled, .btn:disabled { opacity: 0.55; cursor: default; }
+input[readonly] { color: var(--muted); }
+.check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
+.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 input[type="range"] { width: 100%; accent-color: var(--accent); }
 
 .seg { display: flex; padding: 2px; gap: 2px; background: var(--surface-2); border: 1px solid var(--line); border-radius: var(--radius); }

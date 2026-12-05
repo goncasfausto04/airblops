@@ -11,6 +11,7 @@
  *                       position, palm & finger directions, finger pose, elbow
  *   grips               third-person hand targets { right, left } used by
  *                       Characters to pose the arms with IK
+ *   hold                third-person stance: 'rifle' (default), 'pistol' or 'knife'
  *   magWell             where the support hand grabs magazines during reloads
  * Named sub-groups (mag, bolt, pump, slide, charge, knifeRoot, ...) are
  * animated by Viewmodel.

@@ -1,4 +1,4 @@
-/* Full-screen layers, modal panels, the password gate, score tables and the toast. */
+/* Full-screen layers, modal panels, the login screen, score tables and the toast. */
 
 .layer { position: fixed; inset: 0; pointer-events: none; }
 .center { display: flex; align-items: center; justify-content: center; padding: 16px; }
@@ -25,11 +25,14 @@ table.scores td .team { display: inline-block; width: 8px; height: 8px; border-r
 .team-a { background: var(--team-a); }
 .team-b { background: var(--team-b); }
 
-/* Password gate (first screen) */
-.gate .panel { display: flex; flex-direction: column; gap: 16px; }
-.gate input { user-select: text; -webkit-user-select: text; }
-#gate-status:empty { display: none; }
-#gate-status.error { color: #ff9a9d; }
+/* Log in / create account (the loading screen's styles are inline in index.html) */
+.access .panel { display: flex; flex-direction: column; gap: 16px; }
+.access input { user-select: text; -webkit-user-select: text; }
+.access .seg button { font-weight: 560; }
+#login-form:not(.signup) .signup-only { display: none; }
+#login-status:empty { display: none; }
+#login-status.error { color: #ff9a9d; }
+#login-status.note { color: var(--warn); }
 
 #toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60;

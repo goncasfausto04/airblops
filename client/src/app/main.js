@@ -1,9 +1,11 @@
 /* ==========================================================================
  * Main — boot sequence and the frame loop
  * --------------------------------------------------------------------------
- * Boot order: renderer & scenes -> World + map -> Effects/Viewmodel/UI -> Net
- * -> menus -> input -> password gate (app/gate.js; it opens the menu) -> loop.
- * The loop starts right away, so the map orbits behind the password screen.
+ * Boot order: start waking the server -> renderer & scenes -> World + map ->
+ * Effects/Viewmodel/UI -> Net -> menus -> input -> loop -> accounts
+ * (app/login.js: loading screen, log in, then the menu). The wake-up request
+ * goes out first so a sleeping server starts while the world is being built,
+ * and the loop runs right away, so the map orbits behind those screens.
  *
  * Each frame: advance the match (or orbit the menu camera), update the sky,
  * then render the world and, in a match, the first-person viewmodel on top.
@@ -22,7 +24,7 @@ import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
-import { showGate } from './gate.js';
+import { showLogin, startAccess } from './login.js';
 import { menuCamera, placeMenuOperators, setOperatorsVisible, showRoom, wireMenus } from './menu.js';
 import { applyQuality, createRenderer, render, warmUp } from './renderer.js';
 
@@ -46,6 +48,7 @@ function frame(ms, last) {
 }
 
 function boot() {
+  if (Net.mode() === 'online') Net.wake();
   const canvas = document.getElementById('view');
   const { renderer, scene, vmScene, vmCamera } = createRenderer(canvas);
   World.init(scene, renderer);
@@ -61,16 +64,17 @@ function boot() {
   Net.init(scene, {
     onRoomChange: showRoom,
     onHit: (dmg, peer, weaponName, head) => Match.damagePlayer(dmg, peer, weaponName, peer.pos, head),
-    onKillfeed: (killer, victim, weaponName, head) => UI.killfeed(killer, victim, weaponName, head)
+    onKillfeed: (killer, victim, weaponName, head) => UI.killfeed(killer, victim, weaponName, head),
+    onSessionExpired: () => { if (S.game.phase === 'menu') showLogin('Your login has expired. Log in again.'); }
   });
   wireMenus();
   Player.loadout(Config.profile.classId);
   bindInput(canvas);
-  showGate();
 
   let last = performance.now();
   const loop = (ms) => { requestAnimationFrame(loop); frame(ms, last); last = ms; };
   requestAnimationFrame(loop);
+  startAccess();
 }
 
 export const Main = { boot, onMatchStart, onMatchEnd };

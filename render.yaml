@@ -19,10 +19,15 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "22"
-      # The password every player must enter. Required: the server will not start
-      # without it. Render asks for the value when the Blueprint is created; it is
-      # kept out of this file so the password is not in the repository.
+      # Team password, asked when someone creates an account. Required: the server
+      # will not start without it. Render asks for the value when the Blueprint is
+      # created; it is kept out of this file so it is not in the repository.
       - key: GAME_PASSWORD
+        sync: false
+      # Where accounts are stored: a Supabase "Session pooler" connection string
+      # (postgresql://postgres.<ref>:<password>@aws-…pooler.supabase.com:5432/postgres).
+      # Required: Render wipes its disk whenever the server sleeps. See DEPLOY.md.
+      - key: DATABASE_URL
         sync: false
       # Optional. Comma-separated origins allowed to connect; empty = any site, e.g.
       # https://airblops.vercel.app,https://airblops-*.vercel.app

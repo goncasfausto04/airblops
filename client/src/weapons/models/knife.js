@@ -28,10 +28,11 @@ export function buildKnife(K, R, parts) {
   parts.biteHandle = makeHandle(-1, 'biteHandle', true);
   parts.knifeRoot = root;
   return {
+    hold: 'knife',
     grips: { right: [0, 0, 0.06], left: null },
     muzzleZ: -0.14, ejector: [0, 0, 0], flashScale: 0,
     hands: {
-      right: { pose: 'fist', pos: [0.006, 0.004, 0.118], palm: [-0.98, 0, 0.2], fingers: [0, -1, 0.05], elbow: [0.1, -0.22, 0.42] }
+      right: { pose: 'fist', pos: [0.006, 0.004, 0.118], palm: [-0.98, 0, 0.2], fingers: [0, -1, 0.05], elbow: [0.1, -0.34, 0.26] }
     }
   };
 }

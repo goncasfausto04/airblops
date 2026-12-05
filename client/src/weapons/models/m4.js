@@ -71,7 +71,7 @@ export function buildM4(K, R, parts, suppressed) {
     muzzleZ, ejector: [0.018, 0.012, 0.006], flashScale: suppressed ? 0 : 1,
     hands: {
       right: { pose: 'trigger', pos: [0.027, -0.044, 0.121], palm: [-1, 0, 0], fingers: [0, -0.27, -0.96], elbow: [0.11, -0.25, 0.42] },
-      left:  { pose: 'support', pos: [-0.052, -0.04, -0.232], palm: [0.9, 0.42, 0], fingers: [0.15, 0.7, -0.7], elbow: [-0.36, -0.3, 0.02] }
+      left:  { pose: 'support', pos: [-0.047, -0.031, -0.19], palm: [0.15, 1, 0], fingers: [1, -0.15, -0.55], elbow: [-0.34, -0.24, 0.04] }
     },
     magWell: [0, -0.06, -0.059]
   };

@@ -106,7 +106,7 @@ const WEAPONS = {
     id: 'butterfly', name: 'Butterfly knife', slot: 3, category: 'Melee', sight: 'none', audio: 'knife', isMelee: true, suppressed: true,
     damage: 55, heavyDamage: 100, backstabDamage: 200, fireRate: 0.42, heavyRate: 0.85, range: 2.6,
     magSize: 0, auto: false, moveMult: 1.1, spreadHip: 0, spreadAds: 0, spreadMove: 0, recoilKick: 0, recoilSide: 0,
-    adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.13, -0.125, -0.3], adsZ: -0.3,
+    adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.125, -0.108, -0.33], adsZ: -0.3,
     stats: { damage: 70, rate: 50, range: 5, mobility: 100 }
   }
 };
