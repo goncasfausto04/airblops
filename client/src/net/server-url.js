@@ -10,11 +10,11 @@
  *
  * In development builds only, `?server=<url>` in the page URL overrides it and
  * `?server=` (empty) forces local mode. Production builds always use
- * VITE_SERVER_URL, so the password screen cannot be skipped from the address bar.
+ * VITE_SERVER_URL, so the login cannot be skipped from the address bar.
  *
  * An empty value means "no server": rooms then only connect tabs of the same
  * browser (see transports/local.js), and a production build stays locked
- * because nothing can check the password (see app/gate.js).
+ * because nobody can log in (see app/login.js).
  */
 
 /** Turn a configured URL into a WebSocket origin (ws(s)://host[:port]), or '' if unusable. */

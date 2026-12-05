@@ -10,6 +10,7 @@
  *   Sfx.play(name, opts)          opts: { pos, volume, kind, suppressed, surface, delay, important }
  *   Sfx.setListener(pos, yaw)     listener position & heading
  *   Sfx.setVolume(v)              master volume 0..1
+ *   Sfx.bus()                     { ctx, out, reverb } once unlocked, else null (used by Music)
  * ========================================================================== */
 import { Config } from '../core/config.js';
 
@@ -63,6 +64,7 @@ function unlock() {
 }
 
 function setVolume(v) { if (master) master.gain.value = v; }
+function bus() { return ctx ? { ctx, out: master, reverb: reverbIn } : null; }
 function setListener(pos, yaw) { L.x = pos.x; L.y = pos.y; L.z = pos.z; L.yaw = yaw; }
 
 /** Output chain for one sound: gain -> distance low-pass -> stereo pan -> master (+ reverb send). Returns the input node. */
@@ -268,4 +270,4 @@ function play(type, opts = {}) {
   }
 }
 
-export const Sfx = { unlock, play, setListener, setVolume };
+export const Sfx = { unlock, play, setListener, setVolume, bus };

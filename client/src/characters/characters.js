@@ -26,7 +26,6 @@
  *   Characters.animate(rig, dt, pose)
  *        pose: { speed, moveAng, crouch 0..1, pitch, flinch, kick,
  *                dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
- *   Characters.SKINS  colour schemes (A/B are the TDM teams)
  * ========================================================================== */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
@@ -311,4 +310,4 @@ function animateDeath(rig, pose) {
   rig.R.knee.rotation.x = -1.1 * buckle * (1 - k) - 0.5 * k;
 }
 
-export const Characters = { create, animate, SKINS };
+export const Characters = { create, animate };

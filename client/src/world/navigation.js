@@ -41,7 +41,7 @@ function nearestFree(x, z) {
   }
   return null;
 }
-export function walkable(ax, az, bx, bz) {
+function walkable(ax, az, bx, bz) {
   const dx = bx - ax, dz = bz - az, len = Math.hypot(dx, dz);
   const steps = Math.ceil(len / (NAV.cell * 0.5));
   for (let i = 0; i <= steps; i++) {

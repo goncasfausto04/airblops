@@ -1,51 +1,56 @@
 /**
- * Procedural world textures (concrete, panels, grating, fabric, ...) plus
+ * Procedural world textures, weathered for the post-war setting (concrete,
+ * cladding, panels, grating, fabric, cracked glass, water, ...) plus
  * helpers for signs and decals drawn on canvases.
  */
 import { Assets } from '../assets/index.js';
 
 export function makeTextures() {
   const T = {};
+  const { fbm, hash, vnoise } = Assets;
+  // Weathered apron concrete: slab joints, stains, pitting (burn marks are separate decals)
   T.concrete = Assets.pixelTex(512, (u, v, x, y) => {
-    const n = Assets.fbm(u * 8, v * 8, 8, 1, 5), n2 = Assets.fbm(u * 3, v * 3, 3, 7, 3);
-    let g = 124 + (n - 0.5) * 30 + (n2 - 0.5) * 30 + (Assets.hash(x, y, 3) - 0.5) * 14;
-    if (x < 3 || y < 3) g -= 52;
-    if (Assets.vnoise(u * 40, v * 40, 40, 9) > 0.93) g -= 18;
-    return [g * 0.99, g * 0.985, g * 0.95];
-  });
-  T.epoxy = Assets.pixelTex(256, (u, v, x, y) => {
-    const n = Assets.fbm(u * 6, v * 6, 6, 4, 4);
-    let g = 142 + (n - 0.5) * 16 + (Assets.hash(x, y, 8) - 0.5) * 6;
-    if (x < 2 || y < 2) g -= 25;
-    return [g * 0.93, g * 0.97, g];
+    const n = fbm(u * 8, v * 8, 8, 1, 5), n2 = fbm(u * 3, v * 3, 3, 7, 3);
+    let g = 114 + (n - 0.5) * 30 + (n2 - 0.5) * 38 + (hash(x, y, 3) - 0.5) * 16;
+    if (x < 3 || y < 3) g -= 50;
+    if (vnoise(u * 40, v * 40, 40, 9) > 0.92) g -= 22;
+    return [g, g * 0.975, g * 0.94];
   });
   T.asphalt = Assets.pixelTex(256, (u, v, x, y) => {
-    const n = Assets.fbm(u * 8, v * 8, 8, 12, 4);
-    const g = 64 + (n - 0.5) * 22 + (Assets.hash(x, y, 2) - 0.5) * 28;
-    return [g, g * 1.01, g * 1.04];
+    const n = fbm(u * 8, v * 8, 8, 12, 4);
+    const g = 60 + (n - 0.5) * 22 + (hash(x, y, 2) - 0.5) * 28;
+    return [g * 1.02, g, g * 0.97];
   });
+  // Dead, ash-covered ground
   T.grass = Assets.pixelTex(256, (u, v, x, y) => {
-    const n = Assets.fbm(u * 6, v * 6, 6, 31, 5), h = Assets.hash(x, y, 13);
-    return [92 + n * 50 + h * 20, 112 + n * 46 + h * 24, 58 + n * 20];
+    const n = fbm(u * 6, v * 6, 6, 31, 5), h = hash(x, y, 13);
+    const a = Math.min(1, Math.max(0, (fbm(u * 3, v * 3, 3, 61, 4) - 0.48) * 4));
+    const r = 84 + n * 26 + h * 14, g = 80 + n * 24 + h * 12, b = 72 + n * 20 + h * 10;
+    return [r + (112 - r) * a * 0.45, g + (109 - g) * a * 0.45, b + (104 - b) * a * 0.45];
   });
+  // Corrugated cladding with rust runs from the top of each sheet
   T.corrugated = Assets.pixelTex(256, (u, v, x, y) => {
     const rib = Math.sin(u * Math.PI * 2 * 12);
-    const n = Assets.fbm(u * 4, v * 4, 4, 5, 3);
-    let g = 188 + rib * 24 + (n - 0.5) * 24;
+    const n = fbm(u * 4, v * 4, 4, 5, 3);
+    let g = 186 + rib * 24 + (n - 0.5) * 26;
     g -= Math.max(0, 0.25 - v) * 60 * (n + 0.5);
-    return [g, g, g];
+    const col = Math.floor(x / 9), run = hash(col, 0, 11) > 0.8 ? Math.exp(-v * (5 + hash(col, 1, 11) * 8)) : 0;
+    const rust = Math.min(1, run * 0.55 + Math.max(0, fbm(u * 5, v * 5, 5, 45, 4) - 0.64) * 2.2);
+    return [g * (1 - rust * 0.2) + rust * 24, g * (1 - rust * 0.38) + rust * 6, g * (1 - rust * 0.52)];
   });
   T.corrBump = Assets.pixelTex(128, (u) => { const g = 128 + Math.sin(u * Math.PI * 2 * 12) * 120; return [g, g, g]; }, { srgb: false });
   T.panel = Assets.pixelTex(256, (u, v, x, y) => {
-    const n = Assets.fbm(u * 5, v * 5, 5, 41, 4);
-    let g = 220 + (n - 0.5) * 22;
+    const n = fbm(u * 5, v * 5, 5, 41, 4);
+    let g = 206 + (n - 0.5) * 26 - Math.max(0, fbm(u * 3, v * 3, 3, 43, 4) - 0.5) * 120;
     if (x < 3 || y % 128 < 2) g -= 70;
-    return [g, g, g * 1.01];
+    return [g, g * 0.97, g * 0.92];
   });
+  // Painted metal, chipped and rusting in places
   T.metal = Assets.pixelTex(256, (u, v, x, y) => {
-    const n = Assets.fbm(u * 8, v * 8, 8, 17, 5);
-    const g = 205 + (n - 0.5) * 50 + (Assets.hash(x, y, 4) - 0.5) * 10;
-    return [g, g, g];
+    const n = fbm(u * 8, v * 8, 8, 17, 5);
+    const g = 200 + (n - 0.5) * 50 + (hash(x, y, 4) - 0.5) * 10;
+    const rust = Math.min(1, Math.max(0, fbm(u * 6, v * 6, 6, 71, 4) - 0.64) * 3 + (vnoise(u * 48, v * 48, 48, 5) > 0.88 ? 0.35 : 0));
+    return [g * (1 - rust * 0.25) + rust * 20, g * (1 - rust * 0.42), g * (1 - rust * 0.56)];
   });
   T.ribbed = Assets.pixelTex(256, (u, v, x, y) => {
     const rib = ((x % 32) < 3) ? -50 : ((x % 32) < 5 ? 28 : 0);
@@ -77,19 +82,6 @@ export function makeTextures() {
       ctx.beginPath(); ctx.moveTo(i, w); ctx.lineTo(i + w, 0); ctx.stroke();
     }
   });
-  T.chain = Assets.canvasTex(64, (ctx, w) => {
-    ctx.clearRect(0, 0, w, w);
-    ctx.strokeStyle = 'rgba(170,176,182,0.95)'; ctx.lineWidth = 2;
-    for (let i = -w; i < w * 2; i += 16) {
-      ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + w, w); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(i, w); ctx.lineTo(i + w, 0); ctx.stroke();
-    }
-  });
-  T.hatch = Assets.canvasTex(128, (ctx, w) => {
-    ctx.clearRect(0, 0, w, w);
-    ctx.fillStyle = 'rgba(250,204,21,0.92)';
-    for (let i = -w; i < w * 2; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 12, 0); ctx.lineTo(i + 12 - w, w); ctx.lineTo(i - w, w); ctx.closePath(); ctx.fill(); }
-  });
   T.hazard = Assets.canvasTex(128, (ctx, w) => {
     ctx.fillStyle = '#111827'; ctx.fillRect(0, 0, w, w);
     ctx.fillStyle = '#facc15';
@@ -100,6 +92,26 @@ export function makeTextures() {
     const g = s < 3 ? 70 : 140 + s * 5 + (Assets.hash(x, y, 3) - 0.5) * 10;
     return [g * 0.9, g * 0.94, g];
   });
+  // Sooty glass, cracked around a few impacts (alpha in the texture)
+  T.glass = Assets.canvasTex(256, (ctx, w) => {
+    const g = ctx.createLinearGradient(0, 0, 0, w);
+    g.addColorStop(0, 'rgba(120,128,130,0.30)'); g.addColorStop(1, 'rgba(60,52,46,0.62)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, w);
+    ctx.strokeStyle = 'rgba(225,222,212,0.42)'; ctx.lineWidth = 1;
+    [[0.3, 0.35], [0.75, 0.7]].forEach(([cx, cy], k) => {
+      const x0 = cx * w, y0 = cy * w;
+      for (let i = 0; i < 9; i++) {
+        let a = (i / 9) * Math.PI * 2 + k, x = x0, y = y0;
+        ctx.beginPath(); ctx.moveTo(x, y);
+        for (let j = 0; j < 6; j++) { a += (hash(i, j, k) - 0.5) * 0.7; x += Math.cos(a) * 14; y += Math.sin(a) * 14; ctx.lineTo(x, y); }
+        ctx.stroke();
+      }
+      [10, 22].forEach((r) => { ctx.beginPath(); ctx.arc(x0, y0, r + k * 3, 0, Math.PI * 2); ctx.stroke(); });
+      ctx.clearRect(x0 - 4, y0 - 4, 8, 8);
+    });
+  }, { aniso: false });
+  // Slow swell on the river (bump map)
+  T.waves = Assets.pixelTex(256, (u, v) => { const g = 128 + (fbm(u * 8, v * 4, 8, 91, 4) - 0.5) * 220; return [g, g, g]; }, { srgb: false });
   return T;
 }
 

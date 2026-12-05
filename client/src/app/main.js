@@ -9,10 +9,15 @@
  *
  * Each frame: advance the match (or orbit the menu camera), update the sky,
  * then render the world and, in a match, the first-person viewmodel on top.
+ * The menu music plays on the menu and results screens (setting permitting,
+ * tab visible); browsers only allow audio after a click or key press, so the
+ * first one anywhere on the page unlocks it.
  *
  * API (used by Match): onMatchStart(), onMatchEnd()
  * ========================================================================== */
 import { Assets } from '../assets/index.js';
+import { Music } from '../audio/music.js';
+import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S, isLive } from '../core/state.js';
 import { Effects } from '../effects/effects.js';
@@ -39,11 +44,18 @@ function onMatchEnd() {
   releaseLock();
 }
 
+/** Start or fade out the menu theme to match the screen, the setting and tab visibility. */
+function syncMusic() {
+  const want = Config.settings.music && !document.hidden && (S.game.phase === 'menu' || S.game.phase === 'results');
+  if (want !== Music.playing()) want ? Music.play() : Music.stop();
+}
+
 function frame(ms, last) {
   const dt = Math.min(0.05, Math.max(0.0001, (ms - last) / 1000));
   if (isLive()) Match.update(dt);
   else if (S.game.phase === 'menu' || S.game.phase === 'results') { menuCamera(ms); Effects.update(dt, () => {}, null); }
-  World.update(dt, S.three.camera.position);
+  World.update(dt, S.three.camera);
+  syncMusic();
   render(inMatch() && Viewmodel.visible() && !S.player.dead);
 }
 
@@ -70,6 +82,10 @@ function boot() {
   wireMenus();
   Player.loadout(Config.profile.classId);
   bindInput(canvas);
+  const unlockAudio = () => Sfx.unlock();
+  addEventListener('pointerdown', unlockAudio, true);
+  addEventListener('keydown', unlockAudio, true);
+  document.addEventListener('visibilitychange', syncMusic);
 
   let last = performance.now();
   const loop = (ms) => { requestAnimationFrame(loop); frame(ms, last); last = ms; };

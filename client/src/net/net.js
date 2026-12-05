@@ -22,13 +22,13 @@
  *   peers    3D avatars of members that are in a match (created on their first state)
  *
  * API
- *   init(scene, { onRoomChange, onHit, onKillfeed })
+ *   init(scene, { onRoomChange, onHit, onKillfeed, onSessionExpired })
  *   join(code) -> normalised code | null, host() -> new code, leave()
  *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local' (usable before init)
  *   send(msg), update(dt), peers (Map id -> avatar)
  *   Accounts (online only; see account.js)
  *   wake() -> Promise<status>  start waking the server (idempotent; call it early)
- *   wakeProgress()             { attempts, quickFailures } so far (see account.js)
+ *   wakeProgress()             { attempts, unreachable } so far (see account.js)
  *   signup(fields, remember), login(fields, remember) -> Promise<result>
  *                              on success the session is kept and used for joins
  *   resume() -> Promise<'ok' | 'none' | 'expired'>   continue a saved session

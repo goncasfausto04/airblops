@@ -5,7 +5,7 @@
  *
  * A small WebSocket relay with accounts: players log in, join 4-character
  * rooms, and the server forwards their (validated) game messages to the rest
- * of the room. See DEPLOY.md for the deployment on Render + Supabase.
+ * of the room. README.md explains the deployment on Render + Supabase.
  *
  * Fails closed: without GAME_PASSWORD (needed to create accounts), or on Render
  * without DATABASE_URL (accounts would vanish whenever the server sleeps), it
@@ -28,7 +28,7 @@ if (!config.gamePassword) {
 }
 if (config.onRender && !config.databaseUrl) {
   refuse('DATABASE_URL is not set. Accounts need a database: Render wipes its disk whenever the server sleeps.',
-    'Create a Supabase project, copy its "Session pooler" connection string, and add it on Render as DATABASE_URL (see DEPLOY.md).');
+    'Create a Supabase project, copy its "Session pooler" connection string, and add it on Render as DATABASE_URL (see README.md).');
 }
 
 const store = createStore(config);

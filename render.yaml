@@ -1,5 +1,5 @@
 # Render Blueprint for the multiplayer server (server/ + shared/).
-# Render dashboard → New → Blueprint → pick this repository. Step by step: DEPLOY.md.
+# Render dashboard → New → Blueprint → pick this repository. Setup: README.md → Deploying.
 services:
   - type: web
     name: airblops-server
@@ -26,7 +26,7 @@ services:
         sync: false
       # Where accounts are stored: a Supabase "Session pooler" connection string
       # (postgresql://postgres.<ref>:<password>@aws-…pooler.supabase.com:5432/postgres).
-      # Required: Render wipes its disk whenever the server sleeps. See DEPLOY.md.
+      # Required: Render wipes its disk whenever the server sleeps.
       - key: DATABASE_URL
         sync: false
       # Optional. Comma-separated origins allowed to connect; empty = any site, e.g.

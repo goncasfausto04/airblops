@@ -6,20 +6,21 @@
  *
  *   core/        utils (U), config (settings, weapon & class tables), shared
  *                state (S), keyboard state (Input), colour-management patch
- *   audio/       procedural Web Audio (gunshots, footsteps, UI)
+ *   audio/       procedural Web Audio (gunshots, footsteps, UI) and the menu music
  *   assets/      geometry kit, procedural textures, gun materials, effect sprites
  *   weapons/     gun models (one file per gun in models/), optics, hands, flash
  *   characters/  operator models (IK-posed arms) and procedural animation
- *   world/       batching, colliders & builders, materials, sky, props,
- *                physics queries, navigation — facade in world/index.js
+ *   world/       batching, colliders & builders, materials, sky, falling ash,
+ *                props, physics queries, navigation — facade in world/index.js
  *   maps/bay54/  the map, one file per area — facade in maps/bay54/index.js
  *   effects/     pooled tracers, impacts, decals, explosions, grenades
  *   bots/        bot AI (perception, navigation, combat)
- *   net/         multiplayer rooms (online via the server, or local tabs)
+ *   net/         multiplayer rooms (online via the server, or local tabs), accounts
  *   ui/          DOM: HUD, menus, scoreboard, minimap
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
  *   match/       match flow, scoring, spawns, killstreaks, explosions
- *   app/         renderer, input & pointer lock, menu wiring, boot & frame loop
+ *   app/         renderer, input & pointer lock, loading screen, login, menu wiring,
+ *                boot & frame loop
  *
  * Conventions
  *   - Units are metres and seconds. +Y is up. Characters face -Z when yaw = 0;

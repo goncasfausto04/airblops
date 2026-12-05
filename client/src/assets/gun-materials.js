@@ -24,12 +24,6 @@ const fabric = pixelTex(64, (u, v, x, y) => {
   return [w, w, w];
 }, { srgb: false, repeat: [30, 30] });
 
-const woodTex = pixelTex(256, (u, v) => {
-  const n = fbm(u * 4, v * 16, 4, 11, 4);
-  const ring = Math.sin((v * 40 + n * 6) * Math.PI) * 0.5 + 0.5;
-  const k = 0.55 + ring * 0.25 + n * 0.25;
-  return [120 * k + 30, 72 * k + 14, 40 * k + 8];
-}, { repeat: [6, 6] });
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const gunMats = {
@@ -45,7 +39,6 @@ export const gunMats = {
   rubber:     std({ color: 0x18191b, metalness: 0.0, roughness: 0.92, bumpMap: stipple, bumpScale: 0.006 }),
   stainless:  std({ color: 0xc7cbd1, metalness: 1.0, roughness: 0.26, roughnessMap: gunNoise }),
   stainDark:  std({ color: 0x80868e, metalness: 1.0, roughness: 0.36, roughnessMap: gunNoise }),
-  wood:       std({ map: woodTex, roughness: 0.52, metalness: 0.0 }),
   brass:      std({ color: 0xd8a94a, metalness: 1.0, roughness: 0.26 }),
   copper:     std({ color: 0xb9683c, metalness: 1.0, roughness: 0.3 }),
   shellRed:   std({ color: 0x9e1f1a, metalness: 0.0, roughness: 0.5 }),
@@ -57,7 +50,6 @@ export const gunMats = {
   fiber:      new THREE.MeshBasicMaterial({ color: 0xff8f1f }),
   blade:      std({ color: 0xdfe3e7, metalness: 1.0, roughness: 0.16 }),
   glove:      std({ color: 0x3b3a35, metalness: 0.0, roughness: 0.9, bumpMap: fabric, bumpScale: 0.002 }),
-  gloveTan:   std({ color: 0x6f6350, metalness: 0.0, roughness: 0.9, bumpMap: fabric, bumpScale: 0.002 }),
   knuckle:    std({ color: 0x232428, metalness: 0.1, roughness: 0.48 }),
   sleeve:     std({ color: 0x18202f, metalness: 0.0, roughness: 0.98, bumpMap: fabric, bumpScale: 0.003 }),
   cuff:       std({ color: 0x14171c, metalness: 0.0, roughness: 0.85 }),

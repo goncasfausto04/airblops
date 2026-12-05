@@ -7,7 +7,7 @@ const PROFILE_KEY = 'airblops_profile_v1';
 const SETTINGS_KEY = 'airblops_settings_v2';
 
 /** User settings (persisted). */
-const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'HIGH' };
+const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'HIGH', music: true };
 /** Profile and last menu choices (persisted). */
 const profile = { name: 'Airbus_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1 };
 
@@ -32,14 +32,14 @@ const MATCH = {
  *   damage/damageMin over rangeStart..rangeEnd (linear fall-off), headMult,
  *   fireRate (s between shots), auto, magSize, reloadTime / reloadEmptyTime,
  *   spreadHip / spreadAds / spreadMove (radians), recoilKick / recoilSide,
- *   adsTime, adsFov, moveMult, sight: holo|reddot|irons|scope|none,
+ *   adsTime, adsFov, moveMult,
  *   sightY: optic height above the bore (first-person ADS alignment),
  *   hip: first-person hip position [x, y, z], adsZ: eye-to-gun distance when aiming,
  *   audio: sound profile, stats: menu bars (0..100).
  */
 const WEAPONS = {
   m4a1: {
-    id: 'm4a1', name: 'M4A1', slot: 1, category: 'Assault rifle', sight: 'holo', audio: 'rifle',
+    id: 'm4a1', name: 'M4A1', slot: 1, category: 'Assault rifle', audio: 'rifle',
     damage: 30, damageMin: 22, rangeStart: 22, rangeEnd: 50, headMult: 1.8, fireRate: 0.082, auto: true,
     magSize: 30, reloadTime: 2.0, reloadEmptyTime: 2.45,
     spreadHip: 0.030, spreadAds: 0.0016, spreadMove: 0.028, recoilKick: 0.0105, recoilSide: 0.0055,
@@ -47,7 +47,7 @@ const WEAPONS = {
     stats: { damage: 62, rate: 78, range: 70, mobility: 72 }
   },
   m4a1s: {
-    id: 'm4a1s', name: 'M4A1-S', slot: 1, category: 'Suppressed rifle', sight: 'reddot', audio: 'rifle', suppressed: true,
+    id: 'm4a1s', name: 'M4A1-S', slot: 1, category: 'Suppressed rifle', audio: 'rifle', suppressed: true,
     damage: 32, damageMin: 24, rangeStart: 20, rangeEnd: 46, headMult: 1.9, fireRate: 0.092, auto: true,
     magSize: 25, reloadTime: 1.95, reloadEmptyTime: 2.4,
     spreadHip: 0.027, spreadAds: 0.0014, spreadMove: 0.026, recoilKick: 0.0090, recoilSide: 0.0042,
@@ -55,7 +55,7 @@ const WEAPONS = {
     stats: { damage: 66, rate: 70, range: 66, mobility: 72 }
   },
   mp5k: {
-    id: 'mp5k', name: 'MP5K', slot: 1, category: 'Submachine gun', sight: 'reddot', audio: 'smg',
+    id: 'mp5k', name: 'MP5K', slot: 1, category: 'Submachine gun', audio: 'smg',
     damage: 25, damageMin: 16, rangeStart: 12, rangeEnd: 30, headMult: 1.6, fireRate: 0.066, auto: true,
     magSize: 32, reloadTime: 1.75, reloadEmptyTime: 2.15,
     spreadHip: 0.024, spreadAds: 0.0035, spreadMove: 0.014, recoilKick: 0.0082, recoilSide: 0.0065,
@@ -63,7 +63,7 @@ const WEAPONS = {
     stats: { damage: 48, rate: 92, range: 42, mobility: 92 }
   },
   m249: {
-    id: 'm249', name: 'M249', slot: 1, category: 'Light machine gun', sight: 'holo', audio: 'lmg',
+    id: 'm249', name: 'M249', slot: 1, category: 'Light machine gun', audio: 'lmg',
     damage: 28, damageMin: 22, rangeStart: 24, rangeEnd: 55, headMult: 1.6, fireRate: 0.074, auto: true,
     magSize: 100, reloadTime: 4.2, reloadEmptyTime: 4.6,
     spreadHip: 0.048, spreadAds: 0.0045, spreadMove: 0.04, recoilKick: 0.0100, recoilSide: 0.0080,
@@ -71,7 +71,7 @@ const WEAPONS = {
     stats: { damage: 58, rate: 84, range: 76, mobility: 40 }
   },
   awp: {
-    id: 'awp', name: 'AWP', slot: 1, category: 'Sniper rifle', sight: 'scope', audio: 'sniper', isSniper: true, boltAction: true,
+    id: 'awp', name: 'AWP', slot: 1, category: 'Sniper rifle', audio: 'sniper', isSniper: true, boltAction: true,
     damage: 115, damageMin: 105, rangeStart: 40, rangeEnd: 90, headMult: 2.5, fireRate: 1.25, auto: false,
     magSize: 5, reloadTime: 2.9, reloadEmptyTime: 3.2,
     spreadHip: 0.085, spreadAds: 0.0, spreadMove: 0.06, recoilKick: 0.045, recoilSide: 0.01,
@@ -79,7 +79,7 @@ const WEAPONS = {
     stats: { damage: 100, rate: 14, range: 100, mobility: 50 }
   },
   m870: {
-    id: 'm870', name: 'M870', slot: 1, category: 'Shotgun', sight: 'irons', audio: 'shotgun', pellets: 9, shellReload: true, pumpAction: true,
+    id: 'm870', name: 'M870', slot: 1, category: 'Shotgun', audio: 'shotgun', pellets: 9, shellReload: true, pumpAction: true,
     damage: 17, damageMin: 5, rangeStart: 6, rangeEnd: 22, headMult: 1.35, fireRate: 0.82, auto: false,
     magSize: 7, reloadTime: 0.48, reloadEmptyTime: 0.48,
     spreadHip: 0.068, spreadAds: 0.052, spreadMove: 0.01, recoilKick: 0.042, recoilSide: 0.01,
@@ -87,7 +87,7 @@ const WEAPONS = {
     stats: { damage: 96, rate: 22, range: 24, mobility: 78 }
   },
   deagle: {
-    id: 'deagle', name: 'Desert Eagle', slot: 2, category: 'Heavy pistol', sight: 'irons', audio: 'magnum', pistol: true,
+    id: 'deagle', name: 'Desert Eagle', slot: 2, category: 'Heavy pistol', audio: 'magnum', pistol: true,
     damage: 56, damageMin: 40, rangeStart: 16, rangeEnd: 40, headMult: 2.2, fireRate: 0.30, auto: false,
     magSize: 7, reloadTime: 1.85, reloadEmptyTime: 2.15,
     spreadHip: 0.026, spreadAds: 0.0026, spreadMove: 0.02, recoilKick: 0.038, recoilSide: 0.012,
@@ -95,7 +95,7 @@ const WEAPONS = {
     stats: { damage: 84, rate: 30, range: 58, mobility: 88 }
   },
   usps: {
-    id: 'usps', name: 'USP-S', slot: 2, category: 'Suppressed pistol', sight: 'irons', audio: 'pistol', pistol: true, suppressed: true,
+    id: 'usps', name: 'USP-S', slot: 2, category: 'Suppressed pistol', audio: 'pistol', pistol: true, suppressed: true,
     damage: 34, damageMin: 24, rangeStart: 14, rangeEnd: 34, headMult: 2.1, fireRate: 0.14, auto: false,
     magSize: 12, reloadTime: 1.55, reloadEmptyTime: 1.85,
     spreadHip: 0.018, spreadAds: 0.0022, spreadMove: 0.014, recoilKick: 0.018, recoilSide: 0.006,
@@ -103,7 +103,7 @@ const WEAPONS = {
     stats: { damage: 54, rate: 56, range: 50, mobility: 92 }
   },
   butterfly: {
-    id: 'butterfly', name: 'Butterfly knife', slot: 3, category: 'Melee', sight: 'none', audio: 'knife', isMelee: true, suppressed: true,
+    id: 'butterfly', name: 'Butterfly knife', slot: 3, category: 'Melee', audio: 'knife', isMelee: true, suppressed: true,
     damage: 55, heavyDamage: 100, backstabDamage: 200, fireRate: 0.42, heavyRate: 0.85, range: 2.6,
     magSize: 0, auto: false, moveMult: 1.1, spreadHip: 0, spreadAds: 0, spreadMove: 0, recoilKick: 0, recoilSide: 0,
     adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.125, -0.108, -0.33], adsZ: -0.3,
@@ -141,6 +141,7 @@ const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(va
     if (typeof s.fov === 'number') settings.fov = U.clamp(s.fov, 65, 105);
     if (typeof s.volume === 'number') settings.volume = U.clamp(s.volume, 0, 1);
     if (s.quality === 'HIGH' || s.quality === 'PERF') settings.quality = s.quality;
+    if (typeof s.music === 'boolean') settings.music = s.music;
   }
 })();
 

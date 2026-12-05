@@ -1,11 +1,15 @@
 /**
- * Bay 54 — compact symmetric arena (60 x 42 m). The layout diagram and design
- * notes live in layout.js; each part of the map has its own file in this folder.
+ * Bay 54 — compact symmetric arena (60 x 42 m) on an airbase after a nuclear
+ * war. The layout diagram and design notes live in layout.js; each part of the
+ * map has its own file in this folder.
  *
  * API: MapBay54.build(World.B), MapBay54.NAME, MapBay54.LABELS (menu preview labels)
  */
+import { a380 } from './a380.js';
 import { backdrop } from './backdrop.js';
+import { bridge } from './bridge.js';
 import { apron, cargoYard, tugLane } from './cover.js';
+import { dressing } from './dressing.js';
 import { fuselage } from './fuselage.js';
 import { gameplayData } from './gameplay.js';
 import { HALF_X, LABELS, NAME, HALF_Z } from './layout.js';
@@ -23,7 +27,10 @@ function build(B) {
   apron(B, M);
   cargoYard(B, M);
   tugLane(B, M);
+  dressing(B);
   backdrop(B, M);
+  bridge(B, M);
+  a380(B, M);
   gameplayData(B);
 }
 

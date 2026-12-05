@@ -16,7 +16,6 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
    - The server requires `GAME_PASSWORD` and won't start without it. The password is checked on `POST /auth` and again on every join (`server/src/auth.js`), with a limit on wrong guesses per address.
    - The client shows a password gate before the menu (`app/gate.js`, `net/password.js`), so bot matches need it too. A password that worked is remembered in `localStorage`. The protocol is now v2.
    - On Vercel, a build fails if `VITE_SERVER_URL` is missing. The `?server=` override only works in dev builds. A production build without a server stays locked.
-   - The step-by-step setup guide is `DEPLOY.md`.
    - The actual password is kept out of every committed file. On Render it's set as an env var (`sync: false` in `render.yaml`); locally it's in `server/.env`, which is git-ignored.
    - The user deployed this version themselves: Render server at `https://airblops-server.onrender.com`, client on Vercel (Application Preset "Other").
 6. **Round 5.** The user asked for a loading screen while the server wakes up, accounts (username, password, confirm; stay logged in), and a better way of holding the guns.
@@ -27,35 +26,44 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
      - Protocol v3: `join` carries `token` instead of name + password; the server sets the name from the session and stamps `state.name`. Error `bad-session`.
    - **Client.** `net/account.js` (wake-up polling, sign-up, login, session in localStorage or sessionStorage; not a cookie, because Render and Vercel are different sites). `app/loading.js` (the `#boot` screen, whose markup and CSS are inline in `index.html` so it shows before JS runs) and `app/login.js` (Create account / Log in). `Net.wake()` starts at the very beginning of boot. The lobby callsign is the username, with a Log out button. `gate.js` and `password.js` were removed.
    - **Gun holds.** Third person (`characters.js`): `HOLDS` by `info.hold` (`rifle` default, `pistol` two-handed at eye level, `knife` low ready with a free guard hand); per-hold head tilt; longer arms and the left shoulder forward so the support hand reaches. First person: long guns grip under the handguard (palm up), pistol forearms run back along the hand line, the MP5K hand wraps its vertical grip, closed arm cylinders, knife raised into view.
+   - Deployed by the user (Supabase project in eu-central-1, `DATABASE_URL` on Render). After the deploy, uBlock Origin blocked `/health` (see the gotcha below), so the page now polls `/status`. The user confirmed it works.
+7. **Round 6.** A cleanup the user asked for: a code review, unused code removed, unused docs removed, and a README that presents the project ("a fun project for me and my colleagues at Airbus, built with the great help of Claude").
+   - Removed: `U.pick`, `Characters.SKINS` (still used internally), `World.colliders` / `World.walkable`, `Player.state/fire/melee` and `Match.explosion` from the public namespaces (still used internally); the unused gun materials `wood` (with its boot-time texture) and `gloveTan`; the `flat` hand pose; the weapon `sight` field; exports in `protocol.js` used only inside it; and the unused ESLint global `__APP_VERSION__`.
+   - Stale "password screen", `gate.js` and DEPLOY.md references fixed. `DEPLOY.md` was deleted; its essentials (deploy steps, configuration, troubleshooting) are in `README.md`.
+   - The "can't reach the game server" detection (`net/account.js`) treats an attempt as blocked only when it fails fast *and* a follow-up `no-cors` request also fails. Render answers a cold start with its own loading page, which has no CORS headers; that must still read as "waking up". Tested with a stand-in server returning that kind of page.
+   - Measured: game logic is about 0.09 ms per frame with bots, around 90 draw calls, the page is ready in about 0.5 s, and the bundle is 706 kB (198 kB gzipped, mostly three.js). No hot-path rewrite was needed.
+8. **Round 7.** The user asked to fix the map (nothing blocking doorways, nothing floating), make it "more allusive to Nuketown" without infringing, add the 25 de Abril bridge and an A380 to the scenery, make it post-apocalyptic ("nuclear warfare Portugal"), and add main-menu music.
+   - **Nuketown:** Bay 54's own layout was kept. Only genre-level touches were added: two facing bases across an open centre, a nuclear post-war setting, radiation and fallout-shelter signs, a mushroom cloud. Deliberately left out: mannequins, its houses, the bus, its signs, the end-of-match nuke.
+   - **Map fixes,** checked with a script that records every batched mesh and collider (a temporary hook in `addGeo`, removed afterwards). It reports pieces floating above the ground or other geometry, colliders inside doorway and stair-foot corridors, and spawns inside colliders; all three lists ended empty. Fixes included a workbench and crates moved off doorways, GPUs out of the lane under the fuselage, a ULD off a spawn, and grounded cradle rails, belt-loader struts and cart wheels.
+   - **Setting** (Lisbon, on the Tagus, after a nuclear strike):
+     - Sky shader: an ash-brown sky, a dimmed sun, six leaning smoke columns and a mushroom cloud at `BOMB_DIR`. `world/ash.js` adds falling ash (one `Points` draw call, motion in the vertex shader).
+     - Weathered textures, cracked sooty glass, dead ground. Ruined far hangars, a gutted control tower, burnt airliner wrecks, the ruins of Lisbon and Almada on the headlands across the river.
+     - In play: sandbags (replacing the jersey barriers), rubble against the fences, torn fence bays, scorch marks, Portuguese signs (`maps/bay54/dressing.js`: PERIGO RADIAÇÃO, ABRIGO NUCLEAR over each rear door, ZONA CONTAMINADA).
+     - `maps/bay54/bridge.js`: the 25 de Abril bridge (south, scaled down so the main span fits the view), with part of the main span fallen into the river.
+     - `maps/bay54/a380.js`: a burnt A380 kneeling on its nose north of the bay, one engine fallen off, slides out, with a painted contact shadow (it is beyond the shadow camera).
+   - Engine changes: `B.group(object3D, o)` batches a posed three.js group; `World.update(dt, camera)` takes the camera (ash needs the FOV); the map builds its own ground.
+   - **Menu music:** `audio/music.js`, an original D-minor theme synthesised live (drone and wind, pads, bass, an echoing arpeggio, a heartbeat kick, two lead lines, Geiger ticks). It plays through the Sfx master bus (`Sfx.bus()`), so the volume setting applies. `main.js` starts it on the menu and results screens and fades it out in a match or a hidden tab. The first click or key press anywhere unlocks audio. A lobby **Music on/off** button saves `Config.settings.music`.
+   - Removed the unused chain-link `props.fence` (with its texture and material) and `T.epoxy`, `T.hatch`.
+   - Measured after the changes: 86 draw calls, about 70k triangles, game logic 0.09 ms per frame with 5 bots.
 
 ## Status
+- **Live:** client https://airblops.vercel.app (Vercel), server https://airblops-server.onrender.com (Render, free), accounts in Supabase. The user commits and pushes themselves (no GitHub credentials on this machine); commit only when asked.
 - **Verified:**
-  - `npm run check` passes (ESLint, 27 server tests with `node:test` (1 skipped: the Postgres store test needs `TEST_DATABASE_URL`), production build); `build:single` works.
-  - Round 5 in headless Firefox (production build + local server): the cold-start loading screen, sign-up validation, wrong team password, a taken username, stay logged in / log out / log in, two accounts meeting in a room under their usernames, "Stay logged in" unticked, the Postgres store (PGlite through `@electric-sql/pglite-socket`), the database-down note and 503, and a logged-in player getting in while the database is down. The Postgres store test also passed against PGlite.
-  - Gun holds checked with screenshots, in first and third person, for every weapon.
-  - In headless Firefox (earlier rounds): a full match from the menu; online play between two browsers through a local server (presence, avatars, a hit delivered only to its target, leave); local-tab rooms; the single-file build opened from disk.
-  - In headless Firefox (round 4, production build against a local server), the password gate:
-    - wrong, empty and right passwords; a remembered password on reload;
-    - a password change on the server, both mid-room and on return;
-    - the "waking up" wait while the server is down, then success once it is back;
-    - `?server=` ignored in production; the build without a server stays locked;
-    - two browsers in one room; a bot match after unlocking.
-- **Not done yet:**
-  - Round 5 was pushed by the user (`6b23032`, `20cc68e`). Render runs it with Supabase (`/health`: protocol 3, accounts ok), and Vercel serves the new client. The follow-up `/status` fix (the uBlock issue) still needs a commit and push. The user pushes themselves (no GitHub credentials on this machine).
-  - It has not been tested inside the Google app (pointer lock may be blocked in a sandboxed iframe; drag-to-aim is the fallback; storage may be blocked, so logins wouldn't be remembered).
-- **Next steps:**
-  - Push the `/status` fix, then check the game loads in the user's browser with uBlock Origin on.
-  - Optionally set `ALLOWED_ORIGINS` on Render.
-  - Try the game in the Google app.
+  - `npm run check` passes (ESLint, 27 server tests with `node:test`, 1 skipped: the Postgres store test needs `TEST_DATABASE_URL`; production build). `build:single` works.
+  - Headless Firefox, round 5 (production build + local server): the cold-start loading screen, sign-up validation, wrong team password, taken username, stay logged in / log out / log in, two accounts in one room under their usernames, the Postgres store (PGlite), the database-down note and 503, and a logged-in player getting in while the database is down. The loading screen polls only `/status`, and shows the "can't reach" message for a request that fails at once.
+  - Gun holds checked with screenshots, in first and third person, for every weapon. A full bot match runs without page errors.
+  - Round 7 (dev build, headless Firefox): the map check is clean (no floating pieces, no doorway or spawn obstructions), screenshots of every area and the scenery, menu music starts on the first click, follows the Music toggle, stops in a match and resumes on leaving, without page errors.
+- **Not done yet:** it has not been tested inside the Google app (pointer lock may be blocked in a sandboxed iframe, with drag-to-aim as the fallback; storage may be blocked, so logins wouldn't be remembered). Optionally set `ALLOWED_ORIGINS` on Render.
 
 ## Layout
 - `client/src/` has one component per folder. Every file starts with a header comment describing what it owns and its API; `client/src/index.js` has the full folder map and conventions.
   - `core/`: `U` helpers, `Config` (weapons and classes), `S` shared state, `isLive()`, `Input`, and `color.js`.
-  - `world/`: batching, builders, materials, environment, props, physics, navigation; `index.js` is the `World` facade.
-  - `maps/bay54/`: one file per area.
+  - `world/`: batching, builders, materials, environment (sky, lights, fog), `ash.js`, props, physics, navigation; `index.js` is the `World` facade.
+  - `maps/bay54/`: one file per area, plus `dressing.js` (post-war signs, rubble, scorch), `backdrop.js`, `bridge.js` and `a380.js` (scenery).
   - `weapons/models/`: one file per gun.
   - `net/`: `net.js` facade, `account.js`, `server-url.js`, `remote-players.js`, `transports/{socket,local}.js`.
-  - `ui/`, `player/`, `match/`, `bots/`, `effects/`, `characters/`, `assets/`, `audio/`.
+  - `audio/`: `sfx.js` (procedural sound effects, master bus) and `music.js` (menu theme).
+  - `ui/`, `player/`, `match/`, `bots/`, `effects/`, `characters/`, `assets/`.
   - `app/`: renderer, controls, menu, `loading.js`, `login.js`, and `main.js` (boot and frame loop).
 - `server/src/`: `index.js` (entry; exits if `GAME_PASSWORD` is unset, or on Render without `DATABASE_URL`), `server.js` (HTTP + WebSocket, origin check, heartbeat), `connection.js` (rate limit → parse → join with session check / leave, or validate and relay), `rooms.js`, `http.js` (`/status` and `/health` with database status, account routes), `accounts.js`, `passwords.js`, `sessions.js`, `auth.js` (`sameSecret`, wrong-attempt limiter, `clientAddress`), `store/` (`index.js`, `postgres.js`, `local.js`), `config.js` (environment variables).
 - `shared/protocol.js` is the single source of truth for message types, account paths and rules (`usernameProblem`, `passwordProblem`), and `sanitizeGameMessage()`. Both sides import it; the client uses the `@shared` alias.
@@ -70,6 +78,7 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
   - Gun models have their origin at the trigger, with the bore along -Z.
   - Each weapon's `grips` (third-person hand targets for IK), `hold` (third-person stance) and `hands` (viewmodel) live in its model file.
   - Viewmodel hands: the wrist is the hand's origin, so a forearm (wrist → elbow) should continue roughly along the hand's axis. Otherwise the glove cuff shows end-on as a dark disc. The viewmodel camera is 58° vertical with near 0.01.
+- **Shadows and scenery:** the sun's shadow camera covers about ±42 m around the map, so scenery outside it is built with `cast: false` (a big caster there costs shadow-map time and casts nothing visible). The A380 fakes its shadow with a painted decal.
 - **Module communication:** modules expose one namespace object (`World`, `Player`, `UI`, `Net`, …) and talk only through those objects and `S`. Circular imports exist, but they are only touched at runtime, never while a module is being evaluated.
 - **Lint:** ESLint `no-undef` is the safety net for missing imports. Run `npm run lint` after moving code.
 - **Deploy config:** Vercel builds from the repo root using `vercel.json`. Render uses no `rootDir`, so `shared/` is importable from the server.
@@ -84,6 +93,6 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
 
 ## Testing in a browser
 - **Debug handle:** add `?debug` to the page URL to expose `window.airblops = { S, Config, World, Bots, Net, Match, Player }`.
-- **Server override (dev builds only):** `?server=<url>` overrides `VITE_SERVER_URL`; `?server=` (empty) forces local mode and skips the password gate. To test a production build, build it with `VITE_SERVER_URL=http://localhost:8787` and serve it with `vite preview` (add `--bypass-lock` if another preview is already running).
+- **Server override (dev builds only):** `?server=<url>` overrides `VITE_SERVER_URL`; `?server=` (empty) forces local mode and skips accounts. To test a production build, build it with `VITE_SERVER_URL=http://localhost:8787` and serve it with `vite preview` (add `--bypass-lock` if another preview is already running).
 - **Accounts in tests:** browser tests fill `#acc-username`, `#acc-password`, `#acc-confirm` and `#acc-team` (sign-up) and click `#login-submit`. Without `DATABASE_URL`, set `ACCOUNTS_FILE` to a scratch file. The server's test suite passes its own password through `loadConfig({ GAME_PASSWORD })` and uses the memory store. For a real Postgres, PGlite with `@electric-sql/pglite-socket` works as `TEST_DATABASE_URL`.
 - **Automated tests:** previous sessions used `puppeteer-core` with the system Firefox (`browser: 'firefox'`, `executablePath: '/usr/bin/firefox'`, headless). Those harness scripts were in a temporary scratchpad and are gone, so recreate them as needed.

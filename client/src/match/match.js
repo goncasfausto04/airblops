@@ -11,7 +11,6 @@
  *   start(), leave(), update(dt)
  *   onPlayerKill(bot, weaponName, head)
  *   damagePlayer(amount, attacker, weaponName, fromPos, head)
- *   explosion(pos, owner, opts)      owner 'player' or null; opts { radius, damage, weaponName, friendly }
  *   callAirstrike()                  7-kill streak reward (key X)
  *   pickSpawn(team, who)             safest spawn for a team (furthest from enemies)
  *   scoreboard()                     data for UI.scoreboard
@@ -322,4 +321,4 @@ function scoreboard() {
   };
 }
 
-export const Match = { start, leave, update, onPlayerKill, damagePlayer, explosion, callAirstrike, pickSpawn, scoreboard };
+export const Match = { start, leave, update, onPlayerKill, damagePlayer, callAirstrike, pickSpawn, scoreboard };

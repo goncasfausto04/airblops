@@ -13,9 +13,9 @@
  *                          answers (a sleeping free Render instance takes ~1 min);
  *                          never gives up, so the loading screen decides what to say.
  *                          Not /health: uBlock Origin's default lists block it on onrender.com
- *   wakeProgress() -> { attempts, quickFailures }   quickFailures counts requests in a row
- *                          that failed at once, which means the browser never sent them
- *                          (an ad blocker, a company filter, or no connection)
+ *   wakeProgress() -> { attempts, unreachable }   unreachable counts attempts in a row
+ *                          that the browser refused to send at all (an ad blocker, a
+ *                          company filter, or no connection)
  *   signup(httpBase, { username, password, teamPassword }) -> Promise<result>
  *   login(httpBase, { username, password })                -> Promise<result>
  *        result: { ok: true, username, token } | { ok: false, error, message }
@@ -28,21 +28,30 @@ import { ACCOUNT_PATHS, STATUS_PATH } from '@shared/protocol.js';
 const STORAGE_KEY = 'airblops.session';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A request that fails faster than this never reached the server: a sleeping one keeps it open while it starts. */
+/** A request that fails faster than this may never have left the browser (a held request takes longer). */
 const QUICK_FAILURE_MS = 1500;
-const wakeLog = { attempts: 0, quickFailures: 0 };
+const wakeLog = { attempts: 0, unreachable: 0 };
 export const wakeProgress = () => ({ ...wakeLog });
 
+/**
+ * Did anything answer at `url`? A no-cors request resolves with an unreadable
+ * response even when CORS headers are missing (Render's own "waking up" page
+ * while the server starts), and fails only when the browser refuses to send it.
+ */
+const answers = (url) => fetch(url, { mode: 'no-cors', cache: 'no-store', signal: AbortSignal.timeout(10_000) }).then(() => true, () => false);
+
 export async function wakeServer(httpBase) {
+  const url = httpBase + STATUS_PATH;
   for (let attempt = 0; ; attempt++) {
     const started = performance.now();
     try {
-      const res = await fetch(httpBase + STATUS_PATH, { cache: 'no-store', signal: AbortSignal.timeout(70_000) });
+      const res = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(70_000) });
       if (res.ok) return await res.json();
-      wakeLog.quickFailures = 0;                  // something answered, so the server is reachable
+      wakeLog.unreachable = 0;                    // an HTTP error: the server is there, just not ready
     } catch {
-      // still starting, a timeout, or never sent (blocked or offline): try again
-      wakeLog.quickFailures = performance.now() - started < QUICK_FAILURE_MS ? wakeLog.quickFailures + 1 : 0;
+      // Starting up (held, then timed out), a page we can't read, or never sent at all.
+      const quick = performance.now() - started < QUICK_FAILURE_MS;
+      wakeLog.unreachable = quick && !(await answers(url)) ? wakeLog.unreachable + 1 : 0;
     }
     wakeLog.attempts++;
     await pause(Math.min(5000, 1000 * 2 ** attempt));

@@ -57,18 +57,18 @@ export const STATUS_PATH = '/status';
 export const ACCOUNT_PATHS = Object.freeze({ signup: '/account/signup', login: '/account/login', session: '/account/session' });
 
 /** Usernames: 3-16 letters, digits, _ or - (they are also the in-game callsign). */
-export const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,16}$/;
-export const PASSWORD_MIN_LENGTH = 6;
+const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,16}$/;
+const PASSWORD_MIN_LENGTH = 6;
 /** Longest password (account or team) the server will look at. */
 export const PASSWORD_MAX_LENGTH = 128;
 
-export const ROOM_CODE_LENGTH = 4;
+const ROOM_CODE_LENGTH = 4;
 /** Room codes avoid look-alike characters (no I, O, 0, 1). */
 export const ROOM_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const MAX_PLAYERS_PER_ROOM = 8;
 /** Largest accepted frame in bytes (real messages are ~300 bytes). */
 export const MAX_MESSAGE_BYTES = 2048;
-export const NAME_MAX_LENGTH = 16;
+const NAME_MAX_LENGTH = 16;
 
 export const MSG = Object.freeze({
   JOIN: 'join',
@@ -94,7 +94,7 @@ export const ERROR = Object.freeze({
 });
 
 /** Sound profiles a `shoot` message may ask for (Config.WEAPONS[*].audio). */
-export const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife']);
+const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife']);
 
 // ---------------------------------------------------------------------------
 // Room codes and names
@@ -151,7 +151,7 @@ function text(v, max, fallback = '') {
 }
 
 /** Peer ids are short URL-safe tokens issued by the server (or the local transport). */
-export const isPeerId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v);
+const isPeerId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v);
 
 // ---------------------------------------------------------------------------
 // Game messages

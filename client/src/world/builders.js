@@ -26,6 +26,15 @@ export function box(cx, cy, cz, sx, sy, sz, mat, o = {}) {
   addGeo(geo, mat, compose(cx, cy, cz, 0, o.rotY || 0, 0), o);
   if (!o.noCol) collider(cx, cy, cz, sx, sy, sz, o.rotY || 0, o);
 }
+/**
+ * Queue every mesh under `root` (an Object3D built and posed like a normal scene
+ * graph, never added to the scene) into the batches. Per-mesh options come from
+ * mesh.userData (tint, cast, uv, keepUV, ao); `o` applies to all of them.
+ */
+export function group(root, o = {}) {
+  root.updateMatrixWorld(true);
+  root.traverse((m) => { if (m.isMesh) addGeo(m.geometry, m.material, m.matrixWorld, Object.assign({}, o, m.userData)); });
+}
 export function boxMM(x0, y0, z0, x1, y1, z1, mat, o = {}) {
   box((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), mat, o);
 }

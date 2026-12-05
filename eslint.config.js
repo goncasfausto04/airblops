@@ -12,7 +12,7 @@ export default [
   js.configs.recommended,
   {
     files: ['client/**/*.js'],
-    languageOptions: { globals: { ...globals.browser, __APP_VERSION__: 'readonly' } }
+    languageOptions: { globals: globals.browser }
   },
   {
     files: ['server/**/*.js', 'scripts/**/*.js', '*.js', 'client/vite.config.js'],

@@ -12,7 +12,6 @@ export const U = {
   /** Signed shortest difference between two angles (radians). */
   angDiff: (a, b) => { let d = a - b; while (d > Math.PI) d -= Math.PI * 2; while (d < -Math.PI) d += Math.PI * 2; return d; },
   rand: (a, b) => a + Math.random() * (b - a),
-  pick: (arr) => arr[Math.floor(Math.random() * arr.length)],
   now: () => performance.now() / 1000,
   $: (id) => document.getElementById(id),
   esc: (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])),

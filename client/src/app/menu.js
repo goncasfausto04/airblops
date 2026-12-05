@@ -76,6 +76,17 @@ export function syncSettings() {
   if (syncQuality) syncQuality(st.quality);
 }
 
+/** Lobby Music on/off button (Main starts and stops the theme from the setting). */
+function wireMusicToggle() {
+  const btn = U.$('btn-music');
+  const sync = () => {
+    btn.textContent = Config.settings.music ? 'Music on' : 'Music off';
+    btn.setAttribute('aria-pressed', String(Config.settings.music));
+  };
+  btn.onclick = () => { Config.settings.music = !Config.settings.music; Config.saveSettings(); sync(); };
+  sync();
+}
+
 function wireSettings() {
   const st = Config.settings;
   const slider = (id, out, apply, fmt) => U.$(id).addEventListener('input', (e) => {
@@ -170,6 +181,7 @@ function wireRooms() {
 
 /** Wire every menu control. Call once after UI.init() and Net.init(). */
 export function wireMenus() {
+  wireMusicToggle();
   wireLoadout();
   wireMatchOptions();
   wireButtons();

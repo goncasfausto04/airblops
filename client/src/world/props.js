@@ -1,7 +1,8 @@
 /**
  * Prop library shared by maps: ground-support vehicles, cargo containers,
- * dollies, pallets, crates, cones, barriers, fences, floodlights and the
- * low-detail backdrop (far hangars, parked jets, hills).
+ * dollies, pallets, crates, cones, barriers, floodlights, post-war
+ * dressing (sandbags, rubble, signs, concertina wire, scorch marks) and the
+ * low-detail backdrop (far hangars, wrecked jets, hills).
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
@@ -66,38 +67,123 @@ export const props = {
     f.box(0, 0.42, 0, len, 0.84, 0.6, mats.concPlain, { tint: 0xd6d3cc, bevel: 0.08 });
     f.vis(Assets.boxGeo(len * 0.98, 0.12, 0.62), mats.hazard, 0, 0.7, 0, { uv: 0.8 });
   },
-  /** Shoot-through chain-link fence between two points. */
-  fence(x0, z0, x1, z1, h = 3.0) {
-    const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
-    vis(Assets.boxGeo(0.02, h, len), mats.chain, (x0 + x1) / 2, h / 2, (z0 + z1) / 2, { ry, cast: false, uv: 0.5 });
-    collider((x0 + x1) / 2, 2.0, (z0 + z1) / 2, 0.3, 4.0, len, ry, { shot: false, surface: 'metal' });
-    for (let t = 0; t <= len; t += 3) vis(Assets.cylGeo(0.05, 0.05, h + 0.2, 8), mats.steel, x0 + (x1 - x0) * t / len, h / 2 + 0.1, z0 + (z1 - z0) * t / len, { tint: 0x9ca3af });
-  },
-  floodlight(x, z) {
-    vis(Assets.cylGeo(0.18, 0.3, 18, 10), mats.steel, x, 9, z, { tint: 0x9ca3af });
-    vis(Assets.boxGeo(2.6, 1.0, 0.5), mats.steel, x, 18.2, z, { tint: 0x4b5563 });
-    vis(Assets.boxGeo(2.4, 0.8, 0.05), mats.lightPanel, x, 18.2, z - Math.sign(z) * 0.28, { cast: false });
+  /** Floodlight mast with a dead lamp head; tilt > 0 leaves the head hanging askew. */
+  floodlight(x, z, tilt = 0) {
+    vis(Assets.cylGeo(0.18, 0.3, 18, 10), mats.steel, x, 9, z, { tint: 0x7c7f82 });
+    const f = frame(x, z, Math.sign(z) < 0 ? 0 : Math.PI);
+    f.vis(Assets.boxGeo(2.6, 1.0, 0.5), mats.steel, 0, 18.2 - tilt * 0.6, 0, { tint: 0x3f4448, rz: tilt });
+    f.vis(Assets.boxGeo(2.4, 0.8, 0.05), mats.deadLamp, 0, 18.2 - tilt * 0.6, 0.28, { cast: false, rz: tilt });
     collider(x, 9, z, 0.5, 18, 0.5, 0, { surface: 'metal', map: false });
   },
-  farHangar(x, z, w, d, h, tint) {
-    vis(Assets.boxGeo(w, h, d), mats.corr, x, h / 2, z, { tint, uv: 6 });
-    vis(Assets.boxGeo(w + 1, 0.6, d + 1), mats.steel, x, h + 0.3, z, { tint: 0x8b95a1 });
+  /** Sandbag wall along local X: staggered rows of puffy bags, about 0.95 m high (crouch cover). */
+  sandbags(x, z, ry, len, rows = 6) {
+    const f = frame(x, z, ry), n = Math.max(2, Math.round(len / 0.54)), bag = Assets.sphGeo(1, 10, 6);
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * 0.27, y = 0.1 + r * 0.155;
+      for (let i = 0; i < n - (r % 2); i++) {
+        [-0.16, 0.16].forEach((lz, k) => {
+          const h = Assets.hash(i * 2 + k, r, 17), tint = [0x6f6548, 0x625a40, 0x7a6f50][(i + r + k) % 3];
+          f.vis(bag, mats.fabric, -len / 2 + 0.27 + off + i * 0.54, y, lz, { sx: 0.3, sy: 0.105, sz: 0.18, ry: (h - 0.5) * 0.3, rz: (h - 0.5) * 0.12, tint });
+        });
+      }
+    }
+    f.col(0, rows * 0.155 / 2 + 0.03, 0, len, rows * 0.155 + 0.06, 0.68, { surface: 'fabric' });
   },
-  /** Low-detail parked airliner silhouette for the backdrop. */
-  farJet(x, z, ry, s = 1) {
+  /**
+   * Heap of broken concrete around (x, z): a dusty mound with chunks and bent rebar.
+   * r: radius, h: height. With o.col the heap blocks movement (low heaps can be walked over).
+   */
+  rubble(x, z, r, h, seed = 1, o = {}) {
+    vis(Assets.sphGeo(1, 12, 6), mats.concrete, x, 0, z, { sx: r, sy: h, sz: r * 0.85, tint: 0x8c8378 });
+    const n = Math.round(6 + r * 6);
+    for (let i = 0; i < n; i++) {
+      const a = Assets.hash(i, 1, seed) * Math.PI * 2, d = Math.sqrt(Assets.hash(i, 2, seed)) * r * 0.85;
+      const s = 0.18 + Assets.hash(i, 3, seed) * 0.4 * Math.min(1.5, r);
+      const top = h * Math.sqrt(Math.max(0, 1 - (d / r) * (d / r)));
+      vis(Assets.chamferBox(s, s * 0.6, s * 0.8, 0.03), mats.concPlain, x + Math.cos(a) * d, top - s * 0.12, z + Math.sin(a) * d * 0.85,
+        { rx: Assets.hash(i, 4, seed) * 1.2 - 0.6, ry: a, rz: Assets.hash(i, 5, seed) * 1.2 - 0.6, tint: [0xb8b0a4, 0x9d958a, 0x7f776d][i % 3] });
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = Assets.hash(i, 6, seed) * Math.PI * 2;
+      vis(Assets.cylGeo(0.012, 0.012, 1.1, 4), mats.steel, x + Math.cos(a) * r * 0.3, h * 0.8, z + Math.sin(a) * r * 0.3, { rx: 0.5 + i * 0.3, ry: a, tint: 0x6b3d24 });
+    }
+    if (o.col) collider(x, h * 0.35, z, r * 1.3, h * 0.7, r * 1.1, 0, { surface: 'concrete' });
+  },
+  /** Flat sign board (the material carries the artwork). On a post when o.post, else flat on a wall. */
+  sign(x, z, ry, mat, o = {}) {
+    const w = o.w || 1.0, h = o.h || 1.2, y = o.y ?? 2.0;
     const f = frame(x, z, ry);
-    f.vis(Assets.cylGeo(2 * s, 2 * s, 32 * s, 16), mats.white, 0, 3.9 * s, 0, { rx: Math.PI / 2 });
-    f.vis(Assets.sphGeo(2 * s, 14, 10), mats.white, 0, 3.9 * s, -16 * s, { sz: 2.2 });
-    f.vis(Assets.boxGeo(34 * s, 0.4, 5 * s), mats.wing, 0, 3 * s, 2 * s);
-    f.vis(Assets.boxGeo(0.4, 7 * s, 5 * s), mats.fin, 0, 8 * s, 16 * s);
-    f.vis(Assets.boxGeo(12 * s, 0.3, 3 * s), mats.wing, 0, 5 * s, 17 * s);
-    [-1, 1].forEach((sx) => f.vis(Assets.cylGeo(1.1 * s, 1.1 * s, 4 * s, 12), mats.paint, sx * 6 * s, 1.6 * s, -0.5 * s, { rx: Math.PI / 2, tint: 0xd1d5db }));
+    f.vis(Assets.boxGeo(w, h, 0.03), mat, 0, y, 0, { keepUV: true, cast: false, rz: o.tilt || 0 });
+    if (o.post) f.vis(Assets.boxGeo(0.07, y, 0.07), mats.steel, 0, y / 2, -0.05, { tint: 0x5b5f63 });
   },
-  /** Ring of fogged hills on the horizon. */
-  hills() {
+  /** Coiled concertina wire from (x0, z0) to (x1, z1) with its axis at height y. */
+  wire(x0, z0, x1, z1, y, r = 0.32) {
+    const len = Math.hypot(x1 - x0, z1 - z0), turns = Math.round(len / 0.32);
+    const curve = new THREE.Curve();
+    curve.getPoint = (t, out = new THREE.Vector3()) => {
+      const a = t * turns * Math.PI * 2, along = t * len + Math.sin(a) * 0.08;
+      return out.set(Math.cos(a) * r, y + Math.sin(a) * r, along);
+    };
+    const geo = new THREE.TubeGeometry(curve, turns * 8, 0.012, 3, false);
+    vis(geo, mats.steel, x0, 0, z0, { ry: Math.atan2(x1 - x0, z1 - z0), tint: 0x55575a, cast: false });
+  },
+  /** Blast scorch on the ground. */
+  scorch(x, z, size, rot = 0) {
+    if (!scorchMat) scorchMat = scorchMaterial();
+    vis(Assets.getGeo('scorchPlane', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), scorchMat, x, 0.016, z, { sx: size, sz: size, ry: rot, cast: false, keepUV: true });
+  },
+  /** Far hangar. o.ruined: open front, half the roof gone with bare trusses, a fallen roof slab. */
+  farHangar(x, z, w, d, h, tint, o = {}) {
+    if (!o.ruined) {
+      vis(Assets.boxGeo(w, h, d), mats.corr, x, h / 2, z, { tint, uv: 6, cast: false });
+      vis(Assets.boxGeo(w + 1, 0.6, d + 1), mats.steel, x, h + 0.3, z, { tint: 0x6f6a64, cast: false });
+      return;
+    }
+    const f = frame(x, z, o.ry || 0), c = { cast: false };
+    f.vis(Assets.boxGeo(w, h, 0.6), mats.corr, 0, h / 2, -d / 2, { tint, uv: 6, ...c });
+    [-1, 1].forEach((sx) => f.vis(Assets.boxGeo(0.6, h, d), mats.corr, sx * w / 2, h / 2, 0, { tint, uv: 6, ...c }));
+    [-1, 1].forEach((sx) => f.vis(Assets.boxGeo(w * 0.12, h, 0.6), mats.corr, sx * w * 0.44, h / 2, d / 2, { tint, uv: 6, ...c }));
+    f.vis(Assets.boxGeo(w, h * 0.16, 0.8), mats.steel, 0, h * 0.92, d / 2, { tint: 0x4a4744, ...c });
+    f.vis(Assets.boxGeo(w + 1, 0.6, d * 0.55 + 0.5), mats.steel, 0, h + 0.3, -d * 0.225, { tint: 0x5f5a54, ...c });
+    for (let t = 0.05; t < 0.45; t += 0.1) f.vis(Assets.boxGeo(w, 0.5, 0.3), mats.steel, 0, h + 0.25, d / 2 - t * d, { tint: 0x3a3836, ...c });
+    f.vis(Assets.boxGeo(w * 0.45, 0.5, d * 0.4), mats.steel, -w * 0.18, d * 0.2 * Math.sin(0.9) - 0.1, d * 0.22, { rx: 0.9, tint: 0x5f5a54, ...c });
+  },
+  /** Burnt-out airliner broken in three, lying on the ground (low-detail backdrop). */
+  wreckedJet(x, z, ry, s = 1) {
+    const f = frame(x, z, ry), R = 2 * s, c = { cast: false }, burnt = 0x403b37, paint = 0x9b958c;
+    f.vis(Assets.cylGeo(R, R, 13 * s, 16), mats.white, 0, R, -8 * s, { rx: Math.PI / 2, tint: paint, ...c });
+    f.vis(Assets.sphGeo(R, 14, 10), mats.white, 0, R, -14.5 * s, { sz: 2.0, tint: paint, ...c });
+    f.vis(Assets.cylGeo(R, R, 9 * s, 16), mats.white, 0.4 * s, R, 4 * s, { rx: Math.PI / 2, ry: 0.18, tint: burnt, ...c });
+    f.vis(Assets.boxGeo(17 * s, 0.4, 5 * s), mats.wing, 9 * s, 1.2 * s, 4 * s, { rz: -0.12, tint: 0x6b6660, ...c });
+    f.vis(Assets.boxGeo(9 * s, 0.4, 4 * s), mats.wing, -6 * s, 0.25, 6 * s, { ry: 0.3, tint: burnt, ...c });
+    f.vis(Assets.cylGeo(R * 0.9, R * 0.5, 8 * s, 14), mats.white, -2.5 * s, R * 0.9, 16 * s, { rx: Math.PI / 2 - 0.1, rz: 0.3, tint: paint, ...c });
+    f.vis(Assets.boxGeo(0.4, 6 * s, 4.5 * s), mats.paint, -2.4 * s, R * 0.9 + 3.6 * s, 17 * s, { rz: 0.3, tint: 0x2b2f3a, ...c });
+    f.vis(Assets.cylGeo(1.1 * s, 1.1 * s, 3.6 * s, 12), mats.paint, 14 * s, 1.1 * s, -4 * s, { rx: Math.PI / 2, ry: 0.7, tint: 0x35322f, ...c });
+  },
+  /** Fogged hills on the horizon; keep(x, z) can leave gaps (water, bridge approaches). */
+  hills(keep = () => true) {
     for (let i = 0; i < 26; i++) {
       const a = (i / 26) * Math.PI * 2, r = 380 + (i % 3) * 40, h = 22 + Assets.hash(i, 3, 9) * 40;
-      vis(Assets.cylGeo(0, 90 + (i % 4) * 20, h, 7), mats.grass, Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r, { cast: false, tint: 0x6f7f62 });
+      const x = Math.cos(a) * r, z = Math.sin(a) * r;
+      const w = 90 + (i % 4) * 20;
+      if (keep(x, z)) vis(Assets.sphGeo(1, 20, 8), mats.grass, x, -h * 0.25, z, { sx: w, sy: h * 1.25, sz: w * 0.8, ry: a, cast: false, tint: 0x6e6152, uv: 12 });
     }
   }
 };
+
+let scorchMat = null;
+/** Irregular burn mark with a soot halo, shared by every scorch decal. */
+function scorchMaterial() {
+  const tex = Assets.canvasTex(256, (ctx, w) => {
+    const img = ctx.createImageData(w, w);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      const dx = x / w - 0.5, dy = y / w - 0.5, r = Math.sqrt(dx * dx + dy * dy) * 2;
+      const n = Assets.fbm(x / w * 5, y / w * 5, 5, 23, 5), streak = Assets.fbm(Math.atan2(dy, dx) * 3 + 10, r * 2, 6, 29, 3);
+      const a = Math.max(0, 1 - r * (0.75 + n * 0.6) - (streak - 0.5) * 0.5 * r);
+      const i = (y * w + x) * 4, g = 14 + n * 22;
+      img.data[i] = g; img.data[i + 1] = g * 0.92; img.data[i + 2] = g * 0.85; img.data[i + 3] = Math.min(255, Math.pow(a, 0.7) * 235);
+    }
+    ctx.putImageData(img, 0, 0);
+  }, { clamp: true });
+  return new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.95, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+}

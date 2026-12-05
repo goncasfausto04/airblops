@@ -9,19 +9,14 @@ import * as THREE from 'three';
 import { markMat } from './builders.js';
 import { finTex, makeTextures } from './textures.js';
 
-let T = null;
 export let mats = null;
 
 /** Generate the world textures and materials (call once, before building a map). */
 export function initMaterials() {
-  T = makeTextures();
-  mats = makeMaterials();
+  mats = makeMaterials(makeTextures());
 }
 
-/** The world textures (null before initMaterials). */
-export const getTextures = () => T;
-
-function makeMaterials() {
+function makeMaterials(T) {
   const S = (o) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o));
   const withUV = (m, uv) => { m.userData.uv = uv; return m; };
   const m = {
@@ -45,14 +40,18 @@ function makeMaterials() {
     seat:      withUV(S({ map: T.fabric, color: 0x1f3a6b, roughness: 0.95, emissive: 0x03060c }), 0.5),
     dark:      withUV(S({ color: 0x0d0f12, roughness: 0.8 }), 1),
     hazard:    S({ map: T.hazard, roughness: 0.6 }),
-    lightPanel: S({ color: 0xffffff, emissive: 0xf4f8ff, emissiveIntensity: 1.6, roughness: 1 }),
-    glass:     new THREE.MeshStandardMaterial({ color: 0x8fb8d6, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 1.6 }),
-    chain:     new THREE.MeshStandardMaterial({ map: T.chain, transparent: true, alphaTest: 0.35, side: THREE.DoubleSide, roughness: 0.5, metalness: 0.7 }),
+    lightPanel: S({ color: 0xffffff, emissive: 0xffdcae, emissiveIntensity: 1.3, roughness: 1 }),
+    glass:     new THREE.MeshStandardMaterial({ map: T.glass, roughness: 0.15, metalness: 0.4, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 }),
+    water:     new THREE.MeshStandardMaterial({ color: 0x26291f, roughness: 0.3, metalness: 0.1, bumpMap: T.waves, bumpScale: 0.6 }),
+    deadLamp:  S({ color: 0x2a2c2e, roughness: 0.3, metalness: 0.6 }),
     net:       new THREE.MeshStandardMaterial({ map: T.net, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }),
     wing:      new THREE.MeshStandardMaterial({ map: T.metal, color: 0xe6e9ee, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }),
     fin:       new THREE.MeshStandardMaterial({ map: finTex(), roughness: 0.32, metalness: 0.12, side: THREE.DoubleSide })
   };
   Object.values(m).forEach((x) => { if (x !== m.glass) x.envMapIntensity = x.metalness > 0.5 ? 0.75 : 0.5; });
-  m.yellow = markMat(0xf2c21b); m.red = markMat(0xc8322b); m.whiteLine = markMat(0xe8eaec);
+  m.water.envMapIntensity = 0.75;
+  m.water.userData.uv = 24;
+  m.glass.userData.uv = 2.5;     // one crack pattern per 2.5 m of window
+  m.yellow = markMat(0xb8963a); m.red = markMat(0x8f3a2c); m.whiteLine = markMat(0xa9a59d);
   return m;
 }

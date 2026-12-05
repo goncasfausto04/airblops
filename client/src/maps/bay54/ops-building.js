@@ -14,8 +14,8 @@ export function opsBuilding(B, M, s) {
   const X = (d) => s * (OPS.front + d);
   const xRange = (d0, d1) => [Math.min(X(d0), X(d1)), Math.max(X(d0), X(d1))];
   const F = OPS.floor, H = OPS.height, Z = OPS.halfZ, T = 0.3;
-  const team = s < 0 ? 0x2f7fd6 : 0xc84646;
-  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0xe3e7ec, surface: 'metal' };
+  const team = s < 0 ? 0x2c6cb5 : 0xa83c3c;
+  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0xd4cdc2, surface: 'metal' };
   /** Axis-aligned block from depth & z ranges. */
   const blk = (d0, d1, y0, y1, z0, z1, mat, o) => { const [x0, x1] = xRange(d0, d1); B.boxMM(x0, y0, z0, x1, y1, z1, mat, o); };
   /** Opening on a side wall given in depth units. */
@@ -57,8 +57,8 @@ export function opsBuilding(B, M, s) {
   B.vis(Assets.boxGeo(0.06, 0.5, Z * 2 + 0.4), M.paint, X(-0.05), F - 0.1, 0, { tint: team });
 
   // Signage and the rolled-up door drum
-  const sign = new THREE.MeshStandardMaterial({ map: B.signTex([{ text: s < 0 ? 'LINE OPS · ALPHA' : 'LINE OPS · BRAVO', y: 0.52, size: 0.5 }], { w: 1024, h: 180, bg: s < 0 ? '#163e74' : '#7a1f24' }), roughness: 0.5 });
-  B.vis(Assets.boxGeo(0.06, 1.0, 5.6), sign, X(-0.1), H + 0.6, 0, { keepUV: true, cast: false, ry: s < 0 ? 0 : Math.PI });
+  const sign = new THREE.MeshStandardMaterial({ map: B.signTex([{ text: s < 0 ? 'LINE OPS · ALPHA' : 'LINE OPS · BRAVO', y: 0.52, size: 0.5 }], { w: 1024, h: 180, bg: s < 0 ? '#163e74' : '#7a1f24', fg: '#d6d0c4' }), roughness: 0.7 });
+  B.vis(Assets.boxGeo(0.06, 1.0, 5.6), sign, X(-0.23), H + 0.6, 0, { keepUV: true, cast: false, ry: s < 0 ? 0 : Math.PI });
   B.vis(Assets.boxGeo(0.5, 0.45, 4.8), M.steel, X(0.5), 3.05, 0, { tint: 0x9aa3ad });
 
   // Internal stairs along the north wall, climbing toward the back; guard rails upstairs
@@ -67,11 +67,12 @@ export function opsBuilding(B, M, s) {
   blk(3, 9, F, F + 1.05, -Z + 1.75, -Z + 1.85, M.steel, rail);
   blk(2.95, 3.05, F, F + 1.05, -Z + 0.3, -Z + 1.8, M.steel, rail);
 
-  // Ground floor cover: workbench, crates, shelving
-  blk(5.5, 9.5, 0, 0.95, Z - 1.2, Z - 0.35, M.paint, { tint: 0x4b5563, surface: 'metal', bevel: 0.03 });
+  // Ground floor cover: workbench under the south window (clear of the rear door), crates beside
+  // the roll-up door's lane, shelving
+  blk(2.6, 6.2, 0, 0.95, Z - 1.2, Z - 0.35, M.paint, { tint: 0x4b5563, surface: 'metal', bevel: 0.03 });
   B.props.toolChest(X(2.2), 3.8, s < 0 ? Math.PI / 2 : -Math.PI / 2);
-  B.props.crate(X(4.2), 1.2);
-  B.props.crate(X(4.3), 1.0, 1.0, 1.2, 0.3);
+  B.props.crate(X(4.6), 1.7);
+  B.props.crate(X(4.7), 1.5, 1.0, 1.2, 0.3);
   B.props.crate(X(7.8), -1.6, 1.2);
   blk(10.1, 10.7, 0, 2.4, -4.2, -1.8, M.steel, { tint: 0x1d4ed8, surface: 'metal' });
   // Upper floor cover: console desk facing the window, lockers, a crate

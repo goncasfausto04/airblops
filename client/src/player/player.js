@@ -10,7 +10,7 @@
  *
  * API
  *   reset(), loadout(classId), switchSlot(n), spawnAt(spawn), update(dt)
- *   fire(), startReload(), melee(heavy), throwGrenade(), inspect(), quickKnife()
+ *   startReload(), throwGrenade(), inspect(), quickKnife()
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   currentWeapon(), currentSlot(), currentClass()
  * ========================================================================== */
@@ -588,6 +588,6 @@ function update(dt) {
 }
 
 export const Player = {
-  state: P, reset, loadout, switchSlot, spawnAt, update, fire, startReload, melee, throwGrenade, inspect, quickKnife,
+  reset, loadout, switchSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass
 };
