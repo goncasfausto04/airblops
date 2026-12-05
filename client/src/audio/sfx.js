@@ -6,7 +6,7 @@
  * and panned relative to the listener (set every frame from the camera).
  *
  * API
- *   Sfx.unlock()                  create/resume the AudioContext (call from a user gesture)
+ *   Sfx.unlock()                  create/resume the AudioContext (only runs after a user gesture, unless the browser allows autoplay)
  *   Sfx.play(name, opts)          opts: { pos, volume, kind, suppressed, surface, delay, important }
  *   Sfx.setListener(pos, yaw)     listener position & heading
  *   Sfx.setVolume(v)              master volume 0..1
@@ -59,7 +59,8 @@ function unlock() {
     const nd = noiseBuffer.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
   }
-  if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} }
+  // resume() is refused (and its promise may reject) until the page has had a user gesture
+  if (ctx.state !== 'running' && ctx.state !== 'closed') { try { ctx.resume().catch(() => {}); } catch (e) {} }
   return ctx;
 }
 
@@ -264,6 +265,25 @@ function play(type, opts = {}) {
       const out = chain(null, 0.55, 0.4);
       noise(out, t, 3.4, { type: 'lowpass', freq: 220, freqEnd: 1400, vol: 1.0, attack: 1.4 });
       noise(out, t + 1.2, 2.2, { type: 'bandpass', freq: 900, freqEnd: 260, q: 0.6, vol: 0.7, attack: 0.4 });
+      break;
+    }
+    case 'glass': {
+      const out = chain(pos, opts.volume ?? 0.75, 0.35);
+      noise(out, t, 0.32, { type: 'highpass', freq: 2600, vol: 0.7 });
+      noise(out, t, 0.12, { type: 'bandpass', freq: 1400, q: 0.8, vol: 0.5 });
+      for (let i = 0; i < 9; i++) tone(out, t + 0.03 + Math.random() * 0.55, 0.09 + Math.random() * 0.1, { type: 'sine', f0: 2600 + Math.random() * 4200, vol: 0.12 + Math.random() * 0.1 });
+      break;
+    }
+    case 'shuriken': {
+      const out = chain(pos, opts.volume ?? 0.4, 0.05);
+      noise(out, t, 0.22, { type: 'bandpass', freq: 2200, freqEnd: 700, q: 2.5, vol: 0.8, attack: 0.02 });
+      tone(out, t, 0.05, { type: 'triangle', f0: 3600, vol: 0.12 });
+      break;
+    }
+    case 'shuriken_hit': {
+      const out = chain(pos, opts.volume ?? 0.45, 0.08);
+      click(out, t, 3800, 0.9, 0.025);
+      tone(out, t, 0.18, { type: 'triangle', f0: 2100, f1: 1900, vol: 0.25 });
       break;
     }
     case 'ui': { const out = chain(null, 0.18, 0); tone(out, t, 0.05, { type: 'triangle', f0: 1400, vol: 0.6 }); break; }

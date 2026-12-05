@@ -5,7 +5,7 @@
  * Reads the player's weapon state (timers, flags) and turns it into motion:
  * hip/ADS blend, bob, mouse sway, sprint & slide poses, recoil springs, draw,
  * reload (mag out/in, shell-by-shell), bolt & pump cycling, pistol slide, knife
- * slashes and flips, grenade throw dip. It never changes gameplay state
+ * slashes and flips, grenade throw dip, shuriken throws. It never changes gameplay state
  * (the only exception is decaying the player's mouse-sway values).
  *
  * API
@@ -133,6 +133,7 @@ function animate(dt, pl, wep, speedH) {
   let rx = 0, ry = 0, rz = 0;
   const inv = 1 - ap * 0.88;
   if (wep.isMelee) { rx += 0.25; ry += 0.65; rz += 1.45; }
+  if (wep.thrown) { rx += 0.1; ry -= 0.25; rz += 0.15; }
   // idle breathing
   px += Math.sin(now * 1.3) * 0.0011 * inv; py += Math.sin(now * 1.9) * 0.0014 * inv; rx += Math.sin(now * 1.6) * 0.004 * inv;
   // walking bob
@@ -150,7 +151,7 @@ function animate(dt, pl, wep, speedH) {
   if (sp > 0.001) {
     const w1 = Math.sin(pl.bobPhase * 2) * 0.03 * sp, w2 = Math.cos(pl.bobPhase) * 0.05 * sp;
     if (wep.pistol) { px -= 0.02 * sp; py -= 0.035 * sp; rx -= 0.62 * sp; ry += 0.12 * sp; rx += w1; ry += w2 * 0.5; }
-    else if (wep.isMelee) { py += 0.015 * sp; rx += 0.2 * sp + w1; }
+    else if (wep.isMelee || wep.thrown) { py += 0.015 * sp; rx += 0.2 * sp + w1; }
     else { px -= 0.065 * sp; py += 0.012 * sp; pz += 0.035 * sp; rx += 0.16 * sp + w1; ry += 0.62 * sp + w2; rz -= 0.34 * sp; }
   }
   rz += VMS.slide * 0.26; px -= VMS.slide * 0.02;
@@ -168,7 +169,7 @@ function animate(dt, pl, wep, speedH) {
   // ---- part animation ----
   const P = parts;
   const resetPart = (o) => { if (o && o.userData.base) { o.position.copy(o.userData.base.pos); o.rotation.copy(o.userData.base.rot); } };
-  ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'safeHandle', 'biteHandle'].forEach(k => resetPart(P[k]));
+  ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'safeHandle', 'biteHandle', 'star'].forEach(k => resetPart(P[k]));
   const lb = P.leftBase, rb = P.rightBase;
   if (P.leftHand) { P.leftHand.position.copy(lb.pos); P.leftHand.quaternion.copy(lb.quat); }
   if (P.rightHand) { P.rightHand.position.copy(rb.pos); P.rightHand.quaternion.copy(rb.quat); }
@@ -251,6 +252,18 @@ function animate(dt, pl, wep, speedH) {
       const flip = U.smooth(U.seg(t, 0.15, 0.32)) - U.smooth(U.seg(t, 0.55, 0.72));
       if (P.biteHandle) P.biteHandle.rotation.x = Math.PI * flip;
       if (P.safeHandle) P.safeHandle.rotation.x = -Math.PI * flip;
+    }
+  }
+  if (wep.thrown && P.star) {
+    // Throw: cock back beside the ear, flick forward (the star leaves), a fresh one comes up
+    P.star.visible = true;
+    if (pl.starT > 0) {
+      const t = 1 - pl.starT / wep.fireRate;
+      const back = U.smooth(U.seg(t, 0, 0.3)) * (1 - U.smooth(U.seg(t, 0.3, 0.45)));
+      const flick = U.smooth(U.seg(t, 0.3, 0.45)) * (1 - U.smooth(U.seg(t, 0.55, 1)));
+      px += 0.03 * back - 0.05 * flick; py += 0.06 * back - 0.03 * flick; pz += 0.07 * back - 0.12 * flick;
+      rx -= 0.6 * back - 0.5 * flick; rz -= 0.3 * back;
+      P.star.visible = t < 0.38 || t > 0.8;
     }
   }
   // arms follow hands

@@ -166,7 +166,7 @@ export const props = {
       const a = (i / 26) * Math.PI * 2, r = 380 + (i % 3) * 40, h = 22 + Assets.hash(i, 3, 9) * 40;
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
       const w = 90 + (i % 4) * 20;
-      if (keep(x, z)) vis(Assets.sphGeo(1, 20, 8), mats.grass, x, -h * 0.25, z, { sx: w, sy: h * 1.25, sz: w * 0.8, ry: a, cast: false, tint: 0x6e6152, uv: 12 });
+      if (keep(x, z)) vis(Assets.sphGeo(1, 20, 8), mats.grass, x, -h * 0.25, z, { sx: w, sy: h * 1.25, sz: w * 0.8, ry: a, cast: false, tint: 0x84905a, uv: 12 });
     }
   }
 };

@@ -38,6 +38,9 @@
  *   lineClear(a, b), sunVisible(p), collideSphere(pos, r, vel, bounce)
  *   findPath(sx, sz, tx, tz) -> Vector3[] | null, randomFreePoint()
  *
+ * Breakable windows (world/glass.js; Effects.shatterAlong/shatterNear add shards and sound)
+ *   glassAlong(a, b), glassNear(p, r) -> panes broken;  resetGlass()  (new match)
+ *
  * Data filled by the map: spawns [{x,z,team}], pois [Vector3], routes [{name, deadEnd, pts}]
  * Collider surfaces ('concrete', 'metal', 'wood', 'glass', 'fabric') pick impact effects.
  * ========================================================================== */
@@ -46,6 +49,7 @@ import { airfoilLoft, fuselageShell, latheX } from './aircraft.js';
 import { flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
 import { getEnv, initEnvironment, setShadows, update } from './environment.js';
+import { buildPanes, panesAlong, panesNear, resetPanes } from './glass.js';
 import { initMaterials, mats } from './materials.js';
 import { buildNav, findPath, randomFreePoint } from './navigation.js';
 import { collideSphere, lineClear, raycast, resolveMovement, sunVisible } from './physics.js';
@@ -66,6 +70,7 @@ function finish(scene) {
     footprints.push({ cx: c.cx, cz: c.cz, hx: c.hx, hz: c.hz, rotY: c.rotY, h: c.maxY });
   });
   flush(scene);
+  buildPanes(scene);
   buildNav();
   routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });
 }
@@ -82,6 +87,7 @@ export const World = {
   init, finish, update, setShadows, B,
   resolveMovement, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint,
+  glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,
   spawns, pois, routes, footprints, bounds, SUN_DIR,
   getEnv
 };

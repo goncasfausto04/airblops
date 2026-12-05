@@ -11,11 +11,15 @@
  *   explosion(pos, radius)                fireball, smoke, debris, scorch, light, shake
  *   spawnGrenade(pos, vel, owner, fuse)   physical grenade; explodes via update()'s callback
  *   ejectShell(pos, kind)                 brass in the first-person scene
+ *   shatterAlong(a, b), shatterNear(p, r) break windows on a shot's path / in a blast (shards, sound)
+ *   shuriken(from, to, o)                 spinning thrown star; o.onStep(a, b) sees each flight step
  *   update(dt, onExplode, onBounce), clear()
  *   grenades (live list), shake() / addShake(v)
  * ========================================================================== */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
+import { Sfx } from '../audio/sfx.js';
+import { starGeometry } from '../weapons/models/shuriken.js';
 import { World } from '../world/index.js';
 
 let scene = null, vmScene = null;
@@ -204,6 +208,62 @@ function explosion(p, radius = 7) {
   shake = Math.max(shake, 1.0);
 }
 
+// ---------- Breakable glass ----------
+function shatter(p) {
+  const c = _v2.set(p.cx, p.cy, p.cz);
+  for (let k = 0; k < 6; k++) {
+    _v.set(p.cx + (Math.random() * 2 - 1) * p.hx, p.cy + (Math.random() * 2 - 1) * p.hy, p.cz + (Math.random() * 2 - 1) * p.hz);
+    particles(debrisSys, _v, 6, 1.4, 0xd5ecf5, 1.3, 0.6, 0.2);
+  }
+  particles(sparkSys, c, 12, 2.4, 0xe4f6ff, 0.5, 0.9, 0.5);
+  Sfx.play('glass', { pos: c.clone() });
+}
+function shatterAlong(a, b) { World.glassAlong(a, b).forEach(shatter); }
+function shatterNear(p, r) { World.glassNear(p, r).forEach(shatter); }
+
+// ---------- Shurikens ----------
+const stars = [];
+let starIdx = 0;
+/**
+ * Throw a star from `from` with velocity `vel`. Each frame onStep(a, b) gets the step's segment
+ * and returns null to keep flying, { point, normal } to stick into a surface, or { point, body: true }
+ * when it hit someone (the star disappears).
+ */
+function shuriken(from, vel, onStep) {
+  if (!stars.length) {
+    const geo = starGeometry(0.07);
+    for (let i = 0; i < 24; i++) {
+      const pivot = new THREE.Group(), m = new THREE.Mesh(geo, Assets.gun.blade);
+      pivot.add(m); pivot.visible = false; scene.add(pivot);
+      stars.push({ pivot, m, vel: new THREE.Vector3(), prev: new THREE.Vector3(), life: 0, stuck: 0, onStep: null });
+    }
+  }
+  const s = stars[starIdx++ % stars.length];
+  s.pivot.position.copy(from); s.vel.copy(vel);
+  s.life = 2.5; s.stuck = 0; s.onStep = onStep;
+  s.pivot.rotation.set(0, Math.atan2(-vel.x, -vel.z), 0.3);   // flat, slightly banked
+  s.m.rotation.set(-Math.PI / 2, 0, 0);
+  s.pivot.visible = true;
+}
+function updateStars(dt) {
+  for (const s of stars) {
+    if (!s.pivot.visible) continue;
+    if (s.stuck > 0) { s.stuck -= dt; if (s.stuck <= 0) s.pivot.visible = false; continue; }
+    s.life -= dt;
+    if (s.life <= 0) { s.pivot.visible = false; continue; }
+    s.prev.copy(s.pivot.position);
+    s.vel.y -= 2.5 * dt;
+    s.pivot.position.addScaledVector(s.vel, dt);
+    s.m.rotation.z -= 38 * dt;
+    const r = s.onStep ? s.onStep(s.prev, s.pivot.position) : null;
+    if (!r) continue;
+    if (r.body) { s.pivot.visible = false; continue; }
+    s.pivot.position.copy(r.point);
+    if (r.normal) s.pivot.position.addScaledVector(r.normal, -0.02);   // edge buried in the surface
+    s.stuck = 8;
+  }
+}
+
 // ---------- Grenades ----------
 let nadeProto = null;
 function nadeModel() {
@@ -320,6 +380,7 @@ function update(dt, onExplode, onBounce) {
       onExplode(pos, g.owner);
     }
   }
+  updateStars(dt);
   for (const s of shells) {
     if (!s.m.visible) continue;
     s.life -= dt;
@@ -339,9 +400,11 @@ function clear() {
   grenades.forEach(g => scene.remove(g.mesh)); grenades.length = 0;
   [sparkSys, debrisSys].forEach(sys => { sys.life.fill(0); for (let i = 0; i < sys.count; i++) sys.pos[i * 3 + 1] = -999; sys.geo.attributes.position.needsUpdate = true; });
   shells.forEach(s => { s.m.visible = false; });
+  stars.forEach(s => { s.pivot.visible = false; });
 }
 
 export const Effects = {
   init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, explosion, spawnGrenade, ejectShell, update, clear,
+  shatterAlong, shatterNear, shuriken,
   grenades, shake: () => shake, addShake: (v) => { shake = Math.max(shake, v); }
 };

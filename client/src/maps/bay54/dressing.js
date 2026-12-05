@@ -9,25 +9,25 @@ import { HALF_X, HALF_Z, OPS } from './layout.js';
 
 export function dressing(B) {
   const radiation = signMat(radiationTex()), shelter = signMat(shelterTex()), zone = signMat(zoneTex());
-  const fence = HALF_Z + 0.2 - 0.016, wall = HALF_X - 0.016;
-  // Blast fences (inner faces, on intact bays) and the hangar walls of the service alleys
-  [[-20, -1], [16, -1], [-16, 1], [20, 1]].forEach(([x, sz]) => B.props.sign(x, sz * fence, sz < 0 ? 0 : Math.PI, radiation, { w: 0.9, h: 1.08, y: 2.5 }));
-  B.props.sign(-4, fence, Math.PI, zone, { w: 2.0, h: 1.0, y: 2.6 });
-  B.props.sign(8, -fence, 0, zone, { w: 2.0, h: 1.0, y: 2.6 });
-  [-1, 1].forEach((s) => B.props.sign(s * wall, -14, s < 0 ? Math.PI / 2 : -Math.PI / 2, radiation, { w: 0.9, h: 1.08, y: 2.3 }));
+  const fence = HALF_Z + 0.2 - 0.016, wall = HALF_X - 0.016, back = OPS.front + OPS.depth;
+  // Blast fences (inner faces, on intact bays) and the hangar walls of the backyards
+  [[-22, -1], [22, -1], [-18, 1], [22, 1]].forEach(([x, sz]) => B.props.sign(x, sz * fence, sz < 0 ? 0 : Math.PI, radiation, { w: 0.9, h: 1.08, y: 2.5 }));
+  B.props.sign(-6, fence, Math.PI, zone, { w: 2.0, h: 1.0, y: 2.6 });
+  B.props.sign(6, -fence, 0, zone, { w: 2.0, h: 1.0, y: 2.6 });
+  [-1, 1].forEach((s) => B.props.sign(s * wall, -3.5, s < 0 ? Math.PI / 2 : -Math.PI / 2, radiation, { w: 0.9, h: 1.08, y: 2.3 }));
   // Fallout-shelter sign above each building's rear door (the team spawn exit)
-  [-1, 1].forEach((s) => B.props.sign(s * (OPS.front + 11 + 0.016), 0, s > 0 ? Math.PI / 2 : -Math.PI / 2, shelter, { w: 0.75, h: 0.9, y: 2.85 }));
+  [-1, 1].forEach((s) => B.props.sign(s * (back + 0.016), 0, s > 0 ? Math.PI / 2 : -Math.PI / 2, shelter, { w: 0.75, h: 0.9, y: 2.85 }));
 
   // Scorch marks on the aprons and lanes (clear of the painted markings)
-  [[-8.5, 7.5, 5, 0.3], [9, -8.5, 4.5, 1.2], [-11, -12.5, 4, 2.0], [12.5, 12, 4.5, 2.6], [3.5, 17.5, 5, 0.9],
-    [-4, -15.5, 4, 1.7], [-22, 16, 3.5, 0.5], [21, -16.5, 3.5, 2.2], [28.5, 11, 2.2, 1.0], [-28.5, -12, 2.2, 0.2]]
+  [[-10.2, 7.8, 5, 0.3], [10.8, -10.2, 4.5, 1.2], [-13.2, -15, 4, 2.0], [15, 14.4, 4.5, 2.6], [4.2, 21, 5, 0.9],
+    [-4.8, -18.6, 4, 1.7], [-26.4, 19.2, 3.5, 0.5], [25.2, -19.8, 3.5, 2.2], [31.5, 11, 2.2, 1.0], [-31.5, -12.5, 2.2, 0.2]]
     .forEach(([x, z, size, rot]) => B.props.scorch(x, z, size, rot));
 
   // Rubble heaps against the fences (low cover), loose debris by the walls (walk-over)
-  [[-26, -19.5, 1.3, 0.9], [26, -19.5, 1.3, 0.9], [-25.5, 19.3, 1.2, 0.8], [25.5, 19.3, 1.2, 0.8],
-    [-8.5, -19.7, 1.0, 0.7], [8.5, -19.7, 1.0, 0.7], [-8.0, 19.4, 0.9, 0.6], [4.8, 19.4, 0.9, 0.6]]
+  [[-31, -24.4, 1.3, 0.9], [31, -24.4, 1.3, 0.9], [-25.6, 24.2, 1.2, 0.8], [25.6, 24.2, 1.2, 0.8],
+    [-10.5, -24.6, 1.0, 0.7], [10.5, -24.6, 1.0, 0.7], [-6.4, 24.4, 0.9, 0.6], [12.8, 24.4, 0.9, 0.6]]
     .forEach(([x, z, r, h], i) => B.props.rubble(x, z, r, h, i + 3, { col: true }));
-  [[-15.3, 7.6], [15.3, -7.6], [-3.6, -20.4], [12.2, 20.3]].forEach(([x, z], i) => B.props.rubble(x, z, 0.6, 0.3, i + 20));
+  [[-17.6, 8.9], [17.6, -8.9], [-4.3, -25.2], [14.6, 25.1]].forEach(([x, z], i) => B.props.rubble(x, z, 0.6, 0.3, i + 20));
 }
 
 const signMat = (tex) => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 });

@@ -189,10 +189,10 @@ function fuselageTex() {
       const x = Assets.hash(i, 1, 2) * W, y = Assets.hash(i, 2, 2) * H;
       ctx.fillStyle = 'rgba(70,62,52,0.10)'; ctx.fillRect(x, y, 3, 20 + Assets.hash(i, 3, 2) * 40);
     }
-    for (let i = 0; i < 18; i++) {
+    for (let i = 0; i < 9; i++) {
       const x = (0.35 + Assets.hash(i, 4, 2) * 0.6) * W, y = (Assets.hash(i, 5, 2) < 0.7 ? 0.15 + Assets.hash(i, 6, 2) * 0.25 : 0.55 + Assets.hash(i, 6, 2) * 0.3) * H;
       const r = 30 + Assets.hash(i, 7, 2) * 110, g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(14,12,10,0.85)'); g.addColorStop(0.5, 'rgba(30,24,18,0.45)'); g.addColorStop(1, 'rgba(30,24,18,0)');
+      g.addColorStop(0, 'rgba(14,12,10,0.55)'); g.addColorStop(0.5, 'rgba(30,24,18,0.25)'); g.addColorStop(1, 'rgba(30,24,18,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
   }, { height: H });
@@ -201,13 +201,13 @@ function fuselageTex() {
 /** Fin: dark blue with a lighter band and the type number, faded and sooty. */
 function finMaterial() {
   const tex = Assets.canvasTex(512, (ctx, w) => {
-    ctx.fillStyle = '#1b2a4a'; ctx.fillRect(0, 0, w, w);
-    ctx.fillStyle = '#4b6c9a'; ctx.fillRect(0, w * 0.7, w, w * 0.06);
+    ctx.fillStyle = '#1d3f80'; ctx.fillRect(0, 0, w, w);
+    ctx.fillStyle = '#5b8fd0'; ctx.fillRect(0, w * 0.7, w, w * 0.06);
     ctx.fillStyle = '#d8d4cc'; ctx.font = 'bold 64px "Arial Narrow", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText('A380', w * 0.22, w * 0.45); ctx.fillText('A380', w * 0.78, w * 0.45);
     for (let i = 0; i < 10; i++) {
       const x = Assets.hash(i, 1, 9) * w, y = Assets.hash(i, 2, 9) * w, r = 20 + Assets.hash(i, 3, 9) * 60, g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(10,10,10,0.6)'); g.addColorStop(1, 'rgba(10,10,10,0)');
+      g.addColorStop(0, 'rgba(10,10,10,0.3)'); g.addColorStop(1, 'rgba(10,10,10,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
   });

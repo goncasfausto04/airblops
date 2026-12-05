@@ -32,6 +32,7 @@ import { buildM249 } from './models/m249.js';
 import { buildM4 } from './models/m4.js';
 import { buildM870 } from './models/m870.js';
 import { buildMP5 } from './models/mp5.js';
+import { buildShuriken } from './models/shuriken.js';
 import { buildUSP } from './models/usp.js';
 import { addFlash } from './muzzle-flash.js';
 
@@ -52,6 +53,7 @@ function createModel(id, vm) {
     case 'deagle': info = buildDeagle(K, R, parts); break;
     case 'usps': info = buildUSP(K, R, parts); break;
     case 'butterfly': info = buildKnife(K, R, parts); break;
+    case 'shuriken': info = buildShuriken(K, R, parts); break;
     default: info = buildM4(K, R, parts, false);
   }
   const muzzle = new THREE.Object3D(); muzzle.name = 'muzzle'; muzzle.position.set(0, info.muzzleY || 0, info.muzzleZ);
@@ -61,7 +63,7 @@ function createModel(id, vm) {
     addHands(R, parts, info.hands);
     if (info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale);
     // Store base transforms of animated parts
-    ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'safeHandle', 'biteHandle'].forEach(k => {
+    ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'safeHandle', 'biteHandle', 'star'].forEach(k => {
       if (parts[k]) parts[k].userData.base = { pos: parts[k].position.clone(), rot: parts[k].rotation.clone() };
     });
   }

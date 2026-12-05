@@ -1,8 +1,8 @@
 /**
- * Lighting and atmosphere after the war: a dim amber sun with shadows, a warm
- * hemisphere fill, a procedural sky dome (ash cloud deck, smoke columns on the
- * horizon and a distant mushroom cloud), image-based lighting (PMREM) built
- * from that sky, dusty fog and falling ash.
+ * Lighting and atmosphere: a bright Lisbon sun with shadows, a sky-blue
+ * hemisphere fill, a procedural sky dome (blue sky, drifting clouds, a few
+ * smoke plumes on the horizon and a distant mushroom cloud), image-based
+ * lighting (PMREM) built from that sky, light haze and a little drifting dust.
  */
 import * as THREE from 'three';
 import { Config } from '../core/config.js';
@@ -37,34 +37,34 @@ function makeSky() {
       void main() {
         vec3 d = normalize(vDir);
         float h = max(d.y, 0.0);
-        vec3 zenith = vec3(0.36, 0.29, 0.24), horizon = vec3(0.78, 0.56, 0.38), ground = vec3(0.30, 0.25, 0.21);
+        vec3 zenith = vec3(0.20, 0.42, 0.78), horizon = vec3(0.78, 0.80, 0.80), ground = vec3(0.40, 0.39, 0.36);
         vec3 col = mix(horizon, zenith, pow(h, 0.42));
         if (d.y < 0.0) col = mix(horizon * 0.92, ground, clamp(-d.y * 5.0, 0.0, 1.0));
         float sd = max(dot(d, sunDir), 0.0);
-        col += vec3(1.0, 0.55, 0.25) * pow(sd, 5.0) * 0.32;
-        col += vec3(1.0, 0.72, 0.45) * pow(sd, 48.0) * 0.45 * sunBoost;
-        col += vec3(1.0, 0.82, 0.62) * smoothstep(0.9991, 0.9995, sd) * 3.0 * sunBoost;
+        col += vec3(1.0, 0.85, 0.6) * pow(sd, 5.0) * 0.16;
+        col += vec3(1.0, 0.92, 0.75) * pow(sd, 48.0) * 0.4 * sunBoost;
+        col += vec3(1.0, 0.97, 0.9) * smoothstep(0.9991, 0.9995, sd) * 3.5 * sunBoost;
         float el = asin(clamp(d.y, -1.0, 1.0));
         vec2 flat2 = normalize(d.xz + vec2(1e-5));
-        // Smoke columns rising from fires beyond the horizon, leaning with the wind
-        for (int i = 0; i < 6; i++) {
+        // A few smoke plumes beyond the horizon, leaning with the wind
+        for (int i = 0; i < 3; i++) {
           float fi = float(i);
-          float a = fi * 1.13 + 0.4 + hash(vec2(fi, 3.0)) * 0.5;
+          float a = fi * 2.1 + 0.4 + hash(vec2(fi, 3.0)) * 0.5;
           float top = 0.10 + hash(vec2(fi, 7.0)) * 0.16;
           float dx = angleTo(vec2(sin(a), cos(a)), flat2) - el * 0.9;
           float w = 0.005 + el * 0.22;
           float n = fbm(vec2(dx * 60.0, el * 30.0 - time * 0.15 + fi * 5.0));
           float m = exp(-(dx / w) * (dx / w)) * smoothstep(top, top * 0.3, el) * smoothstep(-0.004, 0.006, el) * (0.45 + 0.75 * n);
-          col = mix(col, mix(vec3(0.10, 0.085, 0.075), horizon, 0.25 + el), clamp(m, 0.0, 0.9));
+          col = mix(col, mix(vec3(0.34, 0.33, 0.33), horizon, 0.3 + el), clamp(m, 0.0, 0.7));
         }
-        // Ash cloud deck
+        // Clouds
         if (d.y > 0.0) {
           vec2 uv = d.xz / (d.y + 0.12) * 1.1 + vec2(time * 0.01, time * 0.004);
           float c = fbm(uv);
-          c = smoothstep(0.3, 0.78, c) * smoothstep(0.0, 0.25, d.y);
-          vec3 cloud = mix(vec3(0.30, 0.245, 0.21), vec3(0.66, 0.50, 0.37), clamp(fbm(uv + sunDir.xz * 0.35) * 1.3, 0.0, 1.0));
-          cloud += vec3(1.0, 0.5, 0.2) * pow(sd, 10.0) * 0.45;
-          col = mix(col, cloud, c * 0.9);
+          c = smoothstep(0.46, 0.82, c) * smoothstep(0.0, 0.25, d.y);
+          vec3 cloud = mix(vec3(0.62, 0.66, 0.72), vec3(1.0, 0.99, 0.96), clamp(fbm(uv + sunDir.xz * 0.35) * 1.3, 0.0, 1.0));
+          cloud += vec3(1.0, 0.8, 0.5) * pow(sd, 10.0) * 0.25;
+          col = mix(col, cloud, c * 0.85);
         }
         // Mushroom cloud: dark billowing stem and cap with a fiery core, lit on top
         float az = angleTo(bombDir, flat2);
@@ -79,10 +79,10 @@ function makeSky() {
           float skirt = smoothstep(1.0, 0.6, length(vec2(az / 0.15, el / 0.025)) + (n - 0.5) * 0.6);
           float m = max(cap, max(stem, skirt * 0.9));
           float lit = clamp((el - capY) / capH * 0.6 + 0.4, 0.0, 1.0) * cap * (0.5 + 0.7 * n2);
-          vec3 smoke = mix(vec3(0.16, 0.12, 0.10), vec3(0.95, 0.72, 0.50), lit);
+          vec3 smoke = mix(vec3(0.34, 0.30, 0.28), vec3(1.0, 0.86, 0.68), lit);
           float core = exp(-dCap * 2.4) * smoothstep(capY + capH, capY - capH, el) + stem * smoothstep(0.03, capY, el) * 0.5;
-          smoke += vec3(1.3, 0.45, 0.12) * core * (0.4 + n2 * 0.9);
-          smoke = mix(smoke, horizon, 0.12);
+          smoke += vec3(1.3, 0.5, 0.15) * core * (0.25 + n2 * 0.6);
+          smoke = mix(smoke, horizon, 0.22);
           col = mix(col, smoke, clamp(m, 0.0, 1.0));
         }
         gl_FragColor = vec4(col, 1.0);
@@ -103,8 +103,8 @@ function makeEnvironment(renderer) {
     const s = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat.clone());
     s.material.uniforms.sunBoost.value = 0.25;
     envScene.add(s);
-    // dusty ground bounce
-    const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: 0x6b5a4a }));
+    // ground bounce
+    const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: 0x6e6c5c }));
     g.rotation.x = -Math.PI / 2; g.position.y = -2; envScene.add(g);
     envTex = pm.fromScene(envScene, 0.02).texture;
     pm.dispose();
@@ -115,17 +115,17 @@ function makeEnvironment(renderer) {
 /** Add lights, sky, environment map and fog to the scene. */
 export function initEnvironment(scene, renderer) {
   rendererRef = renderer;
-  scene.add(new THREE.HemisphereLight(0xd8c6b0, 0x4a4038, 0.46));
-  sunLight = new THREE.DirectionalLight(0xffdcbc, 1.9);
+  scene.add(new THREE.HemisphereLight(0xd4e4ff, 0x5c5446, 0.55));
+  sunLight = new THREE.DirectionalLight(0xfff0dc, 2.3);
   sunLight.position.copy(SUN_DIR).multiplyScalar(90);
   sunLight.castShadow = Config.settings.quality === 'HIGH';
   sunLight.shadow.mapSize.set(2048, 2048);
-  Object.assign(sunLight.shadow.camera, { near: 20, far: 190, left: -42, right: 42, top: 38, bottom: -38 });
+  Object.assign(sunLight.shadow.camera, { near: 20, far: 190, left: -48, right: 48, top: 44, bottom: -44 });
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.03;
   scene.add(sunLight, sunLight.target);
   scene.add(makeSky());
   scene.environment = makeEnvironment(renderer);
-  scene.fog = new THREE.FogExp2(0xa8927c, 0.0024);
+  scene.fog = new THREE.FogExp2(0xc2c8c8, 0.0012);
   createAsh(scene);
 }
 

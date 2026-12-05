@@ -1,6 +1,6 @@
 /**
- * Procedural world textures, weathered for the post-war setting (concrete,
- * cladding, panels, grating, fabric, cracked glass, water, ...) plus
+ * Procedural world textures, lightly weathered (concrete, cladding, panels,
+ * grating, fabric, cracked glass, water, ...) plus
  * helpers for signs and decals drawn on canvases.
  */
 import { Assets } from '../assets/index.js';
@@ -21,12 +21,12 @@ export function makeTextures() {
     const g = 60 + (n - 0.5) * 22 + (hash(x, y, 2) - 0.5) * 28;
     return [g * 1.02, g, g * 0.97];
   });
-  // Dead, ash-covered ground
+  // Dry summer grass with greener and sunburnt patches
   T.grass = Assets.pixelTex(256, (u, v, x, y) => {
     const n = fbm(u * 6, v * 6, 6, 31, 5), h = hash(x, y, 13);
     const a = Math.min(1, Math.max(0, (fbm(u * 3, v * 3, 3, 61, 4) - 0.48) * 4));
-    const r = 84 + n * 26 + h * 14, g = 80 + n * 24 + h * 12, b = 72 + n * 20 + h * 10;
-    return [r + (112 - r) * a * 0.45, g + (109 - g) * a * 0.45, b + (104 - b) * a * 0.45];
+    const r = 88 + n * 26 + h * 14, g = 98 + n * 26 + h * 12, b = 62 + n * 16 + h * 10;
+    return [r + (138 - r) * a * 0.5, g + (124 - g) * a * 0.5, b + (86 - b) * a * 0.5];
   });
   // Corrugated cladding with rust runs from the top of each sheet
   T.corrugated = Assets.pixelTex(256, (u, v, x, y) => {
@@ -35,13 +35,13 @@ export function makeTextures() {
     let g = 186 + rib * 24 + (n - 0.5) * 26;
     g -= Math.max(0, 0.25 - v) * 60 * (n + 0.5);
     const col = Math.floor(x / 9), run = hash(col, 0, 11) > 0.8 ? Math.exp(-v * (5 + hash(col, 1, 11) * 8)) : 0;
-    const rust = Math.min(1, run * 0.55 + Math.max(0, fbm(u * 5, v * 5, 5, 45, 4) - 0.64) * 2.2);
+    const rust = Math.min(1, run * 0.3 + Math.max(0, fbm(u * 5, v * 5, 5, 45, 4) - 0.7) * 1.6);
     return [g * (1 - rust * 0.2) + rust * 24, g * (1 - rust * 0.38) + rust * 6, g * (1 - rust * 0.52)];
   });
   T.corrBump = Assets.pixelTex(128, (u) => { const g = 128 + Math.sin(u * Math.PI * 2 * 12) * 120; return [g, g, g]; }, { srgb: false });
   T.panel = Assets.pixelTex(256, (u, v, x, y) => {
     const n = fbm(u * 5, v * 5, 5, 41, 4);
-    let g = 206 + (n - 0.5) * 26 - Math.max(0, fbm(u * 3, v * 3, 3, 43, 4) - 0.5) * 120;
+    let g = 212 + (n - 0.5) * 22 - Math.max(0, fbm(u * 3, v * 3, 3, 43, 4) - 0.55) * 70;
     if (x < 3 || y % 128 < 2) g -= 70;
     return [g, g * 0.97, g * 0.92];
   });
@@ -49,7 +49,7 @@ export function makeTextures() {
   T.metal = Assets.pixelTex(256, (u, v, x, y) => {
     const n = fbm(u * 8, v * 8, 8, 17, 5);
     const g = 200 + (n - 0.5) * 50 + (hash(x, y, 4) - 0.5) * 10;
-    const rust = Math.min(1, Math.max(0, fbm(u * 6, v * 6, 6, 71, 4) - 0.64) * 3 + (vnoise(u * 48, v * 48, 48, 5) > 0.88 ? 0.35 : 0));
+    const rust = Math.min(1, Math.max(0, fbm(u * 6, v * 6, 6, 71, 4) - 0.7) * 2 + (vnoise(u * 48, v * 48, 48, 5) > 0.93 ? 0.25 : 0));
     return [g * (1 - rust * 0.25) + rust * 20, g * (1 - rust * 0.42), g * (1 - rust * 0.56)];
   });
   T.ribbed = Assets.pixelTex(256, (u, v, x, y) => {

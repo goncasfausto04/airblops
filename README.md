@@ -2,7 +2,7 @@
 
 A fun project for me and my colleagues at Airbus, built with the great help of [Claude](https://claude.ai).
 
-Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54**, an Airbus maintenance bay on the Tagus in Lisbon, after a nuclear war: two ops buildings, an A320 fuselage section with a walkable cabin, a cargo yard and a tug lane, under an ash-filled sky. Play against bots, or get colleagues into the same match with a 4-character room code. Nothing to install: open the link, create an account, play.
+Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54**, an Airbus maintenance bay on the Tagus in Lisbon, abandoned after a nuclear war: two ops buildings with backyards, an A320 fuselage section with a walkable cabin, a cargo yard and a tug lane. Play against bots, or get colleagues into the same match with a 4-character room code. Nothing to install: open the link, create an account, play.
 
 **Play:** https://airblops.vercel.app. You need the team password once, to create your account.
 
@@ -11,10 +11,12 @@ Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54*
 ## What's in it
 
 - **Six classes named after aircraft:** A320 Striker (rifleman), A350 Marksman (sniper), A220 Recon (rusher), A380 Heavy (gunner), A330 Breacher (shotgun) and Beluga Ghost (suppressed infiltrator). Each has its own weapons, health, speed and perk.
-- **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife. All have first-person animations: reloads, bolt and pump actions, knife flips.
+- **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife (plus a secret tenth, see below). All have first-person animations: reloads, bolt and pump actions, knife flips.
 - **Modes:** free-for-all or team deathmatch, with bots filling the empty slots. A 7-kill streak calls in an A400M airstrike.
-- **The setting:** ash falling, a mushroom cloud over the ruins of Lisbon, the 25 de Abril bridge with a collapsed span across the river, a burnt-out A380 kneeling on the apron, Portuguese radiation and fallout-shelter signs, rubble and sandbags.
-- **Menu music:** an original dark ambient theme, generated live in the browser (no audio files). Turn it off with the **Music** button in the lobby.
+- **The setting:** Lisbon on its hills to the north, with the castle and the cathedral; the 25 de Abril bridge to the south, with a collapsed span, and Cristo Rei across the river; a burnt-out A380 kneeling on the apron; a mushroom cloud far away, radiation and fallout-shelter signs in Portuguese, sandbags and rubble.
+- **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
+- **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the lobby.
+- **A cheat:** type `ninja` during a match to get shurikens (key 4): unlimited, and each one kills in one hit.
 - **Multiplayer:** one player clicks **Host**, the others type the room code. Up to 8 people per room.
 - **Accounts:** create one with a username, a password and the team password; after that just log in. "Stay logged in" keeps you in for 30 days, and your username is your in-game name.
 

@@ -337,6 +337,7 @@ function fireAt(b, ctx, now, dist) {
   if (!hit) end = wallHit ? wallHit.point.clone() : _e.copy(_mz).addScaledVector(_d, 90);
   if (hit && wallHit && wallHit.dist < _mz.distanceTo(_aim) - 0.3) { end = wallHit.point.clone(); }
   const blocked = hit && end !== _aim;
+  Effects.shatterAlong(_mz, end);
   Effects.tracer(_mz, end, b.team === 'A' && ctx.mode === 'TDM' ? 0x7dd3fc : 0xffb070, { opacity: 0.85 });
   if (!wep.suppressed) Effects.muzzle(_mz, wep.pellets ? 1.3 : 0.9, true);
   Sfx.play('shot', { kind: wep.audio, suppressed: wep.suppressed, pos: _mz, volume: 0.9 });

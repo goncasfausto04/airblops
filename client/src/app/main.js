@@ -9,9 +9,10 @@
  *
  * Each frame: advance the match (or orbit the menu camera), update the sky,
  * then render the world and, in a match, the first-person viewmodel on top.
- * The menu music plays on the menu and results screens (setting permitting,
- * tab visible); browsers only allow audio after a click or key press, so the
- * first one anywhere on the page unlocks it.
+ * The menu music plays whenever the player is not in a match (loading, login,
+ * lobby and results screens), unless switched off in the lobby. Audio starts at
+ * boot when the browser allows it; otherwise the first click, tap or key press
+ * anywhere on the page unlocks it.
  *
  * API (used by Match): onMatchStart(), onMatchEnd()
  * ========================================================================== */
@@ -44,9 +45,9 @@ function onMatchEnd() {
   releaseLock();
 }
 
-/** Start or fade out the menu theme to match the screen, the setting and tab visibility. */
+/** Start or fade out the menu theme: it plays outside matches while the setting is on. */
 function syncMusic() {
-  const want = Config.settings.music && !document.hidden && (S.game.phase === 'menu' || S.game.phase === 'results');
+  const want = Config.settings.music && (S.game.phase === 'menu' || S.game.phase === 'results');
   if (want !== Music.playing()) want ? Music.play() : Music.stop();
 }
 
@@ -82,10 +83,10 @@ function boot() {
   wireMenus();
   Player.loadout(Config.profile.classId);
   bindInput(canvas);
-  const unlockAudio = () => Sfx.unlock();
-  addEventListener('pointerdown', unlockAudio, true);
-  addEventListener('keydown', unlockAudio, true);
-  document.addEventListener('visibilitychange', syncMusic);
+  // Audio: try right away (allowed if the browser trusts the site), else on the first gesture
+  Sfx.unlock();
+  const unlockAudio = () => { Sfx.unlock(); syncMusic(); };
+  ['pointerdown', 'pointerup', 'mousedown', 'keydown', 'touchend', 'click'].forEach((type) => addEventListener(type, unlockAudio, true));
 
   let last = performance.now();
   const loop = (ms) => { requestAnimationFrame(loop); frame(ms, last); last = ms; };

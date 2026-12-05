@@ -93,6 +93,8 @@ const handlers = {
       }
       case MSG.SHOOT: {
         const a = new THREE.Vector3(msg.fx, msg.fy, msg.fz), b = new THREE.Vector3(msg.tx, msg.ty, msg.tz);
+        if (msg.kind === 'knife') { remoteStar(a, b); break; }   // a shuriken (the "ninja" cheat)
+        Effects.shatterAlong(a, b);
         Effects.tracer(a, b, 0x86efac);
         if (!msg.sup) Effects.muzzle(a, 0.9, true);
         Sfx.play('shot', { kind: msg.kind, suppressed: msg.sup, pos: a, volume: 0.9 });
@@ -109,6 +111,18 @@ const handlers = {
     }
   }
 };
+
+/** Another player's shuriken: fly it from a to b (its aim point), breaking glass on the way. */
+function remoteStar(a, b) {
+  const total = a.distanceTo(b);
+  let flown = 0;
+  Effects.shuriken(a, b.clone().sub(a).normalize().multiplyScalar(Config.WEAPONS.shuriken.speed), (p0, p1) => {
+    Effects.shatterAlong(p0, p1);
+    flown += p0.distanceTo(p1);
+    return flown >= total ? { point: b } : null;
+  });
+  Sfx.play('shuriken', { pos: a });
+}
 
 /** Pick the transport. */
 function init(scene, cbs) {

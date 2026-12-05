@@ -42,7 +42,7 @@ export function setOperatorsVisible(visible) {
 export function menuCamera(ms) {
   const camera = S.three.camera;
   const t = ms * 0.00011;
-  camera.position.set(Math.cos(t) * 21, 13 + Math.sin(t * 1.7) * 1.2, Math.sin(t) * 16);
+  camera.position.set(Math.cos(t) * 31, 17 + Math.sin(t * 1.7) * 1.2, Math.sin(t) * 23);
   camera.lookAt(0, 1.2, 0);
   if (camera.fov !== Config.settings.fov) { camera.fov = Config.settings.fov; camera.updateProjectionMatrix(); }
   menuOperators.forEach((o, i) => {

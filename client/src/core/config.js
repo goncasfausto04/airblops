@@ -36,6 +36,7 @@ const MATCH = {
  *   sightY: optic height above the bore (first-person ADS alignment),
  *   hip: first-person hip position [x, y, z], adsZ: eye-to-gun distance when aiming,
  *   audio: sound profile, stats: menu bars (0..100).
+ * Thrown weapons (thrown: true) fly as projectiles at `speed` m/s and need no ammo.
  */
 const WEAPONS = {
   m4a1: {
@@ -108,6 +109,14 @@ const WEAPONS = {
     magSize: 0, auto: false, moveMult: 1.1, spreadHip: 0, spreadAds: 0, spreadMove: 0, recoilKick: 0, recoilSide: 0,
     adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.125, -0.108, -0.33], adsZ: -0.3,
     stats: { damage: 70, rate: 50, range: 5, mobility: 100 }
+  },
+  // Cheat weapon (type "ninja" during a match): thrown stars, one hit kills, never runs out
+  shuriken: {
+    id: 'shuriken', name: 'Shuriken', slot: 4, category: 'Thrown', audio: 'knife', thrown: true, suppressed: true,
+    damage: 999, speed: 46, fireRate: 0.26, magSize: 0, auto: true, moveMult: 1.1,
+    spreadHip: 0, spreadAds: 0, spreadMove: 0, recoilKick: 0, recoilSide: 0,
+    adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.15, -0.1, -0.34], adsZ: -0.34,
+    stats: { damage: 100, rate: 70, range: 60, mobility: 100 }
   }
 };
 

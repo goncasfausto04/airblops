@@ -134,7 +134,7 @@ export function cleanName(name, fallback = 'Player') {
 // Field validators
 // ---------------------------------------------------------------------------
 
-const COORD_LIMIT = 500;   // metres; the arena is 60 x 42 m
+const COORD_LIMIT = 500;   // metres; the arena is 72 x 52 m
 
 function num(v, min, max, fallback = 0) {
   return typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : fallback;

@@ -60,11 +60,11 @@ export function fuselage(B, M) {
   [-1.6, 1.6].forEach((x) => B.vis(Assets.boxGeo(0.25, 0.1, 9.2), M.steel, x, 0.05, 0, { tint: 0x374151 }));
 }
 
-/** Faded primer-green section texture: panel lines, window cut-outs, stencils, soot (u runs along the axis). */
+/** Primer-green section texture: panel lines, window cut-outs, stencils, some soot (u runs along the axis). */
 function sectionTex() {
   const W = 1024, H = 1024;
   return Assets.canvasTex(W, (ctx) => {
-    ctx.fillStyle = '#8c967f'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#a3b48f'; ctx.fillRect(0, 0, W, H);
     for (let i = 0; i < 2600; i++) {
       ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
       ctx.fillRect(Math.random() * W, Math.random() * H, 3, 3);
@@ -85,18 +85,18 @@ function sectionTex() {
       ctx.save(); ctx.translate(W * 0.28, tY(t)); if (k) ctx.scale(-1, -1);
       ctx.fillText('A320 SECTION 15/21 — MSN 54', 0, 0); ctx.restore();
     });
-    ctx.fillStyle = '#8f3a2c';
+    ctx.fillStyle = '#c23b2c';
     ctx.fillRect(0, tY(Math.PI) - 6, W, 12);
-    // Soot from the fires, heaviest around the belly and the open ends
-    for (let i = 0; i < 26; i++) {
+    // A little soot, around the belly and the open ends
+    for (let i = 0; i < 8; i++) {
       const x = Assets.hash(i, 1, 5) * W, y = (0.25 + Assets.hash(i, 2, 5) * 0.6) * H, r = 40 + Assets.hash(i, 3, 5) * 140;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, 'rgba(18,16,14,0.7)'); g.addColorStop(1, 'rgba(18,16,14,0)');
+      g.addColorStop(0, 'rgba(18,16,14,0.35)'); g.addColorStop(1, 'rgba(18,16,14,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
     ['left', 'right'].forEach((side) => {
       const g = ctx.createLinearGradient(side === 'left' ? 0 : W, 0, side === 'left' ? 160 : W - 160, 0);
-      g.addColorStop(0, 'rgba(15,13,12,0.85)'); g.addColorStop(1, 'rgba(15,13,12,0)');
+      g.addColorStop(0, 'rgba(15,13,12,0.5)'); g.addColorStop(1, 'rgba(15,13,12,0)');
       ctx.fillStyle = g; ctx.fillRect(side === 'left' ? 0 : W - 160, 0, 160, H);
     });
   }, { height: H });

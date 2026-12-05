@@ -7,15 +7,15 @@ import { OPS } from './layout.js';
 
 /**
  * Two-storey line-ops building. s = -1 (Alpha, west) or +1 (Bravo, east).
- * Local depth d runs from the front facade (d = 0, facing mid) to the back (d = 11):
+ * Local depth d runs from the front facade (d = 0, facing mid) to the back (d = OPS.depth = 11):
  * world x = s * (OPS.front + d). The layout is identical for both teams (mirrored).
  */
 export function opsBuilding(B, M, s) {
   const X = (d) => s * (OPS.front + d);
   const xRange = (d0, d1) => [Math.min(X(d0), X(d1)), Math.max(X(d0), X(d1))];
   const F = OPS.floor, H = OPS.height, Z = OPS.halfZ, T = 0.3;
-  const team = s < 0 ? 0x2c6cb5 : 0xa83c3c;
-  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0xd4cdc2, surface: 'metal' };
+  const team = s < 0 ? 0x2f7fe0 : 0xd24343;
+  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0xe6e1d7, surface: 'metal' };
   /** Axis-aligned block from depth & z ranges. */
   const blk = (d0, d1, y0, y1, z0, z1, mat, o) => { const [x0, x1] = xRange(d0, d1); B.boxMM(x0, y0, z0, x1, y1, z1, mat, o); };
   /** Opening on a side wall given in depth units. */

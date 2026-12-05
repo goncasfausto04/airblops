@@ -54,6 +54,7 @@ function start() {
   Player.loadout(prof.classId);
   airstrike = null; if (plane) plane.visible = false;
   Effects.clear();
+  World.resetGlass();
   G.phase = 'playing';
   const bots = Math.max(1, G.players - 1 - Net.count());
   Bots.spawn(S.three.scene, bots, G.mode, botContext(), G.botSkill);
@@ -71,6 +72,7 @@ function leave() {
   Bots.clear(S.three.scene);
   Effects.clear();
   airstrike = null; if (plane) plane.visible = false;
+  World.resetGlass();
   UI.setScreen('menu');
   Main.onMatchEnd();
 }
@@ -207,6 +209,7 @@ function explosion(pos, owner, opts = {}) {
   const damage = opts.damage || 160;
   const weaponName = opts.weaponName || 'Frag grenade';
   Effects.explosion(pos, radius);
+  Effects.shatterNear(pos, radius * 0.8);
   Sfx.play('explosion', { pos, important: true });
   const camDist = S.three.camera.position.distanceTo(pos);
   Effects.addShake(U.clamp(1.3 - camDist / 22, 0, 1.2));

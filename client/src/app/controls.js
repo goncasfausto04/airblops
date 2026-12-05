@@ -2,6 +2,8 @@
  * Player input: keyboard, mouse, pointer lock, and the in-match overlays they open
  * (pause menu, loadout picker, scoreboard).
  *
+ * Cheat: typing "ninja" during a match gives the shuriken (Player.ninja).
+ *
  * Pointer lock is requested when a match starts or the canvas is clicked. If the
  * page runs somewhere that refuses it (e.g. a sandboxed iframe), holding a mouse
  * button and dragging also aims.
@@ -17,6 +19,8 @@ import { onResize } from './renderer.js';
 
 let canvas = null;
 let hadLock = false, lastUnlock = -1e9, lastMouse = null;
+let typed = '';
+const CHEAT = 'ninja';
 
 export const inMatch = () => S.game.phase === 'playing' || S.game.phase === 'ending';
 /** Gameplay input is accepted only while the match is live and no overlay is open. */
@@ -61,6 +65,7 @@ const KEY_ACTIONS = {
   Digit1: () => Player.switchSlot(1),
   Digit2: () => Player.switchSlot(2),
   Digit3: () => Player.switchSlot(3),
+  Digit4: () => Player.switchSlot(4),
   KeyQ: () => Player.switchSlot(S.player.lastSlot),
   KeyR: () => Player.startReload(),
   KeyG: () => Player.throwGrenade(),
@@ -84,7 +89,12 @@ function onKeyDown(e) {
     return;
   }
   if (e.code === 'KeyB') { setLoadoutPicker(!UI.isOpen('loadout')); return; }
-  if (canPlay()) KEY_ACTIONS[e.code]?.();
+  if (!canPlay()) return;
+  if (e.key && /^[a-z]$/i.test(e.key)) {
+    typed = (typed + e.key.toLowerCase()).slice(-CHEAT.length);
+    if (typed === CHEAT) { typed = ''; Player.ninja(); return; }
+  }
+  KEY_ACTIONS[e.code]?.();
 }
 
 function onKeyUp(e) {

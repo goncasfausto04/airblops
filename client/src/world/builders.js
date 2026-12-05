@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { addGeo, compose, vis } from './batching.js';
 import { mats } from './materials.js';
+import { addPane } from './glass.js';
 import { colliders } from './state.js';
 
 /** Oriented box collider. o: move (blocks players), shot (blocks bullets), surface, map (show on minimap). */
@@ -55,6 +56,7 @@ export function frame(ox, oz, rotY) {
  *      from, to (extent along the wall), height, thickness, mat, tint, surface,
  *      openings: [{ a, b (along-wall range), y0, y1, glass }] }
  * The wall is split at every opening edge; each strip keeps only its solid height ranges.
+ * Glass openings get a breakable pane (world/glass.js) and a steel frame.
  */
 export function wall(o) {
   const { axis, at, from, to, height, thickness = 0.3, openings = [], mat, tint, surface = 'concrete' } = o;
@@ -73,7 +75,8 @@ export function wall(o) {
     if (y < height - 1e-3) piece(a, b, y, height, mat, { tint, surface });
   }
   openings.filter((p) => p.glass).forEach((p) => {
-    piece(p.a, p.b, p.y0, p.y1, mats.glass, { surface: 'glass', shot: false, cast: false }, 0.04);
+    const m = (p.a + p.b) / 2, len = p.b - p.a, y = (p.y0 + p.y1) / 2, h = p.y1 - p.y0;
+    if (axis === 'z') addPane(at, y, m, 0.04, h, len); else addPane(m, y, at, len, h, 0.04);
     piece(p.a, p.b, p.y0 - 0.03, p.y0 + 0.03, mats.steel, { tint: 0x30343a, noCol: true }, thickness + 0.04);
     piece(p.a, p.b, p.y1 - 0.03, p.y1 + 0.03, mats.steel, { tint: 0x30343a, noCol: true }, thickness + 0.04);
   });

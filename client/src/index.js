@@ -11,9 +11,9 @@
  *   weapons/     gun models (one file per gun in models/), optics, hands, flash
  *   characters/  operator models (IK-posed arms) and procedural animation
  *   world/       batching, colliders & builders, materials, sky, falling ash,
- *                props, physics queries, navigation — facade in world/index.js
+ *                breakable glass, props, physics queries, navigation — facade in world/index.js
  *   maps/bay54/  the map, one file per area — facade in maps/bay54/index.js
- *   effects/     pooled tracers, impacts, decals, explosions, grenades
+ *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
  *   bots/        bot AI (perception, navigation, combat)
  *   net/         multiplayer rooms (online via the server, or local tabs), accounts
  *   ui/          DOM: HUD, menus, scoreboard, minimap

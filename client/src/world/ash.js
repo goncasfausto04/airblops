@@ -1,5 +1,5 @@
 /**
- * Falling ash: a box of slowly drifting flakes that follows the camera. The
+ * Drifting dust and ash: a box of slowly falling flecks that follows the camera. The
  * motion is computed in the vertex shader, so it costs one draw call and no
  * per-frame CPU work.
  *
@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 
-const COUNT = 1600, BOX = 50;   // flakes, edge of the box around the camera (metres)
+const COUNT = 500, BOX = 50;   // flakes, edge of the box around the camera (metres)
 let mat = null;
 
 export function createAsh(scene) {
@@ -43,7 +43,7 @@ export function createAsh(scene) {
         vec2 c = gl_PointCoord - 0.5;
         float r = dot(c, c) * 4.0;
         if (r > 1.0) discard;
-        gl_FragColor = vec4(0.74, 0.70, 0.66, (1.0 - r) * 0.8 * vAlpha);
+        gl_FragColor = vec4(0.86, 0.84, 0.80, (1.0 - r) * 0.55 * vAlpha);
       }`,
     transparent: true, depthWrite: false
   });

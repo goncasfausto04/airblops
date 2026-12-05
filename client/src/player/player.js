@@ -10,7 +10,7 @@
  *
  * API
  *   reset(), loadout(classId), switchSlot(n), spawnAt(spawn), update(dt)
- *   startReload(), throwGrenade(), inspect(), quickKnife()
+ *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   currentWeapon(), currentSlot(), currentClass()
  * ========================================================================== */
@@ -45,14 +45,14 @@ function createState() {
     grounded: true, crouching: false, crouchAmt: 0, sprinting: false,
     sliding: false, slideTimer: 0, slideDir: new THREE.Vector3(), slideSpeed: 0, crouchHeld: false, jumpHeld: false,
     // inventory
-    slots: { 1: null, 2: null, 3: null }, activeSlot: 1, lastSlot: 2, grenades: 2, maxGrenades: 2,
+    slots: { 1: null, 2: null, 3: null, 4: null }, activeSlot: 1, lastSlot: 2, grenades: 2, maxGrenades: 2,
     // weapon state (read by Viewmodel)
     ads: false, adsProgress: 0, firing: false, fireCooldown: 0, lastShotT: -9,
     reloading: false, reloadTimer: 0, reloadDuration: 1, reloadEmpty: false, reloadFlags: {},
     shellPhase: null, shellTimer: 0, shellDur: 0.5, shellWasEmpty: false,
     action: null, actionT: 0, actionDur: 1, actionFlags: {},
     drawTimer: 0, drawDur: 0.38, inspectTimer: 0, meleeTimer: 0, meleeDur: 0.42, meleeHeavy: false, meleePending: -1,
-    throwT: 0, nadeSpawned: false, slideKick: 0, slideLocked: false, breath: 4, breathOut: 0,
+    throwT: 0, nadeSpawned: false, starT: 0, slideKick: 0, slideLocked: false, breath: 4, breathOut: 0,
     // camera feel
     recoilPitch: 0, recoilYaw: 0, punchPitch: 0, punchYaw: 0, roll: 0, bobPhase: 0, stepCount: 0, landDip: 0, swayX: 0, swayY: 0,
     // scoring & streak rewards
@@ -76,6 +76,7 @@ function reset() {
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
     crouching: false, sliding: false, team: 'A'
   });
+  P.slots[4] = null;
   P.vel.set(0, 0, 0);
 }
 
@@ -125,7 +126,7 @@ function spawnAt(sp) {
   P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades;
   P.recoilPitch = P.recoilYaw = P.punchPitch = P.punchYaw = 0;
   [1, 2].forEach((s) => { if (P.slots[s]) P.slots[s].mag = Config.WEAPONS[P.slots[s].id].magSize; });
-  P.activeSlot = 1;
+  P.activeSlot = P.slots[4] ? 4 : 1;
   P.killer = null;
   equipCurrent();
   Viewmodel.setVisible(true);
@@ -145,6 +146,7 @@ function look(dx, dy) {
 /** Right mouse button: aim, or a heavy stab when holding the knife. */
 function setAds(on) {
   if (currentWeapon().isMelee) { if (on) melee(true); P.ads = false; return; }
+  if (currentWeapon().thrown) { P.ads = false; return; }
   P.ads = on;
 }
 function setFiring(on) { P.firing = on; if (on) fire(); }
@@ -199,6 +201,7 @@ function currentSpread(wep) {
 function fire() {
   if (P.dead || !isLive() || P.drawTimer > 0.1 || P.throwT > 0) return;
   const slot = currentSlot(), wep = currentWeapon();
+  if (wep.thrown) { throwStar(wep); return; }
   if (wep.isMelee) { melee(false); return; }
   if (P.reloading) {
     // Shotguns can interrupt a shell reload to fire
@@ -273,6 +276,7 @@ function traceShots(wep, cam, muzzle) {
       Effects.impact(wallPoint, wallNormal, surface);
       if (i === 0) Sfx.play('impact', { pos: wallPoint, surface, volume: 0.16, ricochet: surface === 'metal' });
     } else end = _v3.copy(cam.position).addScaledVector(_dir, 120);
+    Effects.shatterAlong(cam.position, end);
     if (i === 0 || (pellets > 1 && i % 3 === 0)) {
       Effects.tracer(muzzle, end, wep.suppressed ? 0xc8d6e5 : 0xffd27a, { opacity: wep.suppressed ? 0.35 : 0.85, offset: 1.2 });
     }
@@ -293,6 +297,68 @@ function applyHits(wep, hits) {
     if (killed) Match.onPlayerKill(owner, wep.name, e.head);
     else { UI.hitmarker(e.head, false); Sfx.play(e.head ? 'headshot' : 'hit'); }
   });
+}
+
+/** Throw a shuriken toward the crosshair; it flies as a projectile and kills whatever it hits. */
+function throwStar(wep) {
+  if (P.fireCooldown > 0 || P.meleeTimer > 0) return;
+  P.fireCooldown = wep.fireRate; P.starT = wep.fireRate;
+  P.lastShotT = U.now(); P.shotsFired++; P.inspectTimer = 0; P.sprinting = false;
+  const cam = camera();
+  cam.updateMatrixWorld();
+  _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  _right.set(1, 0, 0).applyQuaternion(cam.quaternion);
+  const from = cam.position.clone().addScaledVector(_fwd, 0.4).addScaledVector(_right, 0.1).addScaledVector(_up, -0.06);
+  const wall = World.raycast(cam.position, _fwd, 200, true);
+  const aim = wall ? wall.point.clone() : cam.position.clone().addScaledVector(_fwd, 200);
+  const dir = aim.clone().sub(from).normalize();
+  const seg = new THREE.Vector3();
+  Effects.shuriken(from, dir.clone().multiplyScalar(wep.speed), (a, b) => {
+    Effects.shatterAlong(a, b);
+    seg.subVectors(b, a);
+    const len = seg.length();
+    if (len < 1e-5) return null;
+    seg.multiplyScalar(1 / len);
+    const targets = isLive() ? hitTargets() : [];
+    raycaster.set(a, seg); raycaster.far = len;
+    const body = targets.length ? raycaster.intersectObjects(targets, false)[0] : null;
+    const w = World.raycast(a, seg, len, true);
+    if (body && (!w || body.distance < w.dist)) { starHit(body, wep, seg); return { point: body.point.clone(), body: true }; }
+    if (w) {
+      const point = w.point.clone(), normal = w.normal.clone();
+      Effects.impact(point, normal, w.surface, { decal: false });
+      Sfx.play('shuriken_hit', { pos: point });
+      return { point, normal };
+    }
+    return null;
+  });
+  Net.send({ type: 'shoot', fx: from.x, fy: from.y, fz: from.z, tx: aim.x, ty: aim.y, tz: aim.z, kind: 'knife', sup: true });
+  Sfx.play('shuriken');
+  Bots.hearNoise(P.pos, 8, P.team, S.game.mode);
+}
+
+/** A shuriken reached a character: always lethal. */
+function starHit(hit, wep, dir) {
+  const ud = hit.object.userData, owner = ud.ownerBot || ud.ownerPeer;
+  if (!owner || owner.dead || !isLive()) return;
+  const head = ud.hitZone === 'head';
+  P.shotsHit++;
+  Effects.bodyHit(hit.point, dir, head);
+  if (ud.ownerPeer) {
+    UI.hitmarker(true, true); Sfx.play('kill');
+    Net.send({ type: 'hit', to: owner.id, dmg: 300, weaponName: wep.name, head });
+    return;
+  }
+  if (Bots.damage(owner, wep.damage, P, dir.clone(), head ? 'head' : 'body')) Match.onPlayerKill(owner, wep.name, head);
+}
+
+/** Cheat: typing "ninja" during a match gives a shuriken in slot 4 until the match ends. */
+function ninja() {
+  if (P.dead) return;
+  const fresh = !P.slots[4];
+  P.slots[4] = { id: 'shuriken', mag: 0 };
+  if (P.activeSlot !== 4) switchSlot(4);
+  if (fresh) { UI.banner('Ninja mode', 'Shuriken in slot 4: one hit, one kill, never runs out'); Sfx.play('streak'); }
 }
 
 function startAction(kind, duration) { P.action = kind; P.actionT = 0; P.actionDur = duration; P.actionFlags = {}; }
@@ -439,6 +505,7 @@ function updateMovement(dt, cls, wep) {
 
 function updateWeapon(dt, cls, wep, slot, shiftKey) {
   P.fireCooldown = Math.max(0, P.fireCooldown - dt);
+  P.starT = Math.max(0, P.starT - dt);
   if (P.drawTimer > 0) P.drawTimer = Math.max(0, P.drawTimer - dt);
   const wantAds = P.ads && !P.sprinting && !P.reloading && P.action !== 'bolt' && !wep.isMelee && P.drawTimer <= 0.12 && P.throwT <= 0;
   const adsRate = (1 / wep.adsTime) * (cls.id === 'sniper' ? 1.3 : 1) * (overdrive() ? 1.15 : 1);
@@ -588,6 +655,6 @@ function update(dt) {
 }
 
 export const Player = {
-  reset, loadout, switchSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife,
+  reset, loadout, switchSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass
 };

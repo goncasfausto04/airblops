@@ -42,7 +42,7 @@ function makeMaterials(T) {
     hazard:    S({ map: T.hazard, roughness: 0.6 }),
     lightPanel: S({ color: 0xffffff, emissive: 0xffdcae, emissiveIntensity: 1.3, roughness: 1 }),
     glass:     new THREE.MeshStandardMaterial({ map: T.glass, roughness: 0.15, metalness: 0.4, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 }),
-    water:     new THREE.MeshStandardMaterial({ color: 0x26291f, roughness: 0.3, metalness: 0.1, bumpMap: T.waves, bumpScale: 0.6 }),
+    water:     new THREE.MeshStandardMaterial({ color: 0x1f5468, roughness: 0.3, metalness: 0.1, bumpMap: T.waves, bumpScale: 0.6 }),
     deadLamp:  S({ color: 0x2a2c2e, roughness: 0.3, metalness: 0.6 }),
     net:       new THREE.MeshStandardMaterial({ map: T.net, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }),
     wing:      new THREE.MeshStandardMaterial({ map: T.metal, color: 0xe6e9ee, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }),
@@ -52,6 +52,6 @@ function makeMaterials(T) {
   m.water.envMapIntensity = 0.75;
   m.water.userData.uv = 24;
   m.glass.userData.uv = 2.5;     // one crack pattern per 2.5 m of window
-  m.yellow = markMat(0xb8963a); m.red = markMat(0x8f3a2c); m.whiteLine = markMat(0xa9a59d);
+  m.yellow = markMat(0xe2b52c); m.red = markMat(0xc23b2c); m.whiteLine = markMat(0xe2e0da);
   return m;
 }

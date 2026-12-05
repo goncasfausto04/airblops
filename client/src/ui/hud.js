@@ -30,11 +30,12 @@ export function hud(player, game, cls, wep, slot) {
   text('hud-class', `${cls.name} · ${cls.perk}`);
 
   if (wep.isMelee) { text('hud-mag', '—'); text('hud-mag-size', ''); }
+  else if (wep.thrown) { text('hud-mag', '∞'); text('hud-mag-size', ''); }
   else { text('hud-mag', String(slot.mag)); text('hud-mag-size', `/ ${wep.magSize}`); }
-  const low = !wep.isMelee && slot.mag <= Math.ceil(wep.magSize * 0.25);
+  const low = !wep.isMelee && !wep.thrown && slot.mag <= Math.ceil(wep.magSize * 0.25);
   if (shown.ammoLow !== low) { shown.ammoLow = low; el['hud-ammo'].classList.toggle('low', low); }
   text('hud-weapon', wep.name);
-  html('hud-slots', [1, 2, 3].map((n) => `<b class="${player.activeSlot === n ? 'on' : ''}">${n}</b>`).join(''));
+  html('hud-slots', (player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === n ? 'on' : ''}">${n}</b>`).join(''));
   text('hud-nades', `Frag ×${player.grenades}`);
 
   if (game.mode === 'FFA') text('hud-score', `${player.kills} / ${game.scoreLimit}`);
