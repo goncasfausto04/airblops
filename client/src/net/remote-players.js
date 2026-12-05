@@ -4,7 +4,8 @@
  * An avatar is created from the first `state` message of a peer and then follows
  * its snapshots with smoothing (position/yaw lerp at 20 Hz input). Its hit meshes
  * carry `userData.ownerPeer`, which is how Player's gunfire knows it hit a person
- * (and sends a `hit` message) instead of a bot.
+ * (and sends a `hit` message) instead of a bot. A downed zombies player lies on
+ * the ground like a fallen one until revived.
  */
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
@@ -43,7 +44,8 @@ export function createRemotePlayer(scene, id, state) {
     rig: group.userData.rig, hitMeshes: group.userData.hitMeshes,
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
     yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: 0,
-    dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0
+    dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
+    mode: state.mode, down: false, score: 0, inMatch: state.inMatch
   };
   for (const hm of p.hitMeshes) hm.userData.ownerPeer = p;
   return p;
@@ -58,11 +60,11 @@ export function applyState(p, s) {
   p.lastSeen = U.now();
   p.targetPos.set(s.x, s.y, s.z);
   p.targetYaw = s.yaw; p.pitch = s.pitch; p.crouch = s.crouch ? 1 : 0;
-  if (s.dead && !p.dead) p.deathT = 0;
-  p.dead = s.dead; p.team = s.team;
+  if ((s.dead || s.down) && !(p.dead || p.down)) p.deathT = 0;
+  p.dead = s.dead; p.down = s.down; p.team = s.team;
   p.name = s.name;
-  p.kills = s.kills; p.deaths = s.deaths;
-  p.group.visible = s.inMatch;
+  p.kills = s.kills; p.deaths = s.deaths; p.score = s.score;
+  p.mode = s.mode; p.inMatch = s.inMatch;
 }
 
 const _prev = new THREE.Vector3();
@@ -73,8 +75,9 @@ export function animateRemotePlayer(p, dt) {
   p.yaw += U.angDiff(p.targetYaw, p.yaw) * Math.min(1, dt * 14);
   p.vel.subVectors(p.pos, _prev).multiplyScalar(1 / Math.max(dt, 1e-4));
   p.group.position.copy(p.pos); p.group.rotation.y = p.yaw;
-  if (p.dead) p.deathT += dt;
+  const fallen = p.dead || p.down;
+  if (fallen) p.deathT += dt;
   const speed = Math.hypot(p.vel.x, p.vel.z);
   const moveAng = speed > 0.3 ? U.angDiff(Math.atan2(-p.vel.x, -p.vel.z), p.yaw) : 0;
-  Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, pitch: p.pitch, dead: p.dead, deathT: p.deathT, deathStyle: 0 });
+  Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, pitch: p.pitch, dead: fallen, deathT: p.deathT, deathStyle: p.down ? 2 : 0 });
 }

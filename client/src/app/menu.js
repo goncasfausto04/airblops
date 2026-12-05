@@ -119,7 +119,8 @@ function wireLoadout() {
 
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
-  segmented('opt-mode', prof.mode, (v) => { prof.mode = v; save(); });
+  segmented('opt-mode', prof.mode, (v) => { prof.mode = v; save(); UI.lobbyMode(v); });
+  UI.lobbyMode(prof.mode);
   const players = U.$('opt-players'), skill = U.$('opt-skill'), name = U.$('opt-name');
   players.value = String(prof.players); skill.value = String(prof.skill); name.value = prof.name;
   players.onchange = () => { prof.players = parseInt(players.value, 10); save(); };
@@ -177,6 +178,15 @@ function wireRooms() {
   };
   U.$('room-leave').onclick = () => { Net.leave(); UI.toast('Left the room'); };
   showRoom();
+}
+
+// ---------------------------------------------------------------------------
+// Records (online, logged in)
+// ---------------------------------------------------------------------------
+/** Fetch the player's records and the leaderboards for the lobby (keeps the old ones if the request fails). */
+export function refreshRecords() {
+  if (!Net.username()) { UI.records(null); return; }
+  Net.records().then((r) => { if (r && Net.username()) UI.records(r); });
 }
 
 /** Wire every menu control. Call once after UI.init() and Net.init(). */

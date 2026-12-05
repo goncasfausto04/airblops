@@ -40,8 +40,11 @@ export function drawMapPreview() {
   MapBay54.LABELS.forEach((l) => ctx.fillText(l.text, c.width / 2 + l.x * scale, c.height / 2 + l.z * scale + 4));
 }
 
-/** Rotating minimap: the player is at the centre facing up. Enemies show while firing or under AWACS. */
-export function minimap(player, game, bots, peers, uav) {
+/**
+ * Rotating minimap: the player is at the centre facing up. Enemies show while firing or under AWACS.
+ * `extra` adds dots [{ x, z, color, r }] (zombies mode: the horde, power-ups, the crate).
+ */
+export function minimap(player, game, bots, peers, uav, extra = null) {
   const now = U.now();
   if (now - lastMinimap < 0.05) return;
   lastMinimap = now;
@@ -65,7 +68,8 @@ export function minimap(player, game, bots, peers, uav) {
     if (ally) dot(bot.pos.x, bot.pos.z, '#48a6ff');
     else if (uav || now - (bot.lastFireT || -9) < 1.2) dot(bot.pos.x, bot.pos.z, '#f26464');
   });
-  peers.forEach((p) => { if (!p.dead) dot(p.pos.x, p.pos.z, '#3fb27f', 3.4); });
+  peers.forEach((p) => { if (!p.dead && p.group.visible) dot(p.pos.x, p.pos.z, '#3fb27f', 3.4); });
+  if (extra) extra.forEach((e) => dot(e.x, e.z, e.color, e.r));
   Effects.grenades.forEach((g) => dot(g.mesh.position.x, g.mesh.position.z, '#f0a020', 2.2));
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 32, cy - 64); ctx.lineTo(cx + 32, cy - 64); ctx.closePath(); ctx.fill();

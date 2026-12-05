@@ -8,7 +8,7 @@ const SETTINGS_KEY = 'airblops_settings_v2';
 
 /** User settings (persisted). */
 const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'HIGH', music: true };
-/** Profile and last menu choices (persisted). */
+/** Profile and last menu choices (persisted). mode: 'FFA' (multiplayer) | 'ZM' (zombies). */
 const profile = { name: 'Airbus_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1 };
 
 /** Physics & movement tuning shared by the player and bots. */
@@ -140,7 +140,7 @@ const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(va
     if (typeof name === 'string' && name.trim()) profile.name = name.trim().slice(0, 16);
     const cid = p.classId || p.selectedClassId;
     if (CLASSES.some((c) => c.id === cid)) profile.classId = cid;
-    if (p.mode === 'FFA' || p.mode === 'TDM') profile.mode = p.mode;
+    if (p.mode === 'ZM') profile.mode = 'ZM';   // anything else (an old 'TDM' too) is free-for-all
     if ([4, 6, 8].includes(p.players)) profile.players = p.players;
     if ([0.75, 1, 1.3].includes(p.skill)) profile.skill = p.skill;
   }

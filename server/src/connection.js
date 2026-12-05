@@ -9,8 +9,11 @@
  *      player's name is the account's username
  *   4. game messages are rebuilt by sanitizeGameMessage(), stamped with the
  *      sender's id (and `state` with the account name, so nobody can pose as
- *      someone else), then relayed: `hit` to its target only, the rest to the
- *      other members of the room
+ *      someone else), then relayed: a message with `to` (hits, zombies events
+ *      for one player) to that player only, the rest to the other members
+ *   5. a killfeed with `killerId` comes from a victim killed by another player:
+ *      if that player is in the same room, the kill and the death go to both
+ *      accounts' records (stats.js). Bots are not connections, so they never count.
  */
 import { randomBytes } from 'node:crypto';
 import {
@@ -18,6 +21,7 @@ import {
 } from '../../shared/protocol.js';
 import { log } from './log.js';
 import { TokenBucket } from './rate-limit.js';
+import { accountKey } from './stats.js';
 
 /** 8-character URL-safe id (matches protocol isPeerId). */
 const newId = () => randomBytes(6).toString('base64url');
@@ -26,10 +30,11 @@ const newId = () => randomBytes(6).toString('base64url');
  * Wire up a freshly upgraded socket. Returns the client record
  * (the server uses `alive` for heartbeats).
  */
-export function handleConnection(socket, { rooms, config, sessions }) {
+export function handleConnection(socket, { rooms, config, sessions, stats = null }) {
   const client = {
     id: newId(),
     name: 'Player',
+    key: null,          // account key (lower-case username) once joined
     room: null,
     alive: true,
     bucket: new TokenBucket(config.rate),
@@ -75,6 +80,7 @@ export function handleConnection(socket, { rooms, config, sessions }) {
     const code = normalizeRoomCode(msg.room);
     if (!code) { fail(ERROR.BAD_ROOM, 'Room codes have 4 letters or digits.'); return; }
     client.name = session.username;
+    client.key = accountKey(session.username);
     const err = rooms.join(client, code);
     if (err === ERROR.ROOM_FULL) fail(err, `Room ${code} is full.`);
     else if (err === ERROR.SERVER_FULL) fail(err, 'The server has too many open rooms. Try again later.');
@@ -95,7 +101,11 @@ export function handleConnection(socket, { rooms, config, sessions }) {
     if (!clean) return;
     clean.from = client.id;
     if (clean.type === MSG.STATE) clean.name = client.name;
-    if (clean.type === MSG.HIT) rooms.sendTo(client.room, clean.to, clean);
+    if (clean.type === MSG.KILLFEED && clean.killerId) {
+      const killer = client.room.members.get(clean.killerId);
+      if (killer && killer !== client) stats?.pvpKill(killer, client);
+    }
+    if (clean.to) rooms.sendTo(client.room, clean.to, clean);
     else rooms.broadcast(client.room, clean, client);
   }
 

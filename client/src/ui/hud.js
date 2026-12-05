@@ -27,20 +27,24 @@ export function hud(player, game, cls, wep, slot) {
   }
   const lowHp = !player.dead && player.hp < player.maxHp * 0.35;
   if (shown.lowHp !== lowHp) { shown.lowHp = lowHp; el['fx-lowhp'].style.opacity = lowHp ? '1' : '0'; }
-  text('hud-class', `${cls.name} · ${cls.perk}`);
+  const zm = game.mode === 'ZM';
+  text('hud-class', zm ? '' : `${cls.name} · ${cls.perk}`);
 
+  // Magazine / magazine size in multiplayer (endless reserve), magazine / reserve in zombies
+  const size = slot.size || wep.magSize;
   if (wep.isMelee) { text('hud-mag', '—'); text('hud-mag-size', ''); }
   else if (wep.thrown) { text('hud-mag', '∞'); text('hud-mag-size', ''); }
-  else { text('hud-mag', String(slot.mag)); text('hud-mag-size', `/ ${wep.magSize}`); }
-  const low = !wep.isMelee && !wep.thrown && slot.mag <= Math.ceil(wep.magSize * 0.25);
+  else { text('hud-mag', String(slot.mag)); text('hud-mag-size', `/ ${slot.reserve ?? size}`); }
+  const low = !wep.isMelee && !wep.thrown && slot.mag <= Math.ceil(size * 0.25);
   if (shown.ammoLow !== low) { shown.ammoLow = low; el['hud-ammo'].classList.toggle('low', low); }
-  text('hud-weapon', wep.name);
+  text('hud-weapon', slot.up ? `${wep.name} Mk II` : wep.name);
   html('hud-slots', (player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === n ? 'on' : ''}">${n}</b>`).join(''));
   text('hud-nades', `Frag ×${player.grenades}`);
 
-  if (game.mode === 'FFA') text('hud-score', `${player.kills} / ${game.scoreLimit}`);
+  if (zm) { text('hud-score', ''); text('hud-time', ''); }
+  else if (game.mode === 'FFA') text('hud-score', `${player.kills} / ${game.scoreLimit}`);
   else html('hud-score', `<span class="a">${game.teamScores.A}</span> – <span class="b">${game.teamScores.B}</span>`);
-  text('hud-time', U.fmtTime(game.timeLeft));
+  if (!zm) text('hud-time', U.fmtTime(game.timeLeft));
 
   const now = U.now(), tags = [];
   if (now < player.uavUntil) tags.push(`AWACS ${Math.ceil(player.uavUntil - now)}s`);
@@ -141,7 +145,9 @@ export function death(info) {
   el['death-killer'].textContent = info.killer;
   el['death-detail'].textContent = info.detail;
 }
-export function deathTimer(t, nextClass) {
+/** Death card footer: the respawn countdown and next class, or (zombies) a note instead. */
+export function deathTimer(t, nextClass, note = null) {
+  if (note) { text('death-timer', note); text('death-next', ''); return; }
   text('death-timer', `Respawning in ${Math.max(0, t).toFixed(1)} s`);
   text('death-next', nextClass ? `Next spawn: ${nextClass}` : 'Esc to change class');
 }

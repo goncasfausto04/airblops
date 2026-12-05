@@ -11,6 +11,11 @@
  *   Sfx.setListener(pos, yaw)     listener position & heading
  *   Sfx.setVolume(v)              master volume 0..1
  *   Sfx.bus()                     { ctx, out, reverb } once unlocked, else null (used by Music)
+ *
+ * Zombies mode adds: z_groan, z_snarl, z_swipe, z_die, z_climb, z_rise (positional),
+ * round_start, round_end, game_over, buy, deny, perk, overhaul, crate_open,
+ * crate_tick, crate_ready, crate_leave, door, pu_spawn, pu_maxammo, pu_instakill,
+ * pu_kaboom, pu_double, down, revive. All original, synthesised like the rest.
  * ========================================================================== */
 import { Config } from '../core/config.js';
 
@@ -129,6 +134,33 @@ function tone(dest, t, dur, o = {}) {
 
 function click(dest, t, freq, vol = 0.3, dur = 0.03) {
   noise(dest, t, dur, { type: 'bandpass', freq, q: 3.5, vol });
+}
+
+/** Throaty moan: a wobbling sawtooth through a moving vocal formant, plus breath. */
+function growl(dest, t, dur, o) {
+  const osc = ctx.createOscillator(); osc.type = 'sawtooth';
+  osc.frequency.setValueAtTime(o.f0, t);
+  osc.frequency.linearRampToValueAtTime(o.f1 ?? o.f0 * 0.8, t + dur);
+  const lfo = ctx.createOscillator(); lfo.frequency.value = o.wobble ?? 6 + Math.random() * 4;
+  const depth = ctx.createGain(); depth.gain.value = o.f0 * 0.09;
+  lfo.connect(depth); depth.connect(osc.frequency);
+  const form = ctx.createBiquadFilter(); form.type = 'bandpass'; form.Q.value = 3.2;
+  form.frequency.setValueAtTime(o.formant, t);
+  form.frequency.linearRampToValueAtTime(o.formant2 ?? o.formant * 0.7, t + dur);
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.linearRampToValueAtTime(o.vol ?? 0.8, t + Math.min(0.12, dur * 0.25));
+  g.gain.setValueAtTime(o.vol ?? 0.8, t + dur * 0.6);
+  g.gain.exponentialRampToValueAtTime(0.0006, t + dur);
+  osc.connect(form); form.connect(g); g.connect(dest);
+  osc.start(t); lfo.start(t); osc.stop(t + dur + 0.05); lfo.stop(t + dur + 0.05);
+  voices++; osc.onended = () => { voices--; };
+  noise(dest, t, dur * 0.9, { type: 'bandpass', freq: o.formant * 1.6, q: 1.2, vol: (o.vol ?? 0.8) * 0.35, attack: dur * 0.3 });
+}
+
+/** A short melodic line: [[semitones from A4, start beat, length beats], ...]. */
+function melody(dest, t, notes, beat, o = {}) {
+  notes.forEach(([semi, at, len]) => tone(dest, t + at * beat, len * beat, { type: o.type || 'triangle', f0: 440 * Math.pow(2, semi / 12), vol: o.vol ?? 0.5, attack: o.attack || 0.004 }));
 }
 
 function play(type, opts = {}) {
@@ -287,6 +319,171 @@ function play(type, opts = {}) {
       break;
     }
     case 'ui': { const out = chain(null, 0.18, 0); tone(out, t, 0.05, { type: 'triangle', f0: 1400, vol: 0.6 }); break; }
+
+    // ---- Zombies ----
+    case 'z_groan': {
+      const out = chain(pos, opts.volume ?? 0.55, 0.3);
+      const f = 62 + Math.random() * 48, d = 0.8 + Math.random() * 0.7;
+      growl(out, t, d, { f0: f, f1: f * (0.7 + Math.random() * 0.2), formant: 420 + Math.random() * 380, vol: 0.8 });
+      break;
+    }
+    case 'z_snarl': {
+      const out = chain(pos, opts.volume ?? 0.6, 0.2);
+      const f = 120 + Math.random() * 60;
+      growl(out, t, 0.42, { f0: f, f1: f * 0.6, formant: 900 + Math.random() * 400, formant2: 520, wobble: 14, vol: 0.9 });
+      break;
+    }
+    case 'z_swipe': {
+      const out = chain(pos, opts.volume ?? 0.45, 0.05);
+      noise(out, t, 0.18, { type: 'bandpass', freq: 500, freqEnd: 2600, q: 1.4, vol: 0.9, attack: 0.05 });
+      break;
+    }
+    case 'z_die': {
+      const out = chain(pos, opts.volume ?? 0.55, 0.25);
+      growl(out, t, 0.7, { f0: 105, f1: 42, formant: 600, formant2: 260, vol: 0.8 });
+      tone(out, t + 0.45, 0.25, { type: 'sine', f0: 85, f1: 40, vol: 0.8 });
+      noise(out, t + 0.45, 0.18, { type: 'lowpass', freq: 500, vol: 0.6 });
+      break;
+    }
+    case 'z_climb': {
+      const out = chain(pos, opts.volume ?? 0.35, 0.2);
+      for (let i = 0; i < 6; i++) {
+        const at = t + i * 0.16 + Math.random() * 0.05;
+        click(out, at, 1800 + Math.random() * 1500, 0.6, 0.04);
+        tone(out, at, 0.12, { type: 'triangle', f0: 600 + Math.random() * 500, f1: 400, vol: 0.18 });
+      }
+      break;
+    }
+    case 'z_rise': {
+      const out = chain(pos, opts.volume ?? 0.5, 0.2);
+      noise(out, t, 1.2, { type: 'lowpass', freq: 380, freqEnd: 160, vol: 0.9, attack: 0.2 });
+      for (let i = 0; i < 8; i++) click(out, t + Math.random() * 1.1, 500 + Math.random() * 700, 0.35, 0.05);
+      break;
+    }
+    case 'round_start': {
+      const out = chain(null, 0.5, 0.6);
+      tone(out, t, 3.4, { type: 'sine', f0: 55, f1: 52, vol: 0.9, attack: 1.2 });
+      [-24, -21, -18, -13].forEach((s2, i) => tone(out, t + 0.3 + i * 0.05, 2.8, { type: 'sawtooth', f0: 440 * Math.pow(2, s2 / 12), vol: 0.07, attack: 0.9 }));
+      [0, 0.55, 1.1].forEach((at, i) => {
+        tone(out, t + at, 0.6, { type: 'sine', f0: 98 - i * 6, f1: 48, vol: 1.0 });
+        noise(out, t + at, 0.3, { type: 'lowpass', freq: 600, vol: 0.5 });
+      });
+      tone(out, t + 1.7, 1.8, { type: 'triangle', f0: 440 * Math.pow(2, 3 / 12), vol: 0.22, attack: 0.02 });
+      tone(out, t + 1.7, 1.8, { type: 'sine', f0: 440 * Math.pow(2, 2 / 12), vol: 0.16, attack: 0.02 });
+      break;
+    }
+    case 'round_end': {
+      const out = chain(null, 0.42, 0.6);
+      melody(out, t, [[7, 0, 1.4], [3, 0.5, 1.4], [0, 1, 1.6], [-5, 1.5, 2.5]], 0.36, { vol: 0.45 });
+      tone(out, t, 2.2, { type: 'sine', f0: 110, vol: 0.35, attack: 0.3 });
+      break;
+    }
+    case 'game_over': {
+      const out = chain(null, 0.5, 0.7);
+      tone(out, t, 4, { type: 'sine', f0: 49, f1: 41, vol: 1.0, attack: 0.6 });
+      melody(out, t + 0.3, [[0, 0, 2], [-2, 1, 2], [-4, 2, 2], [-9, 3, 4]], 0.5, { vol: 0.35, type: 'sine' });
+      break;
+    }
+    case 'buy': {
+      const out = chain(null, 0.4, 0.12);
+      click(out, t, 2400, 0.6);
+      tone(out, t + 0.03, 0.14, { type: 'triangle', f0: 1568, vol: 0.5 });
+      tone(out, t + 0.11, 0.3, { type: 'triangle', f0: 2093, vol: 0.5 });
+      for (let i = 0; i < 4; i++) tone(out, t + 0.16 + i * 0.05, 0.08, { type: 'sine', f0: 3800 + Math.random() * 1500, vol: 0.12 });
+      break;
+    }
+    case 'deny': {
+      const out = chain(null, 0.3, 0.02);
+      tone(out, t, 0.2, { type: 'square', f0: 120, vol: 0.35 });
+      tone(out, t + 0.22, 0.2, { type: 'square', f0: 100, vol: 0.35 });
+      break;
+    }
+    case 'perk': {
+      const out = chain(null, 0.42, 0.2);
+      for (let i = 0; i < 3; i++) tone(out, t + i * 0.22, 0.16, { type: 'sine', f0: 230 - i * 15, f1: 110, vol: 0.7 });
+      click(out, t + 0.75, 4200, 0.5);
+      melody(out, t + 0.85, [[3, 0, 1], [7, 1, 1], [10, 2, 1], [15, 3, 3]], 0.11, { vol: 0.35 });
+      break;
+    }
+    case 'overhaul': {
+      const out = chain(pos, 0.5, 0.3);
+      tone(out, t, 2.8, { type: 'sawtooth', f0: 70, f1: 210, vol: 0.12, attack: 0.5 });
+      for (let i = 0; i < 7; i++) { const at = t + 0.3 + i * 0.38; tone(out, at, 0.15, { type: 'triangle', f0: 900 + Math.random() * 300, f1: 600, vol: 0.35 }); click(out, at, 3000, 0.6); }
+      tone(out, t + 3.0, 0.8, { type: 'triangle', f0: 1318, vol: 0.4 });
+      break;
+    }
+    case 'crate_open': {
+      const out = chain(pos, 0.5, 0.3);
+      noise(out, t, 0.5, { type: 'bandpass', freq: 380, freqEnd: 700, q: 6, vol: 0.6, attack: 0.1 });
+      for (let i = 0; i < 10; i++) tone(out, t + 0.2 + i * 0.05, 0.25, { type: 'sine', f0: 1200 + i * 180, vol: 0.12 });
+      break;
+    }
+    case 'crate_tick': {
+      const out = chain(pos, 0.3, 0.25);
+      const scale = [0, 3, 5, 7, 10, 12, 15];
+      tone(out, t, 0.22, { type: 'triangle', f0: 880 * Math.pow(2, scale[Math.floor(Math.random() * scale.length)] / 12), vol: 0.45, attack: 0.002 });
+      break;
+    }
+    case 'crate_ready': {
+      const out = chain(pos, 0.45, 0.4);
+      [0, 4, 7, 12].forEach((s2, i) => tone(out, t + i * 0.04, 0.9, { type: 'triangle', f0: 660 * Math.pow(2, s2 / 12), vol: 0.3 }));
+      break;
+    }
+    case 'crate_leave': {
+      const out = chain(pos, 0.6, 0.4);
+      [0, 0.45, 0.9].forEach((at) => tone(out, t + at, 0.35, { type: 'square', f0: 620, f1: 410, vol: 0.18 }));
+      noise(out, t + 0.4, 2.6, { type: 'bandpass', freq: 200, freqEnd: 1800, q: 0.7, vol: 0.9, attack: 1.0 });
+      break;
+    }
+    case 'door': {
+      const out = chain(pos, 0.6, 0.3);
+      for (let i = 0; i < 6; i++) { const at = t + i * 0.09 + Math.random() * 0.04; noise(out, at, 0.12, { type: 'bandpass', freq: 500 + Math.random() * 900, q: 1, vol: 0.7 }); click(out, at, 2400, 0.4); }
+      tone(out, t + 0.5, 0.3, { type: 'sine', f0: 90, f1: 45, vol: 0.8 });
+      break;
+    }
+    case 'pu_spawn': {
+      const out = chain(pos, 0.4, 0.4);
+      for (let i = 0; i < 6; i++) tone(out, t + i * 0.06, 0.4, { type: 'sine', f0: 1760 + i * 220, vol: 0.12 });
+      break;
+    }
+    case 'pu_maxammo': {
+      const out = chain(null, 0.5, 0.3);
+      melody(out, t, [[0, 0, 1], [4, 1, 1], [7, 2, 1], [12, 3, 2.5]], 0.09, { vol: 0.5 });
+      [0.1, 0.25, 0.4].forEach((at) => click(out, t + at, 2600, 0.7));
+      break;
+    }
+    case 'pu_instakill': {
+      const out = chain(null, 0.6, 0.5);
+      tone(out, t, 0.9, { type: 'sine', f0: 70, f1: 30, vol: 1.1 });
+      noise(out, t, 0.3, { type: 'lowpass', freq: 900, vol: 0.6 });
+      tone(out, t + 0.05, 1.4, { type: 'triangle', f0: 1046, f1: 1000, vol: 0.25 });
+      tone(out, t + 0.05, 1.4, { type: 'triangle', f0: 1480, f1: 1420, vol: 0.18 });
+      break;
+    }
+    case 'pu_kaboom': {
+      const out = chain(null, 1.0, 0.8);
+      noise(out, t, 2.6, { type: 'lowpass', freq: 1800, freqEnd: 70, vol: 1.0 });
+      tone(out, t, 1.6, { type: 'sine', f0: 60, f1: 18, vol: 1.4 });
+      noise(out, t + 0.1, 0.6, { type: 'highpass', freq: 2500, vol: 0.4 });
+      for (let i = 0; i < 9; i++) click(out, t + 0.2 + Math.random() * 1.5, 1200 + Math.random() * 3000, 0.25, 0.05);
+      break;
+    }
+    case 'pu_double': {
+      const out = chain(null, 0.45, 0.25);
+      [0, 0.16].forEach((at) => { tone(out, t + at, 0.5, { type: 'triangle', f0: 1975, vol: 0.4 }); tone(out, t + at, 0.5, { type: 'sine', f0: 2637, vol: 0.2 }); });
+      break;
+    }
+    case 'down': {
+      const out = chain(null, 0.6, 0.2);
+      [0, 0.32, 0.9, 1.22].forEach((at, i) => tone(out, t + at, 0.16, { type: 'sine', f0: i % 2 ? 50 : 62, f1: 35, vol: 1.0 }));
+      noise(out, t, 0.8, { type: 'lowpass', freq: 300, vol: 0.4, attack: 0.2 });
+      break;
+    }
+    case 'revive': {
+      const out = chain(null, 0.45, 0.3);
+      melody(out, t, [[-5, 0, 1], [0, 1, 1], [4, 2, 1], [7, 3, 3]], 0.1, { vol: 0.45 });
+      break;
+    }
   }
 }
 

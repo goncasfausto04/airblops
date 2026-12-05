@@ -9,9 +9,11 @@
  *   POST /account/signup    { username, password, teamPassword } -> 201 { token, username }
  *   POST /account/login     { username, password }               -> 200 { token, username }
  *   POST /account/session   { token }                            -> 200 { username }
+ *   POST /account/records   { token } -> 200 { username, me, zombies, players }   (stats.js)
+ *   POST /account/zombies   { token, round, score, kills } -> 200 { best, improved }
  *                           errors: { error, message } with 400 / 401 / 409 / 429 / 503
- *                           (see accounts.js), 403 if the page origin is not in
- *                           ALLOWED_ORIGINS, 413 if the body is too large
+ *                           (see accounts.js and stats.js), 403 if the page origin is
+ *                           not in ALLOWED_ORIGINS, 413 if the body is too large
  *   GET  /                  short description
  */
 import { ACCOUNT_PATHS, PROTOCOL_VERSION, STATUS_PATH } from '../../shared/protocol.js';
@@ -79,9 +81,17 @@ function createDbStatus(store) {
   };
 }
 
-const ROUTES = { [ACCOUNT_PATHS.signup]: 'signup', [ACCOUNT_PATHS.login]: 'login', [ACCOUNT_PATHS.session]: 'session' };
+/** POST routes: path -> (input, address) => Promise<{ status, body }>. */
+function postRoutes(accounts, stats) {
+  return {
+    [ACCOUNT_PATHS.signup]: accounts.signup,
+    [ACCOUNT_PATHS.login]: accounts.login,
+    [ACCOUNT_PATHS.session]: accounts.session,
+    ...(stats ? { [ACCOUNT_PATHS.records]: stats.records, [ACCOUNT_PATHS.zombies]: stats.zombies } : {})
+  };
+}
 
-async function handleAccount(req, res, action, { accounts, originAllowed }) {
+async function handlePost(req, res, handler, originAllowed) {
   if (!originAllowed(req.headers.origin)) {
     sendJson(res, 403, { error: 'origin', message: 'This site is not allowed to use the game server.' });
     return;
@@ -91,19 +101,20 @@ async function handleAccount(req, res, action, { accounts, originAllowed }) {
   let input;
   try { input = JSON.parse(text); } catch { input = null; }
   if (!input || typeof input !== 'object') { sendJson(res, 400, { error: 'bad-request', message: 'Expected a JSON object.' }); return; }
-  const { status, body } = await accounts[action](input, clientAddress(req));
+  const { status, body } = await handler(input, clientAddress(req));
   sendJson(res, status, body);
 }
 
-export function createHttpHandler({ rooms, accounts, store, originAllowed, startedAt = Date.now() }) {
+export function createHttpHandler({ rooms, accounts, stats, store, originAllowed, startedAt = Date.now() }) {
   const dbStatus = createDbStatus(store);
+  const routes = postRoutes(accounts, stats);
   return (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
     if (req.method === 'OPTIONS') {
       res.writeHead(204, CORS);
       res.end();
-    } else if (req.method === 'POST' && ROUTES[pathname]) {
-      handleAccount(req, res, ROUTES[pathname], { accounts, originAllowed }).catch((err) => {
+    } else if (req.method === 'POST' && Object.hasOwn(routes, pathname)) {
+      handlePost(req, res, routes[pathname], originAllowed).catch((err) => {
         log.error('account-route', { message: err.message });
         if (!res.headersSent) sendJson(res, 500, { error: 'server', message: 'Something went wrong. Try again.' });
       });

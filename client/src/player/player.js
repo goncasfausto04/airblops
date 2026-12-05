@@ -8,12 +8,20 @@
  *   updateCamera     eye height, bob, recoil, scope sway, shake, FOV
  *   updateFeedback   crosshair, scope overlay, reload progress, viewmodel
  *
+ * Zombies mode (zombies/index.js drives it): guns carry a reserve
+ * (slot.reserve; multiplayer slots have none and reload forever), may be
+ * overhauled (slot.up: double damage, a bigger magazine in slot.size), perks
+ * live in P.perks, and P.down is the downed state (crawl, pistol only). Bullets,
+ * the knife and shurikens also hit zombies (Zombies.raycast / meleeTarget).
+ *
  * API
  *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
- *   switchSlot(n), spawnAt(spawn), update(dt)
+ *   switchSlot(n), cycleSlot(dir), spawnAt(spawn), update(dt)
  *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
- *   currentWeapon(), currentSlot(), currentClass()
+ *   currentWeapon(), currentSlot(), currentClass(), slotSize(slot)
+ *   Zombies: setupZombies(), giveWeapon(id, up), removeWeapon(n), findWeapon(id), ownedWeapons(),
+ *            ammoFull(slot), fillAmmo(slot), refillAmmo(), setDowned(on)
  * ========================================================================== */
 import * as THREE from 'three';
 import { Sfx } from '../audio/sfx.js';
@@ -27,6 +35,8 @@ import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
+import { Zombies } from '../zombies/index.js';
+import { OVERHAUL, ZM, maxReserve } from '../zombies/rules.js';
 import { Viewmodel } from './viewmodel.js';
 
 const PH = Config.PHYS;
@@ -58,7 +68,9 @@ function createState() {
     recoilPitch: 0, recoilYaw: 0, punchPitch: 0, punchYaw: 0, roll: 0, bobPhase: 0, stepCount: 0, landDip: 0, swayX: 0, swayY: 0,
     // scoring & streak rewards
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
-    uavUntil: 0, overdriveUntil: 0, airstrikeReady: false
+    uavUntil: 0, overdriveUntil: 0, airstrikeReady: false,
+    // zombies mode
+    perks: new Set(), down: false
   };
 }
 const P = createState();
@@ -68,6 +80,9 @@ const currentClass = () => Config.classById(P.classId);
 const currentSlot = () => P.slots[P.activeSlot];
 const currentWeapon = () => { const s = currentSlot(); return s ? Config.WEAPONS[s.id] : Config.WEAPONS.m4a1; };
 const overdrive = () => U.now() < P.overdriveUntil;
+/** Magazine size of a slot (an overhauled gun holds more). */
+const slotSize = (slot) => slot.size || Config.WEAPONS[slot.id].magSize;
+const zombies = () => S.game.mode === 'ZM' && Zombies.active();
 const camera = () => S.three.camera;
 
 /** Reset per-match statistics and transient state. */
@@ -75,8 +90,9 @@ function reset() {
   Object.assign(P, {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
-    crouching: false, sliding: false, team: 'A', nextClass: null
+    crouching: false, sliding: false, team: 'A', nextClass: null, down: false
   });
+  P.perks.clear();
   P.slots[4] = null;
   P.vel.set(0, 0, 0);
 }
@@ -112,11 +128,18 @@ function equipCurrent() {
 }
 
 function switchSlot(n) {
-  if (!P.slots[n] || P.activeSlot === n || P.dead) return;
+  if (!P.slots[n] || P.activeSlot === n || P.dead || P.down) return;
   P.lastSlot = P.activeSlot;
   P.activeSlot = n;
   Sfx.play('switch');
   equipCurrent();
+}
+
+/** Next (dir 1) or previous (dir -1) weapon that is there (mouse wheel). */
+function cycleSlot(dir) {
+  const order = [1, 2, 3, 4].filter((n) => P.slots[n]);
+  const i = order.indexOf(P.activeSlot);
+  if (order.length > 1) switchSlot(order[(i + dir + order.length) % order.length]);
 }
 
 /** Cancel reloads, bolt/pump cycles, knife swings and inspects. */
@@ -133,11 +156,71 @@ function spawnAt(sp) {
   P.yaw = sp.yaw ?? 0; P.pitch = 0;
   P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades;
   P.recoilPitch = P.recoilYaw = P.punchPitch = P.punchYaw = 0;
-  [1, 2].forEach((s) => { if (P.slots[s]) P.slots[s].mag = Config.WEAPONS[P.slots[s].id].magSize; });
-  P.activeSlot = P.slots[4] ? 4 : 1;
+  [1, 2].forEach((s) => { if (P.slots[s]) P.slots[s].mag = slotSize(P.slots[s]); });
+  P.activeSlot = P.slots[4] ? 4 : P.slots[1] ? 1 : 2;
   P.killer = null;
   equipCurrent();
   Viewmodel.setVisible(true);
+}
+
+// ------------------------------------------------------------------
+// Zombies inventory
+// ------------------------------------------------------------------
+function zombieSlot(id, up = false) {
+  const wep = Config.WEAPONS[id], size = Math.round(wep.magSize * (up ? OVERHAUL.mag : 1));
+  return { id, mag: size, size, reserve: maxReserve(wep, up), up };
+}
+
+/** Start of a zombies game (or back after bleeding out): a pistol and the knife, no perks. */
+function setupZombies() {
+  P.classId = 'zm'; P.nextClass = null;
+  P.perks.clear(); P.down = false;
+  P.maxHp = ZM.playerHp; P.hp = P.maxHp;
+  P.slots[1] = zombieSlot('usps'); P.slots[2] = null; P.slots[3] = { id: 'butterfly', mag: 0 };
+  P.activeSlot = 1; P.lastSlot = 3;
+  P.maxGrenades = ZM.maxGrenades; P.grenades = ZM.grenades;
+  equipCurrent();
+}
+
+const findWeapon = (id) => [1, 2].map((n) => P.slots[n]).find((s) => s && s.id === id) || null;
+const ownedWeapons = () => [1, 2].map((n) => P.slots[n]?.id).filter(Boolean);
+const ammoFull = (slot) => slot.reserve >= maxReserve(Config.WEAPONS[slot.id], slot.up) && slot.mag >= slotSize(slot);
+function fillAmmo(slot) { slot.reserve = maxReserve(Config.WEAPONS[slot.id], slot.up); slot.mag = slotSize(slot); }
+
+/** Max Ammo: every gun's reserve full, and the grenades. */
+function refillAmmo() {
+  [1, 2].forEach((n) => { const s = P.slots[n]; if (s && s.reserve !== undefined) s.reserve = maxReserve(Config.WEAPONS[s.id], s.up); });
+  P.grenades = P.maxGrenades;
+}
+
+/** A bought gun: refills it if carried, else takes a free slot, else replaces the gun in hand. */
+function giveWeapon(id, up = false) {
+  let n = [1, 2].find((k) => P.slots[k]?.id === id);
+  if (!n) n = !P.slots[1] ? 1 : !P.slots[2] ? 2 : P.activeSlot <= 2 ? P.activeSlot : P.lastSlot <= 2 ? P.lastSlot : 1;
+  P.slots[n] = zombieSlot(id, up);
+  if (P.activeSlot !== n) P.lastSlot = P.activeSlot;
+  P.activeSlot = n;
+  Sfx.play('switch');
+  equipCurrent();
+}
+
+/** Hand a gun over (to the overhaul bench). */
+function removeWeapon(n) {
+  P.slots[n] = null;
+  const next = [1, 2, 3, 4].find((k) => P.slots[k]);
+  P.activeSlot = next; P.lastSlot = next;
+  equipCurrent();
+}
+
+/** Downed: crawl with a pistol (or whatever gun there is). */
+function setDowned(on) {
+  P.down = on;
+  stopActions();
+  Object.assign(P, { ads: false, sprinting: false, sliding: false, throwT: 0, meleeTimer: 0, firing: false });
+  if (!on) return;
+  const pistol = [1, 2].find((n) => P.slots[n] && Config.WEAPONS[P.slots[n].id].pistol);
+  const gun = pistol || [1, 2].find((n) => P.slots[n]);
+  if (gun && gun !== P.activeSlot) { P.lastSlot = P.activeSlot; P.activeSlot = gun; equipCurrent(); }
 }
 
 // ------------------------------------------------------------------
@@ -162,6 +245,7 @@ function inspect() {
   if (currentWeapon().isMelee && P.meleeTimer <= 0) { P.inspectTimer = 1.2; Sfx.play('knife_flip'); }
 }
 function quickKnife() {
+  if (P.down) return;
   if (currentWeapon().isMelee) { melee(false); return; }
   const prev = P.activeSlot;
   switchSlot(3);
@@ -172,9 +256,9 @@ function quickKnife() {
 function startReload() {
   if (P.dead || P.reloading || P.action) return;
   const slot = currentSlot(), wep = currentWeapon();
-  if (wep.isMelee || slot.mag >= wep.magSize) return;
+  if (wep.isMelee || wep.thrown || slot.mag >= slotSize(slot) || slot.reserve === 0) return;
   P.inspectTimer = 0;
-  const mult = (P.classId === 'soldier' ? 0.75 : 1) * (overdrive() ? 0.78 : 1);
+  const mult = (P.classId === 'soldier' ? 0.75 : 1) * (overdrive() ? 0.78 : 1) * (P.perks.has('hands') ? 0.5 : 1);
   P.reloading = true; P.reloadFlags = {}; P.reloadEmpty = slot.mag === 0;
   if (wep.shellReload) {
     P.shellPhase = 'start'; P.shellTimer = 0.24; P.shellDur = wep.reloadTime * mult; P.shellWasEmpty = slot.mag === 0;
@@ -191,7 +275,7 @@ function hitTargets() {
     if (b.dead || (S.game.mode === 'TDM' && b.team === P.team)) return;
     list.push(...b.hitMeshes);
   });
-  Net.peers.forEach((p) => { if (!p.dead && p.group.visible) list.push(...p.hitMeshes); });
+  if (S.game.mode !== 'ZM') Net.peers.forEach((p) => { if (!p.dead && p.group.visible) list.push(...p.hitMeshes); });
   return list;
 }
 
@@ -222,14 +306,14 @@ function fire() {
   slot.mag--;
   P.shotsFired++;
   P.lastShotT = U.now();
-  P.fireCooldown = wep.fireRate * (overdrive() ? 0.86 : 1);
+  P.fireCooldown = wep.fireRate * (overdrive() ? 0.86 : 1) * (P.perks.has('twin') ? 0.75 : 1);
   P.inspectTimer = 0;
   P.sprinting = false;
 
   const cam = camera();
   cam.updateMatrixWorld();
   const muzzle = Viewmodel.muzzleWorld(cam, _mz);
-  const hits = traceShots(wep, cam, muzzle);
+  const hits = traceShots(wep, cam, muzzle, slot);
   if (hits.size) P.shotsHit++;
   applyHits(wep, hits);
 
@@ -254,10 +338,11 @@ function fire() {
   }
 }
 
-/** Ray-trace every pellet. Returns Map(owner -> { dmg, head, peer }) of characters hit. */
-function traceShots(wep, cam, muzzle) {
+/** Ray-trace every pellet. Returns Map(owner -> { dmg, head, peer, zombie, zone }) of characters hit. */
+function traceShots(wep, cam, muzzle, slot) {
   const targets = hitTargets();
   const hits = new Map();
+  const zm = zombies(), dmgMult = slot.up ? OVERHAUL.damage : 1;
   const spread = currentSpread(wep);
   const pellets = wep.pellets || 1;
   for (let i = 0; i < pellets; i++) {
@@ -268,8 +353,17 @@ function traceShots(wep, cam, muzzle) {
     const wallPoint = wall ? wall.point.clone() : null, wallNormal = wall ? wall.normal.clone() : null, surface = wall ? wall.surface : null;
     raycaster.set(cam.position, _dir); raycaster.far = wallDist;
     const hit = targets.length ? raycaster.intersectObjects(targets, false)[0] : null;
+    const zh = zm ? Zombies.raycast(cam.position, _dir, hit ? hit.distance : wallDist) : null;
     let end;
-    if (hit) {
+    if (zh) {
+      const mult = zh.zone === 'head' ? wep.headMult : zh.zone === 'limb' ? 0.8 : 1;
+      const e = hits.get(zh.zombie) || { dmg: 0, head: false, zombie: true, zone: zh.zone };
+      e.dmg += Config.damageAt(wep, zh.dist) * mult * dmgMult;
+      if (zh.zone === 'head') { e.head = true; e.zone = 'head'; }
+      hits.set(zh.zombie, e);
+      end = zh.point;
+      Effects.bodyHit(zh.point, _dir, zh.zone === 'head');
+    } else if (hit) {
       const owner = hit.object.userData.ownerBot || hit.object.userData.ownerPeer;
       const zone = hit.object.userData.hitZone;
       const mult = zone === 'head' ? wep.headMult : zone === 'limb' ? 0.8 : 1;
@@ -286,7 +380,7 @@ function traceShots(wep, cam, muzzle) {
     } else end = _v3.copy(cam.position).addScaledVector(_dir, 120);
     Effects.shatterAlong(cam.position, end);
     if (i === 0 || (pellets > 1 && i % 3 === 0)) {
-      Effects.tracer(muzzle, end, wep.suppressed ? 0xc8d6e5 : 0xffd27a, { opacity: wep.suppressed ? 0.35 : 0.85, offset: 1.2 });
+      Effects.tracer(muzzle, end, slot.up ? 0xc59bff : wep.suppressed ? 0xc8d6e5 : 0xffd27a, { opacity: wep.suppressed && !slot.up ? 0.35 : 0.85, offset: 1.2 });
     }
     if (i === 0) Net.send({ type: 'shoot', fx: muzzle.x, fy: muzzle.y, fz: muzzle.z, tx: end.x, ty: end.y, tz: end.z, kind: wep.audio, sup: !!wep.suppressed });
   }
@@ -296,6 +390,7 @@ function traceShots(wep, cam, muzzle) {
 function applyHits(wep, hits) {
   hits.forEach((e, owner) => {
     const dmg = Math.round(e.dmg);
+    if (e.zombie) { Zombies.damage(owner, dmg, e.zone); return; }
     if (e.peer) {
       UI.hitmarker(e.head, false); Sfx.play(e.head ? 'headshot' : 'hit');
       Net.send({ type: 'hit', to: owner.id, dmg, weaponName: wep.name, head: e.head });
@@ -331,6 +426,13 @@ function throwStar(wep) {
     raycaster.set(a, seg); raycaster.far = len;
     const body = targets.length ? raycaster.intersectObjects(targets, false)[0] : null;
     const w = World.raycast(a, seg, len, true);
+    const zh = isLive() && zombies() ? Zombies.raycast(a, seg, len) : null;
+    if (zh && (!w || zh.dist < w.dist) && (!body || zh.dist < body.distance)) {
+      P.shotsHit++;
+      Effects.bodyHit(zh.point, seg, zh.zone === 'head');
+      Zombies.damage(zh.zombie, wep.damage * 1000, zh.zone);
+      return { point: zh.point.clone(), body: true };
+    }
     if (body && (!w || body.distance < w.dist)) { starHit(body, wep, seg); return { point: body.point.clone(), body: true }; }
     if (w) {
       const point = w.point.clone(), normal = w.normal.clone();
@@ -373,7 +475,7 @@ function startAction(kind, duration) { P.action = kind; P.actionT = 0; P.actionD
 
 function melee(heavy) {
   const wep = Config.WEAPONS.butterfly;
-  if (P.dead || P.meleeTimer > 0 || P.fireCooldown > 0) return;
+  if (P.dead || P.down || P.meleeTimer > 0 || P.fireCooldown > 0) return;
   P.meleeHeavy = heavy;
   P.meleeDur = heavy ? 0.7 : 0.42;
   P.meleeTimer = P.meleeDur;
@@ -387,6 +489,14 @@ function melee(heavy) {
 function resolveMelee() {
   const wep = Config.WEAPONS.butterfly, cam = camera();
   _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  if (zombies()) {
+    const z = Zombies.meleeTarget(cam.position, _fwd, wep.range);
+    if (!z) return;
+    Effects.bodyHit(_v2.copy(z.hb.body[1]), _fwd, false);
+    Sfx.play('knife_hit');
+    Zombies.damage(z, P.meleeHeavy ? ZM.knifeDamage * 1.7 : ZM.knifeDamage, 'knife');
+    return;
+  }
   let best = null, bestD = wep.range;
   Bots.list.forEach((b) => {
     if (b.dead || (S.game.mode === 'TDM' && b.team === P.team)) return;
@@ -405,7 +515,7 @@ function resolveMelee() {
 }
 
 function throwGrenade() {
-  if (P.dead || P.grenades <= 0 || P.throwT > 0 || !isLive()) return;
+  if (P.dead || P.down || P.grenades <= 0 || P.throwT > 0 || !isLive()) return;
   P.grenades--; P.throwT = THROW_TIME; P.nadeSpawned = false;
   stopActions();
   Sfx.play('nade_pin');
@@ -433,7 +543,7 @@ function updateMovement(dt, cls, wep) {
   const sideIn = (Input.down('KeyD') ? 1 : 0) - (Input.down('KeyA') ? 1 : 0);
   const crouchKey = Input.down('KeyC') || Input.down('ControlLeft') || Input.down('ControlRight');
   const shiftKey = Input.down('ShiftLeft') || Input.down('ShiftRight');
-  const canSprint = fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0;
+  const canSprint = fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0 && !P.down;
   const wantSprint = shiftKey && canSprint;
 
   // Slide: press crouch while sprinting
@@ -451,7 +561,7 @@ function updateMovement(dt, cls, wep) {
     P.slideSpeed *= 1 - dt * 1.6;
     if (P.slideTimer <= 0 || !P.grounded || P.slideSpeed < 3) P.sliding = false;
   }
-  if (P.sliding || crouchKey) P.crouching = true;
+  if (P.sliding || crouchKey || P.down) P.crouching = true;
   else if (P.crouching && canStand()) P.crouching = false;
   P.sprinting = wantSprint && !P.sliding && !P.crouching;
   P.crouchAmt = U.lerp(P.crouchAmt, P.crouching ? 1 : 0, Math.min(1, dt * 11));
@@ -460,7 +570,7 @@ function updateMovement(dt, cls, wep) {
   const base = PH.walkSpeed * cls.speed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1);
   let target = base;
   if (P.sprinting) target = base * (cls.id === 'scout' ? 1.5 : PH.sprintMult);
-  else if (P.crouching) target = base * PH.crouchMult;
+  else if (P.crouching) target = base * (P.down ? 0.2 : PH.crouchMult);
   if (P.adsProgress > 0.3) target *= U.lerp(1, 0.62, P.adsProgress);
   _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   _right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
@@ -472,7 +582,7 @@ function updateMovement(dt, cls, wep) {
     P.vel.x = U.lerp(P.vel.x, _wish.x * target, accel);
     P.vel.z = U.lerp(P.vel.z, _wish.z * target, accel);
   }
-  if (Input.down('Space') && P.grounded && !P.jumpHeld) {
+  if (Input.down('Space') && P.grounded && !P.jumpHeld && !P.down) {
     if (P.crouching && canStand()) P.crouching = false;
     if (!P.crouching) { P.vel.y = PH.jumpSpeed; P.grounded = false; P.sliding = false; Sfx.play('jump'); }
   }
@@ -547,7 +657,13 @@ function updateMagReload(dt, wep, slot) {
   if (p > 0.2 && !F.out) { F.out = true; Sfx.play('mag_out'); }
   if (p > 0.58 && !F.in) { F.in = true; Sfx.play('mag_in'); }
   if (P.reloadEmpty && p > 0.74 && !F.rack) { F.rack = true; Sfx.play(wep.pistol ? 'slide_rel' : 'charge'); Viewmodel.rack(); }
-  if (P.reloadTimer <= 0) { slot.mag = wep.magSize; P.reloading = false; P.slideLocked = false; }
+  if (P.reloadTimer <= 0) {
+    const want = slotSize(slot) - slot.mag;
+    const got = slot.reserve === undefined ? want : Math.min(want, slot.reserve);
+    slot.mag += got;
+    if (slot.reserve !== undefined) slot.reserve -= got;
+    P.reloading = false; P.slideLocked = false;
+  }
 }
 
 /** Shotgun: start -> insert one shell per cycle -> end (pump if it was empty). */
@@ -557,9 +673,9 @@ function updateShellReload(dt, wep, slot) {
   if (P.shellPhase === 'start') {
     P.shellPhase = 'insert'; P.shellTimer = P.shellDur; Viewmodel.handShell(true);
   } else if (P.shellPhase === 'insert') {
-    slot.mag = Math.min(wep.magSize, slot.mag + 1);
+    if (slot.reserve !== 0) { slot.mag = Math.min(slotSize(slot), slot.mag + 1); if (slot.reserve) slot.reserve--; }
     Sfx.play('shell_in');
-    if (slot.mag >= wep.magSize) { P.shellPhase = 'end'; P.shellTimer = 0.22; Viewmodel.handShell(false); }
+    if (slot.mag >= slotSize(slot) || slot.reserve === 0) { P.shellPhase = 'end'; P.shellTimer = 0.22; Viewmodel.handShell(false); }
     else P.shellTimer = P.shellDur;
   } else {
     P.reloading = false; P.shellPhase = null;
@@ -601,7 +717,7 @@ function updateCamera(dt, cls, wep, move, aim) {
   }
   P.roll = U.lerp(P.roll, -move.sideIn * 0.012 * (1 - P.adsProgress) + (P.sliding ? 0.07 : 0), Math.min(1, dt * 8));
 
-  const eye = U.lerp(PH.eyeStand, PH.eyeCrouch, P.crouchAmt) - P.landDip;
+  const eye = U.lerp(PH.eyeStand, PH.eyeCrouch, P.crouchAmt) - P.landDip - (P.down ? 0.5 : 0);
   const bobAmt = (1 - P.adsProgress * 0.85) * (P.grounded && move.speed > 0.6 && !P.sliding ? 1 : 0);
   const bobY = Math.sin(P.bobPhase * 2) * 0.022 * (P.sprinting ? 1.5 : 1) * bobAmt;
   const bobX = Math.sin(P.bobPhase) * 0.016 * (P.sprinting ? 1.4 : 1) * bobAmt;
@@ -631,11 +747,13 @@ function updateFeedback(dt, wep, slot, move, aim) {
     const px = (spread / Math.tan((cam.fov * Math.PI / 180) / 2)) * (window.innerHeight / 2);   // spread angle -> pixels
     UI.crosshair(true, U.clamp(px + P.recoilPitch * 200, 4, 120));
   } else UI.crosshair(false);
+  const size = wep.isMelee || wep.thrown ? 1 : slotSize(slot);
   if (P.reloading && !wep.shellReload) UI.progress('Reloading', 1 - P.reloadTimer / P.reloadDuration);
-  else if (P.reloading) UI.progress('Loading shells', slot.mag / wep.magSize);
+  else if (P.reloading) UI.progress('Loading shells', slot.mag / size);
   else UI.progress(null);
-  const lowAmmo = !wep.isMelee && !P.reloading && slot.mag < wep.magSize && slot.mag <= Math.ceil(wep.magSize * 0.25);
-  UI.hint(lowAmmo ? (slot.mag === 0 ? 'Press R to reload' : 'Low ammo') : null);
+  const lowAmmo = !wep.isMelee && !wep.thrown && !P.reloading && slot.mag < size && slot.mag <= Math.ceil(size * 0.25);
+  const empty = slot.reserve === 0 && slot.mag === 0;
+  UI.hint(empty ? 'No ammo: buy more at a wall rack' : lowAmmo ? (slot.mag === 0 ? 'Press R to reload' : slot.reserve === 0 ? 'Last magazine' : 'Low ammo') : null);
   Viewmodel.update(dt, P, wep, move.speed, cam);
 }
 
@@ -643,7 +761,8 @@ function updateFeedback(dt, wep, slot, move, aim) {
 function updateDeathCam(dt) {
   const cam = camera();
   P.respawnTimer -= dt;
-  UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
+  if (S.game.mode === 'ZM') UI.deathTimer(null, null, 'Waiting for the next round');
+  else UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
   cam.position.lerp(_v1.set(P.pos.x, P.smoothY + 0.35, P.pos.z), Math.min(1, dt * 4));
   if (P.killer && P.killer.pos) {
     _v2.set(P.killer.pos.x, P.killer.pos.y + 1.3, P.killer.pos.z);
@@ -654,7 +773,7 @@ function updateDeathCam(dt) {
 
 function update(dt) {
   if (P.dead) { updateDeathCam(dt); return; }
-  if (P.hp < P.maxHp && U.now() - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
+  if (!P.down && P.hp < P.maxHp && U.now() - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
   const cls = currentClass(), slot = currentSlot(), wep = currentWeapon();
   const move = updateMovement(dt, cls, wep);
   const aim = updateWeapon(dt, cls, wep, slot, move.shiftKey);
@@ -663,6 +782,7 @@ function update(dt) {
 }
 
 export const Player = {
-  reset, loadout, chooseClass, switchSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
-  look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass
+  reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
+  look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
+  setupZombies, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned
 };

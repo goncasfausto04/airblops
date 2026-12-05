@@ -4,14 +4,23 @@
  * Phases (S.game.phase):
  *   menu     main menu, camera orbits the map
  *   playing  live match
- *   ending   score limit / time reached: banner shown, world keeps running
+ *   ending   score limit / time reached (or zombies game over): banner shown, world keeps running
  *   results  results screen over a frozen world
  *
+ * Modes (S.game.mode): 'FFA' free-for-all against bots and the people in the
+ * room, or 'ZM' zombies (co-op, run by zombies/index.js; Match only starts,
+ * ends and frames it). Team deathmatch is switched off for now: the code below
+ * still handles 'TDM', but the lobby no longer offers it.
+ *
+ * Kills between real players: the victim's killfeed names the killer's peer id
+ * (killerId); the server counts it in both accounts' records, and the killer's
+ * client counts it in the match (onPeerKill). Bots never count for the records.
+ *
  * API
- *   start(), leave(), update(dt)
- *   onPlayerKill(bot, weaponName, head)
+ *   start(), leave(), update(dt), finish({ headline, sub, win, delay })
+ *   onPlayerKill(bot, weaponName, head), onPeerKill(victimName, weaponName, head)
  *   damagePlayer(amount, attacker, weaponName, fromPos, head)
- *   callAirstrike()                  7-kill streak reward (key X)
+ *   callAirstrike()                  7-kill streak reward (key X; not in zombies)
  *   pickSpawn(team, who)             safest spawn for a team (furthest from enemies)
  *   scoreboard()                     data for UI.scoreboard
  * ========================================================================== */
@@ -30,6 +39,7 @@ import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
+import { Zombies } from '../zombies/index.js';
 
 const P = S.player;
 const G = S.game;
@@ -45,7 +55,9 @@ const isEnemy = (teamA, teamB) => Bots.isEnemy(G.mode, teamA, teamB);
 function start() {
   const prof = Config.profile;
   Sfx.unlock(); Sfx.setVolume(Config.settings.volume);
-  G.mode = prof.mode; G.botSkill = prof.skill; G.players = prof.players;
+  if (Zombies.active()) Zombies.leave();
+  if (prof.mode === 'ZM') { startZombies(); return; }
+  G.mode = 'FFA'; G.botSkill = prof.skill; G.players = prof.players;
   G.scoreLimit = G.mode === 'FFA' ? Config.MATCH.limitFFA : Config.MATCH.limitTDM;
   G.timeLeft = Config.MATCH.duration; G.teamScores = { A: 0, B: 0 }; G.paused = false;
   Input.clear();
@@ -62,10 +74,32 @@ function start() {
   UI.setScreen('hud');
   UI.death(null);
   UI.banner(G.mode === 'FFA' ? 'Free-for-all' : 'Team deathmatch', `${MapBay54.NAME} · first to ${G.scoreLimit}`);
+  UI.zombiesMode(false);
+  Main.onMatchStart();
+}
+
+/** Zombies: no bots, no timer; Zombies runs the rounds. */
+function startZombies() {
+  G.mode = 'ZM'; G.paused = false; G.timeLeft = 0;
+  Input.clear();
+  P.name = Config.profile.name;
+  Player.reset();
+  Player.setupZombies();
+  airstrike = null; if (plane) plane.visible = false;
+  Effects.clear();
+  World.resetGlass();
+  Bots.clear(S.three.scene);
+  G.phase = 'playing';
+  UI.setScreen('hud');
+  UI.death(null);
+  UI.zombiesMode(true);
+  Zombies.start();
   Main.onMatchStart();
 }
 
 function leave() {
+  Zombies.leave();
+  UI.zombiesMode(false);
   G.phase = 'menu'; G.paused = false;
   P.firing = false; P.ads = false;
   Input.clear();
@@ -93,17 +127,29 @@ function checkEnd() {
     else if (G.timeLeft <= 0) { win = A >= B; headline = A === B ? 'Draw' : win ? 'Victory' : 'Defeat'; sub = 'Time limit reached'; }
   }
   if (!headline) return;
+  finish({ headline, sub, win });
+  Sfx.play('streak');
+}
+
+/** End the match: show the banner, then the results screen after `delay` seconds. */
+function finish({ headline, sub = '', win = false, delay = 1.8 }) {
+  if (G.phase !== 'playing') return;
   G.phase = 'ending';
-  endTimer = 1.8;
+  endTimer = delay;
   pendingResult = { headline, sub, win };
   UI.banner(headline, sub);
-  Sfx.play('streak');
 }
 
 function showResults() {
   const { headline, sub, win } = pendingResult;
   G.phase = 'results';
   P.firing = false; P.ads = false;
+  if (G.mode === 'ZM') {
+    UI.results({ title: headline, sub, win, ...Zombies.results() });
+    UI.setScreen('results');
+    Main.onMatchEnd();
+    return;
+  }
   const acc = P.shotsFired ? Math.round(P.shotsHit / P.shotsFired * 100) : 0;
   UI.results({
     title: headline, sub, win, mode: G.mode,
@@ -150,6 +196,19 @@ function onPlayerKill(bot, weaponName, head) {
   checkEnd();
 }
 
+/** A real player we shot died (their killfeed named us): it counts like a bot kill in the match. */
+function onPeerKill(victimName, weaponName, head) {
+  if (G.phase !== 'playing' || G.mode === 'ZM') return;
+  P.kills++; P.streak++; P.bestStreak = Math.max(P.bestStreak, P.streak);
+  const points = head ? 150 : 100;
+  P.score += points;
+  if (head) P.headshots++;
+  UI.hitmarker(head, true, `+${points} ${victimName}`);
+  Sfx.play('kill');
+  rewardStreak();
+  checkEnd();
+}
+
 function rewardStreak() {
   const now = U.now(), ks = Config.MATCH.streaks;
   if (P.streak === ks.uav) { P.uavUntil = now + 20; UI.banner('AWACS online', 'Enemies show on the minimap'); Sfx.play('streak'); }
@@ -166,6 +225,7 @@ function onBotKill(killer, victim, weaponName, head) {
 
 /** Apply damage to the local player; handles hit feedback, death and the attacker's score. */
 function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
+  if (G.mode === 'ZM') { Zombies.hurt(amount, fromPos); return; }
   if (P.dead || G.phase !== 'playing') return;
   P.hp = Math.max(0, P.hp - amount);
   P.lastDamageAt = U.now();
@@ -194,7 +254,9 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   } else if (self) P.score = Math.max(0, P.score - 50);
   P.killer = attacker && !self && attacker.pos ? attacker : null;
   UI.killfeed(killerName, P.name, weaponName, head);
-  Net.send({ type: 'killfeed', killer: killerName, victim: P.name, weaponName, isHeadshot: head });
+  // A real player's kill carries their id: the server counts it in both accounts' records
+  const peerKiller = attacker && !self && attacker.id && Net.peers.get(attacker.id) === attacker ? attacker.id : null;
+  Net.send({ type: 'killfeed', killer: killerName, victim: P.name, weaponName, isHeadshot: head, ...(peerKiller ? { killerId: peerKiller } : {}) });
   UI.death({ killer: self ? 'Yourself' : killerName, detail: `${weaponName}${head ? ' · headshot' : ''}` });
   UI.scope(false); UI.crosshair(false); UI.progress(null); UI.hint(null);
   Viewmodel.setVisible(false);
@@ -215,6 +277,7 @@ function explosion(pos, owner, opts = {}) {
   Effects.addShake(U.clamp(1.3 - camDist / 22, 0, 1.2));
   if (camDist < 9) UI.flash(0.35 * (1 - camDist / 9));
   Bots.hearNoise(pos, 50, null, G.mode);
+  if (G.mode === 'ZM' && owner === 'player') Zombies.blast(pos, radius, damage);
 
   _v1.copy(pos).y += 0.35;   // blast origin slightly above ground for line-of-sight tests
   Bots.list.forEach((b) => {
@@ -256,7 +319,7 @@ function buildPlane() {
 }
 
 function callAirstrike() {
-  if (!P.airstrikeReady || P.dead || airstrike || G.phase !== 'playing') return;
+  if (!P.airstrikeReady || P.dead || airstrike || G.phase !== 'playing' || G.mode === 'ZM') return;
   P.airstrikeReady = false;
   UI.banner('A400M inbound', 'Carpet run on enemy positions');
   Sfx.play('jet');
@@ -295,8 +358,9 @@ function botContext() {
 }
 
 function update(dt) {
-  if (G.phase === 'playing') G.timeLeft = Math.max(0, G.timeLeft - dt);
   if (G.phase === 'ending' && (endTimer -= dt) <= 0) { showResults(); return; }
+  if (G.mode === 'ZM') { updateZombies(dt); return; }
+  if (G.phase === 'playing') G.timeLeft = Math.max(0, G.timeLeft - dt);
   Player.update(dt);
   if (P.dead && P.respawnTimer <= 0 && G.phase === 'playing') { Player.spawnAt(pickSpawn(P.team, P)); UI.death(null); }
   Bots.update(dt, botContext());
@@ -309,19 +373,30 @@ function update(dt) {
   if (G.timeLeft <= 0) checkEnd();
 }
 
+function updateZombies(dt) {
+  Player.update(dt);
+  Zombies.update(dt);
+  Effects.update(dt, explosion, (p) => Sfx.play('nade_bounce', { pos: p }));
+  Net.update(dt);
+  UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot());
+  UI.minimap(P, G, Bots.list, Net.peers, false, Zombies.minimapDots());
+  if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
+}
+
 /** All participants sorted by score. */
 function rows() {
   const list = [{ name: P.name, weapon: Player.currentClass().name, kills: P.kills, deaths: P.deaths, score: P.score, team: P.team, me: true }];
   Bots.list.forEach((b) => list.push({ name: b.name, weapon: Config.WEAPONS[b.weaponId].name, kills: b.kills, deaths: b.deaths, score: b.score, team: b.team }));
-  Net.peers.forEach((p) => list.push({ name: p.name, weapon: 'Squadron', kills: p.kills, deaths: p.deaths, score: p.kills * 100, team: p.team }));
+  Net.peers.forEach((p) => { if (p.inMatch && p.mode !== 'zm') list.push({ name: p.name, weapon: 'Squadron', kills: p.kills, deaths: p.deaths, score: p.kills * 100, team: p.team }); });
   return list.sort((a, b) => b.score - a.score || b.kills - a.kills);
 }
 
 function scoreboard() {
+  if (G.mode === 'ZM') return Zombies.scoreboard();
   return {
     title: G.mode === 'FFA' ? 'Free-for-all' : `Alpha ${G.teamScores.A} – ${G.teamScores.B} Bravo`,
     timeLeft: G.timeLeft, mode: G.mode, rows: rows()
   };
 }
 
-export const Match = { start, leave, update, onPlayerKill, damagePlayer, callAirstrike, pickSpawn, scoreboard };
+export const Match = { start, leave, update, finish, onPlayerKill, onPeerKill, damagePlayer, callAirstrike, pickSpawn, scoreboard };

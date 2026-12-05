@@ -1,9 +1,10 @@
 /**
  * Class lists (main menu and in-match picker), scoreboard and end-of-match results.
+ * Zombies (mode 'ZM') shows other columns: status, kills and points.
  */
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
-import { el, show, text } from './dom.js';
+import { el, show, shown, text } from './dom.js';
 
 export function renderClasses(onPick) {
   const current = Config.profile.classId;
@@ -35,21 +36,41 @@ function rowsHtml(rows, mode, cols) {
   }).join('');
 }
 
+const head = (labels) => `<tr>${labels.map((l) => `<th>${l}</th>`).join('')}</tr>`;
+
 export function scoreboard(visible, data) {
   show('scoreboard', visible);
   if (!visible || !data) return;
+  const zm = data.mode === 'ZM';
   text('sb-title', data.title);
-  text('sb-time', U.fmtTime(data.timeLeft));
-  el['sb-body'].innerHTML = rowsHtml(data.rows, data.mode, [
-    (r) => r.weapon, (r) => r.kills, (r) => r.deaths, (r) => (r.kills / Math.max(1, r.deaths)).toFixed(2), (r) => r.score
-  ]);
+  text('sb-time', zm ? data.time : U.fmtTime(data.timeLeft));
+  if (shown.sbMode !== data.mode) {
+    shown.sbMode = data.mode;
+    el['sb-head'].innerHTML = zm ? head(['Player', 'Status', 'Kills', 'Points']) : head(['Player', 'Weapon', 'Kills', 'Deaths', 'K/D', 'Score']);
+  }
+  el['sb-body'].innerHTML = zm
+    ? rowsHtml(data.rows, data.mode, [(r) => r.state, (r) => r.kills, (r) => r.score.toLocaleString()])
+    : rowsHtml(data.rows, data.mode, [
+      (r) => r.weapon, (r) => r.kills, (r) => r.deaths, (r) => (r.kills / Math.max(1, r.deaths)).toFixed(2), (r) => r.score
+    ]);
 }
 
 export function results(d) {
+  const zm = d.mode === 'ZM';
   el['res-title'].textContent = d.title;
   el['res-title'].className = d.win ? 'win' : 'loss';
   el['res-sub'].textContent = d.sub;
   el['res-mode'].textContent = d.modeLabel;
   el['res-stats'].innerHTML = d.stats.map(([k, v]) => `<div><small>${U.esc(k)}</small><b>${U.esc(v)}</b></div>`).join('');
-  el['res-body'].innerHTML = rowsHtml(d.rows, d.mode, [(r) => r.kills, (r) => r.deaths, (r) => r.score]);
+  el['res-head'].innerHTML = zm ? head(['Player', 'Kills', 'Points']) : head(['Player', 'Kills', 'Deaths', 'Score']);
+  el['res-body'].innerHTML = zm
+    ? rowsHtml(d.rows, d.mode, [(r) => r.kills, (r) => r.score.toLocaleString()])
+    : rowsHtml(d.rows, d.mode, [(r) => r.kills, (r) => r.deaths, (r) => r.score]);
+  resultsNote(d.note || '');
+}
+
+/** A line under the results (zombies: your record). */
+export function resultsNote(t) {
+  el['res-note'].textContent = t;
+  el['res-note'].hidden = !t;
 }

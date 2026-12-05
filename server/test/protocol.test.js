@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  ROOM_CODE_ALPHABET, cleanName, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
+  MAX_SYNCED_ZOMBIES, ROOM_CODE_ALPHABET, ZSTATE_STRIDE, cleanName, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
 } from '../../shared/protocol.js';
 
 test('room codes are normalised and length-checked', () => {
@@ -25,12 +25,36 @@ test('names are trimmed, cut and stripped of control characters', () => {
 test('state messages keep only known fields with clamped values', () => {
   const m = sanitizeGameMessage({
     type: 'state', name: 'Bob', team: 'Z', x: 1e9, y: NaN, z: -3, yaw: 'left', pitch: 9,
-    crouch: 1, dead: 'yes', inMatch: true, kills: 3.6, deaths: -4, extra: '<script>', __proto__: { admin: true }
+    crouch: 1, dead: 'yes', inMatch: true, kills: 3.6, deaths: -4, extra: '<script>', __proto__: { admin: true },
+    mode: 'battle-royale', score: 1e12
   });
   assert.deepEqual(m, {
     type: 'state', name: 'Bob', team: 'A', weaponId: '', x: 500, y: 0, z: -3, yaw: 0, pitch: 2,
-    crouch: true, dead: false, inMatch: true, kills: 4, deaths: 0
+    crouch: true, dead: false, inMatch: true, mode: 'mp', down: false, kills: 4, deaths: 0, score: 99999999
   });
+  assert.equal(sanitizeGameMessage({ type: 'state', mode: 'zm', down: true }).mode, 'zm');
+});
+
+test('killfeeds carry the killer id only when it is a valid peer id', () => {
+  assert.equal(sanitizeGameMessage({ type: 'killfeed', killer: 'A', victim: 'B', killerId: 'abc123' }).killerId, 'abc123');
+  assert.equal('killerId' in sanitizeGameMessage({ type: 'killfeed', killer: 'A', victim: 'B', killerId: '<x>' }), false);
+  assert.equal('killerId' in sanitizeGameMessage({ type: 'killfeed', killer: 'A', victim: 'B' }), false);
+});
+
+test('zombies snapshots are cut to whole zombies and clamped', () => {
+  const z = sanitizeGameMessage({ type: 'zstate', round: 5, left: 12, z: [1, 2, 3, 4, 5, 6, 7, 8, 9, 'x', 1e9] });
+  assert.deepEqual(z, { type: 'zstate', round: 5, left: 12, z: [1, 2, 3, 4, 5, 6, 7] });
+  const big = sanitizeGameMessage({ type: 'zstate', round: 1, left: 0, z: new Array(ZSTATE_STRIDE * 100).fill(1) });
+  assert.equal(big.z.length, ZSTATE_STRIDE * MAX_SYNCED_ZOMBIES);
+  assert.deepEqual(sanitizeGameMessage({ type: 'zstate', z: 'nope' }).z, []);
+});
+
+test('zombies events need a known name; kind is a short word, to a peer id', () => {
+  assert.equal(sanitizeGameMessage({ type: 'zevent', ev: 'explode' }), null);
+  const e = sanitizeGameMessage({ type: 'zevent', ev: 'hit', id: 7, n: 55.4, kind: 'head', to: 'host_1', by: 'x y' });
+  assert.deepEqual(e, { type: 'zevent', ev: 'hit', n: 55, id: 7, by: '', x: 0, z: 0, kind: 'head', to: 'host_1' });
+  assert.equal(sanitizeGameMessage({ type: 'zevent', ev: 'pick', kind: 'Max Ammo!' }).kind, '');
+  assert.equal('to' in sanitizeGameMessage({ type: 'zevent', ev: 'round', n: 2 }), false);
 });
 
 test('hit messages need a valid target id and clamp damage', () => {

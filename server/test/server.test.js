@@ -77,10 +77,12 @@ const settle = () => new Promise((r) => setTimeout(r, 150));
 
 async function joined(room, prefix) {
   const ws = await connect();
-  join(ws, room, await newAccount(prefix));
+  ws.token = await newAccount(prefix);
+  join(ws, room, ws.token);
   ws.welcome = await next(ws, ofType('welcome'));
   return ws;
 }
+const records = async (token) => (await post('/account/records', { token })).json();
 
 test('GET /status and /health report status with CORS', async () => {
   // The page polls STATUS_PATH; /health is blocked on onrender.com by EasyPrivacy (uBlock Origin).
@@ -266,6 +268,60 @@ test('full rooms, bad versions, bad codes and messages outside a room are refuse
   assert.equal((await next(bad, ofType('error'))).code, 'bad-message');
 
   [...members, late, old, bad].forEach((ws) => ws.close());
+});
+
+test('kills between real players count in both records; bots and spoofs do not', async () => {
+  const a = await joined('KILL', 'ace'), b = await joined('KILL', 'bea');
+  const c = await joined('KCOT', 'cid');   // another room
+  // b was killed by a (b's own killfeed names a's id): one kill for a, one death for b
+  send(b, { type: 'killfeed', killer: 'ace', victim: 'bea', weaponName: 'M4A1', killerId: a.welcome.id });
+  assert.equal((await next(a, ofType('killfeed'))).killerId, a.welcome.id);
+  // a killed by a bot (no killerId), a "killing" itself, a killer from another room: nothing counts
+  send(a, { type: 'killfeed', killer: 'A350_Ghost', victim: 'ace', weaponName: 'AWP' });
+  send(a, { type: 'killfeed', killer: 'ace', victim: 'ace', weaponName: 'Frag', killerId: a.welcome.id });
+  send(a, { type: 'killfeed', killer: 'cid', victim: 'ace', weaponName: 'Frag', killerId: c.welcome.id });
+  // a second death of b right away is throttled (respawning takes longer)
+  send(b, { type: 'killfeed', killer: 'ace', victim: 'bea', weaponName: 'M4A1', killerId: a.welcome.id });
+  await settle();
+  const ra = await records(a.token), rb = await records(b.token), rc = await records(c.token);
+  assert.deepEqual([ra.me.kills, ra.me.deaths], [1, 0]);
+  assert.deepEqual([rb.me.kills, rb.me.deaths], [0, 1]);
+  assert.deepEqual([rc.me.kills, rc.me.deaths], [0, 0]);
+  assert.ok(ra.players.some((p) => p.username === ra.username && p.kills === 1 && p.deaths === 0), 'on the leaderboard');
+  [a, b, c].forEach((ws) => ws.close());
+});
+
+test('zombies events with a target go to that player only', async () => {
+  const host = await joined('ZOMB', 'host'), p1 = await joined('ZOMB', 'pa'), p2 = await joined('ZOMB', 'pb');
+  send(p1, { type: 'zevent', ev: 'hit', id: 3, n: 40, kind: 'head', to: host.welcome.id });
+  const hit = await next(host, ofType('zevent'));
+  assert.deepEqual([hit.ev, hit.id, hit.n, hit.kind, hit.from], ['hit', 3, 40, 'head', p1.welcome.id]);
+  send(host, { type: 'zstate', round: 2, left: 5, z: [1, 10, 0, 20, 0, 150, 0] });
+  assert.equal((await next(p1, ofType('zstate'))).round, 2);
+  assert.equal((await next(p2, ofType('zstate'))).left, 5);
+  await settle();
+  assert.equal(p2.inbox.some(ofType('zevent')), false, 'a targeted event reaches nobody else');
+  [host, p1, p2].forEach((ws) => ws.close());
+});
+
+test('zombies runs keep the best per account and feed the leaderboard', async () => {
+  const t1 = await newAccount('zed'), t2 = await newAccount('zoe');
+  const run = (token, body) => post('/account/zombies', { token, ...body });
+  assert.equal((await run('nope', { round: 3, score: 900, kills: 20 })).status, 401);
+  assert.equal((await run(t1, { round: 0, score: 900, kills: 20 })).status, 400);
+  assert.equal((await run(t1, { round: 2.5, score: 900, kills: 20 })).status, 400);
+  let res = await run(t1, { round: 5, score: 3200, kills: 41 });
+  assert.equal(res.status, 200);
+  assert.deepEqual(await res.json(), { best: { round: 5, score: 3200, kills: 41 }, improved: true });
+  assert.equal((await run(t1, { round: 9, score: 1, kills: 1 })).status, 429, 'one run at a time');
+  res = await run(t2, { round: 7, score: 5100, kills: 70 });
+  assert.equal((await res.json()).improved, true);
+  const r = await records(t1);
+  assert.deepEqual(r.me.zombies, { round: 5, score: 3200, kills: 41, games: 1 });
+  const top = r.zombies.map((z) => z.round);
+  assert.deepEqual(top, [...top].sort((x, y) => y - x), 'best rounds first');
+  assert.ok(r.zombies.some((z) => z.round === 7 && z.score === 5100));
+  assert.equal((await post('/account/records', { token: 'bad' })).status, 401);
 });
 
 test('rooms disappear when empty', async () => {

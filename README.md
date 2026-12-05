@@ -2,7 +2,7 @@
 
 A fun project for me and my colleagues at Airbus, built with the great help of [Claude](https://claude.ai).
 
-Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54**, an Airbus maintenance bay on the Tagus in Lisbon, abandoned after a nuclear war: two ops buildings with backyards, an A320 fuselage section with a walkable cabin, a cargo yard and a tug lane. Play against bots, or get colleagues into the same match with a 4-character room code. Nothing to install: open the link, create an account, play.
+Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54**, an Airbus maintenance bay on the Tagus in Lisbon, abandoned after a nuclear war: two ops buildings with backyards, an A320 fuselage section with a walkable cabin, a cargo yard and a tug lane. Play free-for-all against bots and colleagues, or hold out together against rounds of zombies. Get colleagues into the same game with a 4-character room code. Nothing to install: open the link, create an account, play.
 
 **Play:** https://airblops.vercel.app. You need the team password once, to create your account.
 
@@ -12,7 +12,13 @@ Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54*
 
 - **Six classes named after aircraft:** A320 Striker (rifleman), A350 Marksman (sniper), A220 Recon (rusher), A380 Heavy (gunner), A330 Breacher (shotgun) and Beluga Ghost (suppressed infiltrator). Each has its own weapons, health, speed and perk.
 - **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife (plus a secret tenth, see below). All have first-person animations: reloads, bolt and pump actions, knife flips.
-- **Modes:** free-for-all or team deathmatch, with bots filling the empty slots. A 7-kill streak calls in an A400M airstrike.
+- **Modes:** free-for-all, with bots filling the empty slots (a 7-kill streak calls in an A400M airstrike), and **Zombies** (below).
+- **Zombies:** co-op survival in rounds. Every round more zombies climb over the blast fences or dig out of the backyards, and they get tougher and faster. Everyone in the room who picks Zombies plays the same game.
+  - **Points:** 10 per hit, more per kill (most for headshots and the knife).
+  - **What points buy:** guns and ammo from wall racks; rolls of the **loot crate** (950, a random gun; after a few rolls it flies off to another spot); four perks (Armour Plating, Fast Hands, Twin Feed, Second Wind); an **overhaul** at the bench in the cabin (5000: double damage, a bigger magazine); and clearing the debris that blocks the upper floors and the cabin.
+  - **Power-ups:** zombies sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points, for the whole team, each with its own sound and a spoken announcement.
+  - **Going down:** a teammate can revive you (hold E) before you bleed out. Alone, Second Wind gets you back up once. The game ends when nobody is left standing.
+- **Records:** each account keeps its best zombies run (highest round, then points) and its kills, deaths and K/D in multiplayer. Only kills between real players count; killing bots or dying to them never does. The lobby shows your records and the leaderboards.
 - **Changing class mid-match:** pause (Esc) → **Change class**. As in the classic shooters, the new class is equipped when you next spawn, never on the spot; the death card shows what you'll spawn as.
 - **The setting:** real Lisbon around the base, built from OpenStreetMap and elevation data. Over the north fence you see the 25 de Abril bridge, with a collapsed span, Cristo Rei at its Almada end and Lisbon (Alcântara, Monsanto, Belém) at the other. Over the south fence, downtown across the river: Praça do Comércio, the castle, Alfama and the Sé. There's a burnt-out A380 kneeling on the apron, a mushroom cloud far up the estuary, radiation and fallout-shelter signs in Portuguese, sandbags and rubble.
 - **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
@@ -31,6 +37,7 @@ Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54*
 | R · Q · 1–3 | Reload · last weapon · select weapon |
 | G · V · F | Grenade · quick knife · inspect knife |
 | X · Tab | Airstrike · scoreboard |
+| E (or F) | Zombies: buy, clear debris, take a weapon; hold next to a downed teammate to revive |
 | Esc | Pause; **Change class** there applies on your next spawn |
 
 ## How it works
@@ -38,11 +45,13 @@ Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54*
 | Part | What it is | Runs on |
 |---|---|---|
 | [`client/`](client/) | The game: three.js r128 and plain ES modules, built with Vite into a static site | Vercel |
-| [`server/`](server/) | A small Node server: accounts (sign-up and login) and a WebSocket relay for rooms | Render (free) |
+| [`server/`](server/) | A small Node server: accounts, records and a WebSocket relay for rooms | Render (free) |
 | [`shared/`](shared/) | The protocol both sides import: messages, validation, account rules | — |
-| Database | One PostgreSQL table of usernames and password hashes | Supabase (free) |
+| Database | Two PostgreSQL tables: accounts (usernames and password hashes) and records | Supabase (free) |
 
 - **The game runs in each browser.** The server never simulates anything. It checks accounts and relays messages between players in the same room, after validating each one. Each player's own browser decides their hits, which is fine between colleagues but not cheat-proof.
+- **In zombies, one player's browser runs the horde** (the first one in the game) and sends it to the others ten times a second. If that player leaves, another takes over where things stand.
+- **Records:** when you die to another player, your browser names the killer and the server counts the kill and the death on both accounts. Zombies runs are sent at the end of a game.
 - **Passwords are stored only as scrypt hashes.** A login returns a signed token that the browser keeps in local storage.
 - **Every room join carries that token,** and the server takes the player's name from it.
 - **The free Render server sleeps** after 15 minutes without players. The game opens on a "Waking up the game server…" screen and carries on by itself once the server answers, which takes about a minute.
@@ -78,7 +87,7 @@ All three services are free. Set them up in this order:
    - The server creates its table itself.
 2. **Render:** click **New → Blueprint** and pick this repository ([`render.yaml`](render.yaml)).
    - Enter `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the Supabase URI). Leave `ALLOWED_ORIGINS` empty.
-   - When it's live, open `<server URL>/status`. It should show `"protocol":3` and `"accounts":"ok"`.
+   - When it's live, open `<server URL>/status`. It should show `"protocol":4` and `"accounts":"ok"`.
 3. **Vercel:** import the repository with the preset **Other**.
    - Set `VITE_SERVER_URL` to the Render URL. A build without it fails on purpose.
    - [`vercel.json`](vercel.json) holds the rest of the settings.
@@ -112,6 +121,7 @@ After that, every `git push` redeploys by itself: Render when `server/` or `shar
 | A redeploy is *Canceled by Ignored Build Step* | Untick **Use project's Ignore Build Step** in the Redeploy dialog. |
 | Everyone was logged out | `GAME_PASSWORD` or `DATABASE_URL` changed. Accounts are kept, so everyone just logs in again. |
 | Someone forgot their password | Delete their row in Supabase → Table Editor → `airblops_accounts`, and they can sign up again. |
+| *Game and server versions differ* when joining a room | The game and the server were deployed at different times. Wait for both deploys to finish, then reload. |
 
 The game polls `/status`, never `/health`. EasyPrivacy, a list uBlock Origin enables by default, blocks `onrender.com/health`. `/health` is only for Render's own check.
 
@@ -121,11 +131,11 @@ The game polls `/status`, never `/health`. EasyPrivacy, a list uBlock Origin ena
 client/            the game (Vite)
   index.html       every screen's markup; the loading screen is inline so it shows first
   src/index.js     entry point, with the full folder map and coding conventions
-  src/             core, app, net, ui, player, bots, match, world, maps/bay54,
+  src/             core, app, net, ui, player, bots, match, zombies, world, maps/bay54,
                    weapons, characters, effects, audio, assets, styles
 server/            accounts + room relay (Node, ws, pg)
-  src/             index, server, http, connection, rooms, accounts, sessions,
-                   passwords, auth, store/ (postgres, local file), config
+  src/             index, server, http, connection, rooms, accounts, stats (records),
+                   sessions, passwords, auth, store/ (postgres, local file), config
   test/            node:test suites
 shared/protocol.js message types, validation and account rules used by both sides
 scripts/bake-lisbon.js  rebuilds the Lisbon scenery data (OpenStreetMap + SRTM)

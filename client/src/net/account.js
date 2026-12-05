@@ -20,6 +20,8 @@
  *   login(httpBase, { username, password })                -> Promise<result>
  *        result: { ok: true, username, token } | { ok: false, error, message }
  *   checkSession(httpBase, token) -> Promise<'ok' | 'expired' | 'unreachable'>
+ *   records(httpBase, token) -> Promise<{ username, me, zombies, players } | null>
+ *   reportZombies(httpBase, token, { round, score, kills }) -> Promise<{ best, improved } | null>
  *   savedSession() -> { token, username } | null
  *   saveSession({ token, username }, remember), clearSession()
  */
@@ -80,6 +82,22 @@ async function post(httpBase, path, body) {
 
 export const signup = (httpBase, fields) => post(httpBase, ACCOUNT_PATHS.signup, fields);
 export const login = (httpBase, fields) => post(httpBase, ACCOUNT_PATHS.login, fields);
+
+/** POST that only cares about a successful JSON answer (records): the data, or null. */
+async function postData(httpBase, path, body) {
+  try {
+    const res = await fetch(httpBase + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+      cache: 'no-store', signal: AbortSignal.timeout(20_000)
+    });
+    return res.ok ? await res.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+export const records = (httpBase, token) => postData(httpBase, ACCOUNT_PATHS.records, { token });
+export const reportZombies = (httpBase, token, run) => postData(httpBase, ACCOUNT_PATHS.zombies, { token, ...run });
 
 export async function checkSession(httpBase, token) {
   const result = await post(httpBase, ACCOUNT_PATHS.session, { token });

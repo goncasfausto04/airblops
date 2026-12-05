@@ -16,14 +16,17 @@
  *   progress(label | null, fraction), hint(text | null)
  *   crosshair(visible, gapPx), scope(visible, breathText)
  *   death(info | null), deathTimer(seconds, nextClassName | null)
- *   scoreboard(visible, data), results(data), overlay(name, visible), isOpen(name)
+ *   scoreboard(visible, data), results(data), resultsNote(text), overlay(name, visible), isOpen(name)
  *   pointerHint(visible)
+ *   Zombies (ui/zombies.js): zombiesMode(on), zombies(data), zombiesPoints(n)
+ *   Lobby: records(data | null), lobbyMode(mode)
  * ========================================================================== */
 import { initDom } from './dom.js';
 import { banner, crosshair, damage, death, deathTimer, flash, hint, hitmarker, hud, initHud, killfeed, progress, scope, toast } from './hud.js';
 import { drawMapPreview, initMap, minimap } from './map.js';
-import { renderClasses, results, scoreboard } from './menus.js';
+import { renderClasses, results, resultsNote, scoreboard } from './menus.js';
 import { isOpen, overlay, pointerHint, setScreen } from './screens.js';
+import { lobbyMode, records, zombies, zombiesMode, zombiesPoints } from './zombies.js';
 
 /** Cache DOM elements and create the HUD and minimap resources. */
 function init() {
@@ -34,5 +37,6 @@ function init() {
 
 export const UI = {
   init, setScreen, overlay, isOpen, renderClasses, hud, banner, toast, killfeed, hitmarker, damage, flash,
-  progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, pointerHint, minimap, drawMapPreview
+  progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, pointerHint, minimap, drawMapPreview,
+  zombiesMode, zombies, zombiesPoints, records, lobbyMode
 };

@@ -6,6 +6,9 @@
  *
  * Cheat: typing "ninja" during a match gives the shuriken (Player.ninja).
  *
+ * Zombies: E (or F) buys, clears debris and takes weapons (Zombies.interact);
+ * holding it next to a downed teammate revives them (read by Zombies through Input).
+ *
  * Pointer lock is requested when a match starts or the canvas is clicked. If the
  * page runs somewhere that refuses it (e.g. a sandboxed iframe), holding a mouse
  * button and dragging also aims.
@@ -16,6 +19,7 @@ import { S, isLive } from '../core/state.js';
 import { Match } from '../match/match.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
+import { Zombies } from '../zombies/index.js';
 import { syncSettings } from './menu.js';
 import { onResize } from './renderer.js';
 
@@ -73,7 +77,8 @@ const KEY_ACTIONS = {
   KeyG: () => Player.throwGrenade(),
   KeyX: () => Match.callAirstrike(),
   KeyV: () => Player.quickKnife(),
-  KeyF: () => Player.inspect()
+  KeyE: () => Zombies.interact(),
+  KeyF: () => (Zombies.active() ? Zombies.interact() : Player.inspect())
 };
 
 function onKeyDown(e) {
@@ -90,7 +95,7 @@ function onKeyDown(e) {
     if (UI.isOpen('loadout')) setLoadoutPicker(false); else setPause(!UI.isOpen('pause'));
     return;
   }
-  if (!canPlay()) return;
+  if (!canPlay() || e.repeat) return;
   if (e.key && /^[a-z]$/i.test(e.key)) {
     typed = (typed + e.key.toLowerCase()).slice(-CHEAT.length);
     if (typed === CHEAT) { typed = ''; Player.ninja(); return; }
@@ -140,7 +145,7 @@ export function bindInput(target) {
   addEventListener('contextmenu', (e) => { if (inMatch()) e.preventDefault(); });
   addEventListener('wheel', (e) => {
     if (!canPlay()) return;
-    Player.switchSlot(((S.player.activeSlot - 1 + (e.deltaY > 0 ? 1 : 2)) % 3) + 1);
+    Player.cycleSlot(e.deltaY > 0 ? 1 : -1);
   }, { passive: true });
   addEventListener('mousemove', onMouseMove);
 

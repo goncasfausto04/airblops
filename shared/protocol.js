@@ -15,6 +15,12 @@
  *                          creating an account needs the team password (GAME_PASSWORD)
  *   POST /account/login    { username, password }               -> 200 { token, username }
  *   POST /account/session  { token }                            -> 200 { username } | 401
+ *   POST /account/records  { token } -> 200 { me, zombies: [...], players: [...] }
+ *                          the player's own records and the two leaderboards (best
+ *                          zombies runs; kills and K/D against real players)
+ *   POST /account/zombies  { token, round, score, kills } -> 200 { best, improved }
+ *                          a finished zombies run; the server keeps each account's best
+ *                          (highest round, then most points)
  *   Errors answer { error, message } with 400 (invalid input), 401 (wrong team
  *   password / credentials / session), 409 (username taken), 429 (too many wrong
  *   guesses from this address), 403 (page origin not allowed) or 503 (account
@@ -30,12 +36,20 @@
  *                     { type: 'peer-leave', id }
  *                     { type: 'error', code, message }        code: one of ERROR
  *
- * Game messages (client -> server -> the other clients in the room)
- *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, score)
+ * Game messages (client -> server -> the other clients in the room). A message
+ * with a `to` field (a peer id) is delivered to that player only.
+ *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, mode
+ *             'mp' | 'zm', downed flag, kills, deaths, points)
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
- *   hit       damage dealt to one player; `to` is the target's id and the server
- *             delivers it to that player only
- *   killfeed  kill notification
+ *   hit       damage dealt to one player (`to`)
+ *   killfeed  kill notification. The victim sends it; `killerId` is set when the
+ *             killer was another real player, and only then does the server count
+ *             the kill and the death in both accounts' records (bots never count)
+ *   zstate    co-op zombies: ~10 Hz snapshot of the horde from the room's zombies
+ *             host (round, zombies still to come, ZSTATE_STRIDE numbers per zombie)
+ *   zevent    co-op zombies events: round changes, deaths, power-ups, doors, the
+ *             loot crate, hits on zombies (to the host), zombie hits on players and
+ *             revives (to that player); see ZEVENTS
  *
  * The server never trusts the shape of a game message: sanitizeGameMessage()
  * rebuilds it field by field (types checked, numbers clamped, strings cut and
@@ -43,18 +57,22 @@
  * id. The client runs the same function on what it receives, so both sides agree
  * on exactly what a valid message is.
  *
- * Gameplay is client-authoritative (each player decides their own hits), which is
- * fine for friendly matches between colleagues but not cheat-proof.
+ * Gameplay is client-authoritative (each player decides their own hits; the
+ * zombies host runs the horde), which is fine for friendly matches between
+ * colleagues but not cheat-proof.
  */
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
 /** Status endpoint the page polls to wake the server (never /health: ad blockers block it on onrender.com). */
 export const STATUS_PATH = '/status';
 /** HTTP endpoints for accounts (POST, JSON bodies). */
-export const ACCOUNT_PATHS = Object.freeze({ signup: '/account/signup', login: '/account/login', session: '/account/session' });
+export const ACCOUNT_PATHS = Object.freeze({
+  signup: '/account/signup', login: '/account/login', session: '/account/session',
+  records: '/account/records', zombies: '/account/zombies'
+});
 
 /** Usernames: 3-16 letters, digits, _ or - (they are also the in-game callsign). */
 const USERNAME_PATTERN = /^[A-Za-z0-9_-]{3,16}$/;
@@ -80,8 +98,16 @@ export const MSG = Object.freeze({
   STATE: 'state',
   SHOOT: 'shoot',
   HIT: 'hit',
-  KILLFEED: 'killfeed'
+  KILLFEED: 'killfeed',
+  ZSTATE: 'zstate',
+  ZEVENT: 'zevent'
 });
+
+/** Co-op zombies: numbers per zombie in a zstate message (id, x, y, z, yaw, hp, flags), and the most zombies one carries. */
+export const ZSTATE_STRIDE = 7;
+export const MAX_SYNCED_ZOMBIES = 24;
+/** Co-op zombies event names (zevent.ev). */
+export const ZEVENTS = Object.freeze(['start', 'round', 'die', 'drop', 'pick', 'over', 'door', 'box', 'boxmove', 'hit', 'hurt', 'revive']);
 
 export const ERROR = Object.freeze({
   BAD_MESSAGE: 'bad-message',
@@ -152,6 +178,8 @@ function text(v, max, fallback = '') {
 
 /** Peer ids are short URL-safe tokens issued by the server (or the local transport). */
 const isPeerId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v);
+/** A short lower-case word (zombies event kinds, weapon ids, power-up names). */
+const word = (v) => (typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v) ? v : '');
 
 // ---------------------------------------------------------------------------
 // Game messages
@@ -165,7 +193,8 @@ const GAME_MESSAGES = {
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
     crouch: flag(m.crouch), dead: flag(m.dead), inMatch: flag(m.inMatch),
-    kills: int(m.kills, 0, 9999), deaths: int(m.deaths, 0, 9999)
+    mode: m.mode === 'zm' ? 'zm' : 'mp', down: flag(m.down),
+    kills: int(m.kills, 0, 99999), deaths: int(m.deaths, 0, 9999), score: int(m.score, 0, 99999999)
   }),
   [MSG.SHOOT]: (m) => ({
     fx: coord(m.fx), fy: coord(m.fy), fz: coord(m.fz),
@@ -183,8 +212,23 @@ const GAME_MESSAGES = {
     killer: cleanName(m.killer, '?'),
     victim: cleanName(m.victim, '?'),
     weaponName: text(m.weaponName, 24) || '?',
-    isHeadshot: flag(m.isHeadshot)
-  })
+    isHeadshot: flag(m.isHeadshot),
+    ...(isPeerId(m.killerId) ? { killerId: m.killerId } : {})
+  }),
+  [MSG.ZSTATE]: (m) => {
+    const z = Array.isArray(m.z) ? m.z.slice(0, ZSTATE_STRIDE * MAX_SYNCED_ZOMBIES) : [];
+    z.length -= z.length % ZSTATE_STRIDE;
+    return { round: int(m.round, 0, 9999), left: int(m.left, 0, 9999), z: z.map((v) => int(v, -999999, 999999)) };
+  },
+  [MSG.ZEVENT]: (m) => (ZEVENTS.includes(m.ev) ? {
+    ev: m.ev,
+    n: int(m.n, -9999999, 9999999),
+    id: int(m.id, 0, 9999999),
+    by: isPeerId(m.by) ? m.by : '',
+    x: coord(m.x), z: coord(m.z),
+    kind: word(m.kind),
+    ...(isPeerId(m.to) ? { to: m.to } : {})
+  } : null)
 };
 
 export const isGameMessage = (type) => typeof type === 'string' && Object.hasOwn(GAME_MESSAGES, type);

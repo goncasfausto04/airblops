@@ -42,12 +42,12 @@ export function ground(B, M) {
 }
 
 // ------------------------------------------------------------------
-/** Blast-fence bay heights (4 m bays from x = -HALF_X): the low ones were torn by the blasts. */
-const FENCE = {
+/** Blast-fence bay heights (4 m bays from x = -HALF_X): the low ones were torn by the blasts (zombies climb in there). */
+export const FENCE = {
   [-1]: [4.6, 4.6, 4.6, 4.6, 3.1, 4.6, 2.5, 2.2, 3.0, 2.4, 4.6, 2.6, 4.6, 3.4, 4.6, 4.6, 4.6, 4.6],
   [1]: [4.6, 4.6, 4.6, 3.2, 4.6, 2.6, 2.3, 4.6, 2.2, 2.8, 2.4, 4.6, 3.0, 4.6, 4.6, 4.6, 4.6, 4.6]
 };
-const FULL = 4.6;
+export const FULL = 4.6;
 
 export function perimeter(B, M) {
   // North & south blast fences: louvred bays, torn ones with the top bent outward, wire on the intact ones

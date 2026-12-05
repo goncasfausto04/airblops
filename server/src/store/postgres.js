@@ -14,6 +14,9 @@
  * A database that is down or paused does not stop the server: queries fail,
  * the account routes answer 503 and table creation is retried on the next use.
  * Same interface as store/local.js.
+ *
+ * Records live in airblops_stats, one row per account that has any (kills and
+ * deaths against real players, the best zombies run), created on first use too.
  */
 import pg from 'pg';
 import { log } from '../log.js';
@@ -27,7 +30,40 @@ create table if not exists airblops_accounts (
   created_at timestamptz not null default now(),
   last_login_at timestamptz
 );
-alter table airblops_accounts enable row level security;`;
+alter table airblops_accounts enable row level security;
+create table if not exists airblops_stats (
+  username_key text primary key references airblops_accounts (username_key) on delete cascade,
+  kills integer not null default 0,
+  deaths integer not null default 0,
+  zm_best_round integer not null default 0,
+  zm_best_score integer not null default 0,
+  zm_best_kills integer not null default 0,
+  zm_games integer not null default 0,
+  zm_best_at timestamptz,
+  updated_at timestamptz not null default now()
+);
+alter table airblops_stats enable row level security;`;
+
+/** Add one to a counter column of an account's records (the row is created on first use). */
+const bump = (column) => `insert into airblops_stats (username_key, ${column}) values ($1, 1)
+  on conflict (username_key) do update set ${column} = airblops_stats.${column} + 1, updated_at = now()`;
+
+/** Count a zombies run and keep it if it beats the best (higher round, then more points). */
+const RECORD_ZOMBIES = `
+with prev as (select zm_best_round, zm_best_score from airblops_stats where username_key = $1)
+insert into airblops_stats as s (username_key, zm_best_round, zm_best_score, zm_best_kills, zm_games, zm_best_at)
+values ($1, $2, $3, $4, 1, now())
+on conflict (username_key) do update set
+  zm_games = s.zm_games + 1,
+  zm_best_kills = case when (excluded.zm_best_round, excluded.zm_best_score) > (s.zm_best_round, s.zm_best_score) then excluded.zm_best_kills else s.zm_best_kills end,
+  zm_best_at = case when (excluded.zm_best_round, excluded.zm_best_score) > (s.zm_best_round, s.zm_best_score) then now() else s.zm_best_at end,
+  zm_best_round = greatest(s.zm_best_round, excluded.zm_best_round),
+  zm_best_score = case when excluded.zm_best_round > s.zm_best_round then excluded.zm_best_score
+                       when excluded.zm_best_round = s.zm_best_round then greatest(s.zm_best_score, excluded.zm_best_score)
+                       else s.zm_best_score end,
+  updated_at = now()
+returning zm_best_round, zm_best_score, zm_best_kills,
+  (select zm_best_round from prev) as prev_round, (select zm_best_score from prev) as prev_score`;
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const SSL_PARAMS = ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat'];
@@ -81,6 +117,38 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
       }
     },
     async touch(id) { await pool.query('update airblops_accounts set last_login_at = now() where id = $1', [id]); },
+    async recordKill(killerKey, victimKey) {
+      await ensure();
+      await pool.query(bump('kills'), [killerKey]);
+      await pool.query(bump('deaths'), [victimKey]);
+    },
+    async recordZombies(key, { round, score, kills }) {
+      await ensure();
+      const { rows: [r] } = await pool.query(RECORD_ZOMBIES, [key, round, score, kills]);
+      const prev = { round: r.prev_round ?? 0, score: r.prev_score ?? 0 };
+      return {
+        best: { round: r.zm_best_round, score: r.zm_best_score, kills: r.zm_best_kills },
+        improved: round > prev.round || (round === prev.round && score > prev.score)
+      };
+    },
+    async records(key) {
+      await ensure();
+      const { rows: [r] } = await pool.query(
+        'select kills, deaths, zm_best_round, zm_best_score, zm_best_kills, zm_games from airblops_stats where username_key = $1', [key]);
+      return r
+        ? { kills: r.kills, deaths: r.deaths, zombies: { round: r.zm_best_round, score: r.zm_best_score, kills: r.zm_best_kills, games: r.zm_games } }
+        : { kills: 0, deaths: 0, zombies: { round: 0, score: 0, kills: 0, games: 0 } };
+    },
+    async leaderboards(limit = 10) {
+      await ensure();
+      const zombies = await pool.query(`select a.username, s.zm_best_round as round, s.zm_best_score as score, s.zm_best_kills as kills
+        from airblops_stats s join airblops_accounts a using (username_key) where s.zm_best_round > 0
+        order by s.zm_best_round desc, s.zm_best_score desc, s.zm_best_at asc limit $1`, [limit]);
+      const players = await pool.query(`select a.username, s.kills, s.deaths
+        from airblops_stats s join airblops_accounts a using (username_key) where s.kills + s.deaths > 0
+        order by s.kills desc, s.kills::float / greatest(s.deaths, 1) desc limit $1`, [limit]);
+      return { zombies: zombies.rows, players: players.rows };
+    },
     close: () => pool.end()
   };
 }

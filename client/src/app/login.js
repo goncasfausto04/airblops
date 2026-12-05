@@ -22,6 +22,7 @@ import { U } from '../core/utils.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
 import { showLocked, waitForServer } from './loading.js';
+import { refreshRecords } from './menu.js';
 
 const LAST_USER_KEY = 'airblops.lastUser';
 const DB_DOWN = 'The account database is not responding, so logging in may fail. If nobody has played for a week, ' +
@@ -114,6 +115,7 @@ function wire() {
   $('login-form').onsubmit = submit;
   $('btn-logout').onclick = () => {
     Net.logout();
+    UI.records(null);
     const input = $('opt-name');
     input.readOnly = false;
     $('btn-logout').hidden = true;
@@ -133,6 +135,7 @@ function enterMenu() {
   input.title = 'Your username is your callsign';
   $('btn-logout').hidden = false;
   UI.setScreen('menu');
+  refreshRecords();
 }
 
 export function showLogin(note = '') {

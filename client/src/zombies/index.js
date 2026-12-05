@@ -1,0 +1,749 @@
+/* ==========================================================================
+ * Zombies — co-op survival against rounds of zombies on Bay 54 (facade)
+ * --------------------------------------------------------------------------
+ * The usual shape of the genre, in an original setting: every round more
+ * zombies climb over the blast fences or claw out of the backyard ground.
+ * Shooting them earns points (10 a hit, more for a kill, most for a knife or
+ * a headshot); points buy guns off the wall racks, rolls of the loot crate,
+ * perks, an overhaul of your gun at the bench in the cabin, and clearing the
+ * debris that closes the upper floors and the cabin. Zombies sometimes drop
+ * power-ups for the whole team: Max Ammo, Insta-Kill, Kaboom, Double Points.
+ * A player who goes down can be revived by a teammate before bleeding out;
+ * alone, Second Wind gets you back up once. When nobody is left standing the
+ * game is over, and the run is saved to the account's records.
+ *
+ * Co-op: everyone in the room who plays zombies shares one game. One of them,
+ * the zombies host, simulates the horde and the rounds and sends `zstate` at
+ * 10 Hz; the others mirror it. Hits on zombies go to the host (`zevent` hit),
+ * which decides kills and tells everyone (`die`, with the killer's id for the
+ * points). The host's zombies hurt other players with a targeted `hurt`. Doors,
+ * crate rolls, power-up pickups and revives are events too. If the host stops
+ * sending for ZM.hostTimeout seconds, the remaining player with the lowest id
+ * takes the horde over where it stands; if two players host at once, the lower
+ * id keeps it. A player joining mid-game waits briefly for the host, then gets
+ * the round, the open doors, the crate's spot and the power-ups lying around.
+ *
+ * Points, perks and weapons are each player's own (points are shown to the
+ * others through the `state` message's score).
+ *
+ * API
+ *   init(scene), active()
+ *   start(), leave(), update(dt)
+ *   raycast(origin, dir, maxDist) -> { zombie, dist, zone, point } | null    gunfire
+ *   damage(zombie, dmg, zone)     a hit by the local player ('head' | 'body' | 'limb' | 'knife' | 'blast')
+ *   meleeTarget(origin, fwd, range) -> zombie | null
+ *   blast(pos, radius, damage)    the local player's explosion
+ *   hurt(amount, fromPos)         damage to the local player (downs instead of killing)
+ *   interact()                    E / F: buy, open, take
+ *   onNet(from, msg)              zstate / zevent from Net
+ *   scoreboard(), results(), minimapDots()
+ * ========================================================================== */
+import * as THREE from 'three';
+import { MSG } from '@shared/protocol.js';
+import { Announcer } from '../audio/announcer.js';
+import { Sfx } from '../audio/sfx.js';
+import { Config } from '../core/config.js';
+import { Input } from '../core/input.js';
+import { S } from '../core/state.js';
+import { U } from '../core/utils.js';
+import { Effects } from '../effects/effects.js';
+import { HALF_X, HALF_Z } from '../maps/bay54/layout.js';
+import { MapBay54 } from '../maps/bay54/index.js';
+import { Match } from '../match/match.js';
+import { Net } from '../net/net.js';
+import { Player } from '../player/player.js';
+import { Viewmodel } from '../player/viewmodel.js';
+import { UI } from '../ui/index.js';
+import { World } from '../world/index.js';
+import { Horde } from './horde.js';
+import { draw, hideAll, initModels, raycastZombies, zombiesNear } from './model.js';
+import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from './powerups.js';
+import { CRATE_SPOTS, DOORS, PERKS, PLAYER_START, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
+import * as St from './stations.js';
+
+let P = null, scene = null;
+const Z = {
+  on: false, phase: 'idle',          // 'wait' (looking for a host) | 'break' | 'round' | 'over'
+  round: 0, left: 0, toSpawn: 0, breakT: 0, spawnT: 0,
+  host: null, waitT: 0, heardHost: 0, syncT: 0, synced: new Set(),
+  dropSeq: 0, dropsThisRound: 0, picked: new Set(),
+  instakillUntil: 0, doubleUntil: 0,
+  points: 0, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
+  down: null, out: false, revive: null, station: null, prompt: null,
+  crateRefunded: false, groanAt: 0, reported: false, best: null
+};
+const team = new Map();     // key ('self' | peer id) -> { key, pos, standing, name, peer }
+const _fwd = new THREE.Vector3(), _a = new THREE.Vector3(), _v = new THREE.Vector3();
+
+const now = U.now;
+const isHost = () => Z.host === 'self';
+const selfId = () => Net.selfId() || '';
+const zmPeers = () => [...Net.peers.values()].filter((p) => p.inMatch && p.mode === 'zm');
+const peerName = (id) => Net.peers.get(id)?.name || 'A teammate';
+const solo = () => zmPeers().length === 0;
+const send = (ev, o = {}) => Net.send({ type: MSG.ZEVENT, ev, ...o });
+const standing = () => Z.on && !P.dead && !P.down && !Z.out && Z.phase !== 'over';
+const instakill = () => now() < Z.instakillUntil;
+const wname = (id) => Config.WEAPONS[id]?.name || id;
+
+function init(s) {
+  scene = s;
+  initModels(s);
+  initDrops(s);
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle
+// ---------------------------------------------------------------------------
+function start() {
+  P = S.player;
+  St.buildStations(scene);
+  Object.assign(Z, {
+    on: true, phase: 'wait', round: 0, left: 0, toSpawn: 0, breakT: 0, spawnT: 0,
+    host: null, waitT: 1.2, heardHost: now(), syncT: 0,
+    dropSeq: Math.floor(Math.random() * 9e6), dropsThisRound: 0, instakillUntil: 0, doubleUntil: 0,
+    points: ZM.startPoints, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
+    down: null, out: false, revive: null, station: null, prompt: null,
+    crateRefunded: false, groanAt: 0, reported: false, best: null
+  });
+  Z.synced.clear(); Z.picked.clear(); team.clear();
+  Horde.reset(); clearDrops();
+  St.resetStations(0);
+  P.score = Z.points; P.kills = 0;
+  const others = zmPeers();
+  const sp = PLAYER_START[Math.min(others.length, PLAYER_START.length - 1)];
+  Player.spawnAt({ x: sp.x, z: sp.z, yaw: 0 });
+  P.grenades = ZM.grenades;
+  if (!Net.code() || !others.length) becomeHost(true);
+}
+
+function leave() {
+  if (!Z.on) return;
+  if (Z.phase !== 'over' && (Z.round >= 2 || Z.kills > 0)) report();
+  Z.on = false; Z.phase = 'idle'; Z.host = null;
+  if (P.down) Player.setDowned(false);
+  Horde.reset(); hideAll(); clearDrops();
+  St.setActive(false);
+  Announcer.stop();
+}
+
+/** Take over the horde: a new game (fresh), or the game in progress when the host left. */
+function becomeHost(fresh) {
+  Z.host = 'self';
+  Z.synced.clear();
+  zmPeers().forEach((p) => Z.synced.add(p.id));    // they already share this game
+  if (fresh || Z.phase === 'wait') {
+    Object.assign(Z, { phase: 'break', breakT: ZM.firstBreak, round: 0, left: 0, toSpawn: 0 });
+    UI.banner('Zombies', 'Hold out as long as you can. Points buy guns, perks and doors.');
+    return;
+  }
+  Horde.adopt();
+  Z.toSpawn = Math.max(0, Z.left - Horde.alive());
+  if (Z.phase !== 'over') Z.phase = Z.left > 0 ? 'round' : 'break';
+  if (Z.phase === 'break') Z.breakT = ZM.breakTime * 0.5;
+  Z.spawnT = 1;
+}
+
+/** The host went quiet: the lowest id among the rest takes over. */
+function migrate() {
+  const me = selfId();
+  const ids = zmPeers().map((p) => p.id).filter((id) => id !== Z.host).sort();
+  if (!me || !ids.length || me < ids[0]) { becomeHost(false); return; }
+  Z.host = ids[0];
+  Z.heardHost = now();          // give them time to start sending
+}
+
+// ---------------------------------------------------------------------------
+// Rounds (host) and their effects (everyone)
+// ---------------------------------------------------------------------------
+function startRound(n, players) {
+  Object.assign(Z, { round: n, phase: 'round', toSpawn: zombiesInRound(n, players), spawnT: 1.2, dropsThisRound: 0 });
+  Z.left = Z.toSpawn;
+  send('round', { n, kind: 'start' });
+  roundStarted(n);
+}
+
+function endRound() {
+  Z.phase = 'break'; Z.breakT = ZM.breakTime;
+  send('round', { n: Z.round, kind: 'end' });
+  roundEnded();
+}
+
+function roundStarted(n) {
+  Sfx.play('round_start');
+  UI.banner(`Round ${n}`, n === 1 ? 'They are coming over the fences' : n % 5 === 0 ? 'They are getting faster' : '');
+  if (n > 1 && standing()) P.grenades = Math.min(P.maxGrenades, P.grenades + 2);
+  if (Z.out) respawn();
+}
+
+function roundEnded() {
+  Sfx.play('round_end');
+  UI.banner(`Round ${Z.round} survived`, `Next round in ${ZM.breakTime} seconds`);
+}
+
+function gameOver(broadcast) {
+  if (Z.phase === 'over') return;
+  Z.phase = 'over';
+  if (broadcast) send('over', { n: Z.round });
+  Z.down = null; Z.revive = null;
+  P.firing = false; P.ads = false;
+  Sfx.play('game_over');
+  report();
+  const r = Math.max(1, Z.round);
+  Match.finish({ headline: 'Game over', sub: `You survived ${r === 1 ? '1 round' : `${r} rounds`}`, win: false, delay: 4 });
+}
+
+/** Save the run to the account's records (online, logged in). */
+function report() {
+  if (Z.reported || Z.round < 1) return;
+  Z.reported = true;
+  const run = { round: Math.max(1, Z.round), score: Math.min(Z.earned, 99_999_999), kills: Z.kills };
+  Net.reportZombies(run).then((r) => {
+    Z.best = r;
+    if (r && S.game.phase === 'results') UI.resultsNote(recordNote(r));
+  });
+}
+
+function recordNote(r) {
+  if (!r || !r.best) return '';
+  const b = r.best;
+  return r.improved ? `New personal best: round ${b.round}, ${b.score.toLocaleString()} points` : `Your best: round ${b.round}, ${b.score.toLocaleString()} points`;
+}
+
+// ---------------------------------------------------------------------------
+// Per frame
+// ---------------------------------------------------------------------------
+/** Everyone in this game, for the horde: stable objects so zombies can keep a target. */
+function teamList() {
+  let me = team.get('self');
+  if (!me) { me = { key: 'self' }; team.set('self', me); }
+  Object.assign(me, { pos: P.pos, standing: standing(), name: P.name, peer: null });
+  const peers = zmPeers();
+  for (const k of team.keys()) if (k !== 'self' && !peers.some((p) => p.id === k)) team.delete(k);
+  peers.forEach((p) => {
+    let t = team.get(p.id);
+    if (!t) { t = { key: p.id }; team.set(p.id, t); }
+    Object.assign(t, { pos: p.pos, standing: !p.dead && !p.down, name: p.name, peer: p });
+  });
+  return [...team.values()];
+}
+
+function update(dt) {
+  if (!Z.on) return;
+  const players = teamList();
+  if (Z.phase === 'wait') { if ((Z.waitT -= dt) <= 0) becomeHost(true); }
+  else if (Z.phase !== 'over') {
+    if (isHost()) hostUpdate(dt, players);
+    else {
+      Horde.updateMirror(dt, groan);
+      if (now() - Z.heardHost > ZM.hostTimeout) migrate();
+    }
+  }
+  draw(Horde.list);
+  if (Z.phase === 'over') return;
+  updateLocal(dt, players);
+  if (St.updateStations(dt) === 'crate-moved') UI.toast('The loot crate was airlifted somewhere else');
+  if (St.crate.state === 'leaving' && St.crate.owner === 'self' && !Z.crateRefunded) {
+    Z.crateRefunded = true;
+    Z.points += ZM.boxPrice;
+    UI.toast(`The crate is flying off: ${ZM.boxPrice} points back`);
+  }
+  const picked = updateDrops(dt, standing() ? P.pos : null);
+  if (picked !== null) pick(picked, null, null);
+  P.score = Z.points;
+  hud(players);
+}
+
+function hostUpdate(dt, players) {
+  if (Z.phase === 'break') {
+    if ((Z.breakT -= dt) <= 0) startRound(Z.round + 1, players.length);
+  } else if (Z.phase === 'round') {
+    Z.spawnT -= dt;
+    if (Z.toSpawn > 0 && Z.spawnT <= 0 && Horde.alive() < ZM.maxAlive) {
+      Horde.spawn(Z.round, players);
+      Z.toSpawn--;
+      Z.spawnT = spawnDelay(Z.round) * U.rand(0.6, 1.3);
+    }
+    if (Z.toSpawn === 0 && Horde.alive() === 0) endRound();
+  }
+  Horde.update(dt, { players, onAttack, onGroan: groan, onSwing });
+  Z.left = Z.toSpawn + Horde.alive();
+  // Nobody standing (a solo player getting up with Second Wind still counts)
+  if (players.every((p) => !p.standing && !(p.key === 'self' && Z.down?.self))) { gameOver(true); return; }
+  syncNewcomers(players);
+  if ((Z.syncT -= dt) <= 0 && Net.code()) {
+    Z.syncT = ZM.syncInterval;
+    Net.send({ type: MSG.ZSTATE, round: Z.round, left: Z.left, z: Horde.snapshot() });
+  }
+}
+
+/** Host: bring players who just joined the game up to date. */
+function syncNewcomers(players) {
+  for (const id of Z.synced) if (!players.some((p) => p.key === id)) Z.synced.delete(id);
+  for (const p of players) {
+    if (p.key === 'self' || Z.synced.has(p.key)) continue;
+    Z.synced.add(p.key);
+    send('start', { to: p.key, n: Z.round, kind: Z.phase === 'round' ? 'round' : 'break' });
+    send('boxmove', { to: p.key, n: St.crate.spot });
+    St.openDoorIds().forEach((id) => send('door', { to: p.key, kind: id }));
+    drops.forEach((d) => send('drop', { to: p.key, id: d.id, kind: d.kind, x: d.pos.x, z: d.pos.z, n: Math.round(d.pos.y * 100) }));
+  }
+}
+
+function onAttack(z, t) {
+  Sfx.play('z_swipe', { pos: z.pos });
+  if (t.key === 'self') hurt(ZM.attackDamage, z.pos);
+  else send('hurt', { to: t.key, n: ZM.attackDamage, x: z.pos.x, z: z.pos.z });
+}
+function onSwing(z) { if (Math.random() < 0.6) Sfx.play('z_snarl', { pos: z.pos }); }
+
+/** Zombie moans, a few a second at most, only from zombies within earshot. */
+function groan(z) {
+  const t = now();
+  if (t < Z.groanAt || S.three.camera.position.distanceTo(z.pos) > 30) return;
+  Z.groanAt = t + 0.35;
+  Sfx.play('z_groan', { pos: _v.set(z.pos.x, z.pos.y + 1.5, z.pos.z) });
+}
+
+/** Downed timers, reviving teammates, the use prompt. */
+function updateLocal(dt, players) {
+  if (Z.down) {
+    Z.down.t -= dt;
+    if (Z.down.t <= 0) { if (Z.down.self) standUp(null); else bleedOut(); }
+  }
+  let target = null;
+  if (standing() && S.game.phase === 'playing' && !S.game.paused) {
+    let bd = ZM.reviveRange;
+    players.forEach((p) => {
+      if (!p.peer || !p.peer.down || p.peer.dead) return;
+      const d = p.pos.distanceTo(P.pos);
+      if (d < bd) { bd = d; target = p; }
+    });
+  }
+  const need = P.perks.has('wind') ? ZM.reviveTimeFast : ZM.reviveTime;
+  if (target && (Input.down('KeyE') || Input.down('KeyF'))) {
+    if (!Z.revive || Z.revive.id !== target.key) Z.revive = { id: target.key, t: 0 };
+    Z.revive.t += dt;
+    if (Z.revive.t >= need) {
+      send('revive', { to: target.key });
+      Z.revives++;
+      Sfx.play('revive');
+      UI.toast(`You revived ${target.name}`);
+      Z.revive = null;
+    }
+  } else Z.revive = null;
+
+  Z.station = null;
+  if (!standing()) Z.prompt = null;
+  else if (target) Z.prompt = { text: `Hold E to revive ${target.name}`, progress: Z.revive ? Z.revive.t / need : 0 };
+  else {
+    _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
+    Z.station = St.nearestStation(S.three.camera.position, _fwd);
+    const text = Z.station && stationText(Z.station);
+    Z.prompt = text ? { text, progress: null } : null;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The local player: hurt, down, revive, bleed out
+// ---------------------------------------------------------------------------
+function hurt(amount, from) {
+  if (!standing() || S.game.phase !== 'playing') return;
+  P.hp = Math.max(0, P.hp - amount);
+  P.lastDamageAt = now();
+  P.punchPitch += 0.03; P.punchYaw += (Math.random() - 0.5) * 0.05;
+  let rel = 0;
+  if (from) {
+    const dx = from.x - P.pos.x, dz = from.z - P.pos.z;
+    rel = Math.atan2(dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw), -dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw));
+  }
+  UI.damage(rel, amount / 40);
+  Sfx.play('hurt');
+  if (P.hp <= 0) goDown();
+}
+
+function goDown() {
+  Z.downs++;
+  const hadWind = P.perks.has('wind');
+  P.perks.clear();
+  P.maxHp = ZM.playerHp;
+  Player.setDowned(true);
+  Sfx.play('down');
+  if (solo()) {
+    if (!hadWind) { gameOver(isHost()); return; }
+    Z.down = { t: ZM.selfRevive, total: ZM.selfRevive, self: true };
+  } else Z.down = { t: ZM.bleedOut, total: ZM.bleedOut, self: false };
+}
+
+function standUp(byName) {
+  Z.down = null;
+  Player.setDowned(false);
+  P.hp = P.maxHp; P.lastDamageAt = now();
+  Sfx.play('revive');
+  UI.banner(byName ? 'Revived' : 'Back on your feet', byName ? `${byName} got you up` : 'Second Wind is used up');
+}
+
+function bleedOut() {
+  Z.down = null; Z.out = true;
+  Player.setDowned(false);
+  P.dead = true; P.hp = 0; P.firing = false; P.ads = false;
+  Player.stopActions();
+  Viewmodel.setVisible(false);
+  UI.scope(false); UI.crosshair(false); UI.progress(null); UI.hint(null);
+  UI.death({ killer: 'The horde', detail: 'You bled out. You are back when the next round starts.' });
+}
+
+/** Back in the game after bleeding out: a pistol, next to a teammate. */
+function respawn() {
+  Z.out = false;
+  Player.setupZombies();
+  const mate = teamList().find((p) => p.key !== 'self' && p.standing && p.pos.y < 0.5);
+  const sp = (mate && World.nearestFreePoint(mate.pos.x + 1.2, mate.pos.z)) || PLAYER_START[0];
+  Player.spawnAt({ x: sp.x, z: sp.z, yaw: P.yaw });
+  P.grenades = ZM.grenades;
+  UI.death(null);
+}
+
+// ---------------------------------------------------------------------------
+// Hitting zombies
+// ---------------------------------------------------------------------------
+const raycast = (o, d, maxDist) => (Z.on ? raycastZombies(Horde.list, o, d, maxDist) : null);
+
+/** A hit by the local player. Returns true if it killed (known at once only on the host). */
+function damage(z, dmg, zone) {
+  if (!Z.on || !z || z.dead || !Z.host || Z.phase === 'over') return false;
+  const head = zone === 'head';
+  gain(ZM.hitPoints);
+  if (isHost()) {
+    const killed = Horde.damage(z, instakill() ? z.hp + 1 : dmg);
+    if (killed) zombieDied(z, 'self', zone);
+    else { UI.hitmarker(head, false); Sfx.play(head ? 'headshot' : 'hit'); }
+    return killed;
+  }
+  z.anim.flinch = 1;
+  send('hit', { to: Z.host, id: z.id, n: Math.round(Math.min(dmg, 9e6)), kind: zone });
+  UI.hitmarker(head, false); Sfx.play(head ? 'headshot' : 'hit');
+  return false;
+}
+
+/** The closest zombie in a cone in front of the player, for the knife. */
+function meleeTarget(origin, fwd, range) {
+  if (!Z.on) return null;
+  let best = null, bd = range;
+  for (const z of Horde.list) {
+    if (z.dead || !z.hb) continue;
+    _v.copy(z.hb.body[1]).sub(origin);
+    const d = _v.length();
+    if (d < bd && fwd.dot(_v.multiplyScalar(1 / d)) > 0.5) { bd = d; best = z; }
+  }
+  return best;
+}
+
+/** The local player's explosion (grenade, airstrike). */
+function blast(pos, radius, dmg) {
+  if (!Z.on) return;
+  const r = radius + 0.4;
+  _a.copy(pos); _a.y += 0.35;
+  zombiesNear(Horde.list, pos, r).forEach(({ zombie, dist }) => {
+    if (World.lineClear(_a, zombie.hb.body[1])) damage(zombie, dmg * Math.pow(Math.max(0, 1 - dist / r), 0.6), 'blast');
+  });
+}
+
+/** Host: a zombie died. Points for its killer, maybe a power-up, and tell everyone. */
+function zombieDied(z, killer, zone) {
+  Sfx.play('z_die', { pos: z.pos });
+  maybeDrop(z);
+  if (killer === 'self') credit(zone);
+  send('die', { id: z.id, by: killer === 'self' ? selfId() : killer, kind: zone || 'body' });
+}
+
+function credit(zone) {
+  Z.kills++; P.kills = Z.kills;
+  if (zone === 'head') Z.headshots++;
+  gain(ZM.killPoints[zone] ?? ZM.killPoints.body);
+  UI.hitmarker(zone === 'head', true);
+  Sfx.play('kill');
+}
+
+/** Earn points (doubled under Double Points); returns what was added. */
+function gain(n) {
+  const k = now() < Z.doubleUntil ? 2 : 1;
+  Z.points += n * k; Z.earned += n * k;
+  UI.zombiesPoints(n * k);
+  return n * k;
+}
+
+function spend(price) {
+  if (Z.points < price) { Sfx.play('deny'); UI.toast(`Not enough points: ${price.toLocaleString()} needed`); return false; }
+  Z.points -= price;
+  Sfx.play('buy');
+  return true;
+}
+
+// ---------------------------------------------------------------------------
+// Power-ups
+// ---------------------------------------------------------------------------
+function maybeDrop(z) {
+  if (Z.dropsThisRound >= ZM.maxDrops || Math.random() > ZM.dropChance) return;
+  if (Math.abs(z.pos.z) > HALF_Z - 0.8 || Math.abs(z.pos.x) > HALF_X - 0.8 || z.anim.yOff < -0.5) return;   // on the fence / still underground
+  Z.dropsThisRound++;
+  const kind = POWERUP_KINDS[Math.floor(Math.random() * POWERUP_KINDS.length)];
+  const id = Z.dropSeq = (Z.dropSeq + 1) % 9_999_999;
+  const y = Math.max(0, z.pos.y);
+  addDrop(id, kind, z.pos.x, z.pos.z, y);
+  Sfx.play('pu_spawn', { pos: z.pos });
+  send('drop', { id, kind, x: z.pos.x, z: z.pos.z, n: Math.round(y * 100) });
+}
+
+/** A power-up was picked up: by us (who = null, we tell the others) or by teammate `who`. */
+function pick(id, kindHint, who) {
+  if (Z.picked.has(id)) return;
+  Z.picked.add(id);
+  const d = removeDrop(id);
+  const kind = d ? d.kind : kindHint;
+  if (!POWERUPS[kind]) return;
+  if (!who) send('pick', { id, kind });
+  const t = now();
+  Sfx.play(`pu_${kind}`);
+  Announcer.say(POWERUPS[kind].say, { delay: kind === 'kaboom' ? 0.6 : 0.25 });
+  UI.banner(POWERUPS[kind].label, who ? `Picked up by ${who}` : '');
+  if (kind === 'maxammo') Player.refillAmmo();
+  else if (kind === 'instakill') Z.instakillUntil = t + ZM.powerTime;
+  else if (kind === 'double') Z.doubleUntil = t + ZM.powerTime;
+  else if (kind === 'kaboom') {
+    UI.flash(0.85); Effects.addShake(0.7);
+    if (isHost()) Horde.list.forEach((z) => { if (!z.dead) Horde.kill(z); });
+    gain(ZM.kaboomBonus);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Stations: racks, perks, the crate, the bench, doors
+// ---------------------------------------------------------------------------
+const ammoPrice = (rack, slot) => (slot.up ? Math.max(2500, rack.price * 2) : Math.round(rack.price / 2));
+const perkPrice = (id) => (id === 'wind' && !solo() ? PERKS.wind.coopPrice : PERKS[id].price);
+const ownerName = (key) => (key === 'self' ? 'Your' : `${peerName(key)}'s`);
+
+function stationText(st) {
+  switch (st.kind) {
+    case 'rack': {
+      const r = st.rack, slot = Player.findWeapon(r.id);
+      if (!slot) return `E · Buy ${wname(r.id)} · ${r.price}`;
+      return Player.ammoFull(slot) ? `${wname(r.id)}: ammo full` : `E · Ammo for ${wname(r.id)} · ${ammoPrice(r, slot)}`;
+    }
+    case 'perk': {
+      const m = st.machine;
+      return P.perks.has(m.id) ? `${m.perk.name}: you have it` : `E · ${m.perk.name} · ${perkPrice(m.id)} — ${m.perk.desc}`;
+    }
+    case 'crate': {
+      const c = St.crate;
+      if (c.state === 'idle') return `E · Loot crate: a random weapon · ${ZM.boxPrice}`;
+      if (c.state === 'offer') return c.owner === 'self' ? `E · Take the ${wname(c.weaponId)}` : `${ownerName(c.owner)} weapon`;
+      return null;
+    }
+    case 'bench': {
+      const b = St.bench;
+      if (b.state === 'working') return 'Overhauling…';
+      if (b.state === 'ready') return `E · Take the ${wname(b.weaponId)} Mk II`;
+      const slot = Player.currentSlot(), w = Player.currentWeapon();
+      if (!slot || w.isMelee || w.thrown) return `Hold a gun to overhaul it · ${ZM.upgradePrice}`;
+      if (slot.up) return `This ${w.name} is already overhauled`;
+      return `E · Overhaul the ${w.name}: double damage, bigger magazine · ${ZM.upgradePrice}`;
+    }
+    case 'door': return `E · Clear the debris to ${st.door.name} · ${st.door.price}`;
+    default: return null;
+  }
+}
+
+function interact() {
+  if (!standing() || S.game.phase !== 'playing' || !Z.station) return;
+  const st = Z.station;
+  if (st.kind === 'rack') buyRack(st.rack);
+  else if (st.kind === 'perk') buyPerk(st.machine);
+  else if (st.kind === 'crate') useCrate();
+  else if (st.kind === 'bench') useBench();
+  else if (st.kind === 'door') { if (!St.isDoorOpen(st.door.id) && spend(st.door.price)) openDoor(st.door.id, true); }
+}
+
+function buyRack(r) {
+  const slot = Player.findWeapon(r.id);
+  if (slot) {
+    if (Player.ammoFull(slot) || !spend(ammoPrice(r, slot))) return;
+    Player.fillAmmo(slot);
+    UI.toast(`Ammo for the ${wname(r.id)}`);
+    return;
+  }
+  if (spend(r.price)) Player.giveWeapon(r.id, false);
+}
+
+function buyPerk(m) {
+  if (P.perks.has(m.id) || !spend(perkPrice(m.id))) return;
+  P.perks.add(m.id);
+  if (m.id === 'armour') { P.maxHp = ZM.armourHp; P.hp = Math.min(P.maxHp, P.hp + ZM.armourHp - ZM.playerHp); }
+  Sfx.play('perk');
+  UI.banner(m.perk.name, m.perk.desc);
+}
+
+function useCrate() {
+  const c = St.crate;
+  if (c.state === 'offer' && c.owner === 'self') {
+    const id = St.takeCrateWeapon();
+    send('box', { kind: 'take' });
+    Player.giveWeapon(id, false);
+    return;
+  }
+  if (c.state !== 'idle' || !spend(ZM.boxPrice)) return;
+  const move = St.crateShouldMove();
+  const result = move ? 'move' : St.crateWeapon(Player.ownedWeapons());
+  const spots = CRATE_SPOTS.map((_, i) => i).filter((i) => i !== c.spot);
+  const next = move ? spots[Math.floor(Math.random() * spots.length)] : c.spot;
+  St.rollCrate('self', result, next);
+  Z.crateRefunded = false;
+  send('box', { kind: result, n: next });
+}
+
+function useBench() {
+  const b = St.bench;
+  if (b.state === 'ready') {
+    const id = St.takeBenchWeapon();
+    Player.giveWeapon(id, true);
+    UI.banner(`${wname(id)} Mk II`, 'Double damage, bigger magazine, more ammo');
+    return;
+  }
+  if (b.state !== 'idle') return;
+  const slot = Player.currentSlot(), w = Player.currentWeapon();
+  if (!slot || w.isMelee || w.thrown || slot.up || !spend(ZM.upgradePrice)) return;
+  Player.removeWeapon(P.activeSlot);
+  St.startBench(slot.id, true);
+}
+
+function openDoor(id, mine) {
+  if (!St.openDoor(id)) return;
+  const d = DOORS.find((x) => x.id === id);
+  const [x0, x1, z0, z1] = d.piles[0];
+  Sfx.play('door', { pos: _v.set((x0 + x1) / 2, 1, (z0 + z1) / 2) });
+  if (mine) send('door', { kind: id });
+  else UI.toast(`The way to ${d.name} is open`);
+}
+
+// ---------------------------------------------------------------------------
+// Network
+// ---------------------------------------------------------------------------
+function onNet(from, msg) {
+  if (!Z.on) return;
+  if (msg.type === MSG.ZSTATE) { onState(from, msg); return; }
+  switch (msg.ev) {
+    case 'hit': {
+      if (!isHost()) break;
+      const z = Horde.byId(msg.id);
+      if (z && !z.dead && Horde.damage(z, instakill() ? z.hp + 1 : msg.n)) zombieDied(z, from, msg.kind);
+      break;
+    }
+    case 'die': {
+      const z = Horde.byId(msg.id);
+      if (z && !z.dead) { Horde.kill(z); Sfx.play('z_die', { pos: z.pos }); }
+      if (msg.by && msg.by === selfId()) credit(msg.kind);
+      break;
+    }
+    case 'drop':
+      if (!drops.some((d) => d.id === msg.id) && !Z.picked.has(msg.id)) {
+        addDrop(msg.id, msg.kind, msg.x, msg.z, msg.n / 100);
+        Sfx.play('pu_spawn', { pos: _v.set(msg.x, msg.n / 100, msg.z) });
+      }
+      break;
+    case 'pick': pick(msg.id, msg.kind, peerName(from)); break;
+    case 'round':
+      if (msg.kind === 'start' && (msg.n !== Z.round || Z.phase !== 'round')) { Z.round = msg.n; Z.phase = 'round'; roundStarted(msg.n); }
+      else if (msg.kind === 'end' && Z.phase === 'round') { Z.phase = 'break'; roundEnded(); }
+      break;
+    case 'over': if (!isHost()) gameOver(false); break;
+    case 'door': openDoor(msg.kind, false); break;
+    case 'box':
+      if (msg.kind === 'take') { if (St.crate.state === 'offer' && St.crate.owner === from) St.takeCrateWeapon(); }
+      else if (msg.kind === 'move' || Config.WEAPONS[msg.kind]) St.rollCrate(from, msg.kind, msg.n);
+      break;
+    case 'boxmove': St.moveCrate(msg.n); break;
+    case 'hurt': hurt(msg.n, { x: msg.x, z: msg.z }); break;
+    case 'revive': if (Z.down && !Z.down.self) standUp(peerName(from)); break;
+    case 'start':
+      if (Z.phase === 'wait') { Z.host = from; Z.heardHost = now(); Z.round = msg.n; Z.phase = msg.kind === 'round' ? 'round' : 'break'; }
+      break;
+  }
+}
+
+function onState(from, msg) {
+  const me = selfId();
+  if (isHost()) {
+    if (!(from < me)) return;          // two hosts: the lower id keeps the horde
+    Z.host = from;
+  } else if (Z.host && Z.host !== from && Z.phase !== 'wait') {
+    if (Net.peers.has(Z.host) && Z.host < from && now() - Z.heardHost < ZM.hostTimeout) return;
+    Z.host = from;
+  } else Z.host = from;
+  Z.heardHost = now();
+  if (Z.phase === 'wait') {
+    Z.round = msg.round;
+    Z.phase = msg.left > 0 ? 'round' : 'break';
+    UI.banner(Z.round ? `Round ${Z.round}` : 'Zombies', 'You joined the game in progress');
+  } else if (Z.phase !== 'over' && msg.round > Z.round) {
+    Z.round = msg.round; Z.phase = 'round'; roundStarted(msg.round);
+  }
+  Z.left = msg.left;
+  Horde.applySnapshot(msg.z);
+}
+
+// ---------------------------------------------------------------------------
+// HUD, scoreboard, results, minimap
+// ---------------------------------------------------------------------------
+function hud(players) {
+  const t = now();
+  const powers = [];
+  if (t < Z.instakillUntil) powers.push({ label: POWERUPS.instakill.label, t: Z.instakillUntil - t });
+  if (t < Z.doubleUntil) powers.push({ label: POWERUPS.double.label, t: Z.doubleUntil - t });
+  UI.zombies({
+    round: Z.round, left: Z.left, phase: Z.phase,
+    team: players.map((p) => ({
+      name: p.name, me: p.key === 'self',
+      points: p.key === 'self' ? Z.points : p.peer.score,
+      state: p.key === 'self' ? (Z.out ? 'out' : P.down ? 'down' : '') : (p.peer.dead ? 'out' : p.peer.down ? 'down' : '')
+    })),
+    perks: [...P.perks].map((id) => ({ name: PERKS[id].name, color: PERKS[id].color })),
+    powers,
+    prompt: Z.prompt,
+    down: Z.down ? { t: Z.down.t, self: Z.down.self } : null
+  });
+}
+
+function rows() {
+  const list = [{ name: P.name, state: Z.out ? 'Out' : P.down ? 'Down' : '', kills: Z.kills, score: Z.points, me: true }];
+  zmPeers().forEach((p) => list.push({ name: p.name, state: p.dead ? 'Out' : p.down ? 'Down' : '', kills: p.kills, score: p.score }));
+  return list.sort((a, b) => b.score - a.score || b.kills - a.kills);
+}
+
+function scoreboard() {
+  return { title: `Zombies · round ${Math.max(1, Z.round)}`, time: Z.phase === 'round' ? `${Z.left} left` : 'Break', mode: 'ZM', rows: rows() };
+}
+
+function results() {
+  return {
+    mode: 'ZM', modeLabel: `Zombies · ${MapBay54.NAME}`,
+    stats: [['Round', Math.max(1, Z.round)], ['Points earned', Z.earned.toLocaleString()], ['Kills', Z.kills], ['Headshots', Z.headshots], ['Downs', Z.downs], ['Revives', Z.revives]],
+    rows: rows(),
+    note: Z.best ? recordNote(Z.best) : Net.mode() === 'online' && Net.username() ? 'Saving your run…' : ''
+  };
+}
+
+function minimapDots() {
+  const out = [];
+  Horde.list.forEach((z) => { if (!z.dead) out.push({ x: z.pos.x, z: z.pos.z, color: '#f26464', r: 2.4 }); });
+  drops.forEach((d) => out.push({ x: d.pos.x, z: d.pos.z, color: '#b8ff4d', r: 3.4 }));
+  const c = St.crate;
+  if (c.group && c.state !== 'away' && c.state !== 'leaving') out.push({ x: c.group.position.x, z: c.group.position.z, color: '#e8d23a', r: 3.8 });
+  zmPeers().forEach((p) => { if (p.down && !p.dead && Math.sin(now() * 8) > 0) out.push({ x: p.pos.x, z: p.pos.z, color: '#ffffff', r: 4.2 }); });
+  return out;
+}
+
+export const Zombies = {
+  init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
+  scoreboard, results, minimapDots
+};

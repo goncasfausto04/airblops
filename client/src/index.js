@@ -6,7 +6,8 @@
  *
  *   core/        utils (U), config (settings, weapon & class tables), shared
  *                state (S), keyboard state (Input), colour-management patch
- *   audio/       procedural Web Audio (gunshots, footsteps, UI) and the menu music
+ *   audio/       procedural Web Audio (gunshots, footsteps, UI, zombies), the menu music,
+ *                the zombies announcer (speech synthesis)
  *   assets/      geometry kit, procedural textures, gun materials, effect sprites
  *   weapons/     gun models (one file per gun in models/), optics, hands, flash
  *   characters/  operator models (IK-posed arms) and procedural animation
@@ -15,10 +16,13 @@
  *   maps/bay54/  the map, one file per area — facade in maps/bay54/index.js
  *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
  *   bots/        bot AI (perception, navigation, combat)
- *   net/         multiplayer rooms (online via the server, or local tabs), accounts
+ *   net/         multiplayer rooms (online via the server, or local tabs), accounts, records
  *   ui/          DOM: HUD, menus, scoreboard, minimap
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
  *   match/       match flow, scoring, spawns, killstreaks, explosions
+ *   zombies/     co-op zombies mode: rules, horde (host simulation and mirror), instanced
+ *                zombie models, stations (racks, crate, perks, bench, debris), power-ups
+ *                — facade in zombies/index.js
  *   app/         renderer, input & pointer lock, loading screen, login, menu wiring,
  *                boot & frame loop
  *
@@ -48,10 +52,11 @@ import { Match } from './match/match.js';
 import { Net } from './net/net.js';
 import { Player } from './player/player.js';
 import { World } from './world/index.js';
+import { Zombies } from './zombies/index.js';
 
 // Debug handle for the browser console and automated tests: open the page with ?debug
 if (new URLSearchParams(location.search).has('debug')) {
-  window.airblops = { S, Config, World, Bots, Net, Match, Player };
+  window.airblops = { S, Config, World, Bots, Net, Match, Player, Zombies };
 }
 
 Main.boot();

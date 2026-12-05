@@ -16,7 +16,10 @@ const IDS = [
   'progress', 'progress-label', 'progress-bar', 'hint', 'dmg-arcs', 'scope', 'scope-breath', 'death', 'death-killer',
   'death-detail', 'death-timer', 'death-next', 'pointer-hint', 'scoreboard', 'sb-title', 'sb-time', 'sb-body', 'pause', 'loadout',
   'loadout-list', 'results', 'res-sub', 'res-title', 'res-mode', 'res-stats', 'res-body', 'lobby', 'class-list',
-  'class-detail', 'map-preview', 'toast', 'fx-damage', 'fx-lowhp', 'fx-flash', 'fx-death', 'boot', 'login'
+  'class-detail', 'map-preview', 'toast', 'fx-damage', 'fx-lowhp', 'fx-flash', 'fx-death', 'boot', 'login',
+  'sb-head', 'res-head', 'res-note', 'btn-loadout',
+  'zm', 'zm-round', 'zm-left', 'zm-team', 'zm-pops', 'zm-perks', 'zm-powers', 'zm-prompt', 'zm-prompt-text',
+  'zm-prompt-bar', 'zm-prompt-fill', 'zm-down', 'zm-down-text', 'records', 'rec-me', 'rec-zm', 'rec-mp'
 ];
 
 /** Cache every element listed in IDS (call once after the DOM is ready). */

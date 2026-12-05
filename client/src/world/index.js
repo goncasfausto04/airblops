@@ -38,6 +38,9 @@
  *   raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface } | null
  *   lineClear(a, b), sunVisible(p), collideSphere(pos, r, vel, bounce)
  *   findPath(sx, sz, tx, tz) -> Vector3[] | null, randomFreePoint()
+ *   navFree(x, z), nearestFreePoint(x, z), setBlocked(minX, minZ, maxX, maxZ, on)   (zombies-mode blockers)
+ *   flowField(tx, tz, field?), flowStep(field, x, z, out)     (one distance map per chased player)
+ *   addCollider(cx, cy, cz, sx, sy, sz, rotY, o)              collider added after the map was built
  *
  * Breakable windows (world/glass.js; Effects.shatterAlong/shatterNear add shards and sound)
  *   glassAlong(a, b), glassNear(p, r) -> panes broken;  resetGlass()  (new match)
@@ -52,7 +55,7 @@ import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, sta
 import { getEnv, initEnvironment, setShadows, update } from './environment.js';
 import { buildPanes, panesAlong, panesNear, resetPanes } from './glass.js';
 import { initMaterials, mats } from './materials.js';
-import { buildNav, findPath, randomFreePoint } from './navigation.js';
+import { buildNav, findPath, flowField, flowStep, navFree, nearestFreePoint, randomFreePoint, setBlocked } from './navigation.js';
 import { collideSphere, lineClear, raycast, resolveMovement, sunVisible } from './physics.js';
 import { props } from './props.js';
 import { SUN_DIR, bounds, colliders, footprints, pois, routes, setBounds, spawns } from './state.js';
@@ -87,7 +90,7 @@ const B = {
 export const World = {
   init, finish, update, setShadows, B,
   resolveMovement, raycast, lineClear, sunVisible, collideSphere,
-  findPath, randomFreePoint,
+  findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,
   spawns, pois, routes, footprints, bounds, SUN_DIR,
   getEnv

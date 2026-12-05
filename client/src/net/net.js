@@ -19,13 +19,19 @@
  *
  * Net keeps two views of the room:
  *   members  everyone present (drives the lobby text and how many bots to spawn)
- *   peers    3D avatars of members that are in a match (created on their first state)
+ *   peers    3D avatars of members that are in a match (created on their first state);
+ *            an avatar shows only to players in the same mode (multiplayer or zombies)
  *
  * API
- *   init(scene, { onRoomChange, onHit, onKillfeed, onSessionExpired })
+ *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onSessionExpired })
+ *        onKillfeed(killer, victim, weaponName, head, killerId), onZombies(from, zstate | zevent)
  *   join(code) -> normalised code | null, host() -> new code, leave()
  *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local' (usable before init)
+ *   selfId() -> this client's peer id in the room (null when not in one)
  *   send(msg), update(dt), peers (Map id -> avatar)
+ *   Records (online and logged in; null otherwise)
+ *   records() -> Promise<{ username, me, zombies, players } | null>   own records and leaderboards
+ *   reportZombies({ round, score, kills }) -> Promise<{ best, improved } | null>
  *   Accounts (online only; see account.js)
  *   wake() -> Promise<status>  start waking the server (idempotent; call it early)
  *   wakeProgress()             { attempts, unreachable } so far (see account.js)
@@ -88,6 +94,7 @@ const handlers = {
         let p = peers.get(from);
         if (!p) { p = createRemotePlayer(hostScene, from, msg); peers.set(from, p); }
         applyState(p, msg);
+        p.group.visible = msg.inMatch && sameMode(p);
         if (!members.has(from)) { members.set(from, msg.name); changed(); }
         break;
       }
@@ -106,11 +113,18 @@ const handlers = {
         break;
       }
       case MSG.KILLFEED:
-        callbacks.onKillfeed?.(msg.killer, msg.victim, msg.weaponName, msg.isHeadshot);
+        callbacks.onKillfeed?.(msg.killer, msg.victim, msg.weaponName, msg.isHeadshot, msg.killerId || null);
+        break;
+      case MSG.ZSTATE:
+      case MSG.ZEVENT:
+        callbacks.onZombies?.(from, msg);
         break;
     }
   }
 };
+
+/** Is this avatar's owner playing the same mode as we are (multiplayer or zombies)? */
+const sameMode = (p) => (p.mode === 'zm') === (S.game.mode === 'ZM');
 
 /** Another player's shuriken: fly it from a to b (its aim point), breaking glass on the way. */
 function remoteStar(a, b) {
@@ -197,18 +211,26 @@ function update(dt) {
       type: MSG.STATE, name: player.name, team: player.team, weaponId: slot ? slot.id : 'm4a1',
       x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
       crouch: !!player.crouching, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
-      kills: player.kills, deaths: player.deaths
+      mode: S.game.mode === 'ZM' ? 'zm' : 'mp', down: !!player.down,
+      kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score))
     });
   }
   peers.forEach((p, id) => {
     if (now - p.lastSeen > AVATAR_TIMEOUT) { removeAvatar(id); return; }
+    p.group.visible = p.inMatch && sameMode(p);
     animateRemotePlayer(p, dt);
   });
 }
 
+// ---- Records (online, logged in) ----
+const records = () => (session && baseUrl ? Account.records(http(), session.token) : Promise.resolve(null));
+const reportZombies = (run) => (session && baseUrl ? Account.reportZombies(http(), session.token, run) : Promise.resolve(null));
+
 export const Net = {
   init, join, host, leave, send, update, peers, wake, wakeProgress: Account.wakeProgress, signup, login, resume, logout,
   username: () => (session ? session.username : null),
+  selfId: () => (roomCode && transport ? transport.selfId() : null),
+  records, reportZombies,
   code: () => roomCode,
   count: () => members.size,
   status: () => status,

@@ -29,9 +29,10 @@ import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
+import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { showLogin, startAccess } from './login.js';
-import { menuCamera, placeMenuOperators, setOperatorsVisible, showRoom, wireMenus } from './menu.js';
+import { menuCamera, placeMenuOperators, refreshRecords, setOperatorsVisible, showRoom, wireMenus } from './menu.js';
 import { applyQuality, createRenderer, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
@@ -43,6 +44,13 @@ function onMatchStart() {
 function onMatchEnd() {
   setOperatorsVisible(S.game.phase === 'menu');
   releaseLock();
+  if (S.game.phase === 'menu') refreshRecords();
+}
+
+/** A real player's death was announced; if we were the killer, count it. */
+function onKillfeed(killer, victim, weaponName, head, killerId) {
+  UI.killfeed(killer, victim, weaponName, head, !!killerId && killerId === Net.selfId());
+  if (killerId && killerId === Net.selfId()) Match.onPeerKill(victim, weaponName, head);
 }
 
 /** Start or fade out the menu theme: it plays outside matches while the setting is on. */
@@ -70,6 +78,7 @@ function boot() {
   applyQuality();
   Assets.applyAnisotropy(renderer);
   Effects.init(scene);
+  Zombies.init(scene);
   Viewmodel.init(vmScene, vmCamera);
   UI.init();
   UI.drawMapPreview();
@@ -77,7 +86,8 @@ function boot() {
   Net.init(scene, {
     onRoomChange: showRoom,
     onHit: (dmg, peer, weaponName, head) => Match.damagePlayer(dmg, peer, weaponName, peer.pos, head),
-    onKillfeed: (killer, victim, weaponName, head) => UI.killfeed(killer, victim, weaponName, head),
+    onKillfeed,
+    onZombies: (from, msg) => Zombies.onNet(from, msg),
     onSessionExpired: () => { if (S.game.phase === 'menu') showLogin('Your login has expired. Log in again.'); }
   });
   wireMenus();
