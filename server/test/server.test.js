@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { after, before, test } from 'node:test';
 import WebSocket from 'ws';
-import { PROTOCOL_VERSION } from '../../shared/protocol.js';
+import { PROTOCOL_VERSION, STATUS_PATH } from '../../shared/protocol.js';
 import { loadConfig } from '../src/config.js';
 import { createAirblopsServer } from '../src/server.js';
 import { createLocalStore } from '../src/store/local.js';
@@ -82,14 +82,18 @@ async function joined(room, prefix) {
   return ws;
 }
 
-test('GET /health reports status with CORS', async () => {
-  const res = await fetch(`http://127.0.0.1:${port}/health`);
-  assert.equal(res.status, 200);
-  assert.equal(res.headers.get('access-control-allow-origin'), '*');
-  const body = await res.json();
-  assert.equal(body.ok, true);
-  assert.equal(body.protocol, PROTOCOL_VERSION);
-  assert.equal(body.accounts, 'ok');
+test('GET /status and /health report status with CORS', async () => {
+  // The page polls STATUS_PATH; /health is blocked on onrender.com by EasyPrivacy (uBlock Origin).
+  assert.notEqual(STATUS_PATH, '/health');
+  for (const path of [STATUS_PATH, '/health']) {
+    const res = await fetch(`http://127.0.0.1:${port}${path}`);
+    assert.equal(res.status, 200, path);
+    assert.equal(res.headers.get('access-control-allow-origin'), '*');
+    const body = await res.json();
+    assert.equal(body.ok, true);
+    assert.equal(body.protocol, PROTOCOL_VERSION);
+    assert.equal(body.accounts, 'ok');
+  }
 });
 
 test('sign up needs a valid username, a password and the team password', async () => {

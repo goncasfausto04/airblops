@@ -1,9 +1,11 @@
 /**
  * Plain HTTP routes (everything that is not the WebSocket upgrade).
  *
- *   GET  /health            JSON status, used by Render's health check and by the
- *                           game's loading screen to wake a sleeping free instance.
- *                           `accounts` is 'ok' or 'unavailable' (database reachable?)
+ *   GET  /status            JSON status, polled by the game's loading screen to wake a
+ *                           sleeping free instance. `accounts` is 'ok' or 'unavailable'
+ *                           (database reachable?)
+ *   GET  /health            the same, for Render's health check. Browsers can't rely on
+ *                           it: EasyPrivacy (uBlock Origin) blocks ||onrender.com/health
  *   POST /account/signup    { username, password, teamPassword } -> 201 { token, username }
  *   POST /account/login     { username, password }               -> 200 { token, username }
  *   POST /account/session   { token }                            -> 200 { username }
@@ -12,7 +14,7 @@
  *                           ALLOWED_ORIGINS, 413 if the body is too large
  *   GET  /                  short description
  */
-import { ACCOUNT_PATHS, PROTOCOL_VERSION } from '../../shared/protocol.js';
+import { ACCOUNT_PATHS, PROTOCOL_VERSION, STATUS_PATH } from '../../shared/protocol.js';
 import { clientAddress } from './auth.js';
 import { log } from './log.js';
 
@@ -24,7 +26,7 @@ const CORS = {
 };
 /** Largest account request body; real ones are well under 1 kB. */
 const MAX_BODY_BYTES = 4096;
-/** How often /health may check the database (it is called every few seconds). */
+/** How often /status and /health may check the database (they are called every few seconds). */
 const DB_CHECK_MS = 30_000;
 /** A database check slower than this counts as unavailable. */
 const DB_CHECK_TIMEOUT_MS = 3000;
@@ -105,7 +107,7 @@ export function createHttpHandler({ rooms, accounts, store, originAllowed, start
         log.error('account-route', { message: err.message });
         if (!res.headersSent) sendJson(res, 500, { error: 'server', message: 'Something went wrong. Try again.' });
       });
-    } else if (req.method === 'GET' && pathname === '/health') {
+    } else if (req.method === 'GET' && (pathname === STATUS_PATH || pathname === '/health')) {
       dbStatus().then((accounts) => sendJson(res, 200, {
         ok: true, protocol: PROTOCOL_VERSION, uptimeSeconds: Math.round((Date.now() - startedAt) / 1000),
         accounts, ...rooms.stats()

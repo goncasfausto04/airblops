@@ -3,6 +3,13 @@
  *
  * Transport: JSON text frames over a WebSocket at `<server>/ws`.
  *
+ * Status (HTTP GET, JSON)
+ *   GET /status            { ok, protocol, accounts: 'ok' | 'unavailable', rooms, players }
+ *                          what the page polls to wake a sleeping server. Same answer
+ *                          as /health, which stays for Render's health check only:
+ *                          EasyPrivacy (on by default in uBlock Origin) blocks
+ *                          `||onrender.com/health`, so the page must never call it.
+ *
  * Accounts (HTTP, JSON bodies; see server/src/http.js)
  *   POST /account/signup   { username, password, teamPassword } -> 201 { token, username }
  *                          creating an account needs the team password (GAME_PASSWORD)
@@ -44,6 +51,8 @@ export const PROTOCOL_VERSION = 3;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
+/** Status endpoint the page polls to wake the server (never /health: ad blockers block it on onrender.com). */
+export const STATUS_PATH = '/status';
 /** HTTP endpoints for accounts (POST, JSON bodies). */
 export const ACCOUNT_PATHS = Object.freeze({ signup: '/account/signup', login: '/account/login', session: '/account/session' });
 

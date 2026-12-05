@@ -27,7 +27,8 @@
  *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local' (usable before init)
  *   send(msg), update(dt), peers (Map id -> avatar)
  *   Accounts (online only; see account.js)
- *   wake() -> Promise<health>  start waking the server (idempotent; call it early)
+ *   wake() -> Promise<status>  start waking the server (idempotent; call it early)
+ *   wakeProgress()             { attempts, quickFailures } so far (see account.js)
  *   signup(fields, remember), login(fields, remember) -> Promise<result>
  *                              on success the session is kept and used for joins
  *   resume() -> Promise<'ok' | 'none' | 'expired'>   continue a saved session
@@ -192,7 +193,7 @@ function update(dt) {
 }
 
 export const Net = {
-  init, join, host, leave, send, update, peers, wake, signup, login, resume, logout,
+  init, join, host, leave, send, update, peers, wake, wakeProgress: Account.wakeProgress, signup, login, resume, logout,
   username: () => (session ? session.username : null),
   code: () => roomCode,
   count: () => members.size,

@@ -87,7 +87,7 @@ You don't need to create any tables. The game server creates its table, `airblop
 
 5. Click **Deploy Blueprint** and wait for the service to show **Live**. The first deploy takes a few minutes.
 6. Open the **airblops-server** service and copy its address at the top of the page, for example `https://airblops-server.onrender.com`. Render may add a suffix, as in `https://airblops-server-ab12.onrender.com`; always use the address it shows you. This is your **server URL**.
-7. Check it: open `<server URL>/health` in your browser. You should see something like `{"ok":true,"protocol":3,"accounts":"ok",...}`.
+7. Check it: open `<server URL>/status` in your browser. You should see something like `{"ok":true,"protocol":3,"accounts":"ok",...}`. (`/health` gives the same answer and is what Render checks, but ad blockers such as uBlock Origin block that address on Render sites.)
    - If it shows `"accounts":"unavailable"`, the server can't reach the database. Check `DATABASE_URL` (see the troubleshooting table at the end).
 
 > The server will not start without `GAME_PASSWORD` and `DATABASE_URL`. If the deploy fails and the log says one of them *is not set*, go to the service's **Environment** tab, add it, and save. Render deploys again.
@@ -102,7 +102,7 @@ You don't need to create any tables. The game server creates its table, `airblop
 
      | Key | Value |
      |---|---|
-     | `VITE_SERVER_URL` | Your server URL from step 3, such as `https://airblops-server.onrender.com`. Just the address, without `/health`. |
+     | `VITE_SERVER_URL` | Your server URL from step 3, such as `https://airblops-server.onrender.com`. Just the address, without `/status`. |
 
 3. Click **Deploy**. It takes about a minute.
    - If the build fails with **"VITE_SERVER_URL is not set"**, the variable is missing. This check is on purpose: it stops a copy of the game that can't go online from being published. See the troubleshooting section below.
@@ -128,7 +128,7 @@ If Render and Vercel already run the earlier version (one shared password, no ac
 1. Create the Supabase project and copy the database URL ([step 2](#step-2-create-the-accounts-database-on-supabase)).
 2. In Render, open **airblops-server → Environment**, click **Add Environment Variable**, enter `DATABASE_URL` with the database URL, and save. Render only asks for new Blueprint variables when the Blueprint is first created, so you have to add this one by hand. Render restarts the old version, which ignores it.
 3. Commit and push the new code. Render and Vercel both redeploy. You don't need to change anything in Vercel.
-4. Open `<server URL>/health` and check that it shows `"protocol":3` and `"accounts":"ok"`.
+4. Open `<server URL>/status` and check that it shows `"protocol":3` and `"accounts":"ok"`.
 
 `GAME_PASSWORD` keeps its value and becomes the team password, which people now enter only when they create an account. Everyone creates an account the first time they open the new version. If you push before adding `DATABASE_URL`, the Render deploy fails and the previous version keeps running; add the variable and click **Manual Deploy → Deploy latest commit**.
 
@@ -187,13 +187,14 @@ The game hasn't been tried inside the Google app yet. If mouse capture is blocke
 | Vercel build fails: *VITE_SERVER_URL is not set* (or *is not a valid URL*) | The variable is missing, mistyped, or not enabled for that environment (Production / Preview). | Vercel → Settings → Environment Variables: add or fix it for all environments. Then go to Deployments → ⋯ → **Redeploy**. |
 | A redeploy ends with *Canceled by Ignored Build Step* | `vercel.json` skips client builds when only server files changed in the latest commit. | In the Redeploy dialog, untick **Use project's Ignore Build Step**. |
 | Render deploy fails; the log says *GAME_PASSWORD is not set* or *DATABASE_URL is not set* | The value was left empty when the Blueprint was created, or added after it (Render doesn't ask again). | Render → airblops-server → Environment → add the variable → save. |
-| Account screen: *The account database is not responding*; `/health` shows `"accounts":"unavailable"` | The Supabase project is paused (about a week without use), or `DATABASE_URL` is wrong. | In Supabase, click **Restore project** on the paused project. If it isn't paused, check `DATABASE_URL` in Render: the **Session pooler** string, with your real database password in place of `[YOUR-PASSWORD]`. Render's logs show `accounts-unavailable` with the database's error message. |
-| The loading screen says *taking longer than usual* and never finishes | `VITE_SERVER_URL` points to the wrong address, or the Render service is down. | Open `<server URL>/health`. If it works, fix `VITE_SERVER_URL` in Vercel and redeploy. If it doesn't, check the service's logs in Render. |
+| Account screen: *The account database is not responding*; `/status` shows `"accounts":"unavailable"` | The Supabase project is paused (about a week without use), or `DATABASE_URL` is wrong. | In Supabase, click **Restore project** on the paused project. If it isn't paused, check `DATABASE_URL` in Render: the **Session pooler** string, with your real database password in place of `[YOUR-PASSWORD]`. Render's logs show `accounts-unavailable` with the database's error message. |
+| The loading screen says *taking longer than usual* and never finishes | `VITE_SERVER_URL` points to the wrong address, or the Render service is down. | Open `<server URL>/status`. If it works, fix `VITE_SERVER_URL` in Vercel and redeploy. If it doesn't, check the service's logs in Render. |
+| Loading screen: *Can't reach the game server*, with a note about ad blockers | Requests to the server fail at once, so the browser isn't sending them. Usually an ad or tracker blocker, sometimes a company network filter or no connection. | Turn the blocker off for the game's site (uBlock Origin: click its icon, then the big power button), or allow `onrender.com`. On a company network, ask IT. |
 | *Wrong team password* when creating an account | The team password is the value of `GAME_PASSWORD` on Render. | Check it in Render → airblops-server → Environment. |
 | Everyone was logged out at once | `GAME_PASSWORD` or `DATABASE_URL` changed. | Nothing to fix: accounts are kept, so everyone logs in again. |
 | Account screen: *This site is not allowed to use the game server* | `ALLOWED_ORIGINS` doesn't include this page's address. | Add the exact address, such as `https://airblops.vercel.app` (no trailing slash), or empty the variable. |
 | Account screen: *Too many wrong attempts from your network* | 20 wrong team passwords or logins within 10 minutes from one network. An office shares one address. | Wait up to 10 minutes. |
 | Loading screen: *no game server configured* | This copy was built without `VITE_SERVER_URL`. | Rebuild with the variable set (see step 4, or the single-file command). |
-| Room status stuck on *Connecting to the server…* | The server is waking up. | Wait up to a minute. If it never connects, check `<server URL>/health`. |
+| Room status stuck on *Connecting to the server…* | The server is waking up. | Wait up to a minute. If it never connects, check `<server URL>/status`. |
 
 To run everything on your own computer first, see [README.md → Run it locally](README.md#run-it-locally).

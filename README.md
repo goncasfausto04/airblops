@@ -14,7 +14,7 @@ A close-quarters arena shooter set on an Airbus line-maintenance bay, playable i
 ```
  Browser ──HTTPS──▶ Vercel (static files: index.html, JS, CSS)
     │
-    ├── GET /health (wake-up) ─────────▶ Render: airblops-server ──▶ Supabase Postgres
+    ├── GET /status (wake-up) ─────────▶ Render: airblops-server ──▶ Supabase Postgres
     ├── POST /account/signup|login ────▶   accounts, team password,     (airblops_accounts)
     └── WebSocket (wss://…/ws) ────────▶   signed sessions; rooms of up
                                            to 8 players, validates and
@@ -25,7 +25,7 @@ The server keeps no game state. The game runs entirely in each browser; the serv
 
 **Accounts.** The first screen is **Create account**: a username (3–16 letters, digits, `_` or `-`), a password typed twice (6+ characters) and the team password (`GAME_PASSWORD` on the server). After that, players **log in** with username and password. The server stores scrypt hashes, never passwords, and answers with a signed session token that lasts 30 days. With "Stay logged in" ticked, the token is kept in `localStorage`; otherwise in `sessionStorage`, which forgets it when the tab closes. It isn't a cookie because the server and the game are on different sites, and browsers block cookies across sites. Every room join carries the token, and the server takes the player's name from it, so nobody can play under someone else's name. The team password never appears in the client build, and the server refuses to start without one.
 
-**Loading screen.** A free Render server sleeps after 15 minutes without players, and waking it takes about a minute. The page shows *Waking up the game server…* with a timer from the first frame, wakes the server while the map is still building, and moves on by itself once it answers.
+**Loading screen.** A free Render server sleeps after 15 minutes without players, and waking it takes about a minute. The page shows *Waking up the game server…* with a timer from the first frame, wakes the server while the map is still building, and moves on by itself once it answers. It polls `GET /status`, never `/health`: EasyPrivacy, a list uBlock Origin enables by default, blocks `||onrender.com/health` on every Render site. `/health` stays for Render's own health check. If the requests fail at once, which means the browser never sent them (an ad blocker, a company filter, or no connection), the screen says so.
 
 ---
 
@@ -121,7 +121,7 @@ server/
     server.js           HTTP + WebSocket assembly, origin check, heartbeat
     connection.js       one socket: rate limit → parse → join (session check) / leave, or validate and relay
     rooms.js            room membership, broadcast, direct delivery
-    http.js             /health (with database status), /account/signup|login|session and /
+    http.js             /status and /health (with database status), /account/signup|login|session and /
     accounts.js         sign-up and login rules (team password, unique usernames, errors)
     passwords.js        scrypt password hashing
     sessions.js         signed, expiring login tokens

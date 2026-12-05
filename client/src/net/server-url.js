@@ -35,5 +35,5 @@ export function serverUrl() {
   return normalize(override ?? import.meta.env.VITE_SERVER_URL);
 }
 
-/** Same server as an http(s) URL (for /health and /auth). */
+/** Same server as an http(s) URL (for /status and the account routes). */
 export const httpUrl = (wsUrl) => wsUrl.replace(/^ws(s?):\/\//i, 'http$1://');

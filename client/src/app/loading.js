@@ -3,10 +3,11 @@
  * index.html, so it shows before any script runs). It covers the world build
  * and then, online, waits for the server: a free Render instance sleeps after
  * about 15 minutes without players and takes up to a minute to wake, so the
- * screen says so, counts the seconds and fills a bar against that minute.
+ * screen says so, counts the seconds and fills a bar against that minute. If the
+ * requests fail at once instead (an ad blocker or a company filter), it says that.
  *
  * API
- *   waitForServer() -> Promise<health>   resolves once the server answers
+ *   waitForServer() -> Promise<status>   resolves once the server answers
  *                                        (Net.wake() was started at boot)
  *   showLocked(message)                  permanent error, e.g. no server configured
  */
@@ -23,6 +24,9 @@ const LONG_S = 100;
 
 const HINT = 'The free server sleeps when nobody has played for 15 minutes. Waking it takes up to a minute, and only the first player of the day waits.';
 const LONG_HINT = 'This is taking longer than usual. Still trying; if it never finishes, the server may be down.';
+/** Requests that fail at once, several in a row: the browser is not sending them at all. */
+const BLOCKED_AFTER = 3;
+const BLOCKED_HINT = 'This browser is not letting the game reach its server. If you use an ad or tracker blocker (uBlock Origin, AdGuard, Brave Shields…), turn it off for this site. Otherwise check your internet connection, or ask IT whether onrender.com is blocked.';
 
 export async function waitForServer() {
   const boot = U.$('boot'), status = U.$('boot-status'), hint = U.$('boot-hint');
@@ -37,8 +41,9 @@ export async function waitForServer() {
     if (s < SLOW_S) return;
     track.classList.remove('busy');
     bar.style.width = `${Math.min(95, 6 + (s / EXPECTED_S) * 89)}%`;
-    status.textContent = `Waking up the game server… ${Math.round(s)} s`;
-    hint.textContent = s < LONG_S ? HINT : LONG_HINT;
+    const blocked = Net.wakeProgress().quickFailures >= BLOCKED_AFTER;
+    status.textContent = blocked ? `Can't reach the game server… ${Math.round(s)} s` : `Waking up the game server… ${Math.round(s)} s`;
+    hint.textContent = blocked ? BLOCKED_HINT : s < LONG_S ? HINT : LONG_HINT;
   };
   update();
   const timer = setInterval(update, 250);

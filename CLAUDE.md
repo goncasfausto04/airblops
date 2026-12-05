@@ -41,10 +41,10 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
     - `?server=` ignored in production; the build without a server stays locked;
     - two browsers in one room; a bot match after unlocking.
 - **Not done yet:**
-  - Round 5 is not committed or deployed. The user pushes themselves (no GitHub credentials on this machine).
+  - Round 5 was pushed by the user (`6b23032`, `20cc68e`). Render runs it with Supabase (`/health`: protocol 3, accounts ok), and Vercel serves the new client. The follow-up `/status` fix (the uBlock issue) still needs a commit and push. The user pushes themselves (no GitHub credentials on this machine).
   - It has not been tested inside the Google app (pointer lock may be blocked in a sandboxed iframe; drag-to-aim is the fallback; storage may be blocked, so logins wouldn't be remembered).
 - **Next steps:**
-  - Follow "Upgrading from the password-only version" in `DEPLOY.md`: create the Supabase project, add `DATABASE_URL` in Render → Environment **before** pushing, then push.
+  - Push the `/status` fix, then check the game loads in the user's browser with uBlock Origin on.
   - Optionally set `ALLOWED_ORIGINS` on Render.
   - Try the game in the Google app.
 
@@ -57,7 +57,7 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
   - `net/`: `net.js` facade, `account.js`, `server-url.js`, `remote-players.js`, `transports/{socket,local}.js`.
   - `ui/`, `player/`, `match/`, `bots/`, `effects/`, `characters/`, `assets/`, `audio/`.
   - `app/`: renderer, controls, menu, `loading.js`, `login.js`, and `main.js` (boot and frame loop).
-- `server/src/`: `index.js` (entry; exits if `GAME_PASSWORD` is unset, or on Render without `DATABASE_URL`), `server.js` (HTTP + WebSocket, origin check, heartbeat), `connection.js` (rate limit → parse → join with session check / leave, or validate and relay), `rooms.js`, `http.js` (`/health` with database status, account routes), `accounts.js`, `passwords.js`, `sessions.js`, `auth.js` (`sameSecret`, wrong-attempt limiter, `clientAddress`), `store/` (`index.js`, `postgres.js`, `local.js`), `config.js` (environment variables).
+- `server/src/`: `index.js` (entry; exits if `GAME_PASSWORD` is unset, or on Render without `DATABASE_URL`), `server.js` (HTTP + WebSocket, origin check, heartbeat), `connection.js` (rate limit → parse → join with session check / leave, or validate and relay), `rooms.js`, `http.js` (`/status` and `/health` with database status, account routes), `accounts.js`, `passwords.js`, `sessions.js`, `auth.js` (`sameSecret`, wrong-attempt limiter, `clientAddress`), `store/` (`index.js`, `postgres.js`, `local.js`), `config.js` (environment variables).
 - `shared/protocol.js` is the single source of truth for message types, account paths and rules (`usernameProblem`, `passwordProblem`), and `sanitizeGameMessage()`. Both sides import it; the client uses the `@shared` alias.
 
 ## Rules and gotchas
@@ -76,6 +76,7 @@ Browser FPS (three.js) on an original Airbus-themed map, "Bay 54". Bots fill emp
 - **Multiplayer model:** gameplay is client-authoritative (the shooter decides hits). The server only validates and relays messages and keeps no state.
 - **Map designs:** don't recreate specific existing games' levels or assets. Build original designs.
 - **Team password:** never commit the real password: not in `render.yaml`, docs, tests or the client. Only the server knows it (`GAME_PASSWORD`); the client sends what the player typed to `/account/signup`. `npm run dev` reads `server/.env` and refuses to run without `GAME_PASSWORD`.
+- **Never call `/health` from the page:** EasyPrivacy (on by default in uBlock Origin) has `||onrender.com/health`, so browsers with it can't reach that address on any Render site. The page uses `STATUS_PATH` (`/status`, same JSON); `/health` is only for Render's health check. Found after the round-5 deploy, when the user's own uBlock left the loading screen stuck. Before adding a new endpoint the page calls, check it against EasyList/EasyPrivacy.
 - **Database URL:** never commit `DATABASE_URL` either (it contains the Supabase database password). It is `sync: false` in `render.yaml`. New `sync: false` variables on an existing Blueprint must be added in the Render dashboard by hand.
 
 ## Commands (repo root)

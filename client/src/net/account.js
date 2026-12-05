@@ -9,9 +9,13 @@
  * localStorage (30 days); otherwise sessionStorage (until the tab closes).
  *
  * API
- *   wakeServer(httpBase) -> Promise<health>   polls GET /health until the server
+ *   wakeServer(httpBase) -> Promise<status>   polls GET /status until the server
  *                          answers (a sleeping free Render instance takes ~1 min);
- *                          never gives up, so the loading screen decides what to say
+ *                          never gives up, so the loading screen decides what to say.
+ *                          Not /health: uBlock Origin's default lists block it on onrender.com
+ *   wakeProgress() -> { attempts, quickFailures }   quickFailures counts requests in a row
+ *                          that failed at once, which means the browser never sent them
+ *                          (an ad blocker, a company filter, or no connection)
  *   signup(httpBase, { username, password, teamPassword }) -> Promise<result>
  *   login(httpBase, { username, password })                -> Promise<result>
  *        result: { ok: true, username, token } | { ok: false, error, message }
@@ -19,17 +23,28 @@
  *   savedSession() -> { token, username } | null
  *   saveSession({ token, username }, remember), clearSession()
  */
-import { ACCOUNT_PATHS } from '@shared/protocol.js';
+import { ACCOUNT_PATHS, STATUS_PATH } from '@shared/protocol.js';
 
 const STORAGE_KEY = 'airblops.session';
 const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+/** A request that fails faster than this never reached the server: a sleeping one keeps it open while it starts. */
+const QUICK_FAILURE_MS = 1500;
+const wakeLog = { attempts: 0, quickFailures: 0 };
+export const wakeProgress = () => ({ ...wakeLog });
+
 export async function wakeServer(httpBase) {
   for (let attempt = 0; ; attempt++) {
+    const started = performance.now();
     try {
-      const res = await fetch(httpBase + '/health', { cache: 'no-store', signal: AbortSignal.timeout(70_000) });
+      const res = await fetch(httpBase + STATUS_PATH, { cache: 'no-store', signal: AbortSignal.timeout(70_000) });
       if (res.ok) return await res.json();
-    } catch { /* still starting, offline, or a timeout: try again */ }
+      wakeLog.quickFailures = 0;                  // something answered, so the server is reachable
+    } catch {
+      // still starting, a timeout, or never sent (blocked or offline): try again
+      wakeLog.quickFailures = performance.now() - started < QUICK_FAILURE_MS ? wakeLog.quickFailures + 1 : 0;
+    }
+    wakeLog.attempts++;
     await pause(Math.min(5000, 1000 * 2 ** attempt));
   }
 }
