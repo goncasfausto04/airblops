@@ -60,3 +60,6 @@
 #fx-lowhp { background: radial-gradient(circle at center, transparent 42%, rgba(110, 10, 10, 0.55) 90%); transition: opacity 0.4s; }
 #fx-flash { background: #fff6e0; }
 #fx-death { background: radial-gradient(circle at center, rgba(40, 0, 0, 0.1), rgba(90, 10, 10, 0.45)); }
+
+/* Admin switches in use (testing) */
+.admin-tag { color: #ffcf5a; font-weight: 600; letter-spacing: 0.04em; }

@@ -17,7 +17,7 @@ export function commandPost(B, M, s) {
   const xRange = (d0, d1) => [Math.min(X(d0), X(d1)), Math.max(X(d0), X(d1))];
   const F = OPS.floor, H = OPS.height, Z = OPS.halfZ, T = 0.3;
   const team = s < 0 ? 0x2f7fe0 : 0xd24343;
-  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0x8b8f6a, surface: 'metal' };
+  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0xa4a982, surface: 'metal' };
   /** Axis-aligned block from depth & z ranges. */
   const blk = (d0, d1, y0, y1, z0, z1, mat, o) => { const [x0, x1] = xRange(d0, d1); B.boxMM(x0, y0, z0, x1, y1, z1, mat, o); };
   /** Opening on a side wall given in depth units. */
@@ -46,8 +46,8 @@ export function commandPost(B, M, s) {
   ] }, wallStyle));
 
   // Floors and roof. The upper floor leaves a stairwell gap along the north wall (depth 3..9).
-  const slab = { tint: 0x8a929c, surface: 'concrete' };
-  blk(0, 11, 0.005, 0.03, -Z, Z, M.concPlain, { noCol: true, cast: false, tint: 0x9aa3ad });
+  const slab = { tint: 0xa29d93, surface: 'concrete' };
+  blk(0, 11, 0.005, 0.03, -Z, Z, M.concPlain, { noCol: true, cast: false, tint: 0xb3ada2 });
   blk(0, 11, F - 0.2, F, -Z + 1.8, Z, M.panel, slab);
   blk(0, 3, F - 0.2, F, -Z, -Z + 1.8, M.panel, slab);
   blk(9, 11, F - 0.2, F, -Z, -Z + 1.8, M.panel, slab);

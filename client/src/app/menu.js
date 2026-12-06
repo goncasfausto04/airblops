@@ -15,7 +15,7 @@ import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { inMatch, setLoadoutPicker, setPause } from './controls.js';
+import { adminAvailable, inMatch, setAdmin, setLoadoutPicker, setPause, syncAdmin } from './controls.js';
 import { applyQuality } from './renderer.js';
 
 // ---------------------------------------------------------------------------
@@ -70,6 +70,7 @@ function segmented(id, value, onPick) {
 /** Copy the current settings into the pause-menu controls. */
 export function syncSettings() {
   const st = Config.settings;
+  U.$('btn-admin').hidden = !adminAvailable();
   U.$('set-sens').value = st.sensitivity; U.$('out-sens').textContent = `${st.sensitivity.toFixed(2)}×`;
   U.$('set-fov').value = st.fov; U.$('out-fov').textContent = `${st.fov}°`;
   U.$('set-vol').value = st.volume; U.$('out-vol').textContent = `${Math.round(st.volume * 100)}%`;
@@ -136,6 +137,17 @@ function wireButtons() {
   U.$('btn-loadout').onclick = () => setLoadoutPicker(true);
   U.$('btn-loadout-close').onclick = () => setLoadoutPicker(false);
   U.$('btn-leave').onclick = () => Match.leave();
+  // Admin panel (testing): the pause menu's Admin button appears once the code was typed
+  U.$('btn-admin').onclick = () => setAdmin(true);
+  U.$('btn-admin-close').onclick = () => setAdmin(false);
+  document.querySelectorAll('#admin [data-adm]').forEach((b) => {
+    b.onclick = () => {
+      const on = !S.player[b.dataset.adm];
+      if (b.dataset.adm === 'god') Player.setGod(on); else Player.setNoclip(on);
+      Sfx.play('ui');
+      syncAdmin();
+    };
+  });
 }
 
 // ---------------------------------------------------------------------------

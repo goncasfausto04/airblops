@@ -24,7 +24,7 @@
  *        group.userData.rig        bones + animation state
  *        group.userData.hitMeshes  hitboxes for raycasting
  *   Characters.animate(rig, dt, pose)
- *        pose: { speed, moveAng, crouch 0..1, pitch, flinch, kick,
+ *        pose: { speed, moveAng, crouch 0..1, lean -1..1, pitch, flinch, kick,
  *                dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
  * ========================================================================== */
 import * as THREE from 'three';
@@ -42,6 +42,8 @@ const SKINS = {
 
 // Body proportions (metres)
 const HIP_Y = 0.95, THIGH = 0.43, UPPER_ARM = 0.31, FOREARM = 0.29;
+/** Upper-body tilt at full lean (radians), the same as the player's own (player.js LEAN_ANGLE). */
+const LEAN_ANGLE = 0.42;
 const SHOULDER_R = new THREE.Vector3(0.19, 0.46, 0.0);
 const SHOULDER_L = new THREE.Vector3(-0.15, 0.455, -0.12);  // left shoulder rolled forward (bladed shooting stance)
 const STOCK_POCKET = new THREE.Vector3(0.1, 0.52, -0.05);    // where the butt meets the shoulder / bore height
@@ -290,7 +292,8 @@ function animate(rig, dt, pose) {
   rig.hips.position.y = HIP_Y - crouch * 0.31 + Math.abs(Math.cos(rig.phase)) * 0.04 * amp;
 
   // Upper body aims (pitch), flinches when hit and kicks when firing.
-  rig.spine.rotation.set(pitch * 0.65 + crouch * 0.1 + run * 0.06 - flinch * 0.5, -rig.hipYaw, flinch * 0.18);
+  // Lean (pose.lean -1 left .. 1 right): the upper body tips sideways about the waist, as the player's camera does
+  rig.spine.rotation.set(pitch * 0.65 + crouch * 0.1 + run * 0.06 - flinch * 0.5, -rig.hipYaw, flinch * 0.18 - (pose.lean || 0) * LEAN_ANGLE);
   rig.head.rotation.set(pitch * 0.35 + rig.headTilt, 0, 0);
   rig.gun.position.z = rig.gunZ + (pose.kick || 0) * 0.05;
 }

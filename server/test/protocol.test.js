@@ -25,14 +25,15 @@ test('names are trimmed, cut and stripped of control characters', () => {
 test('state messages keep only known fields with clamped values', () => {
   const m = sanitizeGameMessage({
     type: 'state', name: 'Bob', team: 'Z', x: 1e9, y: NaN, z: -3, yaw: 'left', pitch: 9,
-    crouch: 1, dead: 'yes', inMatch: true, kills: 3.6, deaths: -4, extra: '<script>', __proto__: { admin: true },
+    crouch: 1, lean: 7, dead: 'yes', inMatch: true, kills: 3.6, deaths: -4, extra: '<script>', __proto__: { admin: true },
     mode: 'battle-royale', score: 1e12
   });
   assert.deepEqual(m, {
     type: 'state', name: 'Bob', team: 'A', weaponId: '', x: 500, y: 0, z: -3, yaw: 0, pitch: 2,
-    crouch: true, dead: false, inMatch: true, mode: 'mp', down: false, kills: 4, deaths: 0, score: 99999999
+    crouch: true, lean: 1, dead: false, inMatch: true, mode: 'mp', down: false, kills: 4, deaths: 0, score: 99999999
   });
   assert.equal(sanitizeGameMessage({ type: 'state', mode: 'zm', down: true }).mode, 'zm');
+  assert.equal(sanitizeGameMessage({ type: 'state', lean: -0.4 }).lean, -0.4);
 });
 
 test('killfeeds carry the killer id only when it is a valid peer id', () => {

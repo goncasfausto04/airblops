@@ -30,7 +30,7 @@ export const props = {
     f.vis(Assets.boxGeo(2.86, h + 0.04, 2.26), mats.net, 0, 0.12 + h / 2, 0, { cast: false, uv: 0.6 });
   },
   crate(x, z, size = 1.2, y = 0, ry = 0) {
-    box(x, y + size / 2, z, size, size, size, mats.wood, { surface: 'wood', bevel: 0.03, rotY: ry });
+    box(x, y + size / 2, z, size, size, size, mats.crate, { surface: 'wood', keepUV: true, rotY: ry });
   },
   toolChest(x, z, ry = 0, tint = 0xc62828) {
     const f = frame(x, z, ry);
@@ -74,14 +74,14 @@ export const props = {
       const a = Assets.hash(i, 6, seed) * Math.PI * 2;
       vis(Assets.cylGeo(0.012, 0.012, 1.1, 4), mats.steel, x + Math.cos(a) * r * 0.3, h * 0.8, z + Math.sin(a) * r * 0.3, { rx: 0.5 + i * 0.3, ry: a, tint: 0x6b3d24 });
     }
-    if (o.col) collider(x, h * 0.35, z, r * 1.3, h * 0.7, r * 1.1, 0, { surface: 'concrete' });
+    if (o.col) collider(x, h * 0.45, z, r * 1.6, h * 0.9, r * 1.35, 0, { surface: 'concrete' });
   },
   /** Flat sign board (the material carries the artwork). On a post when o.post, else flat on a wall. */
   sign(x, z, ry, mat, o = {}) {
     const w = o.w || 1.0, h = o.h || 1.2, y = o.y ?? 2.0;
     const f = frame(x, z, ry);
     f.vis(Assets.boxGeo(w, h, 0.03), mat, 0, y, 0, { keepUV: true, cast: false, rz: o.tilt || 0 });
-    if (o.post) f.vis(Assets.boxGeo(0.07, y, 0.07), mats.steel, 0, y / 2, -0.05, { tint: 0x5b5f63 });
+    if (o.post) { f.vis(Assets.boxGeo(0.07, y, 0.07), mats.steel, 0, y / 2, -0.05, { tint: 0x5b5f63 }); f.col(0, y / 2, -0.05, 0.1, y, 0.1, { surface: 'metal' }); }
   },
   /** Coiled concertina wire from (x0, z0) to (x1, z1) with its axis at height y. */
   wire(x0, z0, x1, z1, y, r = 0.32) {

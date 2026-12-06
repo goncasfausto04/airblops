@@ -197,6 +197,7 @@ function gameOver(broadcast) {
 function report() {
   if (Z.reported || Z.round < 1) return;
   Z.reported = true;
+  if (P.cheated) return;   // admin tools (god mode, noclip) were used: the run doesn't count
   const run = { round: Math.max(1, Z.round), score: Math.min(Z.earned, 99_999_999), kills: Z.kills };
   Net.reportZombies(run).then((r) => {
     Z.best = r;
@@ -321,7 +322,7 @@ function updateLocal(dt, players) {
     });
   }
   const need = P.perks.has('wind') ? ZM.reviveTimeFast : ZM.reviveTime;
-  if (target && (Input.down('KeyE') || Input.down('KeyF'))) {
+  if (target && Input.down('KeyF')) {
     if (!Z.revive || Z.revive.id !== target.key) Z.revive = { id: target.key, t: 0 };
     Z.revive.t += dt;
     if (Z.revive.t >= need) {
@@ -335,7 +336,7 @@ function updateLocal(dt, players) {
 
   Z.station = null;
   if (!standing()) Z.prompt = null;
-  else if (target) Z.prompt = { text: `Hold E to revive ${target.name}`, progress: Z.revive ? Z.revive.t / need : 0 };
+  else if (target) Z.prompt = { text: `Hold F to revive ${target.name}`, progress: Z.revive ? Z.revive.t / need : 0 };
   else {
     _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
     Z.station = St.nearestStation(S.three.camera.position, _fwd);
@@ -348,7 +349,7 @@ function updateLocal(dt, players) {
 // The local player: hurt, down, revive, bleed out
 // ---------------------------------------------------------------------------
 function hurt(amount, from) {
-  if (!standing() || S.game.phase !== 'playing') return;
+  if (!standing() || S.game.phase !== 'playing' || P.god) return;
   P.hp = Math.max(0, P.hp - amount);
   P.lastDamageAt = now();
   P.punchPitch += 0.03; P.punchYaw += (Math.random() - 0.5) * 0.05;
@@ -528,29 +529,29 @@ function stationText(st) {
   switch (st.kind) {
     case 'rack': {
       const r = st.rack, slot = Player.findWeapon(r.id);
-      if (!slot) return `E · Buy ${wname(r.id)} · ${r.price}`;
-      return Player.ammoFull(slot) ? `${wname(r.id)}: ammo full` : `E · Ammo for ${wname(r.id)} · ${ammoPrice(r, slot)}`;
+      if (!slot) return `F · Buy ${wname(r.id)} · ${r.price}`;
+      return Player.ammoFull(slot) ? `${wname(r.id)}: ammo full` : `F · Ammo for ${wname(r.id)} · ${ammoPrice(r, slot)}`;
     }
     case 'perk': {
       const m = st.machine;
-      return P.perks.has(m.id) ? `${m.perk.name}: you have it` : `E · ${m.perk.name} · ${perkPrice(m.id)} — ${m.perk.desc}`;
+      return P.perks.has(m.id) ? `${m.perk.name}: you have it` : `F · ${m.perk.name} · ${perkPrice(m.id)} — ${m.perk.desc}`;
     }
     case 'crate': {
       const c = St.crate;
-      if (c.state === 'idle') return `E · Loot crate: a random weapon · ${ZM.boxPrice}`;
-      if (c.state === 'offer') return c.owner === 'self' ? `E · Take the ${wname(c.weaponId)}` : `${ownerName(c.owner)} weapon`;
+      if (c.state === 'idle') return `F · Loot crate: a random weapon · ${ZM.boxPrice}`;
+      if (c.state === 'offer') return c.owner === 'self' ? `F · Take the ${wname(c.weaponId)}` : `${ownerName(c.owner)} weapon`;
       return null;
     }
     case 'bench': {
       const b = St.bench;
       if (b.state === 'working') return 'Overhauling…';
-      if (b.state === 'ready') return `E · Take the ${wname(b.weaponId)} Mk II`;
+      if (b.state === 'ready') return `F · Take the ${wname(b.weaponId)} Mk II`;
       const slot = Player.currentSlot(), w = Player.currentWeapon();
       if (!slot || w.isMelee || w.thrown) return `Hold a gun to overhaul it · ${ZM.upgradePrice}`;
       if (slot.up) return `This ${w.name} is already overhauled`;
-      return `E · Overhaul the ${w.name}: double damage, bigger magazine · ${ZM.upgradePrice}`;
+      return `F · Overhaul the ${w.name}: double damage, bigger magazine · ${ZM.upgradePrice}`;
     }
-    case 'door': return `E · Clear the debris to ${st.door.name} · ${st.door.price}`;
+    case 'door': return `F · Clear the debris to ${st.door.name} · ${st.door.price}`;
     default: return null;
   }
 }
@@ -729,7 +730,7 @@ function results() {
     mode: 'ZM', modeLabel: `Zombies · ${MapPonte.NAME}`,
     stats: [['Round', Math.max(1, Z.round)], ['Points earned', Z.earned.toLocaleString()], ['Kills', Z.kills], ['Headshots', Z.headshots], ['Downs', Z.downs], ['Revives', Z.revives]],
     rows: rows(),
-    note: Z.best ? recordNote(Z.best) : Net.mode() === 'online' && Net.username() ? 'Saving your run…' : ''
+    note: P.cheated ? 'Not saved to your records: admin tools were used' : Z.best ? recordNote(Z.best) : Net.mode() === 'online' && Net.username() ? 'Saving your run…' : ''
   };
 }
 

@@ -115,6 +115,8 @@ export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 
     if (sides[k]) {
       f.vis(Assets.boxGeo(0.05, 0.05, len), mats.steel, sx * (width / 2 + 0.04), rise / 2 + 0.95, steps * run / 2, { rx: -pitch, tint });
       for (let t = 0.15; t < 1; t += 0.28) f.vis(Assets.boxGeo(0.04, 1.0, 0.04), mats.steel, sx * (width / 2 + 0.04), rise * t + 0.5, steps * run * t, { tint });
+      // Mesh infill between the stringer and the handrail: the guard colliders there are solid, so show it
+      f.vis(Assets.boxGeo(0.02, 0.8, len - 0.1), mats.grating, sx * (width / 2 + 0.04), rise / 2 + 0.5, steps * run / 2, { rx: -pitch, tint: 0x8d939a, uv: 0.25 });
     }
   });
 }

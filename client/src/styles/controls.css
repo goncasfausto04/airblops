@@ -37,3 +37,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .range-head { display: flex; justify-content: space-between; font-size: 13px; }
 .range-head output { color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* Admin panel switches */
+.adm-toggle { width: 100%; justify-content: center; }
+.adm-toggle.on { background: var(--accent); border-color: var(--accent); color: #fff; }

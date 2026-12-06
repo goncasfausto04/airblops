@@ -37,6 +37,7 @@ import { applyQuality, createRenderer, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
   setOperatorsVisible(false);
+  UI.adminTag(false, false);   // Player.reset turned the admin switches off
   warmUp();
   requestLock();
 }

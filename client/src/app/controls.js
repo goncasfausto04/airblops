@@ -4,10 +4,15 @@
  * picker opens from the pause menu, and the class it picks is equipped at the
  * next spawn (Player.chooseClass).
  *
- * Cheat: typing "ninja" during a match gives the shuriken (Player.ninja).
+ * Q / E lean (held keys, read by Player). Z switches to the last weapon.
  *
- * Zombies: E (or F) buys, clears debris and takes weapons (Zombies.interact);
- * holding it next to a downed teammate revives them (read by Zombies through Input).
+ * Cheats typed during a match: "ninja" gives the shuriken (Player.ninja);
+ * "metallica1999" opens the admin panel (god mode, noclip; for testing).
+ * Once opened, the pause menu also has an Admin button for the rest of the session.
+ *
+ * Zombies: F buys, clears debris and takes weapons (Zombies.interact); holding
+ * it next to a downed teammate revives them (read by Zombies through Input).
+ * Outside zombies, F inspects the knife.
  *
  * Pointer lock is requested when a match starts or the canvas is clicked. If the
  * page runs somewhere that refuses it (e.g. a sandboxed iframe), holding a mouse
@@ -26,11 +31,13 @@ import { onResize } from './renderer.js';
 let canvas = null;
 let hadLock = false, lastUnlock = -1e9, lastMouse = null;
 let typed = '';
-const CHEAT = 'ninja';
+const CHEATS = { ninja: () => Player.ninja(), metallica1999: () => { adminUnlocked = true; setAdmin(true); } };
+const TYPED_MAX = Math.max(...Object.keys(CHEATS).map((c) => c.length));
+let adminUnlocked = false;
 
 export const inMatch = () => S.game.phase === 'playing' || S.game.phase === 'ending';
 /** Gameplay input is accepted only while the match is live and no overlay is open. */
-const canPlay = () => isLive() && !S.player.dead && !UI.isOpen('pause') && !UI.isOpen('loadout');
+const canPlay = () => isLive() && !S.player.dead && !UI.isOpen('pause') && !UI.isOpen('loadout') && !UI.isOpen('admin');
 
 export function requestLock() {
   try {
@@ -66,18 +73,38 @@ export function setLoadoutPicker(open) {
   if (open) releaseLock(); else requestLock();
 }
 
+/** Admin panel (testing): god mode and noclip switches. Pauses input like the pause menu. */
+export function setAdmin(open) {
+  if (!inMatch()) return;
+  dropInput();
+  UI.overlay('admin', open);
+  UI.overlay('pause', false);
+  S.game.paused = open;
+  if (open) { syncAdmin(); releaseLock(); } else requestLock();
+}
+export const adminAvailable = () => adminUnlocked;
+
+/** Highlight the admin switches from the player's state. */
+export function syncAdmin() {
+  document.querySelectorAll('#admin [data-adm]').forEach((b) => {
+    const on = !!S.player[b.dataset.adm];
+    b.classList.toggle('on', on);
+    b.textContent = `${b.dataset.label}: ${on ? 'on' : 'off'}`;
+  });
+  UI.adminTag(S.player.god, S.player.noclip);
+}
+
 /** Keys that trigger an action once when pressed (held keys are read by Player through Input). */
 const KEY_ACTIONS = {
   Digit1: () => Player.switchSlot(1),
   Digit2: () => Player.switchSlot(2),
   Digit3: () => Player.switchSlot(3),
   Digit4: () => Player.switchSlot(4),
-  KeyQ: () => Player.switchSlot(S.player.lastSlot),
+  KeyZ: () => Player.switchSlot(S.player.lastSlot),
   KeyR: () => Player.startReload(),
   KeyG: () => Player.throwGrenade(),
   KeyX: () => Match.callAirstrike(),
   KeyV: () => Player.quickKnife(),
-  KeyE: () => Zombies.interact(),
   KeyF: () => (Zombies.active() ? Zombies.interact() : Player.inspect())
 };
 
@@ -92,13 +119,16 @@ function onKeyDown(e) {
   }
   if (e.code === 'Escape') {
     if (performance.now() - lastUnlock < 450) return;   // this Esc just released pointer lock (already paused)
-    if (UI.isOpen('loadout')) setLoadoutPicker(false); else setPause(!UI.isOpen('pause'));
+    if (UI.isOpen('loadout')) setLoadoutPicker(false);
+    else if (UI.isOpen('admin')) setAdmin(false);
+    else setPause(!UI.isOpen('pause'));
     return;
   }
   if (!canPlay() || e.repeat) return;
-  if (e.key && /^[a-z]$/i.test(e.key)) {
-    typed = (typed + e.key.toLowerCase()).slice(-CHEAT.length);
-    if (typed === CHEAT) { typed = ''; Player.ninja(); return; }
+  if (e.key && /^[a-z0-9]$/i.test(e.key)) {
+    typed = (typed + e.key.toLowerCase()).slice(-TYPED_MAX);
+    const hit = Object.keys(CHEATS).find((c) => typed.endsWith(c));
+    if (hit) { typed = ''; CHEATS[hit](); return; }
   }
   KEY_ACTIONS[e.code]?.();
 }

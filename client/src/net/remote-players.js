@@ -43,7 +43,7 @@ export function createRemotePlayer(scene, id, state) {
     id, name: state.name, team: state.team, weaponId, group,
     rig: group.userData.rig, hitMeshes: group.userData.hitMeshes,
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
-    yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: 0,
+    yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: 0, lean: 0, targetLean: 0,
     dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
     mode: state.mode, down: false, score: 0, inMatch: state.inMatch
   };
@@ -59,7 +59,7 @@ export function removeRemotePlayer(scene, p) {
 export function applyState(p, s) {
   p.lastSeen = U.now();
   p.targetPos.set(s.x, s.y, s.z);
-  p.targetYaw = s.yaw; p.pitch = s.pitch; p.crouch = s.crouch ? 1 : 0;
+  p.targetYaw = s.yaw; p.pitch = s.pitch; p.crouch = s.crouch ? 1 : 0; p.targetLean = s.lean || 0;
   if ((s.dead || s.down) && !(p.dead || p.down)) p.deathT = 0;
   p.dead = s.dead; p.down = s.down; p.team = s.team;
   p.name = s.name;
@@ -73,11 +73,12 @@ export function animateRemotePlayer(p, dt) {
   _prev.copy(p.pos);
   p.pos.lerp(p.targetPos, Math.min(1, dt * 14));
   p.yaw += U.angDiff(p.targetYaw, p.yaw) * Math.min(1, dt * 14);
+  p.lean = U.lerp(p.lean, p.targetLean, Math.min(1, dt * 12));
   p.vel.subVectors(p.pos, _prev).multiplyScalar(1 / Math.max(dt, 1e-4));
   p.group.position.copy(p.pos); p.group.rotation.y = p.yaw;
   const fallen = p.dead || p.down;
   if (fallen) p.deathT += dt;
   const speed = Math.hypot(p.vel.x, p.vel.z);
   const moveAng = speed > 0.3 ? U.angDiff(Math.atan2(-p.vel.x, -p.vel.z), p.yaw) : 0;
-  Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, pitch: p.pitch, dead: fallen, deathT: p.deathT, deathStyle: p.down ? 2 : 0 });
+  Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, lean: p.lean, pitch: p.pitch, dead: fallen, deathT: p.deathT, deathStyle: p.down ? 2 : 0 });
 }

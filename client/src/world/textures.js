@@ -85,7 +85,29 @@ export function makeTextures() {
   T.hazard = Assets.canvasTex(128, (ctx, w) => {
     ctx.fillStyle = '#111827'; ctx.fillRect(0, 0, w, w);
     ctx.fillStyle = '#facc15';
-    for (let i = -w; i < w * 2; i += 40) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 20, 0); ctx.lineTo(i + 20 - w, w); ctx.lineTo(i - w, w); ctx.closePath(); ctx.fill(); }
+    // 45° stripes whose period (32 px) divides the tile, so repeats join without a seam
+    for (let i = -w; i < w * 2; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 16, 0); ctx.lineTo(i + 16 - w, w); ctx.lineTo(i - w, w); ctx.closePath(); ctx.fill(); }
+  });
+  // One face of a wooden crate (mapped once per face): vertical boards, a darker frame, a diagonal brace, nails
+  T.crate = Assets.canvasTex(256, (ctx, w) => {
+    for (let k = 0; k < 6; k++) {
+      const x = (k * w) / 6, n = Assets.hash(k, 1, 91);
+      ctx.fillStyle = `rgb(${172 + n * 26},${128 + n * 20},${80 + n * 14})`; ctx.fillRect(x, 0, w / 6, w);
+      for (let g = 0; g < 7; g++) {   // grain
+        const gx = x + 4 + Assets.hash(k, g, 92) * (w / 6 - 8);
+        ctx.strokeStyle = 'rgba(90,58,30,0.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.bezierCurveTo(gx + 3, w * 0.3, gx - 3, w * 0.7, gx + 1, w); ctx.stroke();
+      }
+      ctx.fillStyle = 'rgba(60,38,20,0.55)'; ctx.fillRect(x, 0, 2, w);
+    }
+    const f = 26, frame = (x, y, fw, fh) => {
+      ctx.fillStyle = '#9a6a3c'; ctx.fillRect(x, y, fw, fh);
+      ctx.strokeStyle = 'rgba(50,30,14,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, fw - 2, fh - 2);
+    };
+    ctx.save(); ctx.translate(w / 2, w / 2); ctx.rotate(Math.PI / 4); frame(-w * 0.7, -f / 2, w * 1.4, f); ctx.restore();
+    frame(0, 0, w, f); frame(0, w - f, w, f); frame(0, 0, f, w); frame(w - f, 0, f, w);
+    ctx.fillStyle = '#3b3530';
+    [[f / 2, f / 2], [w - f / 2, f / 2], [f / 2, w - f / 2], [w - f / 2, w - f / 2], [w / 2, f / 2], [w / 2, w - f / 2], [f / 2, w / 2], [w - f / 2, w / 2]]
+      .forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill(); });
   });
   // Sooty glass, cracked around a few impacts (alpha in the texture)
   T.glass = Assets.canvasTex(256, (ctx, w) => {

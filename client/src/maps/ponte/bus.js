@@ -183,6 +183,8 @@ function busStairs(B, M, x, zFoot, dir) {
   const rx = dir > 0 ? -pitch : pitch, zc = zFoot + dir * run / 2;
   B.vis(Assets.boxGeo(0.05, 0.05, slope), M.steel, x + side * (ST.width / 2 + 0.03), BUS.upper / 2 + 0.95, zc, { rx, tint: 0xe2b52c });
   B.vis(Assets.boxGeo(0.08, 0.28, slope), M.paint, x + side * (ST.width / 2 + 0.03), BUS.upper / 2 - 0.1, zc, { rx, tint: 0x5b6068 });
+  // Perforated panel between stringer and handrail (the guard colliders there are solid)
+  B.vis(Assets.boxGeo(0.02, 0.9, slope - 0.1), M.grating, x + side * (ST.width / 2 + 0.03), BUS.upper / 2 + 0.45, zc, { rx, tint: 0x8d939a, uv: 0.25 });
 }
 
 /** Seats along one side (s) from z0 to z1, `depth` from the wall inward, on the floor at y. */

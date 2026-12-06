@@ -225,6 +225,7 @@ function onBotKill(killer, victim, weaponName, head) {
 
 /** Apply damage to the local player; handles hit feedback, death and the attacker's score. */
 function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
+  if (P.god) return;   // admin panel (testing)
   if (G.mode === 'ZM') { Zombies.hurt(amount, fromPos); return; }
   if (P.dead || G.phase !== 'playing') return;
   P.hp = Math.max(0, P.hp - amount);

@@ -38,7 +38,7 @@
  *
  * Game messages (client -> server -> the other clients in the room). A message
  * with a `to` field (a peer id) is delivered to that player only.
- *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, mode
+ *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, lean -1..1, mode
  *             'mp' | 'zm', downed flag, kills, deaths, points)
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
  *   hit       damage dealt to one player (`to`)
@@ -192,7 +192,7 @@ const GAME_MESSAGES = {
     weaponId: text(m.weaponId, 16),
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
-    crouch: flag(m.crouch), dead: flag(m.dead), inMatch: flag(m.inMatch),
+    crouch: flag(m.crouch), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),
     mode: m.mode === 'zm' ? 'zm' : 'mp', down: flag(m.down),
     kills: int(m.kills, 0, 99999), deaths: int(m.deaths, 0, 9999), score: int(m.score, 0, 99999999)
   }),

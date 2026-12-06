@@ -18,6 +18,8 @@
  *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
  *   switchSlot(n), cycleSlot(dir), spawnAt(spawn), update(dt)
  *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
+ *   setGod(on), setNoclip(on)   admin panel (testing); either marks the match P.cheated
+ *   Lean: Q / E held (read here through Input); P.leanAmt is what the walls allowed
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   currentWeapon(), currentSlot(), currentClass(), slotSize(slot)
  *   Zombies: setupZombies(), giveWeapon(id, up), removeWeapon(n), findWeapon(id), ownedWeapons(),
@@ -40,6 +42,8 @@ import { OVERHAUL, ZM, maxReserve } from '../zombies/rules.js';
 import { Viewmodel } from './viewmodel.js';
 
 const PH = Config.PHYS;
+/** How far the upper body tips when leaning fully (radians); the camera rolls 60% of it. */
+const LEAN_ANGLE = 0.42;
 const raycaster = new THREE.Raycaster();
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _mz = new THREE.Vector3();
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _wish = new THREE.Vector3(), _dir = new THREE.Vector3();
@@ -70,7 +74,11 @@ function createState() {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false,
     // zombies mode
-    perks: new Set(), down: false
+    perks: new Set(), down: false,
+    // lean (Q / E): input -1..1 smoothed, and the part the walls allow (sent to the other players)
+    lean: 0, leanAmt: 0,
+    // admin panel (testing): god mode, noclip; `cheated` keeps a zombies run out of the records
+    god: false, noclip: false, cheated: false
   };
 }
 const P = createState();
@@ -90,7 +98,8 @@ function reset() {
   Object.assign(P, {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
-    crouching: false, sliding: false, team: 'A', nextClass: null, down: false
+    crouching: false, sliding: false, team: 'A', nextClass: null, down: false,
+    lean: 0, leanAmt: 0, god: false, noclip: false, cheated: false
   });
   P.perks.clear();
   P.slots[4] = null;
@@ -543,6 +552,7 @@ function updateMovement(dt, cls, wep) {
   const sideIn = (Input.down('KeyD') ? 1 : 0) - (Input.down('KeyA') ? 1 : 0);
   const crouchKey = Input.down('KeyC') || Input.down('ControlLeft') || Input.down('ControlRight');
   const shiftKey = Input.down('ShiftLeft') || Input.down('ShiftRight');
+  if (P.noclip) return flyNoclip(dt, fwdIn, sideIn, crouchKey, shiftKey);
   const canSprint = fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0 && !P.down;
   const wantSprint = shiftKey && canSprint;
 
@@ -564,6 +574,10 @@ function updateMovement(dt, cls, wep) {
   if (P.sliding || crouchKey || P.down) P.crouching = true;
   else if (P.crouching && canStand()) P.crouching = false;
   P.sprinting = wantSprint && !P.sliding && !P.crouching;
+  // Lean: Q left, E right (not while sprinting, sliding or down)
+  const leanIn = P.sprinting || P.sliding || P.down ? 0 : (Input.down('KeyE') ? 1 : 0) - (Input.down('KeyQ') ? 1 : 0);
+  P.lean = U.lerp(P.lean, leanIn, Math.min(1, dt * 9));
+  if (Math.abs(P.lean) < 1e-3) P.lean = 0;
   P.crouchAmt = U.lerp(P.crouchAmt, P.crouching ? 1 : 0, Math.min(1, dt * 11));
 
   // Target speed and acceleration
@@ -619,6 +633,33 @@ function updateMovement(dt, cls, wep) {
     }
   }
   return { sideIn, shiftKey, speed };
+}
+
+/** Admin noclip: fly where you look, through everything (Space up, C / Ctrl down, Shift fast). */
+function flyNoclip(dt, fwdIn, sideIn, downKey, fast) {
+  const cp = Math.cos(P.pitch);
+  _fwd.set(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp);
+  _right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
+  _wish.set(0, 0, 0).addScaledVector(_fwd, fwdIn).addScaledVector(_right, sideIn);
+  _wish.y += (Input.down('Space') ? 1 : 0) - (downKey ? 1 : 0);
+  if (_wish.lengthSq() > 1) _wish.normalize();
+  P.vel.lerp(_wish.multiplyScalar(fast ? 24 : 9), Math.min(1, dt * 10));
+  P.pos.addScaledVector(P.vel, dt);
+  P.smoothY = P.pos.y; P.grounded = false; P.sprinting = false; P.sliding = false; P.crouching = false;
+  P.crouchAmt = U.lerp(P.crouchAmt, 0, Math.min(1, dt * 11));
+  P.lean = 0; P.leanAmt = 0; P.landDip = 0;
+  // the cheap way out of the world isn't wanted: stay within a few hundred metres
+  P.pos.x = U.clamp(P.pos.x, -600, 600); P.pos.z = U.clamp(P.pos.z, -600, 600); P.pos.y = U.clamp(P.pos.y, -60, 300);
+  return { sideIn, shiftKey: false, speed: 0 };
+}
+
+/** Admin panel switches (testing). Either one marks the match as cheated (no zombies record). */
+function setGod(on) { P.god = !!on; if (on) { P.cheated = true; P.hp = P.maxHp; } }
+function setNoclip(on) {
+  P.noclip = !!on;
+  if (on) { P.cheated = true; P.vel.set(0, 0, 0); return; }
+  // Back to walking: drop from where we are; if that's inside something, pop up on top of it
+  P.vel.set(0, 0, 0); P.smoothY = P.pos.y;
 }
 
 function updateWeapon(dt, cls, wep, slot, shiftKey) {
@@ -723,11 +764,22 @@ function updateCamera(dt, cls, wep, move, aim) {
   const bobX = Math.sin(P.bobPhase) * 0.016 * (P.sprinting ? 1.4 : 1) * bobAmt;
   const shake = Effects.shake();
   cam.position.set(P.pos.x, P.smoothY + eye + bobY, P.pos.z).addScaledVector(_right, bobX);
+  // Lean: the upper body tips about the waist; a wall in the way limits how far
+  P.leanAmt = 0;
+  if (P.lean !== 0) {
+    const a = P.lean * LEAN_ANGLE, arm = Math.max(0.3, eye - 0.92);
+    _v2.set(_right.x * Math.sin(a) * arm, -(1 - Math.cos(a)) * arm, _right.z * Math.sin(a) * arm);
+    const want = _v2.length();
+    const hit = World.raycast(cam.position, _v3.copy(_v2).multiplyScalar(1 / want), want + 0.2, false);
+    const k = hit ? U.clamp((hit.dist - 0.2) / want, 0, 1) : 1;
+    cam.position.addScaledVector(_v2, k);
+    P.leanAmt = P.lean * k;
+  }
   if (shake > 0) cam.position.add(_v1.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).multiplyScalar(shake * 0.12));
   cam.rotation.set(
     U.clamp(P.pitch + P.recoilPitch + P.punchPitch + swayP + (shake > 0 ? (Math.random() - 0.5) * shake * 0.02 : 0), -1.5, 1.5),
     P.yaw + P.recoilYaw + P.punchYaw + swayY,
-    P.roll);
+    P.roll - P.leanAmt * LEAN_ANGLE * 0.6);
 
   const baseFov = Config.settings.fov + (P.sprinting ? 6 : 0) + (P.sliding ? 9 : 0);
   const adsFov = wep.isSniper ? wep.adsFov : wep.adsFov * (Config.settings.fov / 80);
@@ -773,6 +825,7 @@ function updateDeathCam(dt) {
 
 function update(dt) {
   if (P.dead) { updateDeathCam(dt); return; }
+  if (P.god) P.hp = P.maxHp;
   if (!P.down && P.hp < P.maxHp && U.now() - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
   const cls = currentClass(), slot = currentSlot(), wep = currentWeapon();
   const move = updateMovement(dt, cls, wep);
@@ -784,5 +837,6 @@ function update(dt) {
 export const Player = {
   reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
-  setupZombies, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned
+  setupZombies, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
+  setGod, setNoclip
 };

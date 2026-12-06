@@ -210,7 +210,7 @@ function update(dt) {
     send({
       type: MSG.STATE, name: player.name, team: player.team, weaponId: slot ? slot.id : 'm4a1',
       x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
-      crouch: !!player.crouching, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
+      crouch: !!player.crouching, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
       mode: S.game.mode === 'ZM' ? 'zm' : 'mp', down: !!player.down,
       kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score))
     });

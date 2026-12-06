@@ -17,7 +17,7 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
   - **Points:** 10 per hit, more per kill (most for headshots and the knife).
   - **What points buy:** guns and ammo from wall racks; rolls of the **loot crate** (950, a random gun; after a few rolls it flies off to another spot); four perks (Armour Plating, Fast Hands, Twin Feed, Second Wind); an **overhaul** at the bench on the bus's top deck (5000: double damage, a bigger magazine); and clearing the debris that blocks the command posts' upper floors and the bus's stairs.
   - **Power-ups:** zombies sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points, for the whole team, each with its own sound and a spoken announcement.
-  - **Going down:** a teammate can revive you (hold E) before you bleed out. Alone, Second Wind gets you back up once. The game ends when nobody is left standing.
+  - **Going down:** a teammate can revive you (hold F) before you bleed out. Alone, Second Wind gets you back up once. The game ends when nobody is left standing.
 - **Records:** each account keeps its best zombies run (highest round, then points) and its kills, deaths and K/D in multiplayer. Only kills between real players count; killing bots or dying to them never does. The lobby shows your records and the leaderboards.
 - **Changing class mid-match:** pause (Esc) → **Change class**. As in the classic shooters, the new class is equipped when you next spawn, never on the spot; the death card shows what you'll spawn as.
 - **The setting:** real Lisbon around the bridge, built from OpenStreetMap and elevation data. Over the north railing, up the river: downtown (Praça do Comércio, the castle, the Sé), Cacilhas and Lisnave, and an A380 that ditched in the river. Over the south railing, down the river: Belém and Jerónimos. The bridge's towers and cables rise over the play area; past the Almada end the deck has fallen into the river, and Cristo Rei stands above it. A mushroom cloud far up the estuary, radiation and civil-protection signs in Portuguese, sandbags and container barricades.
@@ -34,10 +34,11 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
 | W A S D | Move (Shift sprint, Space jump) |
 | C / Ctrl | Crouch, or slide while sprinting |
 | Mouse | Fire and aim (Shift steadies the sniper scope) |
-| R · Q · 1–3 | Reload · last weapon · select weapon |
+| Q · E | Lean left · lean right (hold) |
+| R · Z · 1–3 | Reload · last weapon · select weapon |
 | G · V · F | Grenade · quick knife · inspect knife |
 | X · Tab | Airstrike · scoreboard |
-| E (or F) | Zombies: buy, clear debris, take a weapon; hold next to a downed teammate to revive |
+| F | Zombies: buy, clear debris, take a weapon; hold next to a downed teammate to revive |
 | Esc | Pause; **Change class** there applies on your next spawn |
 
 ## How it works

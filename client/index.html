@@ -59,6 +59,7 @@
       <div id="hud-score" class="hud-score">0 / 25</div>
       <div id="hud-time" class="hud-time">6:00</div>
       <div id="hud-tags" class="hud-tags"></div>
+      <div id="admin-tag" class="hud-tags admin-tag" hidden></div>
     </div>
     <ol id="killfeed" class="killfeed"></ol>
     <div id="banner" class="banner" hidden><strong></strong><span></span></div>
@@ -139,8 +140,22 @@
         <div class="actions">
           <button id="btn-resume" class="btn primary">Resume</button>
           <button id="btn-loadout" class="btn">Change class</button>
+          <button id="btn-admin" class="btn" hidden>Admin</button>
           <button id="btn-leave" class="btn danger">Leave match</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin panel (testing; opened by typing the admin code during a match) -->
+  <div id="admin" class="layer center modal" hidden>
+    <div class="panel narrow">
+      <h2>Admin <span class="small muted">· testing</span></h2>
+      <div class="stack">
+        <button class="btn adm-toggle" data-adm="god" data-label="God mode">God mode: off</button>
+        <button class="btn adm-toggle" data-adm="noclip" data-label="Noclip">Noclip: off</button>
+        <p class="small muted">Noclip: fly where you look, through walls. Space up, C / Ctrl down, Shift faster. A zombies run with either switch on isn't saved to your records.</p>
+        <div class="actions"><button id="btn-admin-close" class="btn primary">Back to the game</button></div>
       </div>
     </div>
   </div>
@@ -231,10 +246,11 @@
         <kbd>W A S D</kbd><span>Move — Shift sprint, Space jump</span>
         <kbd>C / Ctrl</kbd><span>Crouch — slide while sprinting</span>
         <kbd>Mouse</kbd><span>Fire, aim — Shift steadies the scope</span>
-        <kbd>R · Q · 1–3</kbd><span>Reload · last weapon · select weapon</span>
+        <kbd>Q · E</kbd><span>Lean left · lean right</span>
+        <kbd>R · Z · 1–3</kbd><span>Reload · last weapon · select weapon</span>
         <kbd>G · V · F</kbd><span>Grenade · quick knife · inspect knife</span>
         <kbd>X · Tab</kbd><span>Airstrike · scores</span>
-        <kbd>E</kbd><span>Zombies: buy, clear debris, hold to revive</span>
+        <kbd>F</kbd><span>Zombies: buy, clear debris, hold to revive</span>
         <kbd>Esc</kbd><span>Pause — change class for your next spawn</span>
       </div>
     </div>

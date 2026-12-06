@@ -65,10 +65,35 @@ export function armyTruck(B, M, x, z, ry) {
   f.vis(Assets.boxGeo(wid - 0.2, 0.18, 0.1), M.rubber, 0, 0.55, -len / 2 - 0.02, {});
   // Cargo bed: low sides and a canvas tilt over hoops
   f.box(0, 1.35, 1.0, wid, 0.7, 4.2, M.paint, { ...olive, noCol: true });
-  f.vis(Assets.getGeo('truckTilt', () => new THREE.CylinderGeometry(1.15, 1.15, 4.2, 14, 1, false, -Math.PI / 2, Math.PI)), M.fabric, 0, 1.75, 1.0, { rx: Math.PI / 2, tint: 0x6a6a4a });
-  f.col(0, 1.85, 1.0, wid, 2.3, 4.2, { surface: 'fabric' });
-  [[-1, -1.9], [1, -1.9], [-1, 1.0], [1, 1.0], [-1, 2.2], [1, 2.2]].forEach(([s, lz]) => f.vis(Assets.cylGeo(0.48, 0.48, 0.34, 14), M.rubber, s * (wid / 2 - 0.12), 0.48, lz, { rz: Math.PI / 2 }));
-  f.vis(Assets.boxGeo(0.06, 0.4, 0.6), M.paint, wid / 2 + 0.01, 1.6, -len / 2 + 1.1, { tint: 0xe9e4d8, cast: false });
+  // The tilt: a half cylinder along the bed, arching up from the top of the sides (1.7 m) to 2.85 m
+  f.vis(Assets.getGeo('truckTilt', () => new THREE.CylinderGeometry(1.15, 1.15, 4.2, 14, 1, false, -Math.PI / 2, Math.PI)), M.fabric, 0, 1.7, 1.0, { rx: -Math.PI / 2, tint: 0x6a6a4a });
+  [-0.9, 1.0, 2.9].forEach((lz) => f.vis(Assets.getGeo('truckHoop', () => new THREE.TorusGeometry(1.16, 0.03, 4, 14, Math.PI)), M.steel, 0, 1.7, lz, { tint: 0x3f4336 }));
+  f.col(0, 1.35, 1.0, wid, 0.7, 4.2, { surface: 'metal' });
+  f.col(0, 2.27, 1.0, wid * 0.86, 1.15, 4.2, { surface: 'fabric' });
+  [[-1, -1.9], [1, -1.9], [-1, 1.0], [1, 1.0], [-1, 2.2], [1, 2.2]].forEach(([s, lz]) => {
+    f.vis(Assets.cylGeo(0.48, 0.48, 0.34, 14), M.rubber, s * (wid / 2 - 0.12), 0.48, lz, { rz: Math.PI / 2 });
+    f.vis(Assets.cylGeo(0.22, 0.22, 0.04, 10), M.paint, s * (wid / 2 + 0.06), 0.48, lz, { rz: Math.PI / 2, tint: 0x4a5034 });
+  });
+  // Cab side windows and a white star on each door
+  [-1, 1].forEach((s) => {
+    f.vis(Assets.boxGeo(0.04, 0.42, 0.8), M.dark, s * (wid / 2 - 0.01), 1.95, -len / 2 + 1.05, { cast: false });
+    f.vis(Assets.boxGeo(0.01, 0.42, 0.42), starMaterial(), s * (wid / 2 + 0.005), 1.35, -len / 2 + 1.05, { keepUV: true, cast: false });
+  });
+}
+
+let starMat = null;
+/** A white five-pointed star in a ring (army vehicle marking), transparent around it. */
+function starMaterial() {
+  if (starMat) return starMat;
+  const tex = Assets.canvasTex(128, (ctx, w) => {
+    ctx.clearRect(0, 0, w, w);
+    ctx.strokeStyle = 'rgba(232,228,214,0.92)'; ctx.lineWidth = 6; ctx.beginPath(); ctx.arc(w / 2, w / 2, w * 0.44, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = 'rgba(232,228,214,0.92)'; ctx.beginPath();
+    for (let i = 0; i < 10; i++) { const r = i % 2 ? w * 0.16 : w * 0.4, a = -Math.PI / 2 + (i * Math.PI) / 5; ctx.lineTo(w / 2 + Math.cos(a) * r, w / 2 + Math.sin(a) * r); }
+    ctx.closePath(); ctx.fill();
+  }, { clamp: true });
+  starMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return starMat;
 }
 
 /** Burnt-out tank along local Z: hull and tracks, the turret turned by `turret` (radians), its gun drooping. */
@@ -76,6 +101,7 @@ export function tank(B, M, x, z, ry, turret = 0) {
   const f = B.frame(x, z, ry), burnt = { tint: 0x4a4a3c, surface: 'metal' };
   f.box(0, 1.15, 0, 2.5, 1.2, 6.4, M.paint, { ...burnt, bevel: 0.12 });
   f.vis(Assets.boxGeo(2.3, 0.5, 1.2), M.paint, 0, 1.5, -3.25, { rx: -0.5, tint: 0x4a4a3c });
+  f.col(0, 1.47, -3.45, 2.3, 0.55, 0.7, { surface: 'metal' });
   [-1, 1].forEach((s) => {
     f.box(s * 1.42, 0.5, 0, 0.62, 1.0, 6.6, M.rubber, { surface: 'metal', bevel: 0.2 });
     for (let k = -2.6; k <= 2.6; k += 1.04) f.vis(Assets.cylGeo(0.36, 0.36, 0.5, 12), M.steel, s * 1.42, 0.48, k, { rz: Math.PI / 2, tint: 0x3a3a34 });
@@ -120,9 +146,12 @@ export function wingTrailer(B, M, x, z) {
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(3.2, 0.8, 0.005), stencil, x - 3.9, deck + 1.7, z + s * 0.225, { keepUV: true, cast: false }));
   // Colliders: the wing in two steps (tall root half, lower tip half)
   B.collider(x - 3.05, deck + 1.6, z, 6.1, 3.0, 0.5, 0, { surface: 'metal' });
-  B.collider(x + 3.05, deck + 1.1, z, 6.1, 2.0, 0.4, 0, { surface: 'metal' });
+  B.collider(x + 3.05, 2.45, z, 6.1, 1.9, 0.4, 0, { surface: 'metal' });   // 1.5 to 3.4 m: the leading edge rises toward the tip
   const board = new THREE.MeshStandardMaterial({ map: B.signTex([{ text: 'TRANSPORTE', y: 0.36, size: 0.36 }, { text: 'ESPECIAL', y: 0.74, size: 0.36 }], { w: 512, h: 256, bg: '#e8b923', fg: '#151515' }), roughness: 0.7 });
-  [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.04, 0.7, 1.4), board, x + s * (half + 0.03), 1.55, z, { keepUV: true, cast: false, ry: s > 0 ? 0 : Math.PI }));
+  [-1, 1].forEach((s) => {
+    B.vis(Assets.boxGeo(0.04, 0.7, 1.4), board, x + s * (half + 0.03), 1.55, z, { keepUV: true, cast: false, ry: s > 0 ? 0 : Math.PI });
+    B.collider(x + s * (half + 0.03), 1.55, z, 0.08, 0.7, 1.4, 0, { surface: 'metal' });
+  });
 }
 
 /** White wing skin with panel lines, a red-and-white root band and a small stencil. */
@@ -156,6 +185,7 @@ export function rampTruck(B, M, x, z, ry) {
   f.vis(Assets.boxGeo(0.95, 0.1, rampLen), M.grating, 0, rampY, rampZ, { rx: pitch, tint: 0xa9adb1 });
   [-0.5, 0.5].forEach((lx) => f.vis(Assets.boxGeo(0.06, 0.25, rampLen), M.paint, lx, rampY + 0.1, rampZ, { rx: pitch, tint: 0xe2b52c }));
   [-0.35, 0.35].forEach((lx) => f.vis(Assets.boxGeo(0.12, 0.88, 0.12), M.steel, lx, 1.48, -1.9, { tint: 0x4b5058 }));
+  f.col(0, 1.48, -1.9, 0.82, 0.88, 0.14, { surface: 'metal' });
   const segs = 5, seg = rampLen / segs;
   for (let i = 0; i < segs; i++) {
     const t = -rampLen / 2 + (i + 0.5) * seg;

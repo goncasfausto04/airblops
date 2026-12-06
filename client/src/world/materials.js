@@ -39,6 +39,7 @@ function makeMaterials(T) {
     seat:      withUV(S({ map: T.fabric, color: 0x1f3a6b, roughness: 0.95, emissive: 0x03060c }), 0.5),
     dark:      withUV(S({ color: 0x0d0f12, roughness: 0.8 }), 1),
     hazard:    S({ map: T.hazard, roughness: 0.6 }),
+    crate:     S({ map: T.crate, roughness: 0.82 }),
     lightPanel: S({ color: 0xffffff, emissive: 0xffdcae, emissiveIntensity: 1.3, roughness: 1 }),
     glass:     new THREE.MeshStandardMaterial({ map: T.glass, roughness: 0.15, metalness: 0.4, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 }),
     water:     new THREE.MeshStandardMaterial({ color: 0x1f5468, roughness: 0.3, metalness: 0.1, bumpMap: T.waves, bumpScale: 0.6 }),
