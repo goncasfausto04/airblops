@@ -13,7 +13,7 @@
  *   characters/  operator models (IK-posed arms) and procedural animation
  *   world/       batching, colliders & builders, materials, sky, falling ash,
  *                breakable glass, props, physics queries, navigation — facade in world/index.js
- *   maps/bay54/  the map, one file per area — facade in maps/bay54/index.js
+ *   maps/ponte/  the map, one file per area — facade in maps/ponte/index.js
  *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
  *   bots/        bot AI (perception, navigation, combat)
  *   net/         multiplayer rooms (online via the server, or local tabs), accounts, records
@@ -38,7 +38,7 @@
  *   - New weapon: add an entry to Config.WEAPONS and a builder in weapons/models/.
  *   - New class:  add an entry to Config.CLASSES.
  *   - New map:    add a folder under maps/ that calls World.B helpers and fills
- *                 spawns / pois / routes (see maps/bay54/).
+ *                 spawns / pois / routes (see maps/ponte/).
  * ========================================================================== */
 
 // Must stay the first import: it patches THREE.Color before any colour is created.

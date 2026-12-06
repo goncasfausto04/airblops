@@ -2,27 +2,29 @@
  * Real geography around the map (backdrop), decoded from geo-data.js, which
  * scripts/bake-lisbon.js generates from OpenStreetMap and SRTM data.
  *
- * The scene is the view from a point in the Tagus off the Almada bank, below
- * Cristo Rei and about a kilometre east of the bridge: real positions are
- * projected around it with a log-radial compression (bearings are true but
- * turned by GEO.rot, so that the bridge lies beyond the map's north fence;
- * distances shrink, and the map sits in a clear disc of radius proj.D0), and
- * heights are scaled by GEO.vs.
+ * The scene is the view from the middle of the 25 de Abril bridge's main span:
+ * real positions are projected around it with a log-radial compression
+ * (bearings are true but turned by GEO.rot, so that the bridge runs along the
+ * game's X axis, Lisbon toward -X; distances shrink, and the map sits in a
+ * clear disc of radius proj.D0), and heights are scaled by GEO.vs. The game's
+ * y = 0 is the road deck, so the land and the river lie DROP below their
+ * scaled real heights.
  *
- * API: GEO (marks, bridge, aqueduct, cranes, platform, ...), CLS (terrain classes),
+ * API: GEO (marks, bridge, aqueduct, cranes, drop, ...), CLS (terrain classes),
  *      grid() -> { coords, n, h, c, l }   (vertex k = iz * n + ix; see geo-data.js)
  *      vertexHeight(k), groundAt(x, z), cellAt(x, z) -> { cls, dens, levels } of the nearest vertex
  *      lisbonSide(x, z): true on the Lisbon (north) bank, false on the Almada (south) bank
- *      WATER_Y (river level), SEABED
+ *      DROP (the deck's height above the river), WATER_Y (river level), SEABED
  */
 import { GEO, GRID_C, GRID_H, GRID_L } from './geo-data.js';
 
 export { GEO };
-export const CLS = { water: 0, bare: 1, park: 2, forest: 3, sand: 4, urban: 5, industrial: 6, platform: 7 };
-export const WATER_Y = -1.6, SEABED = -7;
+export const CLS = { water: 0, bare: 1, park: 2, forest: 3, sand: 4, urban: 5, industrial: 6 };
+export const DROP = GEO.drop;
+export const WATER_Y = -1.6 - DROP, SEABED = -7 - DROP;
 
 /** Which bank a point is on: seen from the vantage point, the river runs from real bearing 255° (west,
- *  past the bridge) to 75° (the narrows at Cacilhas), with Lisbon on the north side of that line. */
+ *  toward the sea) to 75° (up the estuary), with Lisbon on the north side of that line. */
 export function lisbonSide(x, z) {
   const real = ((Math.atan2(x, -z) - GEO.rot) * 180 / Math.PI + 720) % 360;
   return real > 255 || real < 75;
@@ -44,7 +46,7 @@ export function grid() {
 
 export function vertexHeight(k) {
   const v = grid().h[k];
-  return v === 255 ? SEABED : v / 2;
+  return v === 255 ? SEABED : v / 2 - DROP;
 }
 
 /** Index of the grid line at or below v (clamped). */

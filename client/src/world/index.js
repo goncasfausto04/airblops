@@ -25,9 +25,8 @@
  *   collider(cx,cy,cz, sx,sy,sz, rotY, o)
  *   frame(x, z, rotY)             local coordinate frame for rotated props
  *   stairs(...), line(...), plane(w,h), signTex(...), decalTex(...), decalMat(tex), markMat(hex)
- *   props.{vehicle, uld, dolly, pallet, crate, toolChest, cone, jersey, floodlight,
- *          sandbags, rubble, sign, wire, scorch, farHangar, wreckedJet, hills}
- *   aircraft.{fuselageShell, airfoilLoft, latheX}
+ *   props.{vehicle, pallet, crate, toolChest, cone, sandbags, rubble, sign, wire, scorch}
+ *   aircraft.{airfoilLoft, latheX}
  *   setBounds(minX, maxX, minZ, maxZ)
  *
  * Per frame
@@ -49,7 +48,7 @@
  * Collider surfaces ('concrete', 'metal', 'wood', 'glass', 'fabric') pick impact effects.
  * ========================================================================== */
 import * as THREE from 'three';
-import { airfoilLoft, fuselageShell, latheX } from './aircraft.js';
+import { airfoilLoft, latheX } from './aircraft.js';
 import { addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
 import { getEnv, initEnvironment, setShadows, update } from './environment.js';
@@ -83,7 +82,7 @@ function finish(scene) {
 const B = {
   get mats() { return mats; },
   vis, group, mesh: addMesh, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
-  aircraft: { fuselageShell, airfoilLoft, latheX },
+  aircraft: { airfoilLoft, latheX },
   spawns, pois, routes
 };
 

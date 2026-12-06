@@ -2,7 +2,7 @@
 
 A fun project for me and my colleagues at Airbus, built with the great help of [Claude](https://claude.ai).
 
-Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54**, an Airbus maintenance bay on the Tagus in Lisbon, abandoned after a nuclear war: two ops buildings with backyards, an A320 fuselage section with a walkable cabin, a cargo yard and a tug lane. Play free-for-all against bots and colleagues, or hold out together against rounds of zombies. Get colleagues into the same game with a 4-character room code. Nothing to install: open the link, create an account, play.
+Airblops is a fast arena shooter that runs in the browser. You fight on the **25 de Abril bridge** in Lisbon, in the middle of the main span, 35 m over the Tagus, after a nuclear war: two military command posts dug in at either end, a burnt-out double-decker bus in the middle (climb to its top deck), a convoy lane with an A320 wing stranded on its trailer and a wreck lane with a dead tank. Play free-for-all against bots and colleagues, or hold out together against rounds of zombies. Get colleagues into the same game with a 4-character room code. Nothing to install: open the link, create an account, play.
 
 **Play:** https://airblops.vercel.app. You need the team password once, to create your account.
 
@@ -13,14 +13,14 @@ Airblops is a fast arena shooter that runs in the browser. You play on **Bay 54*
 - **Six classes named after aircraft:** A320 Striker (rifleman), A350 Marksman (sniper), A220 Recon (rusher), A380 Heavy (gunner), A330 Breacher (shotgun) and Beluga Ghost (suppressed infiltrator). Each has its own weapons, health, speed and perk.
 - **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife (plus a secret tenth, see below). All have first-person animations: reloads, bolt and pump actions, knife flips.
 - **Modes:** free-for-all, with bots filling the empty slots (a 7-kill streak calls in an A400M airstrike), and **Zombies** (below).
-- **Zombies:** co-op survival in rounds. Every round more zombies climb over the blast fences or dig out of the backyards, and they get tougher and faster. Everyone in the room who picks Zombies plays the same game.
+- **Zombies:** co-op survival in rounds. Every round more zombies climb over the torn railings or up through the blast holes in the road, and they get tougher and faster. Everyone in the room who picks Zombies plays the same game.
   - **Points:** 10 per hit, more per kill (most for headshots and the knife).
-  - **What points buy:** guns and ammo from wall racks; rolls of the **loot crate** (950, a random gun; after a few rolls it flies off to another spot); four perks (Armour Plating, Fast Hands, Twin Feed, Second Wind); an **overhaul** at the bench in the cabin (5000: double damage, a bigger magazine); and clearing the debris that blocks the upper floors and the cabin.
+  - **What points buy:** guns and ammo from wall racks; rolls of the **loot crate** (950, a random gun; after a few rolls it flies off to another spot); four perks (Armour Plating, Fast Hands, Twin Feed, Second Wind); an **overhaul** at the bench on the bus's top deck (5000: double damage, a bigger magazine); and clearing the debris that blocks the command posts' upper floors and the bus's stairs.
   - **Power-ups:** zombies sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points, for the whole team, each with its own sound and a spoken announcement.
   - **Going down:** a teammate can revive you (hold E) before you bleed out. Alone, Second Wind gets you back up once. The game ends when nobody is left standing.
 - **Records:** each account keeps its best zombies run (highest round, then points) and its kills, deaths and K/D in multiplayer. Only kills between real players count; killing bots or dying to them never does. The lobby shows your records and the leaderboards.
 - **Changing class mid-match:** pause (Esc) → **Change class**. As in the classic shooters, the new class is equipped when you next spawn, never on the spot; the death card shows what you'll spawn as.
-- **The setting:** real Lisbon around the base, built from OpenStreetMap and elevation data. Over the north fence you see the 25 de Abril bridge, with a collapsed span, Cristo Rei at its Almada end and Lisbon (Alcântara, Monsanto, Belém) at the other. Over the south fence, downtown across the river: Praça do Comércio, the castle, Alfama and the Sé. There's a burnt-out A380 kneeling on the apron, a mushroom cloud far up the estuary, radiation and fallout-shelter signs in Portuguese, sandbags and rubble.
+- **The setting:** real Lisbon around the bridge, built from OpenStreetMap and elevation data. Over the north railing, up the river: downtown (Praça do Comércio, the castle, the Sé), Cacilhas and Lisnave, and an A380 that ditched in the river. Over the south railing, down the river: Belém and Jerónimos. The bridge's towers and cables rise over the play area; past the Almada end the deck has fallen into the river, and Cristo Rei stands above it. A mushroom cloud far up the estuary, radiation and civil-protection signs in Portuguese, sandbags and container barricades.
 - **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
 - **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the lobby.
 - **A cheat:** type `ninja` during a match to get shurikens (key 4): unlimited, and each one kills in one hit.
@@ -131,7 +131,7 @@ The game polls `/status`, never `/health`. EasyPrivacy, a list uBlock Origin ena
 client/            the game (Vite)
   index.html       every screen's markup; the loading screen is inline so it shows first
   src/index.js     entry point, with the full folder map and coding conventions
-  src/             core, app, net, ui, player, bots, match, zombies, world, maps/bay54,
+  src/             core, app, net, ui, player, bots, match, zombies, world, maps/ponte,
                    weapons, characters, effects, audio, assets, styles
 server/            accounts + room relay (Node, ws, pg)
   src/             index, server, http, connection, rooms, accounts, stats (records),
@@ -145,4 +145,4 @@ CLAUDE.md          project notes that Claude Code reads at the start of each ses
 
 Every source file starts with a comment describing what it owns and its API. Modules expose one namespace object (`World`, `Player`, `UI`, `Net`…) and talk to each other only through those objects and the shared state `S`.
 
-three.js is © its authors, MIT License. The Lisbon scenery is built from map data © OpenStreetMap contributors, available under the Open Database License (openstreetmap.org/copyright), and SRTM elevation data (NASA, public domain) served by OpenTopoData. `scripts/bake-lisbon.js` turns them into `client/src/maps/bay54/geo-data.js`.
+three.js is © its authors, MIT License. The Lisbon scenery is built from map data © OpenStreetMap contributors, available under the Open Database License (openstreetmap.org/copyright), and SRTM elevation data (NASA, public domain) served by OpenTopoData. `scripts/bake-lisbon.js` turns them into `client/src/maps/ponte/geo-data.js`.

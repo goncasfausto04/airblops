@@ -36,7 +36,7 @@ export function flush(scene) {
   loose.length = 0;
   batches.forEach((b) => {
     const mesh = new THREE.Mesh(Assets.mergeGeometries(b.items, !!b.mat.vertexColors), b.mat);
-    mesh.castShadow = b.cast; mesh.receiveShadow = !b.mat.transparent;
+    mesh.castShadow = b.cast; mesh.receiveShadow = !b.mat.transparent && !b.mat.userData.noShadow;
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     scene.add(mesh);
   });

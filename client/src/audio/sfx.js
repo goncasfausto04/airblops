@@ -45,7 +45,7 @@ function unlock() {
     master = ctx.createGain(); master.gain.value = Config.settings.volume;
     master.connect(comp); comp.connect(ctx.destination);
 
-    // Generated stereo impulse response -> airy hangar/apron reverb
+    // Generated stereo impulse response -> airy open-air reverb
     const len = Math.floor(ctx.sampleRate * 1.9);
     const ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let ch = 0; ch < 2; ch++) {

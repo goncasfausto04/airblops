@@ -1,14 +1,14 @@
 /**
  * Zombies mode — the numbers: rounds, zombie health and speed, points,
- * prices, perks, power-ups, ammo, and where things stand on Bay 54.
+ * prices, perks, power-ups, ammo, and where things stand on the bridge.
  *
  * Round scaling follows the usual shape of the genre: a handful of slow
  * walkers in round 1, more and tougher zombies every round (health grows
  * linearly to round 9, then by 10% a round), runners from round 3 and
  * sprinters from round 6. More players means more zombies per round.
  */
-import { FENCE, FULL } from '../maps/bay54/site.js';
-import { FUSE, FUSE_STAIRS, HALF_X, HALF_Z, OPS } from '../maps/bay54/layout.js';
+import { FENCE, FULL, RISE_HOLES } from '../maps/ponte/site.js';
+import { BUS, HALF_X, HALF_Z, OPS } from '../maps/ponte/layout.js';
 
 export const ZM = {
   startPoints: 500,
@@ -74,7 +74,7 @@ export const POWERUPS = {
 export const POWERUP_KINDS = Object.keys(POWERUPS);
 
 // ---------------------------------------------------------------------------
-// Places on Bay 54 (north = -Z). Ops building depth d -> world x = s * (OPS.front + d).
+// Places on the bridge (north = -Z). Command post depth d -> world x = s * (OPS.front + d).
 // ---------------------------------------------------------------------------
 const X = (s, d) => s * (OPS.front + d);
 
@@ -82,22 +82,23 @@ const X = (s, d) => s * (OPS.front + d);
 export const PLAYER_START = [{ x: 0, z: 14 }, { x: -2.2, z: 14.6 }, { x: 2.2, z: 14.6 }, { x: 0, z: 16 }, { x: -3.5, z: 13 }, { x: 3.5, z: 13 }, { x: -1.2, z: 12.5 }, { x: 1.2, z: 12.5 }];
 
 /**
- * Zombie entries: over the torn (low) bays of the north and south blast fences
- * (they climb in from outside), and up through the ground of each backyard.
+ * Zombie entries: over the torn bays of the north and south railings (they
+ * climb up the girders and come along the walkway outside), and up through
+ * the blast holes in the road of each yard (from the rail deck below).
  */
 export const CLIMB_POINTS = [-1, 1].flatMap((sz) => FENCE[sz]
   .map((h, i) => ({ x: -HALF_X + i * 4 + 2, h, sz }))
   .filter((b) => b.h < FULL && Math.abs(b.x) < HALF_X - 3));
-export const RISE_POINTS = [[-33, -11.5], [-32.5, 9.5], [-30.5, 0], [33, -11.5], [32.5, 9.5], [30.5, 0]].map(([x, z]) => ({ x, z }));
+export const RISE_POINTS = RISE_HOLES.map(([x, z]) => ({ x, z }));
 
 /** Weapons on wall racks: on a wall face at (x, y, z) facing direction (nx, nz). */
 export const WALL_BUYS = [
-  { id: 'm870', price: 500, x: -25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Alpha ops, north wall (cargo yard side)
-  { id: 'mp5k', price: 1000, x: 25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Bravo ops, north wall
-  { id: 'm4a1', price: 1200, x: 6, z: -HALF_Z - 0.17, nx: 0, nz: 1 },          // north fence
-  { id: 'deagle', price: 750, x: -6.4, z: HALF_Z + 0.17, nx: 0, nz: -1 },      // south fence
-  { id: 'm4a1s', price: 1400, x: -HALF_X + 0.15, z: -5, nx: 1, nz: 0 },        // west hangar door
-  { id: 'awp', price: 1500, x: HALF_X - 0.15, z: -5, nx: -1, nz: 0 }           // east hangar door
+  { id: 'm870', price: 500, x: -25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Alpha post, north wall (convoy lane side)
+  { id: 'mp5k', price: 1000, x: 25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Bravo post, north wall
+  { id: 'm4a1', price: 1200, x: 6, z: -HALF_Z - 0.17, nx: 0, nz: 1 },          // north railing (steel plate)
+  { id: 'deagle', price: 750, x: -6.4, z: HALF_Z + 0.17, nx: 0, nz: -1 },      // south railing (steel plate)
+  { id: 'm4a1s', price: 1400, x: -HALF_X + 0.15, z: -5, nx: 1, nz: 0 },        // Lisbon end, container wall
+  { id: 'awp', price: 1500, x: HALF_X - 0.15, z: -5, nx: -1, nz: 0 }           // Almada end, container barricade
 ];
 
 /** Loot crate spots (one is used at a time; the crate moves after a few rolls). */
@@ -112,21 +113,21 @@ export const CRATE_SPOTS = [
 export const PERK_SPOTS = [
   { id: 'armour', x: X(-1, 10.3), y: OPS.floor, z: -2.7, ry: -Math.PI / 2 },  // Alpha upper floor, back wall, facing the room
   { id: 'hands', x: X(1, 10.3), y: OPS.floor, z: -2.7, ry: Math.PI / 2 },     // Bravo upper floor, back wall
-  { id: 'twin', x: -14, y: 0, z: -HALF_Z + 0.55, ry: Math.PI },              // north fence, cargo yard
-  { id: 'wind', x: 12.8, y: 0, z: HALF_Z - 0.6, ry: 0 }                      // south fence, tug lane
+  { id: 'twin', x: -14, y: 0, z: -HALF_Z + 0.55, ry: Math.PI },              // north railing, convoy lane
+  { id: 'wind', x: 12.8, y: 0, z: HALF_Z - 0.6, ry: 0 }                      // south railing, wreck lane
 ];
 
-/** The overhaul bench, in the fuselage cabin at the north end, beside the stairs' landing. */
-export const BENCH_SPOT = { x: 1.32, y: FUSE.floor, z: -FUSE.halfLen + 0.55, ry: Math.PI / 2 };
+/** The overhaul bench, on the bus's upper deck at the front (+X side), facing the aisle. */
+export const BENCH_SPOT = { x: 0.62, y: BUS.upper, z: -BUS.halfLen + 0.85, ry: Math.PI / 2 };
 
 /**
- * Debris that keeps players off the upper floors and out of the cabin until
+ * Debris that keeps players off the upper floors and the bus's upper deck until
  * someone pays. Each door is one purchase; a door may have several piles.
  * Piles are boxes [minX, maxX, minZ, maxZ] at the foot of the stairs.
  */
-const stairFoot = FUSE.halfLen + FUSE_STAIRS.steps * FUSE_STAIRS.run;
+const busFoot = BUS.stair.foot, busStair = [BUS.inner - BUS.stair.width + 0.02, BUS.inner - 0.02];
 export const DOORS = [
   { id: 'alpha', name: 'Alpha upper floor', price: 750, piles: [[X(-1, 3.02), X(-1, 2.62), -OPS.halfZ + 0.28, -OPS.halfZ + 1.72]] },
   { id: 'bravo', name: 'Bravo upper floor', price: 750, piles: [[X(1, 2.62), X(1, 3.02), -OPS.halfZ + 0.28, -OPS.halfZ + 1.72]] },
-  { id: 'cabin', name: 'the cabin', price: 1000, piles: [[-0.98, 0.98, stairFoot + 0.02, stairFoot + 0.44], [-0.98, 0.98, -stairFoot - 0.44, -stairFoot - 0.02]] }
+  { id: 'bus', name: 'the upper deck', price: 1000, piles: [[-busStair[1], -busStair[0], -busFoot - 0.44, -busFoot - 0.02], [busStair[0], busStair[1], busFoot + 0.02, busFoot + 0.44]] }
 ];

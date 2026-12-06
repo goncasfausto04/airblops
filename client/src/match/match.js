@@ -33,7 +33,7 @@ import { Input } from '../core/input.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
-import { MapBay54 } from '../maps/bay54/index.js';
+import { MapPonte } from '../maps/ponte/index.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
@@ -73,7 +73,7 @@ function start() {
   Player.spawnAt(pickSpawn(P.team, P));
   UI.setScreen('hud');
   UI.death(null);
-  UI.banner(G.mode === 'FFA' ? 'Free-for-all' : 'Team deathmatch', `${MapBay54.NAME} · first to ${G.scoreLimit}`);
+  UI.banner(G.mode === 'FFA' ? 'Free-for-all' : 'Team deathmatch', `${MapPonte.NAME} · first to ${G.scoreLimit}`);
   UI.zombiesMode(false);
   Main.onMatchStart();
 }
@@ -153,7 +153,7 @@ function showResults() {
   const acc = P.shotsFired ? Math.round(P.shotsHit / P.shotsFired * 100) : 0;
   UI.results({
     title: headline, sub, win, mode: G.mode,
-    modeLabel: G.mode === 'FFA' ? `Free-for-all · ${MapBay54.NAME}` : `Team deathmatch · ${G.teamScores.A}–${G.teamScores.B}`,
+    modeLabel: G.mode === 'FFA' ? `Free-for-all · ${MapPonte.NAME}` : `Team deathmatch · ${G.teamScores.A}–${G.teamScores.B}`,
     stats: [['Kills', P.kills], ['Deaths', P.deaths], ['K/D', (P.kills / Math.max(1, P.deaths)).toFixed(2)], ['Accuracy', `${acc}%`], ['Headshots', P.headshots], ['Best streak', P.bestStreak]],
     rows: rows().slice(0, 9)
   });

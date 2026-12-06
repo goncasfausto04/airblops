@@ -21,7 +21,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { GEO, WATER_Y, groundAt } from './geo.js';
+import { DROP, GEO, WATER_Y, groundAt } from './geo.js';
 import { houseRoof, storeyHeight, townMaterials } from './city.js';
 
 const c = { cast: false };
@@ -305,7 +305,7 @@ function river(B, M) {
   // Alcântara container terminal: ship-to-shore cranes on the quay, booms over the water, containers behind
   const boxes = [0x2a5aa6, 0xb83a2c, 0xe8e4dc, 0x3f7a34, 0xd08a2c, 0x5a5f66];
   GEO.cranes.forEach(([x, z, wx, wz], i) => {
-    const ry = Math.atan2(wx - x, wz - z), f = B.frame(x, z, ry), y = Math.max(0.5, groundAt(x, z)), red = { tint: 0xb73b2b, ...c };
+    const ry = Math.atan2(wx - x, wz - z), f = B.frame(x, z, ry), y = Math.max(0.5 - DROP, groundAt(x, z)), red = { tint: 0xb73b2b, ...c };
     [[-3, -4], [3, -4], [-3, 4], [3, 4]].forEach(([lx, lz]) => f.vis(Assets.boxGeo(0.9, 15, 0.9), M.paint, lx, y + 7.5, lz, red));
     [-3, 3].forEach((lx) => f.vis(Assets.boxGeo(0.8, 0.8, 9), M.paint, lx, y + 14.6, 0, red));
     f.vis(Assets.boxGeo(2.4, 1.6, 34), M.paint, 0, y + 16, 7, { tint: 0xf0eeea, ...c });
@@ -336,8 +336,8 @@ function river(B, M) {
     const x = cx + (sx - cx) * t + px * off, z = cz + (sz - cz) * t + pz * off;
     if (wet(x, z)) ferry(B, M, x, z, ry + flip);
   });
-  // Sailing boats on the reach between the airbase and the bridge, and beyond it
-  [[-120, -250, 0.4], [40, -225, -0.3], [170, -250, 1.2], [-60, -300, 0.9], [120, -420, 2.1], [-150, -470, 2.6], [250, -330, 1.7]]
+  // Sailing boats on the river either side of the bridge
+  [[-120, -250, 0.4], [60, -200, -0.3], [170, -300, 1.2], [-40, 230, 0.9], [130, 300, 2.1], [-170, 330, 2.6], [240, 200, 1.7]]
     .forEach(([x, z, r]) => { if (wet(x, z)) sailboat(B, M, x, z, r); });
 }
 
@@ -364,7 +364,7 @@ function almada(B, M) {
   // Cacilhas: the ferry terminal on the quay and the little lighthouse
   {
     const { f, y } = site(B, 'cacilhas');
-    const g = Math.max(0.4, y);
+    const g = Math.max(0.4 - DROP, y);
     f.vis(Assets.boxGeo(16, 5, 8), M.panel, 0, g + 1.5, 0, { tint: 0xe6e2da, ...c });
     f.vis(Assets.boxGeo(17, 0.6, 9), M.paint, 0, g + 4.3, 0, { tint: 0x2f6f9a, ...c });
     f.vis(Assets.cylGeo(0.6, 0.8, 7, 10), M.paint, 11, g + 3.5, -2, { tint: 0xf2f0ea, ...c });

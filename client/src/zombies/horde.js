@@ -2,11 +2,11 @@
  * The horde: zombie simulation on the zombies host, and the mirrored horde on
  * every other player's screen.
  *
- * Host: zombies climb in over the torn bays of the blast fences or claw their
- * way up through the backyard ground, then chase the nearest standing player.
+ * Host: zombies climb in over the torn bays of the railings or crawl up
+ * through the holes in the yards' road, then chase the nearest standing player.
  * Chasing uses flow fields (one per chased player, refreshed as they move;
  * see world/navigation.js), a straight run when the player is in plain sight,
- * and the map's elevated routes (stairs, the cabin) when the player is upstairs.
+ * and the map's elevated routes (stairs, the bus) when the player is upstairs.
  * Zombies push each other apart, and swing at players in reach.
  *
  * Clients rebuild the same list from the host's zstate snapshots and smooth it.
@@ -29,7 +29,7 @@
 import * as THREE from 'three';
 import { ZSTATE_STRIDE } from '@shared/protocol.js';
 import { Config } from '../core/config.js';
-import { HALF_Z } from '../maps/bay54/layout.js';
+import { HALF_Z } from '../maps/ponte/layout.js';
 import { World } from '../world/index.js';
 import { newLook } from './model.js';
 import { CLIMB_POINTS, RISE_POINTS, SPEEDS, ZM, speedTier, zombieHealth } from './rules.js';
@@ -170,7 +170,7 @@ function steerTo(z, x, zz) {
 function chaseDir(z) {
   const t = z.target.pos;
   const dy = t.y - z.pos.y;
-  // On a route (stairs, cabin): follow it point by point
+  // On a route (stairs, bus): follow it point by point
   if (z.route) {
     const R = z.route, pts = R.r.vec, p = pts[R.idx];
     if (!p) { z.route = null; return false; }
@@ -444,7 +444,7 @@ function adopt() {
     if (z.dead) continue;
     z.state = 'chase'; z.climb = null; z.route = null; z.target = null; z.velY = 0;
     z.anim.yOff = 0; z.anim.climb = false; z.anim.attack = -1;
-    if (Math.abs(z.pos.z) > HALF_Z - 1.5) {   // was still climbing the fence: put it down inside
+    if (Math.abs(z.pos.z) > HALF_Z - 1.5) {   // was still climbing the railing: put it down inside
       const p = World.nearestFreePoint(z.pos.x, Math.sign(z.pos.z) * (HALF_Z - 3));
       if (p) z.pos.copy(p);
     }

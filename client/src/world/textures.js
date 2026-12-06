@@ -87,11 +87,6 @@ export function makeTextures() {
     ctx.fillStyle = '#facc15';
     for (let i = -w; i < w * 2; i += 40) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 20, 0); ctx.lineTo(i + 20 - w, w); ctx.lineTo(i - w, w); ctx.closePath(); ctx.fill(); }
   });
-  T.louver = Assets.pixelTex(128, (u, v, x, y) => {
-    const s = (y % 16);
-    const g = s < 3 ? 70 : 140 + s * 5 + (Assets.hash(x, y, 3) - 0.5) * 10;
-    return [g * 0.9, g * 0.94, g];
-  });
   // Sooty glass, cracked around a few impacts (alpha in the texture)
   T.glass = Assets.canvasTex(256, (ctx, w) => {
     const g = ctx.createLinearGradient(0, 0, 0, w);
@@ -132,17 +127,4 @@ export function signTex(lines, o = {}) {
 
 export function decalTex(draw, w = 512, h = 512) {
   return Assets.canvasTex(w, (ctx) => { ctx.clearRect(0, 0, w, h); draw(ctx, w, h); }, { height: h, clamp: true });
-}
-
-export function finTex() {
-  return Assets.canvasTex(512, (ctx, w) => {
-    const g = ctx.createLinearGradient(0, w, w, 0);
-    g.addColorStop(0, '#00205b'); g.addColorStop(1, '#0a3a8c');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, w);
-    ctx.fillStyle = '#00a3e0';
-    ctx.beginPath(); ctx.moveTo(0, w * 0.82); ctx.quadraticCurveTo(w * 0.5, w * 0.55, w, w * 0.7); ctx.lineTo(w, w * 0.78); ctx.quadraticCurveTo(w * 0.5, w * 0.65, 0, w * 0.9); ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.font = 'bold 190px "Arial Narrow", "Helvetica Neue", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('54', w * 0.5, w * 0.38);
-  });
 }

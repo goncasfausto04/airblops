@@ -13,7 +13,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { CLS, grid, cellAt, groundAt, lisbonSide } from './geo.js';
+import { CLS, DROP, GEO, grid, cellAt, groundAt, lisbonSide } from './geo.js';
 import { keepOut } from './landmarks.js';
 
 const PASTELS = [0xf1ede4, 0xe9cf7a, 0xe6aaa2, 0xe0a866, 0xaecbe0, 0xf3e2c0, 0xd2dcb8, 0xe0b9cf, 0xf4f1ea, 0xe7c35c];
@@ -72,7 +72,7 @@ export function city(B, M) {
     const kinds = ks.map((k) => cls[k] >> 5);
     const x0 = coords[ix], x1 = coords[ix + 1], z0 = coords[iz], z1 = coords[iz + 1];
     const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, dist = Math.hypot(mx, mz);
-    if (dist < 170) continue;                                  // the airbase stays clear
+    if (dist < GEO.proj.D0) continue;                          // the river around the bridge stays clear
     const seed = ix * 977 + iz * 131;
     const h = (a, b = 0) => Assets.hash(seed + a, b, 61);
     const town = kinds.filter(isTown).length;
@@ -93,7 +93,7 @@ export function city(B, M) {
         const x = x0 + (i + 0.5 + (r(2) - 0.5) * 0.45) * (x1 - x0) / nx, z = z0 + (j + 0.5 + (r(3) - 0.5) * 0.45) * (z1 - z0) / nz;
         if (keepOut(x, z) || !isTown(cellAt(x, z).cls)) continue;
         const g = groundAt(x, z);
-        if (g < 0.5) continue;
+        if (g < 0.5 - DROP) continue;
         if (industrial) shed(B, mats, x, z, g, size, ry, r);
         else building(B, mats, x, z, g, size, ry + (r(4) - 0.5) * 0.15, levels, !lisbonSide(x, z), r);
       }
@@ -108,7 +108,7 @@ export function city(B, M) {
         const kind = cellAt(x, z).cls;
         if ((kind !== CLS.forest && kind !== CLS.park) || keepOut(x, z)) continue;
         const g = groundAt(x, z), s = tr * (0.7 + h(10 + t, 3) * 0.6);
-        if (g < 0.5) continue;
+        if (g < 0.5 - DROP) continue;
         B.vis(Assets.sphGeo(1, 7, 5), M.grass, x, g + s * 0.55, z, { sx: s * 1.25, sy: s, sz: s * 1.25, tint: kind === CLS.forest ? 0x3d6334 : 0x4f7a3e, ...c });
       }
     }

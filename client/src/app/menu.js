@@ -1,6 +1,6 @@
 /**
  * Main menu and settings wiring, plus the menu backdrop (orbiting camera and
- * three idle operators by the fuselage stairs).
+ * three idle operators by the bus).
  *
  * The room panel shows the multiplayer status from Net: online (through the
  * server) or local (tabs of this browser), depending on how the build was
@@ -23,7 +23,7 @@ import { applyQuality } from './renderer.js';
 // ---------------------------------------------------------------------------
 const menuOperators = [];
 
-/** Three idle operators by the south fuselage stairs, shown behind the menu. */
+/** Three idle operators south of the bus, shown behind the menu. */
 export function placeMenuOperators(scene) {
   [['A', 'm4a1', -2.4, 12.6, 2.6], ['B', 'awp', 2.2, 12.2, -2.7], ['C', 'm249', 0.2, 13.6, 3.14]].forEach(([skin, w, x, z, yaw], i) => {
     const o = Characters.create(skin, w, i);

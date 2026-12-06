@@ -1,5 +1,5 @@
 /**
- * Bakes the real geography around the map into client/src/maps/bay54/geo-data.js.
+ * Bakes the real geography around the map into client/src/maps/ponte/geo-data.js.
  *
  * Sources (fetched once into a cache folder, see fetch()):
  *   - OpenStreetMap via the Overpass API: coastline, landuse/parks/woods, building
@@ -7,10 +7,12 @@
  *     © OpenStreetMap contributors, ODbL.
  *   - SRTM 30 m elevations via the OpenTopoData API (public domain).
  *
- * The scene is seen from a vantage point in the Tagus off the Almada bank, below
- * Cristo Rei and about a kilometre east of the bridge. Real positions are projected around it with
- * a log-radial compression: bearings stay true (turned by ROT, see below), distances
- * shrink (the map itself sits in a clear disc of radius D0). Heights are scaled by VS.
+ * The map is a stretch of the 25 de Abril bridge's deck: the vantage point is the
+ * middle of the main span, and the compass is turned so that the bridge runs along
+ * the game's X axis (Lisbon toward -X, Almada toward +X). Real positions are projected
+ * around it with a log-radial compression: bearings stay true (turned by ROT), distances
+ * shrink (the deck itself sits in a clear disc of radius D0, all river). Heights are
+ * scaled by VS; the game's y = 0 is the road deck, GEO.drop above the river.
  *
  * Usage:  node scripts/bake-lisbon.js <cache-folder>
  * Each crane in the output is [x, z, x, z]: its foot on the quay, then a point out over the water.
@@ -21,27 +23,30 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const CACHE = process.argv[2] || join(process.cwd(), '.geo-cache');
-const OUT = join(dirname(fileURLToPath(import.meta.url)), '../client/src/maps/bay54/geo-data.js');
+const OUT = join(dirname(fileURLToPath(import.meta.url)), '../client/src/maps/ponte/geo-data.js');
 mkdirSync(CACHE, { recursive: true });
 
 // ---------------------------------------------------------------------------
-// Projection (keep in sync with maps/bay54/geo.js, which reads these from the output)
+// Projection (keep in sync with maps/ponte/geo.js, which reads these from the output)
 // ---------------------------------------------------------------------------
-const V = { lat: 38.6868, lon: -9.1650 };                 // vantage point (map origin), on the river below Cristo Rei
-const PROJ = { D0: 100, K: 560, R0: 1600 };                // d = D0 + K ln(1 + r / R0)
-// The game's compass is turned so that real west is (about) game north (-Z): over the map's north fence
-// you look along the river to the bridge, Cristo Rei left of it and Lisbon right; over the south fence,
-// downtown Lisbon, the estuary and Cacilhas. (The map's west and east sides are tall hangar walls.)
-const ROT = 100 * Math.PI / 180;                           // game bearing = real bearing + ROT
+// The vantage point V (the map's origin) is the middle of the bridge's main span, and ROT turns the compass
+// so that the bridge's axis is the game's X axis, Lisbon at -X: over the map's north railing (-Z) you look
+// up the river (downtown Lisbon, Cacilhas, Cristo Rei), over the south railing down it (Belém, the sea).
+// Both are set from the OSM bridge way once it is loaded (see setProjection()).
+let V = null, ROT = 0, M_LON = 0, cosR = 1, sinR = 0;
+const PROJ = { D0: 80, K: 560, R0: 1600 };                 // d = D0 + K ln(1 + r / R0)
 const VS = 0.5;                                            // vertical scale
-const M_LAT = 111320, M_LON = 111320 * Math.cos(V.lat * Math.PI / 180);
+const DECK_REAL = 70;                                      // the road deck's height above the river (metres)
+const M_LAT = 111320;
 const GRID = { a: 8, b: 0.035, extent: 1500 };             // terrain grid spacing a + b|u| (game metres)
-/** The airbase platform (flat, hand-built): x0, x1, z0, z1 and blend width. */
-const PLATFORM = { x0: -260, x1: 300, z0: -175, z1: 180, blend: 30 };
 const BBOX = { s: 38.645, w: -9.27, n: 38.785, e: -9.07 };   // detail: landuse, buildings, fine elevations
 const WIDE = { s: 38.52, w: -9.40, n: 38.86, e: -8.92 };      // coastline and coarse elevations (the grid's whole reach)
 
-const cosR = Math.cos(ROT), sinR = Math.sin(ROT);
+function setProjection(v, axisBearing) {
+  V = v; M_LON = 111320 * Math.cos(V.lat * Math.PI / 180);
+  ROT = 1.5 * Math.PI - axisBearing;                      // the bridge's north end (real bearing axisBearing) -> game west (-X)
+  cosR = Math.cos(ROT); sinR = Math.sin(ROT);
+}
 export function project(lat, lon) {
   const e = (lon - V.lon) * M_LON, n = (lat - V.lat) * M_LAT, r = Math.hypot(e, n);
   if (r < 1e-6) return [0, 0];
@@ -62,17 +67,19 @@ function unproject(x, z) {
 // ---------------------------------------------------------------------------
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const UA = 'map-backdrop-builder/1.0';
+// The main Overpass instance first, then public mirrors (tried in turn when one is busy)
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 async function overpass(file, body, csv = false) {
   const path = join(CACHE, file);
   if (existsSync(path)) return readFileSync(path, 'utf8');
   for (let attempt = 0; attempt < 6; attempt++) {
-    const r = await fetch('https://overpass-api.de/api/interpreter', {
+    const r = await fetch(OVERPASS[attempt % OVERPASS.length], {
       method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' },
       body: 'data=' + encodeURIComponent((csv ? '' : '[out:json]') + body)
     });
     const t = await r.text();
     if (r.ok) { writeFileSync(path, t); return t; }
-    console.log(file, 'HTTP', r.status, '- retrying'); await sleep(15000 * (attempt + 1));
+    console.log(file, 'HTTP', r.status, '- retrying'); await sleep(5000 * (attempt + 1));
   }
   throw new Error('overpass ' + file);
 }
@@ -105,6 +112,18 @@ const aqueductWays = JSON.parse(await overpass('aqueduct.json', `[timeout:60];(w
 const demCoarse = await dem('dem-coarse.json', 38.645, 38.785, 0.0025, -9.27, -9.07, 0.003);
 const demFine = await dem('dem-fine.json', 38.670, 38.702, 0.001, -9.19, -9.13, 0.0012);
 const demWide = await dem('dem-wide.json', WIDE.s, WIDE.n, 0.005, WIDE.w, WIDE.e, 0.006);
+
+// Bridge: the deck's axis from the OSM viaduct way (north end at Alcântara, south end at Pragal).
+// The main span (1013 m) is centred at 0.664 of the way from the north end; side spans are 483 m.
+const deck = bridgeWays.find((w) => w.id === 10073105) || bridgeWays.find((w) => w.tags?.['bridge:structure'] === 'suspension' && w.geometry?.length > 10);
+const nEnd = deck.geometry[0], sEnd = deck.geometry[deck.geometry.length - 1];
+const mLon0 = 111320 * Math.cos(sEnd.lat * Math.PI / 180);
+const len = Math.hypot((nEnd.lat - sEnd.lat) * M_LAT, (nEnd.lon - sEnd.lon) * mLon0);
+const along = (s) => { const t = s / len; return [sEnd.lat + (nEnd.lat - sEnd.lat) * t, sEnd.lon + (nEnd.lon - sEnd.lon) * t]; };
+const mid = (1 - 0.664) * len;
+const [vLat, vLon] = along(mid);
+setProjection({ lat: +vLat.toFixed(6), lon: +vLon.toFixed(6) }, Math.atan2((nEnd.lon - sEnd.lon) * mLon0, (nEnd.lat - sEnd.lat) * M_LAT));
+console.log('vantage', V, 'rot', (ROT * 180 / Math.PI).toFixed(2));
 
 // ---------------------------------------------------------------------------
 // Elevation and water
@@ -154,7 +173,7 @@ function isWater(lat, lon) {
 // ---------------------------------------------------------------------------
 const R = { dLat: 0.0005, dLon: 0.0006 };
 R.rows = Math.ceil((BBOX.n - BBOX.s) / R.dLat); R.cols = Math.ceil((BBOX.e - BBOX.w) / R.dLon);
-const CLS = { water: 0, bare: 1, park: 2, forest: 3, sand: 4, urban: 5, industrial: 6, platform: 7 };
+const CLS = { water: 0, bare: 1, park: 2, forest: 3, sand: 4, urban: 5, industrial: 6 };
 const PRIORITY = { forest: 5, park: 4, sand: 3, industrial: 2, urban: 1 };
 const lu = new Uint8Array(R.rows * R.cols), luP = new Uint8Array(R.rows * R.cols);
 function classOf(t) {
@@ -235,32 +254,20 @@ function luAt(lat, lon) {
 // ---------------------------------------------------------------------------
 const axis = [0];
 while (axis[axis.length - 1] < GRID.extent) { const u = axis[axis.length - 1]; axis.push(Math.round((u + GRID.a + GRID.b * u) * 10) / 10); }
-// Grid lines also run exactly along the platform's edges (so the quay walls meet the terrain's edge)
-const coords = [...axis.slice(1).reverse().map((u) => -u), ...axis]
-  .filter((u) => [PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z1].every((e) => Math.abs(u - e) > 4))
-  .concat([PLATFORM.x0, PLATFORM.x1, PLATFORM.z0, PLATFORM.z1]).sort((a, b) => a - b);
+const coords = [...axis.slice(1).reverse().map((u) => -u), ...axis];
 const N = coords.length;
 const hOut = new Uint8Array(N * N), cOut = new Uint8Array(N * N), lOut = new Uint8Array(N * N);
-const platformMask = (x, z) => {
-  const dx = Math.max(PLATFORM.x0 - x, 0, x - PLATFORM.x1), dz = Math.max(PLATFORM.z0 - z, 0, z - PLATFORM.z1);
-  return Math.max(0, 1 - Math.hypot(dx, dz) / PLATFORM.blend);
-};
 for (let iz = 0; iz < N; iz++) for (let ix = 0; ix < N; ix++) {
-  const x = coords[ix], z = coords[iz], k = iz * N + ix, m = platformMask(x, z);
-  if (m >= 1) { hOut[k] = 0; cOut[k] = CLS.platform << 5; continue; }
+  const x = coords[ix], z = coords[iz], k = iz * N + ix;
   const [lat, lon] = unproject(x, z);
   const water = isWater(lat, lon);
   // real metres per game metre here (radial), to size the sampling footprint
   const d = Math.hypot(x, z), r = PROJ.R0 * (Math.exp((d - PROJ.D0) / PROJ.K) - 1);
   const rad = Math.max(0, Math.min(6, Math.round((r / Math.max(d, 1)) * 0.6)));
-  let h = water ? -1 : Math.max(0.7, elevation(lat, lon) * VS);
+  const h = water ? -1 : Math.max(0.7, elevation(lat, lon) * VS);
   let cls = water ? CLS.water : (luAt(lat, lon) || CLS.bare);
   const bph = rasterAvg(bCount, lat, lon, rad) / (R.dLat * M_LAT * R.dLon * M_LON / 10000);   // buildings per hectare
   if (!water && cls === CLS.bare && bph > 6) cls = CLS.urban;
-  if (m > 0 && !water) {   // real land blends into the platform; water stops at its quay walls
-    h *= 1 - m;
-    if (m > 0.5) cls = CLS.platform;
-  }
   hOut[k] = h < 0 ? 255 : Math.min(254, Math.round(h * 2));
   const dens = Math.min(31, Math.round(bph));
   cOut[k] = (cls << 5) | (water ? 0 : dens);
@@ -287,13 +294,7 @@ Object.entries(LANDMARKS).forEach(([k, [lat, lon]]) => {
   marks[k] = [x, z, (xn - x) / ln, (zn - z) / ln, ln / 50, le / 50].map((v, i) => +v.toFixed(i < 2 ? 1 : 3));
 });
 
-// Bridge: the deck's axis from the OSM viaduct way (north end at Alcântara, south end at Pragal).
-// The main span (1013 m) is centred at 0.664 of the way from the north end; side spans are 483 m.
-const deck = bridgeWays.find((w) => w.id === 10073105) || bridgeWays.find((w) => w.tags?.['bridge:structure'] === 'suspension' && w.geometry?.length > 10);
-const nEnd = deck.geometry[0], sEnd = deck.geometry[deck.geometry.length - 1];
-const len = Math.hypot((nEnd.lat - sEnd.lat) * M_LAT, (nEnd.lon - sEnd.lon) * M_LON);
-const along = (s) => { const t = s / len; return [sEnd.lat + (nEnd.lat - sEnd.lat) * t, sEnd.lon + (nEnd.lon - sEnd.lon) * t]; };
-const mid = (1 - 0.664) * len;
+// Bridge points along the axis (they project onto the game's X axis)
 const bridgePts = { sEnd: 0, sAnchor: mid - 506.5 - 483, sTower: mid - 506.5, nTower: mid + 506.5, nAnchor: mid + 506.5 + 483, nEnd: len };
 const bridge = {};
 Object.entries(bridgePts).forEach(([k, s]) => { const [x, z] = project(...along(s)); bridge[k] = [+x.toFixed(1), +z.toFixed(1)]; });
@@ -312,7 +313,7 @@ const cranes = [-9.1712, -9.1698, -9.1684, -9.1670].map((lon) => { const lat = s
 const b64 = (a) => Buffer.from(a).toString('base64');
 const out = `/**
  * GENERATED by scripts/bake-lisbon.js: do not edit by hand.
- * Real geography around the map, projected into game space (see maps/bay54/geo.js).
+ * Real geography around the map, projected into game space (see maps/ponte/geo.js).
  * Map data © OpenStreetMap contributors (ODbL); elevations from SRTM (via OpenTopoData).
  *
  * Grid: vertex coordinates GEO.coords (the same for x and z); per vertex (row-major, z then x):
@@ -320,7 +321,7 @@ const out = `/**
  *   c  class << 5 | buildings per hectare (0..31); classes: ${Object.entries(CLS).map(([k, v]) => `${v} ${k}`).join(', ')}
  *   l  mean storeys of tagged buildings nearby (0 = unknown)
  */
-export const GEO = ${JSON.stringify({ vantage: V, proj: PROJ, rot: ROT, vs: VS, platform: PLATFORM, coords, marks, bridge, aqueduct, cranes }, null, 0)};
+export const GEO = ${JSON.stringify({ vantage: V, proj: PROJ, rot: ROT, vs: VS, drop: DECK_REAL * VS, coords, marks, bridge, aqueduct, cranes }, null, 0)};
 export const GRID_H = '${b64(hOut)}';
 export const GRID_C = '${b64(cOut)}';
 export const GRID_L = '${b64(lOut)}';

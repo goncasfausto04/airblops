@@ -22,7 +22,7 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S, isLive } from '../core/state.js';
 import { Effects } from '../effects/effects.js';
-import { MapBay54 } from '../maps/bay54/index.js';
+import { MapPonte } from '../maps/ponte/index.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -73,7 +73,7 @@ function boot() {
   const canvas = document.getElementById('view');
   const { renderer, scene, vmScene, vmCamera } = createRenderer(canvas);
   World.init(scene, renderer);
-  MapBay54.build(World.B);
+  MapPonte.build(World.B);
   World.finish(scene);
   applyQuality();
   Assets.applyAnisotropy(renderer);

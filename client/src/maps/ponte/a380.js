@@ -1,15 +1,17 @@
 /**
- * Derelict Airbus A380 on the apron north of the map. Double-deck fuselage,
- * swept wings with wingtip fences, four engines, body and wing landing gear.
- * Its nose gear has collapsed, so it kneels nose-down on the concrete; the
- * escape slides hang from the doors on the side facing the map, and the
- * outboard engine on that side has torn off and lies under the wing.
+ * An Airbus A380 that ditched in the Tagus beside the bridge, up the river
+ * from the deck (seen over the north railing): double-deck fuselage, swept
+ * wings with wingtip fences, four engines, the fin. It floats low, nose a
+ * little up, the wing roots awash and the engines under water; the escape
+ * slides float as rafts by the doors on the side facing the bridge, and a
+ * ring of foam spreads round it.
  *
  * Built as a three.js group in aircraft coordinates (nose at x = 0, tail
  * toward +x, y up, port side +z), posed, then batched with B.group().
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { WATER_Y } from './geo.js';
 
 /** Fuselage stations: [x, half width, half height, centre height]. */
 const STATIONS = [
@@ -18,19 +20,15 @@ const STATIONS = [
   [63, 2.25, 2.55, 7.45], [68, 1.35, 1.5, 8.2], [71.5, 0.6, 0.62, 8.75], [72.7, 0.3, 0.3, 8.9]
 ];
 const LENGTH = 72.7;
-const GEAR_X = 39.9;                       // main-gear contact line: the pivot of the kneeling pose
-const WHEEL_R = 0.7;
 
-/** World placement: main-gear centre and heading (the nose points west-south-west). */
-const POSE = { x: 16, z: -93, yaw: 0.42 };
+/** World placement (middle of the fuselage), heading (the nose points toward Lisbon), and how it floats. */
+const POSE = { x: 95, z: -160, yaw: -0.3, sink: 4.4, pitch: 0.035, roll: -0.05 };
 
 export function a380(B, M) {
-  const pitch = kneelAngle();
-  const lift = (x) => -(x - GEAR_X) * Math.tan(pitch);   // body-space height of the ground at station x
   const root = new THREE.Group();
-  root.position.set(POSE.x, 0, POSE.z); root.rotation.y = POSE.yaw;
-  const pivot = new THREE.Group(); pivot.rotation.z = pitch; root.add(pivot);
-  const ac = new THREE.Group(); ac.position.x = -GEAR_X; pivot.add(ac);
+  root.position.set(POSE.x, WATER_Y - POSE.sink, POSE.z); root.rotation.y = POSE.yaw;
+  const tilt = new THREE.Group(); tilt.rotation.set(POSE.roll, 0, -POSE.pitch); root.add(tilt);
+  const ac = new THREE.Group(); ac.position.x = -LENGTH / 2; tilt.add(ac);
   const add = (parent, geo, mat, x, y, z, o = {}) => {
     const m = new THREE.Mesh(geo, mat);
     m.position.set(x, y, z);
@@ -54,73 +52,47 @@ export function a380(B, M) {
   add(ac, B.aircraft.airfoilLoft({ le: 56, te: 71.8, y: 9.1, z: 0, h: 1.5 }, { le: 67.5, te: 73.6, y: 24.0, z: 0, h: 0.45 }, 12, true), finMaterial(), 0, 0, 0);
   [1, -1].forEach((side) => add(ac, Assets.boxGeo(2.6, 3.4, 0.15), M.wing, 52.2, 8.6, 39.75 * side, { rz: -0.35 }));
 
-  // Engines: nacelle, intake, pylon. The port outboard one is gone; only its pylon stub is left.
+  // Engines: nacelle, intake, pylon (mostly under water)
   const nacelle = B.aircraft.latheX([[1.45, 0], [1.72, 0.25], [1.82, 1.2], [1.78, 3.2], [1.5, 5.0], [1.05, 6.3], [0.7, 7.0], [0.01, 7.6]], 20, 1);
-  const engines = [[29, 2.85, 14.6], [36, 4.05, 25.8]];
-  [1, -1].forEach((side) => engines.forEach(([x, y, z], k) => {
-    const pylonTop = k ? 6.2 : 5.0;
-    if (side === 1 && k === 1) {
-      add(ac, Assets.boxGeo(3.5, 0.9, 0.5), M.paint, x + 5.5, pylonTop - 0.3, z, { tint: 0x3a3632 });
-      return;
-    }
+  [[29, 2.85, 14.6], [36, 4.05, 25.8]].forEach(([x, y, z]) => [1, -1].forEach((side) => {
     add(ac, nacelle, M.paint, x, y, z * side, { tint: 0xb3afa8 });
     add(ac, Assets.cylGeo(1.45, 1.45, 0.1, 20), M.dark, x + 0.35, y, z * side, { rz: Math.PI / 2 });
-    add(ac, Assets.boxGeo(6.5, pylonTop - y - 1.6, 0.5), M.paint, x + 4.8, (pylonTop + y + 1.6) / 2, z * side, { tint: 0xc9c6c0 });
+    add(ac, Assets.boxGeo(6.5, 1.6, 0.5), M.paint, x + 4.8, y + 2.0, z * side, { tint: 0xc9c6c0 });
   }));
 
-  // Main landing gear: wing gear (4 wheels) and body gear (6 wheels), wheels resting on the ground
-  const gear = (x, z, axles) => {
-    const top = Math.abs(z) > 4 ? 4.6 : 3.2;
-    add(ac, Assets.cylGeo(0.32, 0.32, top - lift(x) - WHEEL_R, 10), M.steel, x, (top + lift(x) + WHEEL_R) / 2, z, { tint: 0x6b6f73 });
-    add(ac, Assets.boxGeo(axles * 1.3, 0.3, 0.3), M.steel, x, lift(x) + WHEEL_R, z, { tint: 0x55595d });
-    for (let a = 0; a < axles; a++) {
-      const ax = x + (a - (axles - 1) / 2) * 1.3;
-      [-0.62, 0.62].forEach((dz) => add(ac, Assets.cylGeo(WHEEL_R, WHEEL_R, 0.5, 14), M.rubber, ax, lift(ax) + WHEEL_R, z + dz, { rx: Math.PI / 2 }));
-    }
-  };
-  [1, -1].forEach((side) => { gear(38.3, 6.0 * side, 2); gear(41.6, 2.1 * side, 3); });
-
-  // Escape slides hanging from the port doors to the ground
-  [[11, 4.75, 8], [20, 4.75, 8], [55.5, 4.95, 8], [18, 7.75, 12.5]].forEach(([x, sill, run]) => {
-    const z0 = surfaceZ(x, sill) + 0.05, z1 = z0 + run, y1 = lift(x) + 0.2, len = Math.hypot(run, sill - y1), rx = Math.atan2(sill - y1, run);
-    add(ac, Assets.boxGeo(1.7, 0.18, len), M.fabric, x, (sill + y1) / 2, (z0 + z1) / 2, { rx, tint: 0xa8913c });
-    [-0.85, 0.85].forEach((dx) => add(ac, Assets.boxGeo(0.32, 0.42, len), M.fabric, x + dx, (sill + y1) / 2 + 0.12, (z0 + z1) / 2, { rx, tint: 0xb59c42 }));
+  // Escape slides, cut loose and floating as rafts by the port doors (on the water, not pitched)
+  [[11, 6], [20, 7], [55.5, 6.5], [30, 9]].forEach(([x, off], k) => {
+    const raft = new THREE.Group();
+    raft.position.set(x - LENGTH / 2, POSE.sink + 0.25, surfaceZ(x, 4.75) + off);
+    raft.rotation.y = (Assets.hash(k, 1, 9) - 0.5) * 0.8;
+    add(raft, Assets.chamferBox(2.6, 0.5, 6.5, 0.2), M.fabric, 0, 0, 0, { tint: 0xc8a83c });
+    add(raft, Assets.boxGeo(2.2, 0.06, 6.0), M.fabric, 0, 0.26, 0, { tint: 0x8d7a34 });
+    root.add(raft);
   });
 
-  // On the ground (not pitched): the torn-off engine and a few pieces of debris
-  add(root, nacelle, M.paint, -6, 1.82, 25, { ry: 0.7, tint: 0x6d6862 });
-  add(root, Assets.cylGeo(1.45, 1.45, 0.1, 20), M.dark, -6 + Math.cos(0.7) * 0.35, 1.82, 25 - Math.sin(0.7) * 0.35, { ry: 0.7, rz: Math.PI / 2, order: 'YXZ' });
-  add(root, Assets.boxGeo(3.4, 0.4, 2.2), M.wing, -1, 0.2, 19, { ry: 0.4 });
-  add(root, Assets.boxGeo(1.6, 0.3, 1.1), M.paint, 3, 0.15, 28, { ry: 1.1, tint: 0x3a3632 });
-
-  // Soft ground shadow (it stands outside the sun's shadow map), offset away from the sun
-  const shadow = new THREE.Mesh(Assets.getGeo('a380Shadow', () => new THREE.PlaneGeometry(80, 84).rotateX(-Math.PI / 2)), shadowMaterial());
-  shadow.position.set(38 - GEAR_X - 1.0, 0.02, -2.8);
-  root.add(shadow);
-
   B.group(root, { cast: false });
-  const toWorld = (lx, lz) => [POSE.x + lx * Math.cos(POSE.yaw) + lz * Math.sin(POSE.yaw), POSE.z - lx * Math.sin(POSE.yaw) + lz * Math.cos(POSE.yaw)];
-  [[-8, 14, 16], [12, 6, 12], [-30, 4, 10]].forEach(([lx, lz, size], i) => { const [x, z] = toWorld(lx, lz); B.props.scorch(x, z, size, i); });
+
+  // A ring of foam on the water round the hull
+  const foam = new THREE.Mesh(Assets.getGeo('a380Foam', () => new THREE.PlaneGeometry(110, 110).rotateX(-Math.PI / 2)), foamMaterial());
+  foam.position.set(POSE.x, WATER_Y + 0.05, POSE.z); foam.rotation.y = POSE.yaw;
+  foam.updateMatrix(); foam.matrixAutoUpdate = false;
+  B.mesh(foam);
 }
 
-/** Blurred top-down silhouette (fuselage, wings, tailplane) used as a contact shadow. */
-function shadowMaterial() {
-  const S = 512, px = (x) => ((x + 2) / 80) * S, pz = (z) => ((z + 42) / 84) * S;
+/** Soft white foam: an elongated ring with streaks, transparent at the edges. */
+function foamMaterial() {
+  const S = 512;
   const tex = Assets.canvasTex(S, (ctx) => {
     ctx.clearRect(0, 0, S, S);
-    ctx.filter = 'blur(7px)';
-    ctx.fillStyle = 'rgba(0,0,0,0.75)';
-    ctx.beginPath(); ctx.ellipse(px(36), pz(0), px(36) - px(0), pz(4.2) - pz(0), 0, 0, Math.PI * 2); ctx.fill();
-    [1, -1].forEach((s) => {
-      ctx.beginPath();
-      [[26, 3], [35.5, 14.5], [50.5, 39.8], [54.5, 39.8], [45, 14.5], [46, 3]].forEach(([x, z]) => ctx.lineTo(px(x), pz(z * s)));
-      ctx.closePath(); ctx.fill();
-      ctx.beginPath();
-      [[61, 1], [68.5, 15.2], [72.3, 15.2], [70, 1]].forEach(([x, z]) => ctx.lineTo(px(x), pz(z * s)));
-      ctx.closePath(); ctx.fill();
-    });
+    for (let i = 0; i < 260; i++) {
+      const a = Assets.hash(i, 1, 77) * Math.PI * 2, r = 0.22 + Assets.hash(i, 2, 77) * 0.24;
+      const x = S / 2 + Math.cos(a) * r * S * 0.95, y = S / 2 + Math.sin(a) * r * S * 0.45, rr = 6 + Assets.hash(i, 3, 77) * 22;
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rr);
+      g.addColorStop(0, 'rgba(240,244,246,0.5)'); g.addColorStop(1, 'rgba(240,244,246,0)');
+      ctx.fillStyle = g; ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2);
+    }
   }, { clamp: true });
-  return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false, opacity: 0.8 });
 }
 
 /** Half width of the fuselage at station x and height y (where a door sill meets the skin). */
@@ -128,14 +100,6 @@ function surfaceZ(x, y) {
   const i = Math.max(0, STATIONS.findIndex(([sx]) => sx > x) - 1), a = STATIONS[i], b = STATIONS[i + 1], t = (x - a[0]) / (b[0] - a[0]);
   const hw = a[1] + (b[1] - a[1]) * t, hh = a[2] + (b[2] - a[2]) * t, cy = a[3] + (b[3] - a[3]) * t;
   return hw * Math.sqrt(Math.max(0, 1 - ((y - cy) / hh) ** 2));
-}
-
-/** Nose-down angle that puts the lowest point of the forward fuselage just into the ground. */
-function kneelAngle() {
-  const bottom = (a) => Math.min(...STATIONS.filter(([x]) => x < 12).map(([x, , hh, cy]) => (x - GEAR_X) * Math.sin(a) + (cy - hh) * Math.cos(a)));
-  let lo = 0, hi = 0.2;
-  for (let i = 0; i < 30; i++) { const mid = (lo + hi) / 2; if (bottom(mid) > -0.15) lo = mid; else hi = mid; }
-  return lo;
 }
 
 /** Elliptical fuselage loft through the stations (u along the length, v around from the crown). */

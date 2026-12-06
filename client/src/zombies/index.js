@@ -1,12 +1,12 @@
 /* ==========================================================================
- * Zombies — co-op survival against rounds of zombies on Bay 54 (facade)
+ * Zombies — co-op survival against rounds of zombies on the bridge (facade)
  * --------------------------------------------------------------------------
  * The usual shape of the genre, in an original setting: every round more
- * zombies climb over the blast fences or claw out of the backyard ground.
+ * zombies climb over the railings or crawl up through holes in the road.
  * Shooting them earns points (10 a hit, more for a kill, most for a knife or
  * a headshot); points buy guns off the wall racks, rolls of the loot crate,
- * perks, an overhaul of your gun at the bench in the cabin, and clearing the
- * debris that closes the upper floors and the cabin. Zombies sometimes drop
+ * perks, an overhaul of your gun at the bench on the bus, and clearing the
+ * debris that closes the upper floors and the bus's upper deck. Zombies sometimes drop
  * power-ups for the whole team: Max Ammo, Insta-Kill, Kaboom, Double Points.
  * A player who goes down can be revived by a teammate before bleeding out;
  * alone, Second Wind gets you back up once. When nobody is left standing the
@@ -47,8 +47,8 @@ import { Input } from '../core/input.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
-import { HALF_X, HALF_Z } from '../maps/bay54/layout.js';
-import { MapBay54 } from '../maps/bay54/index.js';
+import { HALF_X, HALF_Z } from '../maps/ponte/layout.js';
+import { MapPonte } from '../maps/ponte/index.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -171,7 +171,7 @@ function endRound() {
 
 function roundStarted(n) {
   Sfx.play('round_start');
-  UI.banner(`Round ${n}`, n === 1 ? 'They are coming over the fences' : n % 5 === 0 ? 'They are getting faster' : '');
+  UI.banner(`Round ${n}`, n === 1 ? 'They are climbing over the railings' : n % 5 === 0 ? 'They are getting faster' : '');
   if (n > 1 && standing()) P.grenades = Math.min(P.maxGrenades, P.grenades + 2);
   if (Z.out) respawn();
 }
@@ -485,7 +485,7 @@ function spend(price) {
 // ---------------------------------------------------------------------------
 function maybeDrop(z) {
   if (Z.dropsThisRound >= ZM.maxDrops || Math.random() > ZM.dropChance) return;
-  if (Math.abs(z.pos.z) > HALF_Z - 0.8 || Math.abs(z.pos.x) > HALF_X - 0.8 || z.anim.yOff < -0.5) return;   // on the fence / still underground
+  if (Math.abs(z.pos.z) > HALF_Z - 0.8 || Math.abs(z.pos.x) > HALF_X - 0.8 || z.anim.yOff < -0.5) return;   // on the railing / still below the deck
   Z.dropsThisRound++;
   const kind = POWERUP_KINDS[Math.floor(Math.random() * POWERUP_KINDS.length)];
   const id = Z.dropSeq = (Z.dropSeq + 1) % 9_999_999;
@@ -726,7 +726,7 @@ function scoreboard() {
 
 function results() {
   return {
-    mode: 'ZM', modeLabel: `Zombies · ${MapBay54.NAME}`,
+    mode: 'ZM', modeLabel: `Zombies · ${MapPonte.NAME}`,
     stats: [['Round', Math.max(1, Z.round)], ['Points earned', Z.earned.toLocaleString()], ['Kills', Z.kills], ['Headshots', Z.headshots], ['Downs', Z.downs], ['Revives', Z.revives]],
     rows: rows(),
     note: Z.best ? recordNote(Z.best) : Net.mode() === 'online' && Net.username() ? 'Saving your run…' : ''

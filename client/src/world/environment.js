@@ -13,7 +13,7 @@ let sunLight = null, skyMesh = null, skyMat = null, envTex = null, rendererRef =
 const _size = new THREE.Vector2();
 
 /** Horizontal direction of the mushroom cloud (south-west, beyond the river and the bridge). */
-const BOMB_DIR = new THREE.Vector2(-0.34, 0.94).normalize();   // far up the estuary (game south-south-west)
+const BOMB_DIR = new THREE.Vector2(0.24, -0.97).normalize();   // far up the estuary, beyond Cacilhas (game north-north-east)
 
 function makeSky() {
   skyMat = new THREE.ShaderMaterial({

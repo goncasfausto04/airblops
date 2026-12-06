@@ -3,7 +3,7 @@
  */
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
-import { MapBay54 } from '../maps/bay54/index.js';
+import { MapPonte } from '../maps/ponte/index.js';
 import { World } from '../world/index.js';
 import { el } from './dom.js';
 
@@ -37,7 +37,7 @@ export function drawMapPreview() {
   ctx.fillStyle = 'rgba(242,100,100,0.9)'; ctx.fillRect(b.maxX - 1.7, -2, 1.2, 4);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(236,238,240,0.85)';
-  MapBay54.LABELS.forEach((l) => ctx.fillText(l.text, c.width / 2 + l.x * scale, c.height / 2 + l.z * scale + 4));
+  MapPonte.LABELS.forEach((l) => ctx.fillText(l.text, c.width / 2 + l.x * scale, c.height / 2 + l.z * scale + 4));
 }
 
 /**

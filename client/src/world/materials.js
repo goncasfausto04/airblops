@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { markMat } from './builders.js';
-import { finTex, makeTextures } from './textures.js';
+import { makeTextures } from './textures.js';
 
 export let mats = null;
 
@@ -34,7 +34,6 @@ function makeMaterials(T) {
     alu:       withUV(S({ map: T.ribbed, roughness: 0.38, metalness: 0.75 }), 1.6),
     fabric:    withUV(S({ map: T.fabric, roughness: 0.95 }), 0.8),
     wood:      withUV(S({ map: T.planks, roughness: 0.8 }), 1.2),
-    louver:    withUV(S({ map: T.louver, roughness: 0.6, metalness: 0.4 }), 2),
     white:     withUV(S({ map: T.metal, color: 0xf2f4f6, roughness: 0.32, metalness: 0.15 }), 3),
     interior:  withUV(S({ map: T.panel, color: 0xe8e4dc, roughness: 0.8, emissive: 0x161512 }), 2),
     seat:      withUV(S({ map: T.fabric, color: 0x1f3a6b, roughness: 0.95, emissive: 0x03060c }), 0.5),
@@ -45,12 +44,12 @@ function makeMaterials(T) {
     water:     new THREE.MeshStandardMaterial({ color: 0x1f5468, roughness: 0.3, metalness: 0.1, bumpMap: T.waves, bumpScale: 0.6 }),
     deadLamp:  S({ color: 0x2a2c2e, roughness: 0.3, metalness: 0.6 }),
     net:       new THREE.MeshStandardMaterial({ map: T.net, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }),
-    wing:      new THREE.MeshStandardMaterial({ map: T.metal, color: 0xe6e9ee, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide }),
-    fin:       new THREE.MeshStandardMaterial({ map: finTex(), roughness: 0.32, metalness: 0.12, side: THREE.DoubleSide })
+    wing:      new THREE.MeshStandardMaterial({ map: T.metal, color: 0xe6e9ee, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide })
   };
   Object.values(m).forEach((x) => { if (x !== m.glass) x.envMapIntensity = x.metalness > 0.5 ? 0.75 : 0.5; });
   m.water.envMapIntensity = 0.75;
   m.water.userData.uv = 24;
+  m.water.userData.noShadow = true;   // far below the deck: only the play area would cast on it
   m.glass.userData.uv = 2.5;     // one crack pattern per 2.5 m of window
   m.yellow = markMat(0xe2b52c); m.red = markMat(0xc23b2c); m.whiteLine = markMat(0xe2e0da);
   return m;

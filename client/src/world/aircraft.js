@@ -1,35 +1,7 @@
 /**
- * Aircraft geometry helpers: fuselage shells with cut-outs, lofted airfoils, X-axis lathes.
+ * Aircraft geometry helpers: lofted airfoils and X-axis lathes.
  */
 import * as THREE from 'three';
-
-/**
- * Fuselage tube along X from x0 to x1 (radius R, centre height cy) with rectangular cut-outs.
- * holes: [{ x0, x1, t0, t1 }] where t is the angle around the axis (0 = top, PI/2 = +Z side).
- * inward = true builds the inner lining (normals and winding reversed).
- */
-export function fuselageShell(x0, x1, R, cy, segX, segT, holes, inward) {
-  const pos = [], nor = [], uv = [];
-  const isHole = (x, t) => holes.some(h => x > h.x0 && x < h.x1 && t > h.t0 && t < h.t1);
-  const P = (x, t) => [x, cy + R * Math.cos(t), R * Math.sin(t)];
-  const N = (t) => inward ? [0, -Math.cos(t), -Math.sin(t)] : [0, Math.cos(t), Math.sin(t)];
-  const U = (x, t) => [(x - x0) / (x1 - x0), 1 - t / (Math.PI * 2)];
-  const push = (x, t) => { pos.push(...P(x, t)); nor.push(...N(t)); uv.push(...U(x, t)); };
-  for (let i = 0; i < segX; i++) {
-    const xa = x0 + (x1 - x0) * i / segX, xb = x0 + (x1 - x0) * (i + 1) / segX;
-    for (let j = 0; j < segT; j++) {
-      const ta = Math.PI * 2 * j / segT, tb = Math.PI * 2 * (j + 1) / segT;
-      if (isHole((xa + xb) / 2, (ta + tb) / 2)) continue;
-      if (!inward) { push(xa, ta); push(xa, tb); push(xb, ta); push(xb, ta); push(xa, tb); push(xb, tb); }
-      else { push(xa, ta); push(xb, ta); push(xa, tb); push(xb, ta); push(xb, tb); push(xa, tb); }
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  return g;
-}
 
 /**
  * Lofted airfoil surface between a root and a tip section (NACA-like thickness).

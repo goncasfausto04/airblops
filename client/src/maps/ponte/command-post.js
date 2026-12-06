@@ -1,21 +1,23 @@
 /**
- * The two mirrored two-storey ops buildings (team bases).
+ * The two mirrored two-storey command posts (team bases): prefab military
+ * blocks of olive corrugated panels that each army put up on its end of the
+ * bridge, with camouflage netting and a radio mast on the roof.
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { OPS } from './layout.js';
 
 /**
- * Two-storey line-ops building. s = -1 (Alpha, west) or +1 (Bravo, east).
+ * Two-storey command post. s = -1 (Alpha, the Lisbon end) or +1 (Bravo, the Almada end).
  * Local depth d runs from the front facade (d = 0, facing mid) to the back (d = OPS.depth = 11):
  * world x = s * (OPS.front + d). The layout is identical for both teams (mirrored).
  */
-export function opsBuilding(B, M, s) {
+export function commandPost(B, M, s) {
   const X = (d) => s * (OPS.front + d);
   const xRange = (d0, d1) => [Math.min(X(d0), X(d1)), Math.max(X(d0), X(d1))];
   const F = OPS.floor, H = OPS.height, Z = OPS.halfZ, T = 0.3;
   const team = s < 0 ? 0x2f7fe0 : 0xd24343;
-  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0xe6e1d7, surface: 'metal' };
+  const wallStyle = { height: H, thickness: T, mat: M.corr, tint: 0x8b8f6a, surface: 'metal' };
   /** Axis-aligned block from depth & z ranges. */
   const blk = (d0, d1, y0, y1, z0, z1, mat, o) => { const [x0, x1] = xRange(d0, d1); B.boxMM(x0, y0, z0, x1, y1, z1, mat, o); };
   /** Opening on a side wall given in depth units. */
@@ -57,7 +59,7 @@ export function opsBuilding(B, M, s) {
   B.vis(Assets.boxGeo(0.06, 0.5, Z * 2 + 0.4), M.paint, X(-0.05), F - 0.1, 0, { tint: team });
 
   // Signage and the rolled-up door drum
-  const sign = new THREE.MeshStandardMaterial({ map: B.signTex([{ text: s < 0 ? 'LINE OPS · ALPHA' : 'LINE OPS · BRAVO', y: 0.52, size: 0.5 }], { w: 1024, h: 180, bg: s < 0 ? '#163e74' : '#7a1f24', fg: '#d6d0c4' }), roughness: 0.7 });
+  const sign = new THREE.MeshStandardMaterial({ map: B.signTex([{ text: s < 0 ? 'POSTO DE COMANDO · ALFA' : 'POSTO DE COMANDO · BRAVO', y: 0.52, size: 0.42 }], { w: 1024, h: 180, bg: s < 0 ? '#163e74' : '#7a1f24', fg: '#d6d0c4' }), roughness: 0.7 });
   B.vis(Assets.boxGeo(0.06, 1.0, 5.6), sign, X(-0.23), H + 0.6, 0, { keepUV: true, cast: false, ry: s < 0 ? 0 : Math.PI });
   B.vis(Assets.boxGeo(0.5, 0.45, 4.8), M.steel, X(0.5), 3.05, 0, { tint: 0x9aa3ad });
 
@@ -79,6 +81,12 @@ export function opsBuilding(B, M, s) {
   blk(1.4, 2.2, F, F + 0.95, -3.4, 3.4, M.paint, { tint: 0x374151, surface: 'metal', bevel: 0.03 });
   blk(10.1, 10.7, F, F + 2.0, 0.5, 5.5, M.paint, { tint: 0x64748b, surface: 'metal' });
   B.props.crate(X(6.5), 4.2, 1.0, F);
+  // Roof: camouflage netting draped over the back half and down the back wall, a radio mast and dish
+  B.vis(Assets.boxGeo(5.6, 0.04, Z * 2 + 0.6), M.net, X(8.3), H + 1.15, 0, { cast: false, uv: 0.8, tint: 0x56603f });
+  B.vis(Assets.boxGeo(0.04, 1.6, Z * 2 + 0.6), M.net, X(11.25), H + 0.35, 0, { cast: false, uv: 0.8, tint: 0x56603f, rz: s * 0.18 });
+  [[5.6, -Z + 0.4], [5.6, Z - 0.4], [10.9, -Z + 0.4], [10.9, Z - 0.4]].forEach(([d, z]) => B.vis(Assets.boxGeo(0.06, 0.85, 0.06), M.steel, X(d), H + 0.72, z, { tint: 0x3f4347 }));
+  B.vis(Assets.cylGeo(0.05, 0.08, 6, 6), M.steel, X(9.6), H + 3.3, -Z + 1.2, { tint: 0x55595d });
+  B.vis(Assets.getGeo('dish', () => new THREE.SphereGeometry(0.6, 12, 6, 0, Math.PI * 2, 0, 0.7)), M.paint, X(7.2), H + 0.9, Z - 1.4, { rx: -1.2, rz: s * 0.5, tint: 0xbab7ae });
   // Ceiling lights on both floors
   [2.5, 6.5, 9.5].forEach((d) => {
     B.vis(Assets.boxGeo(1.0, 0.04, 0.5), M.lightPanel, X(d), F - 0.22, 1.5, { cast: false });

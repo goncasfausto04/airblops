@@ -1,12 +1,11 @@
 /**
- * Prop library shared by maps: ground-support vehicles, cargo containers,
- * dollies, pallets, crates, cones, barriers, floodlights, post-war
- * dressing (sandbags, rubble, signs, concertina wire, scorch marks) and the
- * low-detail backdrop (far hangars, wrecked jets).
+ * Prop library shared by maps: a generic wheeled vehicle, pallets, crates,
+ * tool chests, cones and post-war dressing (sandbags, rubble, signs,
+ * concertina wire, scorch marks).
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
-import { addGeo, compose, vis } from './batching.js';
+import { vis } from './batching.js';
 import { box, collider, frame } from './builders.js';
 import { mats } from './materials.js';
 
@@ -22,24 +21,6 @@ export const props = {
       f.vis(Assets.boxGeo(wid - 0.2, 0.55, 0.04), mats.glass, 0, 0.35 + h + 0.65, -len / 2 + 0.08, { cast: false });
     }
     return f;
-  },
-  /** LD3 cargo container (aluminium, coloured curtain on the +X end). */
-  uld(x, y, z, ry, curtain) {
-    const geo = Assets.profileGeo('ld3', [[-0.78, 0], [0.78, 0], [0.78, 1.63], [-1.23, 1.63], [-1.23, 1.12], [-0.78, 0.52]], 1.53, 0.03);
-    addGeo(geo, mats.alu, compose(x, y, z, 0, ry, 0), {});
-    const f = frame(x, z, ry);
-    f.vis(Assets.boxGeo(0.02, 1.35, 1.25), mats.fabric, 0.77, y + 0.72, 0, { tint: curtain });
-    f.col(0, y + 0.815, -0.225, 1.53, 1.63, 2.01, { surface: 'metal' });
-  },
-  /** Baggage dolly carrying a container. */
-  dolly(x, z, ry, curtain) {
-    const f = frame(x, z, ry);
-    f.box(0, 0.36, 0, 1.75, 0.18, 2.3, mats.paint, { tint: 0x374151, surface: 'metal', noCol: true });
-    [[-0.7, 0.85], [0.7, 0.85], [-0.7, -0.85], [0.7, -0.85]].forEach(([a, b]) => f.vis(Assets.cylGeo(0.2, 0.2, 0.14, 12), mats.rubber, a, 0.2, b, { rz: Math.PI / 2 }));
-    f.vis(Assets.boxGeo(0.08, 0.08, 1.2), mats.steel, 0, 0.3, 1.7, { tint: 0xf2c21b });
-    const [ux, uz] = f.pt(0, 0.225);
-    props.uld(ux, 0.45, uz, ry, curtain);
-    f.col(0, 0.22, 0, 1.75, 0.45, 2.3, { surface: 'metal', map: false });
   },
   /** Flat cargo pallet with a netted load. */
   pallet(x, z, ry, h) {
@@ -60,20 +41,6 @@ export const props = {
   cone(x, z) {
     vis(Assets.getGeo('cone', () => new THREE.ConeGeometry(0.2, 0.7, 12)), mats.paint, x, 0.35, z, { tint: 0xf97316 });
     vis(Assets.boxGeo(0.36, 0.04, 0.36), mats.paint, x, 0.02, z, { tint: 0xf97316 });
-  },
-  /** Concrete jersey barrier (length along local X). */
-  jersey(x, z, ry = 0, len = 3.0) {
-    const f = frame(x, z, ry);
-    f.box(0, 0.42, 0, len, 0.84, 0.6, mats.concPlain, { tint: 0xd6d3cc, bevel: 0.08 });
-    f.vis(Assets.boxGeo(len * 0.98, 0.12, 0.62), mats.hazard, 0, 0.7, 0, { uv: 0.8 });
-  },
-  /** Floodlight mast with a dead lamp head; tilt > 0 leaves the head hanging askew. */
-  floodlight(x, z, tilt = 0) {
-    vis(Assets.cylGeo(0.18, 0.3, 18, 10), mats.steel, x, 9, z, { tint: 0x7c7f82 });
-    const f = frame(x, z, Math.sign(z) < 0 ? 0 : Math.PI);
-    f.vis(Assets.boxGeo(2.6, 1.0, 0.5), mats.steel, 0, 18.2 - tilt * 0.6, 0, { tint: 0x3f4448, rz: tilt });
-    f.vis(Assets.boxGeo(2.4, 0.8, 0.05), mats.deadLamp, 0, 18.2 - tilt * 0.6, 0.28, { cast: false, rz: tilt });
-    collider(x, 9, z, 0.5, 18, 0.5, 0, { surface: 'metal', map: false });
   },
   /** Sandbag wall along local X: staggered rows of puffy bags, about 0.95 m high (crouch cover). */
   sandbags(x, z, ry, len, rows = 6) {
@@ -131,34 +98,6 @@ export const props = {
   scorch(x, z, size, rot = 0) {
     if (!scorchMat) scorchMat = scorchMaterial();
     vis(Assets.getGeo('scorchPlane', () => new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)), scorchMat, x, 0.016, z, { sx: size, sz: size, ry: rot, cast: false, keepUV: true });
-  },
-  /** Far hangar. o.ruined: open front, half the roof gone with bare trusses, a fallen roof slab. */
-  farHangar(x, z, w, d, h, tint, o = {}) {
-    if (!o.ruined) {
-      vis(Assets.boxGeo(w, h, d), mats.corr, x, h / 2, z, { tint, uv: 6, cast: false });
-      vis(Assets.boxGeo(w + 1, 0.6, d + 1), mats.steel, x, h + 0.3, z, { tint: 0x6f6a64, cast: false });
-      return;
-    }
-    const f = frame(x, z, o.ry || 0), c = { cast: false };
-    f.vis(Assets.boxGeo(w, h, 0.6), mats.corr, 0, h / 2, -d / 2, { tint, uv: 6, ...c });
-    [-1, 1].forEach((sx) => f.vis(Assets.boxGeo(0.6, h, d), mats.corr, sx * w / 2, h / 2, 0, { tint, uv: 6, ...c }));
-    [-1, 1].forEach((sx) => f.vis(Assets.boxGeo(w * 0.12, h, 0.6), mats.corr, sx * w * 0.44, h / 2, d / 2, { tint, uv: 6, ...c }));
-    f.vis(Assets.boxGeo(w, h * 0.16, 0.8), mats.steel, 0, h * 0.92, d / 2, { tint: 0x4a4744, ...c });
-    f.vis(Assets.boxGeo(w + 1, 0.6, d * 0.55 + 0.5), mats.steel, 0, h + 0.3, -d * 0.225, { tint: 0x5f5a54, ...c });
-    for (let t = 0.05; t < 0.45; t += 0.1) f.vis(Assets.boxGeo(w, 0.5, 0.3), mats.steel, 0, h + 0.25, d / 2 - t * d, { tint: 0x3a3836, ...c });
-    f.vis(Assets.boxGeo(w * 0.45, 0.5, d * 0.4), mats.steel, -w * 0.18, d * 0.2 * Math.sin(0.9) - 0.1, d * 0.22, { rx: 0.9, tint: 0x5f5a54, ...c });
-  },
-  /** Burnt-out airliner broken in three, lying on the ground (low-detail backdrop). */
-  wreckedJet(x, z, ry, s = 1) {
-    const f = frame(x, z, ry), R = 2 * s, c = { cast: false }, burnt = 0x403b37, paint = 0x9b958c;
-    f.vis(Assets.cylGeo(R, R, 13 * s, 16), mats.white, 0, R, -8 * s, { rx: Math.PI / 2, tint: paint, ...c });
-    f.vis(Assets.sphGeo(R, 14, 10), mats.white, 0, R, -14.5 * s, { sz: 2.0, tint: paint, ...c });
-    f.vis(Assets.cylGeo(R, R, 9 * s, 16), mats.white, 0.4 * s, R, 4 * s, { rx: Math.PI / 2, ry: 0.18, tint: burnt, ...c });
-    f.vis(Assets.boxGeo(17 * s, 0.4, 5 * s), mats.wing, 9 * s, 1.2 * s, 4 * s, { rz: -0.12, tint: 0x6b6660, ...c });
-    f.vis(Assets.boxGeo(9 * s, 0.4, 4 * s), mats.wing, -6 * s, 0.25, 6 * s, { ry: 0.3, tint: burnt, ...c });
-    f.vis(Assets.cylGeo(R * 0.9, R * 0.5, 8 * s, 14), mats.white, -2.5 * s, R * 0.9, 16 * s, { rx: Math.PI / 2 - 0.1, rz: 0.3, tint: paint, ...c });
-    f.vis(Assets.boxGeo(0.4, 6 * s, 4.5 * s), mats.paint, -2.4 * s, R * 0.9 + 3.6 * s, 17 * s, { rz: 0.3, tint: 0x2b2f3a, ...c });
-    f.vis(Assets.cylGeo(1.1 * s, 1.1 * s, 3.6 * s, 12), mats.paint, 14 * s, 1.1 * s, -4 * s, { rx: Math.PI / 2, ry: 0.7, tint: 0x35322f, ...c });
   }
 };
 

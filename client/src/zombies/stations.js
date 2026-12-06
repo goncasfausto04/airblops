@@ -1,11 +1,11 @@
 /**
- * Zombies-mode stations on Bay 54, built the first time zombies mode starts
+ * Zombies-mode stations on the bridge, built the first time zombies mode starts
  * and hidden in multiplayer:
  *   - weapon racks on the walls (buy the gun, or ammo for one you carry)
  *   - the loot crate: a random gun; after a few rolls it is airlifted to another spot
  *   - four perk machines
- *   - the overhaul bench in the fuselage cabin (doubles a gun's damage)
- *   - debris at the foot of the stairs: the upper floors and the cabin stay
+ *   - the overhaul bench on the bus's upper deck (doubles a gun's damage)
+ *   - debris at the foot of the stairs: the upper floors and the bus's upper deck stay
  *     closed until someone pays
  * Everything solid has colliders (and blocks the ground navigation grid),
  * switched off outside zombies mode.
