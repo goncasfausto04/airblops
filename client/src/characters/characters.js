@@ -23,6 +23,7 @@
  *   Characters.create(skinKey, weaponId, tone) -> THREE.Group
  *        group.userData.rig        bones + animation state
  *        group.userData.hitMeshes  hitboxes for raycasting
+ *   Characters.dispose(group)      remove it and free its own (baked) geometry
  *   Characters.animate(rig, dt, pose)
  *        pose: { speed, moveAng, crouch 0..1, lean -1..1, pitch, flinch, kick,
  *                dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
@@ -143,7 +144,12 @@ function create(skinKey, weaponId, tone = 0) {
     m.position.set(x, y, z); m.visible = false; m.userData.hitZone = zone;
     bone.add(m); hitMeshes.push(m);
   };
-  const bake = (bone, tmp) => bone.add(Assets.bakeGroup(tmp, true));
+  // Baked meshes own their merged geometry (dispose() frees it); the gun clone shares its geometry with every other copy
+  const bake = (bone, tmp) => {
+    const baked = Assets.bakeGroup(tmp, true);
+    baked.children.forEach((m) => { if (m.isMesh) m.userData.ownGeo = true; });
+    bone.add(baked);
+  };
 
   // ---- Hips & legs ----
   const hips = new THREE.Group(); hips.position.y = HIP_Y; root.add(hips);
@@ -313,4 +319,10 @@ function animateDeath(rig, pose) {
   rig.R.knee.rotation.x = -1.1 * buckle * (1 - k) - 0.5 * k;
 }
 
-export const Characters = { create, animate };
+/** Remove a character from its scene and free the geometry only it uses (bots at match end, remote players leaving). */
+function dispose(group) {
+  group.parent?.remove(group);
+  group.traverse((o) => { if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); });
+}
+
+export const Characters = { create, animate, dispose };

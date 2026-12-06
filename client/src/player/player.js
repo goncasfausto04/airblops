@@ -28,6 +28,7 @@
 import * as THREE from 'three';
 import { Sfx } from '../audio/sfx.js';
 import { Bots } from '../bots/bots.js';
+import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
 import { S, isLive } from '../core/state.js';
@@ -67,6 +68,7 @@ function createState() {
     shellPhase: null, shellTimer: 0, shellDur: 0.5, shellWasEmpty: false,
     action: null, actionT: 0, actionDur: 1, actionFlags: {},
     drawTimer: 0, drawDur: 0.38, inspectTimer: 0, meleeTimer: 0, meleeDur: 0.42, meleeHeavy: false, meleePending: -1,
+    knifeBack: null,   // quick knife (V): { slot, swung } — back to that gun once the swing is over
     throwT: 0, nadeSpawned: false, starT: 0, slideKick: 0, slideLocked: false, breath: 4, breathOut: 0,
     // camera feel
     recoilPitch: 0, recoilYaw: 0, punchPitch: 0, punchYaw: 0, roll: 0, bobPhase: 0, stepCount: 0, landDip: 0, swayX: 0, swayY: 0,
@@ -138,6 +140,7 @@ function equipCurrent() {
 
 function switchSlot(n) {
   if (!P.slots[n] || P.activeSlot === n || P.dead || P.down) return;
+  P.knifeBack = null;
   P.lastSlot = P.activeSlot;
   P.activeSlot = n;
   Sfx.play('switch');
@@ -165,6 +168,12 @@ function spawnAt(sp) {
   P.yaw = sp.yaw ?? 0; P.pitch = 0;
   P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades;
   P.recoilPitch = P.recoilYaw = P.punchPitch = P.punchYaw = 0;
+  // Nothing in progress at the moment of death carries over: no grenade leaving the hand at the
+  // spawn, no slide in the old direction, no crouch or lean, no pending return from a quick knife
+  Object.assign(P, {
+    throwT: 0, nadeSpawned: false, sliding: false, slideTimer: 0, crouching: false, crouchAmt: 0,
+    lean: 0, leanAmt: 0, landDip: 0, knifeBack: null
+  });
   [1, 2].forEach((s) => { if (P.slots[s]) P.slots[s].mag = slotSize(P.slots[s]); });
   P.activeSlot = P.slots[4] ? 4 : P.slots[1] ? 1 : 2;
   P.killer = null;
@@ -253,12 +262,16 @@ function setFiring(on) { P.firing = on; if (on) fire(); }
 function inspect() {
   if (currentWeapon().isMelee && P.meleeTimer <= 0) { P.inspectTimer = 1.2; Sfx.play('knife_flip'); }
 }
+/** V: a quick stab, then straight back to the gun (as in the genre). */
 function quickKnife() {
-  if (P.down) return;
+  if (P.down || P.dead) return;
   if (currentWeapon().isMelee) { melee(false); return; }
   const prev = P.activeSlot;
   switchSlot(3);
+  if (P.activeSlot !== 3) return;
   P.lastSlot = prev;
+  P.fireCooldown = 0;   // the gun's cooldown (an AWP bolt, a shotgun pump) must not swallow the stab
+  P.knifeBack = { slot: prev, swung: false };
   setTimeout(() => melee(false), 60);
 }
 
@@ -299,7 +312,8 @@ function currentSpread(wep) {
   return spread;
 }
 
-function fire() {
+/** One shot (or knife swing / star). `carry`: seconds the shot is late by (auto fire), taken off the cooldown. */
+function fire(carry = 0) {
   if (P.dead || !isLive() || P.drawTimer > 0.1 || P.throwT > 0) return;
   const slot = currentSlot(), wep = currentWeapon();
   if (wep.thrown) { throwStar(wep); return; }
@@ -315,7 +329,7 @@ function fire() {
   slot.mag--;
   P.shotsFired++;
   P.lastShotT = U.now();
-  P.fireCooldown = wep.fireRate * (overdrive() ? 0.86 : 1) * (P.perks.has('twin') ? 0.75 : 1);
+  P.fireCooldown = Math.max(0, wep.fireRate * (overdrive() ? 0.86 : 1) * (P.perks.has('twin') ? 0.75 : 1) - carry);
   P.inspectTimer = 0;
   P.sprinting = false;
 
@@ -405,7 +419,8 @@ function applyHits(wep, hits) {
       Net.send({ type: 'hit', to: owner.id, dmg, weaponName: wep.name, head: e.head });
       return;
     }
-    const killed = Bots.damage(owner, dmg, P, _dir.clone(), e.head ? 'head' : 'body');
+    // In a room the bots may run on another player's machine: then the kill is confirmed later (Match.onPlayerKill)
+    const killed = BotSync.hit(owner, dmg, _dir.clone(), e.head ? 'head' : 'body', wep.name, P.pos);
     if (killed) Match.onPlayerKill(owner, wep.name, e.head);
     else { UI.hitmarker(e.head, false); Sfx.play(e.head ? 'headshot' : 'hit'); }
   });
@@ -468,7 +483,7 @@ function starHit(hit, wep, dir) {
     Net.send({ type: 'hit', to: owner.id, dmg: 300, weaponName: wep.name, head });
     return;
   }
-  if (Bots.damage(owner, wep.damage, P, dir.clone(), head ? 'head' : 'body')) Match.onPlayerKill(owner, wep.name, head);
+  if (BotSync.hit(owner, wep.damage, dir.clone(), head ? 'head' : 'body', wep.name, P.pos)) Match.onPlayerKill(owner, wep.name, head);
 }
 
 /** Cheat: typing "ninja" during a match gives a shuriken in slot 4 until the match ends. */
@@ -491,6 +506,7 @@ function melee(heavy) {
   P.fireCooldown = heavy ? wep.heavyRate : wep.fireRate;
   P.meleePending = heavy ? 0.26 : 0.13;   // the hit lands mid-swing
   P.inspectTimer = 0;
+  if (P.knifeBack) P.knifeBack.swung = true;
   Sfx.play('knife_slash');
 }
 
@@ -507,19 +523,26 @@ function resolveMelee() {
     return;
   }
   let best = null, bestD = wep.range;
-  Bots.list.forEach((b) => {
-    if (b.dead || (S.game.mode === 'TDM' && b.team === P.team)) return;
-    _v1.set(b.pos.x, b.pos.y + 1.1, b.pos.z).sub(cam.position);
+  const consider = (o) => {
+    _v1.set(o.pos.x, o.pos.y + 1.1, o.pos.z).sub(cam.position);
     const d = _v1.length();
-    if (d < bestD && _fwd.dot(_v1.multiplyScalar(1 / d)) > 0.6) { bestD = d; best = b; }
-  });
+    if (d < bestD && _fwd.dot(_v1.multiplyScalar(1 / d)) > 0.6) { bestD = d; best = o; }
+  };
+  Bots.list.forEach((b) => { if (!b.dead && !(S.game.mode === 'TDM' && b.team === P.team)) consider(b); });
+  Net.matchPeers().forEach((p) => { if (!p.dead) consider(p); });   // the other players in the match
   if (!best) return;
   _right.set(-Math.sin(best.yaw), 0, -Math.cos(best.yaw));   // the victim's forward
   const backstab = _fwd.x * _right.x + _fwd.z * _right.z > 0.45;
   const dmg = backstab ? wep.backstabDamage : P.meleeHeavy ? wep.heavyDamage : wep.damage;
+  const weaponName = backstab ? 'Knife (backstab)' : 'Knife';
   Effects.bodyHit(_v2.set(best.pos.x, best.pos.y + 1.1, best.pos.z), _fwd, backstab);
   Sfx.play('knife_hit');
-  if (Bots.damage(best, dmg, P, _fwd.clone(), backstab ? 'head' : 'body')) Match.onPlayerKill(best, backstab ? 'Knife (backstab)' : 'Knife', backstab);
+  if (Net.peers.get(best.id) === best) {
+    Net.send({ type: 'hit', to: best.id, dmg: Math.min(300, dmg), weaponName, head: false });
+    UI.hitmarker(backstab, false);
+    return;
+  }
+  if (BotSync.hit(best, dmg, _fwd.clone(), backstab ? 'head' : 'body', weaponName, P.pos)) Match.onPlayerKill(best, weaponName, backstab);
   else UI.hitmarker(backstab, false);
 }
 
@@ -536,7 +559,7 @@ function releaseGrenade() {
   _right.set(1, 0, 0).applyQuaternion(cam.quaternion);
   _v1.copy(cam.position).addScaledVector(_dir, 0.5).addScaledVector(_right, 0.12);
   _v2.copy(_dir).multiplyScalar(15).add(_v3.set(P.vel.x * 0.6, 1.5, P.vel.z * 0.6));
-  Effects.spawnGrenade(_v1, _v2, 'player', 2.1);
+  Match.launchGrenade(_v1, _v2, 2.1);   // flies on the other players' screens too
   Sfx.play('knife_slash');
 }
 
@@ -663,16 +686,24 @@ function setNoclip(on) {
 }
 
 function updateWeapon(dt, cls, wep, slot, shiftKey) {
+  const cooldownWas = P.fireCooldown;
   P.fireCooldown = Math.max(0, P.fireCooldown - dt);
   P.starT = Math.max(0, P.starT - dt);
   if (P.drawTimer > 0) P.drawTimer = Math.max(0, P.drawTimer - dt);
   const wantAds = P.ads && !P.sprinting && !P.reloading && P.action !== 'bolt' && !wep.isMelee && P.drawTimer <= 0.12 && P.throwT <= 0;
   const adsRate = (1 / wep.adsTime) * (cls.id === 'sniper' ? 1.3 : 1) * (overdrive() ? 1.15 : 1);
   P.adsProgress = U.clamp(P.adsProgress + (wantAds ? 1 : -1.4) * adsRate * dt, 0, 1);
-  if (P.firing && wep.auto) fire();
+  // Full auto keeps its real rate at any frame rate: the part of the frame after the shot came due
+  // is taken off the next cooldown (otherwise a 30 fps player fires an M4 ~18% slower)
+  if (P.firing && wep.auto) fire(cooldownWas > 0 ? Math.max(0, dt - cooldownWas) : 0);
   P.slideKick = Math.max(0, P.slideKick - dt * 22);
   if (P.meleeTimer > 0) P.meleeTimer = Math.max(0, P.meleeTimer - dt);
   if (P.meleePending >= 0) { P.meleePending -= dt; if (P.meleePending < 0) resolveMelee(); }
+  if (P.knifeBack?.swung && P.meleeTimer <= 0 && P.meleePending < 0) {
+    const back = P.knifeBack.slot;
+    P.knifeBack = null;
+    if (P.slots[back] && wep.isMelee) switchSlot(back);
+  }
   if (P.inspectTimer > 0) P.inspectTimer = Math.max(0, P.inspectTimer - dt);
   if (P.throwT > 0) {
     P.throwT = Math.max(0, P.throwT - dt);

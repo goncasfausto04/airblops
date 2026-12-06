@@ -52,7 +52,8 @@ export function createRemotePlayer(scene, id, state) {
 }
 
 export function removeRemotePlayer(scene, p) {
-  scene.remove(p.group);
+  p.group.children.forEach((c) => { if (c.isSprite) { c.material.map.dispose(); c.material.dispose(); } });
+  Characters.dispose(p.group);
 }
 
 /** Apply a (sanitised) state snapshot. */

@@ -4,7 +4,7 @@
  */
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
-import { el, show, shown, text } from './dom.js';
+import { el, html, show, shown, text } from './dom.js';
 
 export function renderClasses(onPick) {
   const current = Config.profile.classId;
@@ -48,11 +48,12 @@ export function scoreboard(visible, data) {
     shown.sbMode = data.mode;
     el['sb-head'].innerHTML = zm ? head(['Player', 'Status', 'Kills', 'Points']) : head(['Player', 'Weapon', 'Kills', 'Deaths', 'K/D', 'Score']);
   }
-  el['sb-body'].innerHTML = zm
+  // Called every frame while Tab is held: html() only touches the DOM when a row changed
+  html('sb-body', zm
     ? rowsHtml(data.rows, data.mode, [(r) => r.state, (r) => r.kills, (r) => r.score.toLocaleString()])
     : rowsHtml(data.rows, data.mode, [
       (r) => r.weapon, (r) => r.kills, (r) => r.deaths, (r) => (r.kills / Math.max(1, r.deaths)).toFixed(2), (r) => r.score
-    ]);
+    ]));
 }
 
 export function results(d) {

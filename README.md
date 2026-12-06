@@ -24,7 +24,7 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
 - **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
 - **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the lobby.
 - **A cheat:** type `ninja` during a match to get shurikens (key 4): unlimited, and each one kills in one hit.
-- **Multiplayer:** one player clicks **Host**, the others type the room code. Up to 8 people per room.
+- **Multiplayer:** one player clicks **Host**, the others type the room code. Up to 8 people per room. Everyone in a match fights the same bots (one player's game runs them; if that player leaves, another takes over), and grenades and airstrikes hit real players too. In a room, pausing doesn't stop the match.
 - **Accounts:** create one with a username, a password and the team password; after that just log in. "Stay logged in" keeps you in for 30 days, and your username is your in-game name.
 
 ## Controls
@@ -88,7 +88,7 @@ All three services are free. Set them up in this order:
    - The server creates its table itself.
 2. **Render:** click **New → Blueprint** and pick this repository ([`render.yaml`](render.yaml)).
    - Enter `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the Supabase URI). Leave `ALLOWED_ORIGINS` empty.
-   - When it's live, open `<server URL>/status`. It should show `"protocol":4` and `"accounts":"ok"`.
+   - When it's live, open `<server URL>/status`. It should show `"protocol":5` and `"accounts":"ok"`.
 3. **Vercel:** import the repository with the preset **Other**.
    - Set `VITE_SERVER_URL` to the Render URL. A build without it fails on purpose.
    - [`vercel.json`](vercel.json) holds the rest of the settings.

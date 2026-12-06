@@ -12,18 +12,28 @@
  *   shoot     reaction delay, bursts, probabilistic hits that scale with distance,
  *             time-on-target, target movement and difficulty; reloads
  *
+ * Targets: the local player, the other real players in the match (their avatars)
+ * and the other bots. In a room only one player runs the bots (bots/sync.js): on
+ * the others they are mirrors that follow the host's snapshots and never think.
+ *
  * The match supplies a context object every frame:
- *   { player, mode, damagePlayer(dmg, attacker, weaponName, fromPos, head),
+ *   { player, peers (avatars of real players in the match), mode,
+ *     damagePlayer(dmg, attacker, weaponName, fromPos, head),
+ *     hitPeer(peer, dmg, bot, weaponName, fromPos, head),
  *     onBotKill(killer, victim, weaponName, head), pickSpawn(team, who),
- *     cameraPos, playerLoud }
+ *     onShot(bot, end, flags)   (SHOT_FLAGS: for the mirrors), cameraPos, playerLoud }
  *
  * API
- *   spawn(scene, count, mode, ctx, skill), clear(scene), update(dt, ctx)
+ *   spawn(scene, count, mode, ctx, skill), add(scene, mode, ctx), remove(bot), clear(), update(dt, ctx)
  *   damage(bot, dmg, attacker, dir, zone) -> killed?
  *   hearNoise(pos, radius, sourceTeam, mode), isEnemy(mode, teamA, teamB)
- *   list   live array of bot objects
+ *   Mirrors (another player runs the bots):
+ *     addMirror(scene, { id, name, weaponId, skin, tone }), setMirrorState(bot, state),
+ *     updateMirror(dt, cameraPos), showShot(bot, end, flags, cameraPos), adopt() (we run them now)
+ *   byId(id), list   live array of bot objects (b.id: small integer, the same on every client)
  * ========================================================================== */
 import * as THREE from 'three';
+import { SHOT_FLAGS } from '@shared/protocol.js';
 import { Sfx } from '../audio/sfx.js';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
@@ -36,7 +46,7 @@ const BOT_NAMES = ['A350_Ghost', 'Beluga_XL', 'A380_Titan', 'Toulouse_01', 'Hamb
 const BOT_WEAPONS = ['m4a1', 'mp5k', 'awp', 'm870', 'm249', 'm4a1s'];
 const FFA_SKINS = ['B', 'C', 'D', 'E'];
 const _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
-let botSkill = 1;
+let botSkill = 1, nextId = 1, names = BOT_NAMES.slice();
 const _move = new THREE.Vector3(), _eye = new THREE.Vector3(), _tp = new THREE.Vector3(), _mz = new THREE.Vector3(), _aim = new THREE.Vector3();
 
 /** Floating name label (shown above allied bots in TDM). */
@@ -52,37 +62,72 @@ function nameTag(text, color) {
   return sp;
 }
 
-function clear(scene) { bots.forEach(b => scene.remove(b.group)); bots.length = 0; }
+/** Remove every bot and free its model (each match builds new ones). */
+function clear() {
+  bots.forEach((b) => {
+    if (b.tag) { b.tag.material.map.dispose(); b.tag.material.dispose(); }
+    Characters.dispose(b.group);
+  });
+  bots.length = 0;
+}
+
+/** Build a bot (model + state) and add it to the list. Mirrors use the host's id, name, gun and look. */
+function make(scene, { id, name, weaponId, skin, tone, team = 'B' }) {
+  const group = Characters.create(skin, weaponId, tone);
+  scene.add(group);
+  const b = {
+    id, name, team, skin, tone, weaponId, group, rig: group.userData.rig, mirror: false,
+    hitMeshes: group.userData.hitMeshes, pos: new THREE.Vector3(), vel: new THREE.Vector3(), velY: 0, yaw: 0, pitch: 0,
+    hp: 100, maxHp: 100, dead: false, respawn: 0, deathT: 0, deathStyle: 0, side: 1,
+    target: null, targetKind: null, targetVisible: false, lastSeen: new THREE.Vector3(), lastSeenT: -99, hasLastSeen: false,
+    reaction: 0, aimTime: 0, senseT: Math.random() * 0.15, alertUntil: 0, investigate: null,
+    path: null, pathIdx: 0, goal: null, repathT: 0, route: null, holdT: 0, scanT: 0,
+    strafeDir: Math.random() < 0.5 ? -1 : 1, strafeT: 0, crouch: 0, wantCrouch: false, crouchT: 0,
+    mag: Config.WEAPONS[weaponId].magSize, reloadT: 0, fireCd: 1 + Math.random(), burst: 0, kick: 0,
+    stuckT: 0, stuckPos: new THREE.Vector3(), flinch: 0, stepAcc: 0,
+    kills: 0, deaths: 0, score: 0, skill: botSkill * (0.88 + Math.random() * 0.24), lastAttacker: null,
+    net: null   // mirrors: the latest snapshot { pos, yaw, pitch, crouch }
+  };
+  for (const hm of b.hitMeshes) hm.userData.ownerBot = b;
+  bots.push(b);
+  return b;
+}
 
 function spawn(scene, count, mode, ctx, skill = 1) {
-  clear(scene);
+  clear();
   botSkill = skill;
-  const off = Math.floor(Math.random() * BOT_WEAPONS.length);
-  const names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
-  for (let i = 0; i < count; i++) {
-    const team = mode === 'TDM' ? (i % 2 === 0 ? 'B' : 'A') : 'B';
-    const skin = mode === 'TDM' ? team : FFA_SKINS[i % FFA_SKINS.length];
-    const wid = BOT_WEAPONS[(i + off) % BOT_WEAPONS.length];
-    const group = Characters.create(skin, wid, i);
-    scene.add(group);
-    const b = {
-      id: `bot_${i}`, name: names[i % names.length], team, weaponId: wid, group, rig: group.userData.rig,
-      hitMeshes: group.userData.hitMeshes, pos: new THREE.Vector3(), vel: new THREE.Vector3(), velY: 0, yaw: 0, pitch: 0,
-      hp: 100, maxHp: 100, dead: false, respawn: 0, deathT: 0, deathStyle: 0, side: 1,
-      target: null, targetVisible: false, lastSeen: new THREE.Vector3(), lastSeenT: -99, hasLastSeen: false,
-      reaction: 0, aimTime: 0, senseT: Math.random() * 0.15, alertUntil: 0, investigate: null,
-      path: null, pathIdx: 0, goal: null, repathT: 0, route: null, holdT: 0, scanT: 0,
-      strafeDir: Math.random() < 0.5 ? -1 : 1, strafeT: 0, crouch: 0, wantCrouch: false, crouchT: 0,
-      mag: Config.WEAPONS[wid].magSize, reloadT: 0, fireCd: 1 + Math.random(), burst: 0, kick: 0,
-      stuckT: 0, stuckPos: new THREE.Vector3(), flinch: 0, stepAcc: 0,
-      kills: 0, deaths: 0, score: 0, skill: botSkill * (0.88 + Math.random() * 0.24), lastAttacker: null
-    };
-    if (mode === 'TDM' && team === 'A') { const tag = nameTag(b.name, '#7dd3fc'); group.add(tag); b.tag = tag; }
-    for (const hm of b.hitMeshes) hm.userData.ownerBot = b;
-    respawnBot(b, ctx, true);
-    bots.push(b);
-  }
+  nextId = 1;   // mirrors match ids together with names and guns, so a new match may reuse them
+  names = BOT_NAMES.slice().sort(() => Math.random() - 0.5);
+  for (let i = 0; i < count; i++) add(scene, mode, ctx);
 }
+
+/** One more bot (the bot host keeps the match at the chosen player count): a free name, the least used gun. */
+function add(scene, mode, ctx) {
+  const i = bots.length;
+  const team = mode === 'TDM' ? (i % 2 === 0 ? 'B' : 'A') : 'B';
+  const skin = mode === 'TDM' ? team : FFA_SKINS[i % FFA_SKINS.length];
+  const used = new Set(bots.map((o) => o.name));
+  const name = names.find((n) => !used.has(n)) || `Bot_${nextId}`;
+  const count = (w) => bots.filter((o) => o.weaponId === w).length;
+  const least = Math.min(...BOT_WEAPONS.map(count));
+  const pool = BOT_WEAPONS.filter((w) => count(w) === least);
+  const weaponId = pool[Math.floor(Math.random() * pool.length)];
+  const b = make(scene, { id: nextId++, name, weaponId, skin, tone: i % 3, team });
+  if (mode === 'TDM' && team === 'A') { const tag = nameTag(b.name, '#7dd3fc'); b.group.add(tag); b.tag = tag; }
+  respawnBot(b, ctx, true);
+  return b;
+}
+
+/** One bot fewer (a real player took its slot). */
+function remove(b) {
+  const i = bots.indexOf(b);
+  if (i < 0) return;
+  if (b.tag) { b.tag.material.map.dispose(); b.tag.material.dispose(); }
+  Characters.dispose(b.group);
+  bots.splice(i, 1);
+}
+
+const byId = (id) => bots.find((b) => b.id === id) || null;
 
 /** Reset a bot's state and place it at a spawn chosen by the match. */
 function respawnBot(b, ctx, initial = false) {
@@ -144,7 +189,7 @@ function perceive(b, ctx, now) {
   let best = null, bestScore = 1e9;
   _eye.set(b.pos.x, b.pos.y + (b.crouch > 0.5 ? 1.08 : 1.58), b.pos.z);
   const fx = -Math.sin(b.yaw), fz = -Math.cos(b.yaw);
-  const consider = (ent, isPlayer, crouched) => {
+  const consider = (ent, kind, crouched) => {
     const p = ent.pos;
     const dx = p.x - b.pos.x, dy = p.y - b.pos.y, dz = p.z - b.pos.z;
     const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
@@ -159,13 +204,15 @@ function perceive(b, ctx, now) {
     let vis = World.lineClear(_eye, _tp);
     if (!vis) { _tp.y = p.y + headY; vis = World.lineClear(_eye, _tp); }
     if (!vis) return;
-    const score = d - (b.target === ent ? 8 : 0) - (isPlayer ? 3 : 0);
-    if (score < bestScore) { bestScore = score; best = { ent, isPlayer }; }
+    const score = d - (b.target === ent ? 8 : 0) - (kind !== 'bot' ? 3 : 0);
+    if (score < bestScore) { bestScore = score; best = { ent, kind }; }
   };
-  if (!player.dead && isEnemy(ctx.mode, b.team, player.team)) consider(player, true, player.crouching);
+  if (!player.dead && isEnemy(ctx.mode, b.team, player.team)) consider(player, 'self', player.crouching);
+  // The other real players in the match (always enemies: multiplayer is free-for-all)
+  for (const p of ctx.peers || []) if (!p.dead) consider(p, 'peer', p.crouch > 0.5);
   for (const o of bots) {
     if (o === b || o.dead || !isEnemy(ctx.mode, b.team, o.team)) continue;
-    consider(o, false, o.crouch > 0.5);
+    consider(o, 'bot', o.crouch > 0.5);
   }
   // Hearing sprinting footsteps (Dead Silence perk is silent)
   if (!best && !player.dead && isEnemy(ctx.mode, b.team, player.team) && ctx.playerLoud && b.pos.distanceTo(player.pos) < 13) {
@@ -176,7 +223,7 @@ function perceive(b, ctx, now) {
       b.reaction = (0.26 + Math.random() * 0.32) / b.skill * (b.target === best.ent ? 0.5 : 1);
       b.aimTime = 0;
     }
-    b.target = best.ent; b.targetIsPlayer = best.isPlayer; b.targetVisible = true;
+    b.target = best.ent; b.targetKind = best.kind; b.targetVisible = true;
     b.lastSeen.copy(best.ent.pos); b.lastSeenT = now; b.hasLastSeen = true;
     b.alertUntil = now + 4; b.investigate = null;
   } else {
@@ -234,7 +281,8 @@ function startRoute(b) {
 
 /** Decide the bot's mode for this frame. */
 function think(b, dt, ctx, now) {
-  const tgtAlive = b.target && !targetDead(b.target);
+  // A real player who left the match (or the room) is no target any more
+  const tgtAlive = b.target && !targetDead(b.target) && (b.targetKind !== 'peer' || (ctx.peers || []).includes(b.target));
   if (b.targetVisible && tgtAlive) { b.mode = 'engage'; return; }
   if (b.targetVisible && !tgtAlive) b.targetVisible = false;
   if (b.route) { b.mode = 'route'; return; }
@@ -302,16 +350,17 @@ function followPath(b, out) {
 /** Fire one shot: roll a hit from the accuracy model, draw tracer/flash, apply damage. */
 function fireAt(b, ctx, now, dist) {
   const wep = Config.WEAPONS[b.weaponId];
-  const tgt = b.target;
-  // accuracy model
-  const tgtSpeed = b.targetIsPlayer ? Math.hypot(ctx.player.vel.x, ctx.player.vel.z) : Math.hypot(tgt.vel.x, tgt.vel.z);
+  const tgt = b.target, self = b.targetKind === 'self';
+  const crouched = self ? ctx.player.crouching : tgt.crouch > 0.5;
+  // accuracy model (sliding and jumping are known only for the local player)
+  const tgtSpeed = Math.hypot(tgt.vel.x, tgt.vel.z);
   let p = 0.5 * b.skill;
   p *= Math.max(0.22, 1 - Math.max(0, dist - 7) / 62);
   p *= Math.min(1, 0.38 + b.aimTime * 0.75);
   if (tgtSpeed > 6.5) p *= 0.6; else if (tgtSpeed > 3) p *= 0.8;
-  if (b.targetIsPlayer && ctx.player.sliding) p *= 0.55;
-  if (b.targetIsPlayer && !ctx.player.grounded) p *= 0.7;
-  if ((b.targetIsPlayer && ctx.player.crouching) || (!b.targetIsPlayer && tgt.crouch > 0.5)) p *= 0.85;
+  if (self && ctx.player.sliding) p *= 0.55;
+  if (self && !ctx.player.grounded) p *= 0.7;
+  if (crouched) p *= 0.85;
   if (Math.hypot(b.vel.x, b.vel.z) > 1.5) p *= 0.85;
   p *= Math.max(0.2, 1 - b.flinch * 1.2);
   if (wep.isSniper) p = Math.min(0.85, p * 1.55);
@@ -320,12 +369,8 @@ function fireAt(b, ctx, now, dist) {
   const hit = Math.random() < p;
   b.lastFireT = now;
   const head = hit && Math.random() < (wep.isSniper ? 0.22 : 0.1) * b.skill;
-  // muzzle position
-  b.rig.gun.updateMatrixWorld(true);
-  const mz = b.rig.gun.getObjectByName('muzzle');
-  if (mz) mz.getWorldPosition(_mz); else _mz.set(b.pos.x, b.pos.y + 1.4, b.pos.z);
+  muzzleOf(b, _mz);
   const tp = tgt.pos;
-  const crouched = b.targetIsPlayer ? ctx.player.crouching : tgt.crouch > 0.5;
   _aim.set(tp.x, tp.y + (head ? (crouched ? 1.15 : 1.6) : (crouched ? 0.8 : 1.2)), tp.z);
   if (!hit) {
     const miss = 0.5 + dist * 0.035;
@@ -337,23 +382,18 @@ function fireAt(b, ctx, now, dist) {
   if (!hit) end = wallHit ? wallHit.point.clone() : _e.copy(_mz).addScaledVector(_d, 90);
   if (hit && wallHit && wallHit.dist < _mz.distanceTo(_aim) - 0.3) { end = wallHit.point.clone(); }
   const blocked = hit && end !== _aim;
-  Effects.shatterAlong(_mz, end);
-  Effects.tracer(_mz, end, b.team === 'A' && ctx.mode === 'TDM' ? 0x7dd3fc : 0xffb070, { opacity: 0.85 });
-  if (!wep.suppressed) Effects.muzzle(_mz, wep.pellets ? 1.3 : 0.9, true);
-  Sfx.play('shot', { kind: wep.audio, suppressed: wep.suppressed, pos: _mz, volume: 0.9 });
-  if (!hit || blocked) {
-    if (wallHit) { Effects.impact(wallHit.point, wallHit.normal, wallHit.surface); if (ctx.cameraPos.distanceTo(wallHit.point) < 10) Sfx.play('impact', { pos: wallHit.point, surface: wallHit.surface, ricochet: true }); }
-    if (b.targetIsPlayer) {
-      // near-miss whiz
-      _f.subVectors(ctx.cameraPos, _mz);
-      const along = _f.dot(_d);
-      if (along > 0) { _e.copy(_mz).addScaledVector(_d, along); if (_e.distanceTo(ctx.cameraPos) < 2.2) Sfx.play('whiz', { pos: _e }); }
-    }
+  const landed = hit && !blocked;
+  ctx.onShot?.(b, end, (wallHit && !landed ? SHOT_FLAGS.wall : 0) | (landed ? SHOT_FLAGS.body : 0) | (landed && head ? SHOT_FLAGS.head : 0));
+  shotEffects(b, _mz, end, ctx.mode);
+  if (!landed) {
+    if (wallHit) wallImpact(wallHit, ctx.cameraPos);
+    whiz(_mz, _d, ctx.cameraPos);
     return;
   }
   let dmg = Config.damageAt(wep, dist) * (wep.pellets ? Math.min(wep.pellets, 2 + Math.round(9 / Math.max(1, dist * 0.6))) : 1);
   dmg *= (head ? Math.min(2, wep.headMult) : 1) * (wep.isSniper ? 0.78 : 0.62);
-  if (b.targetIsPlayer) ctx.damagePlayer(Math.round(dmg), b, wep.name, _mz, head);
+  if (self) ctx.damagePlayer(Math.round(dmg), b, wep.name, _mz, head);
+  else if (b.targetKind === 'peer') { Effects.bodyHit(_aim, _d, head); ctx.hitPeer(tgt, Math.round(dmg), b, wep.name, _mz, head); }
   else {
     Effects.bodyHit(_aim, _d, head);
     const killed = damage(tgt, dmg * 1.15, b, _d, head ? 'head' : 'body');
@@ -361,9 +401,40 @@ function fireAt(b, ctx, now, dist) {
   }
 }
 
+/** Tracer, muzzle flash, gunshot and broken glass of one bot shot (the host and the mirrors alike). */
+function shotEffects(b, from, end, mode) {
+  const wep = Config.WEAPONS[b.weaponId];
+  Effects.shatterAlong(from, end);
+  Effects.tracer(from, end, b.team === 'A' && mode === 'TDM' ? 0x7dd3fc : 0xffb070, { opacity: 0.85 });
+  if (!wep.suppressed) Effects.muzzle(from, wep.pellets ? 1.3 : 0.9, true);
+  Sfx.play('shot', { kind: wep.audio, suppressed: wep.suppressed, pos: from, volume: 0.9 });
+}
+
+function wallImpact(hit, cameraPos) {
+  Effects.impact(hit.point, hit.normal, hit.surface);
+  if (cameraPos.distanceTo(hit.point) < 10) Sfx.play('impact', { pos: hit.point, surface: hit.surface, ricochet: true });
+}
+
+/** Near miss: the crack of a bullet passing the camera. */
+function whiz(from, dir, cameraPos) {
+  _f.subVectors(cameraPos, from);
+  const along = _f.dot(dir);
+  if (along <= 0) return;
+  _e.copy(from).addScaledVector(dir, along);
+  if (_e.distanceTo(cameraPos) < 2.2) Sfx.play('whiz', { pos: _e });
+}
+
+/** World position of a bot's muzzle. */
+function muzzleOf(b, out) {
+  b.rig.gun.updateMatrixWorld(true);
+  const mz = b.rig.gun.getObjectByName('muzzle');
+  return mz ? mz.getWorldPosition(out) : out.set(b.pos.x, b.pos.y + 1.4, b.pos.z);
+}
+
 function update(dt, ctx) {
   const now = performance.now() / 1000;
   for (const b of bots) {
+    if (b.mirror) continue;
     if (b.dead) {
       b.deathT += dt;
       if (b.deathPush && b.deathT < 0.35) { b.pos.addScaledVector(b.deathPush, dt * (1 - b.deathT / 0.35)); World.resolveMovement(b.pos, 0.3, 0.5, 0); }
@@ -490,4 +561,114 @@ function update(dt, ctx) {
   }
 }
 
-export const Bots = { list: bots, spawn, clear, update, damage, hearNoise, isEnemy };
+// ---------------------------------------------------------------------------
+// Mirrors: another player in the room runs the bots (bots/sync.js feeds these)
+// ---------------------------------------------------------------------------
+const SKIN_LETTERS = 'ABCDE';
+const skinIndex = (letter) => Math.max(0, SKIN_LETTERS.indexOf(letter));
+
+/** A bot copied from the host's roster entry. */
+function addMirror(scene, { id, name, weaponId, skin, tone }) {
+  const wid = Config.WEAPONS[weaponId] && BOT_WEAPONS.includes(weaponId) ? weaponId : 'm4a1';
+  const b = make(scene, { id, name, weaponId: wid, skin: SKIN_LETTERS[skin] || 'B', tone });
+  b.mirror = true;
+  b.group.visible = false;   // until its first snapshot places it
+  return b;
+}
+
+/** The roster entry the host sends for a bot. */
+const rosterEntry = (b) => [b.id, b.name, b.weaponId, skinIndex(b.skin), b.tone];
+
+/** Latest snapshot for a mirror: { x, y, z, yaw, pitch, hp, dead, crouch, side, deathStyle, kills, deaths }. */
+function setMirrorState(b, s) {
+  const first = !b.net;
+  b.net = s;
+  b.kills = s.kills; b.deaths = s.deaths; b.score = s.kills * 100;
+  if (s.hp < b.hp && !s.dead) b.flinch = Math.min(1, b.flinch + 0.55);
+  b.hp = s.hp;
+  if (s.dead && !b.dead) { b.dead = true; b.deathT = 0; b.deathStyle = s.deathStyle; b.side = s.side; }
+  const far = Math.hypot(s.x - b.pos.x, s.y - b.pos.y, s.z - b.pos.z) > 4;
+  if (first || (!s.dead && b.dead) || far) {
+    // first sight, a respawn or a jump: snap there instead of sliding across the map
+    b.dead = s.dead; b.deathT = s.dead ? 9 : 0;
+    b.pos.set(s.x, s.y, s.z); b.yaw = s.yaw; b.pitch = s.pitch; b.crouch = s.crouch ? 1 : 0;
+    b.vel.set(0, 0, 0);
+  }
+  b.group.visible = true;
+}
+
+const _prev = new THREE.Vector3();
+/** Smooth the mirrors toward their snapshots and animate them. */
+function updateMirror(dt, cameraPos) {
+  for (const b of bots) {
+    if (!b.mirror || !b.net) continue;
+    const s = b.net, k = Math.min(1, dt * 14);
+    _prev.copy(b.pos);
+    b.pos.x += (s.x - b.pos.x) * k; b.pos.y += (s.y - b.pos.y) * k; b.pos.z += (s.z - b.pos.z) * k;
+    b.vel.subVectors(b.pos, _prev).multiplyScalar(1 / Math.max(dt, 1e-4));
+    b.group.position.copy(b.pos);
+    if (b.dead) {
+      b.deathT += dt;
+      Characters.animate(b.rig, dt, { dead: true, deathT: b.deathT, deathStyle: b.deathStyle, side: b.side });
+      continue;
+    }
+    b.yaw += angDiff(s.yaw, b.yaw) * k;
+    b.pitch += (s.pitch - b.pitch) * k;
+    b.crouch += ((s.crouch ? 1 : 0) - b.crouch) * Math.min(1, dt * 6);
+    b.flinch = Math.max(0, b.flinch - dt * 2.4);
+    b.kick = Math.max(0, b.kick - dt * 10);
+    b.group.rotation.y = b.yaw;
+    const hs = Math.hypot(b.vel.x, b.vel.z);
+    const moveAng = hs > 0.3 ? angDiff(Math.atan2(-b.vel.x, -b.vel.z), b.yaw) : 0;
+    Characters.animate(b.rig, dt, { speed: hs, moveAng, crouch: b.crouch, pitch: b.pitch, flinch: b.flinch, kick: b.kick });
+    if (hs > 2.4 && b.crouch < 0.5) {
+      b.stepAcc += hs * dt;
+      if (b.stepAcc > 1.7) { b.stepAcc = 0; if (cameraPos.distanceTo(b.pos) < 26) Sfx.play('footstep', { pos: b.pos, volume: 0.32 }); }
+    }
+  }
+}
+
+/** A shot the host's bot fired (end point and SHOT_FLAGS): draw it here. */
+function showShot(b, end, flags, cameraPos, mode) {
+  if (b.dead) return;
+  b.kick = 1;
+  muzzleOf(b, _mz);
+  shotEffects(b, _mz, end, mode);
+  const dist = _mz.distanceTo(end);
+  if (dist < 0.05) return;
+  _d.subVectors(end, _mz).multiplyScalar(1 / dist);
+  if (flags & SHOT_FLAGS.body) {
+    // a hit on us shows as the damage indicator, not as blood in front of the camera
+    if (end.distanceTo(cameraPos) > 1.4) Effects.bodyHit(end, _d, !!(flags & SHOT_FLAGS.head));
+    return;
+  }
+  if (flags & SHOT_FLAGS.wall) {
+    const wall = World.raycast(_mz, _d, dist + 0.5, true);
+    if (wall) wallImpact(wall, cameraPos);
+  }
+  whiz(_mz, _d, cameraPos);
+}
+
+/** The host left: the mirrors become our own bots, where they stand. */
+function adopt() {
+  for (const b of bots) {
+    if (!b.mirror) continue;
+    b.mirror = false;
+    b.net = null;
+    b.target = null; b.targetVisible = false; b.hasLastSeen = false; b.investigate = null;
+    b.path = null; b.route = null; b.pendingRoute = null; b.goal = null; b.holdT = 0.3;
+    b.mag = Config.WEAPONS[b.weaponId].magSize; b.reloadT = 0; b.fireCd = 0.6; b.velY = 0;
+    b.skill = botSkill * (0.88 + Math.random() * 0.24);
+    b.group.visible = true;
+    if (b.dead) b.respawn = 1.5;
+  }
+  nextId = Math.max(nextId, ...bots.map((b) => b.id + 1));
+}
+
+/** The host's skill setting applies to bots it adds later. */
+function setSkill(skill) { botSkill = skill; }
+
+export const Bots = {
+  list: bots, spawn, add, remove, clear, update, damage, hearNoise, isEnemy, byId, setSkill,
+  addMirror, rosterEntry, setMirrorState, updateMirror, showShot, adopt
+};

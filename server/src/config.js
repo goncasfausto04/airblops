@@ -58,7 +58,7 @@ export function loadConfig(env = process.env) {
     /** Wrong team passwords + wrong logins allowed per client address (see auth.js). */
     passwordAttempts: { maxFailures: 20, windowMs: 10 * 60_000 },
     /** Per-connection message budget (token bucket). A shotgun blast sends ~10 messages at once; a
-     *  zombies host also sends the horde (10 Hz) and its events. */
-    rate: { perSecond: 90, burst: 180 }
+     *  zombies host also sends the horde (10 Hz) and its events, a bot host the bots (12 Hz) and their hits. */
+    rate: { perSecond: 120, burst: 240 }
   };
 }

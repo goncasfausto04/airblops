@@ -13,7 +13,7 @@
  */
 import { isGameMessage, sanitizeGameMessage } from '@shared/protocol.js';
 
-const CHANNEL = 'airblops-local-v3';
+const CHANNEL = 'airblops-local-v5';   // follows PROTOCOL_VERSION: tabs of different builds don't mix
 const PING_MS = 2000, TIMEOUT_MS = 6000;
 
 export function createLocalTransport(handlers) {

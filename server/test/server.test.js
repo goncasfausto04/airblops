@@ -304,6 +304,22 @@ test('zombies events with a target go to that player only', async () => {
   [host, p1, p2].forEach((ws) => ws.close());
 });
 
+test('bot snapshots reach everyone; bot hits and grenades relay as sent', async () => {
+  const host = await joined('BOTS', 'host'), p1 = await joined('BOTS', 'pa'), p2 = await joined('BOTS', 'pb');
+  send(host, { type: 'bstate', t: 4500, b: [1, 100, 0, -200, 0, 0, 100, 0, 0, 0], s: [], r: [[1, 'A350_Ghost', 'm4a1', 1, 0]] });
+  const snap = await next(p1, ofType('bstate'));
+  assert.deepEqual([snap.t, snap.b[0], snap.r[0][1], snap.from], [4500, 1, 'A350_Ghost', host.welcome.id]);
+  assert.equal((await next(p2, ofType('bstate'))).t, 4500);
+  send(p1, { type: 'bevent', ev: 'dmg', id: 1, n: 40, kind: 'head', weaponName: 'M4A1', to: host.welcome.id, x: 0, y: 0, z: 0 });
+  const dmg = await next(host, ofType('bevent'));
+  assert.deepEqual([dmg.ev, dmg.id, dmg.n, dmg.from], ['dmg', 1, 40, p1.welcome.id]);
+  send(p2, { type: 'nade', ev: 'throw', id: 5, x: 1, y: 1, z: 1, vx: 0, vy: 5, vz: -10, fuse: 2.1 });
+  assert.equal((await next(host, ofType('nade'))).ev, 'throw');
+  await settle();
+  assert.equal(p2.inbox.some(ofType('bevent')), false, 'a targeted bot event reaches nobody else');
+  [host, p1, p2].forEach((ws) => ws.close());
+});
+
 test('zombies runs keep the best per account and feed the leaderboard', async () => {
   const t1 = await newAccount('zed'), t2 = await newAccount('zoe');
   const run = (token, body) => post('/account/zombies', { token, ...body });

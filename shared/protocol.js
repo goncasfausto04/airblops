@@ -50,6 +50,17 @@
  *   zevent    co-op zombies events: round changes, deaths, power-ups, doors, the
  *             loot crate, hits on zombies (to the host), zombie hits on players and
  *             revives (to that player); see ZEVENTS
+ *   bstate    multiplayer bots: ~12 Hz snapshot from the room's bot host (one player
+ *             in the match runs every bot; the others mirror them): the match clock,
+ *             BSTATE_STRIDE numbers per bot, the bots' shots since the last snapshot
+ *             (BSHOT_STRIDE numbers each) and, now and then, the roster (names, guns)
+ *   bevent    multiplayer bot events (see BEVENTS): a bot hit a player (`hit`, to
+ *             that player), a player hit a bot (`dmg`, to the host), a bot died
+ *             (`die`, with the killer's id), a bot killed a player (`killed`, to the
+ *             host, which counts it), the host stops hosting (`bye`)
+ *   nade      grenades and the airstrike (see NADE_EVENTS): a throw (everyone flies
+ *             the grenade), its explosion (the thrower decides where and whom it
+ *             hurts), an airstrike flyover
  *
  * The server never trusts the shape of a game message: sanitizeGameMessage()
  * rebuilds it field by field (types checked, numbers clamped, strings cut and
@@ -58,11 +69,11 @@
  * on exactly what a valid message is.
  *
  * Gameplay is client-authoritative (each player decides their own hits; the
- * zombies host runs the horde), which is fine for friendly matches between
- * colleagues but not cheat-proof.
+ * zombies host runs the horde, the bot host runs the bots), which is fine for
+ * friendly matches between colleagues but not cheat-proof.
  */
 
-export const PROTOCOL_VERSION = 4;
+export const PROTOCOL_VERSION = 5;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -100,7 +111,10 @@ export const MSG = Object.freeze({
   HIT: 'hit',
   KILLFEED: 'killfeed',
   ZSTATE: 'zstate',
-  ZEVENT: 'zevent'
+  ZEVENT: 'zevent',
+  BSTATE: 'bstate',
+  BEVENT: 'bevent',
+  NADE: 'nade'
 });
 
 /** Co-op zombies: numbers per zombie in a zstate message (id, x, y, z, yaw, hp, flags), and the most zombies one carries. */
@@ -108,6 +122,21 @@ export const ZSTATE_STRIDE = 7;
 export const MAX_SYNCED_ZOMBIES = 24;
 /** Co-op zombies event names (zevent.ev). */
 export const ZEVENTS = Object.freeze(['start', 'round', 'die', 'drop', 'pick', 'over', 'door', 'box', 'boxmove', 'hit', 'hurt', 'revive']);
+
+/**
+ * Multiplayer bots. Per bot in a bstate: id, x, y, z (cm), yaw, pitch (milliradians), hp,
+ * flags (BOT_FLAGS), kills, deaths. Per shot: bot id, end point x, y, z (cm), flags (SHOT_FLAGS).
+ * A roster entry: [id, name, weapon id, skin index, skin tone].
+ */
+export const BSTATE_STRIDE = 10;
+export const BSHOT_STRIDE = 5;
+export const MAX_SYNCED_BOTS = 8;
+export const MAX_BOT_SHOTS = 16;
+export const BOT_FLAGS = Object.freeze({ dead: 1, crouch: 2, sideLeft: 4, styleShift: 3 });   // death style 0..2 in bits 3-4
+export const SHOT_FLAGS = Object.freeze({ wall: 1, body: 2, head: 4 });
+export const BEVENTS = Object.freeze(['hit', 'dmg', 'die', 'killed', 'bye']);
+/** Grenades and the airstrike: thrown (flies on every screen), exploded, airstrike flyover. */
+export const NADE_EVENTS = Object.freeze(['throw', 'boom', 'jet']);
 
 export const ERROR = Object.freeze({
   BAD_MESSAGE: 'bad-message',
@@ -168,6 +197,12 @@ function num(v, min, max, fallback = 0) {
 const int = (v, min, max) => Math.round(num(v, min, max, 0));
 const coord = (v) => num(v, -COORD_LIMIT, COORD_LIMIT);
 const flag = (v) => v === true || v === 1;
+/** A flat array of integers cut to at most `max` whole records of `stride` numbers. */
+function intRecords(v, stride, max) {
+  const a = Array.isArray(v) ? v.slice(0, stride * max) : [];
+  a.length -= a.length % stride;
+  return a.map((x) => int(x, -999999, 999999));
+}
 
 // Control characters (C0, DEL, C1) are removed from every string.
 // eslint-disable-next-line no-control-regex
@@ -206,7 +241,9 @@ const GAME_MESSAGES = {
     to: m.to,
     dmg: num(m.dmg, 1, 300, 25),
     weaponName: text(m.weaponName, 24) || 'Rifle',
-    head: flag(m.head)
+    head: flag(m.head),
+    // an explosion: where it went off (damage direction; the victim's flak jacket applies)
+    ...(flag(m.blast) ? { blast: true, x: coord(m.x), y: coord(m.y), z: coord(m.z) } : {})
   } : null),
   [MSG.KILLFEED]: (m) => ({
     killer: cleanName(m.killer, '?'),
@@ -215,11 +252,7 @@ const GAME_MESSAGES = {
     isHeadshot: flag(m.isHeadshot),
     ...(isPeerId(m.killerId) ? { killerId: m.killerId } : {})
   }),
-  [MSG.ZSTATE]: (m) => {
-    const z = Array.isArray(m.z) ? m.z.slice(0, ZSTATE_STRIDE * MAX_SYNCED_ZOMBIES) : [];
-    z.length -= z.length % ZSTATE_STRIDE;
-    return { round: int(m.round, 0, 9999), left: int(m.left, 0, 9999), z: z.map((v) => int(v, -999999, 999999)) };
-  },
+  [MSG.ZSTATE]: (m) => ({ round: int(m.round, 0, 9999), left: int(m.left, 0, 9999), z: intRecords(m.z, ZSTATE_STRIDE, MAX_SYNCED_ZOMBIES) }),
   [MSG.ZEVENT]: (m) => (ZEVENTS.includes(m.ev) ? {
     ev: m.ev,
     n: int(m.n, -9999999, 9999999),
@@ -228,6 +261,34 @@ const GAME_MESSAGES = {
     x: coord(m.x), z: coord(m.z),
     kind: word(m.kind),
     ...(isPeerId(m.to) ? { to: m.to } : {})
+  } : null),
+  [MSG.BSTATE]: (m) => ({
+    t: int(m.t, 0, 99999),
+    b: intRecords(m.b, BSTATE_STRIDE, MAX_SYNCED_BOTS),
+    s: intRecords(m.s, BSHOT_STRIDE, MAX_BOT_SHOTS),
+    ...(Array.isArray(m.r) ? {
+      r: m.r.slice(0, MAX_SYNCED_BOTS).filter(Array.isArray)
+        .map((e) => [int(e[0], 0, 9999), cleanName(e[1], 'Bot'), word(e[2]) || 'm4a1', int(e[3], 0, 9), int(e[4], 0, 9)])
+    } : {})
+  }),
+  [MSG.BEVENT]: (m) => (BEVENTS.includes(m.ev) ? {
+    ev: m.ev,
+    id: int(m.id, 0, 9999),
+    n: int(m.n, 0, 9999),
+    kind: word(m.kind),
+    weaponName: text(m.weaponName, 24),
+    by: isPeerId(m.by) ? m.by : '',
+    x: coord(m.x), y: coord(m.y), z: coord(m.z),
+    ...(isPeerId(m.to) ? { to: m.to } : {})
+  } : null),
+  [MSG.NADE]: (m) => (NADE_EVENTS.includes(m.ev) ? {
+    ev: m.ev,
+    id: int(m.id, 0, 9999999),
+    x: coord(m.x), y: coord(m.y), z: coord(m.z),
+    vx: num(m.vx, -80, 80), vy: num(m.vy, -80, 80), vz: num(m.vz, -80, 80),
+    fuse: num(m.fuse, 0, 5),
+    r: num(m.r, 0, 12, 7),
+    kind: m.kind === 'air' ? 'air' : 'frag'
   } : null)
 };
 

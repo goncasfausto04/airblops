@@ -23,12 +23,18 @@
  *            an avatar shows only to players in the same mode (multiplayer or zombies)
  *
  * API
- *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onSessionExpired })
+ *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onBots, onNade, onPeerShot, onSessionExpired })
+ *        onHit(dmg, peer, weaponName, head, blast)   blast: { x, y, z } for an explosion, else null
  *        onKillfeed(killer, victim, weaponName, head, killerId), onZombies(from, zstate | zevent)
+ *        onBots(from, bstate | bevent)   multiplayer bots (bots/sync.js)
+ *        onNade(from, nade, peer)        a grenade / airstrike from a player in our mode
+ *        onPeerShot(peer, from, suppressed)   someone in our mode fired (the bot host lets its bots hear it)
  *   join(code) -> normalised code | null, host() -> new code, leave()
  *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local' (usable before init)
  *   selfId() -> this client's peer id in the room (null when not in one)
  *   send(msg), update(dt), peers (Map id -> avatar)
+ *   matchPeers() -> avatars of the players in a match of our mode (multiplayer or zombies)
+ *   flushState()   send our state now (a match just ended: the others hide our avatar at once)
  *   Records (online and logged in; null otherwise)
  *   records() -> Promise<{ username, me, zombies, players } | null>   own records and leaderboards
  *   reportZombies({ round, score, kills }) -> Promise<{ best, improved } | null>
@@ -100,6 +106,8 @@ const handlers = {
       }
       case MSG.SHOOT: {
         const a = new THREE.Vector3(msg.fx, msg.fy, msg.fz), b = new THREE.Vector3(msg.tx, msg.ty, msg.tz);
+        const p = peers.get(from);
+        if (p && p.inMatch && sameMode(p)) callbacks.onPeerShot?.(p, a, msg.sup);
         if (msg.kind === 'knife') { remoteStar(a, b); break; }   // a shuriken (the "ninja" cheat)
         Effects.shatterAlong(a, b);
         Effects.tracer(a, b, 0x86efac);
@@ -109,7 +117,7 @@ const handlers = {
       }
       case MSG.HIT: {
         const p = peers.get(from);
-        if (p && msg.to === transport.selfId()) callbacks.onHit?.(msg.dmg, p, msg.weaponName, msg.head);
+        if (p && msg.to === transport.selfId()) callbacks.onHit?.(msg.dmg, p, msg.weaponName, msg.head, msg.blast ? { x: msg.x, y: msg.y, z: msg.z } : null);
         break;
       }
       case MSG.KILLFEED:
@@ -119,6 +127,15 @@ const handlers = {
       case MSG.ZEVENT:
         callbacks.onZombies?.(from, msg);
         break;
+      case MSG.BSTATE:
+      case MSG.BEVENT:
+        callbacks.onBots?.(from, msg);
+        break;
+      case MSG.NADE: {
+        const p = peers.get(from);
+        if (p && p.inMatch && sameMode(p)) callbacks.onNade?.(from, msg, p);
+        break;
+      }
     }
   }
 };
@@ -199,21 +216,25 @@ function send(msg) {
   if (roomCode) transport.send(msg);
 }
 
+/** Our state snapshot (position, aim, stance, mode, score). */
+function sendState() {
+  const player = S.player, slot = player.slots[1];
+  send({
+    type: MSG.STATE, name: player.name, team: player.team, weaponId: slot ? slot.id : 'm4a1',
+    x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
+    crouch: !!player.crouching, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
+    mode: S.game.mode === 'ZM' ? 'zm' : 'mp', down: !!player.down,
+    kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score))
+  });
+}
+
 /** Per frame while a match runs: send our snapshot and animate the avatars. */
 function update(dt) {
   if (!roomCode) return;
-  const player = S.player;
   const now = U.now();
   if (now - lastSync > SYNC_INTERVAL) {
     lastSync = now;
-    const slot = player.slots[1];
-    send({
-      type: MSG.STATE, name: player.name, team: player.team, weaponId: slot ? slot.id : 'm4a1',
-      x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
-      crouch: !!player.crouching, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
-      mode: S.game.mode === 'ZM' ? 'zm' : 'mp', down: !!player.down,
-      kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score))
-    });
+    sendState();
   }
   peers.forEach((p, id) => {
     if (now - p.lastSeen > AVATAR_TIMEOUT) { removeAvatar(id); return; }
@@ -226,8 +247,13 @@ function update(dt) {
 const records = () => (session && baseUrl ? Account.records(http(), session.token) : Promise.resolve(null));
 const reportZombies = (run) => (session && baseUrl ? Account.reportZombies(http(), session.token, run) : Promise.resolve(null));
 
+/** Avatars of the players in a match of our mode. */
+const matchPeers = () => [...peers.values()].filter((p) => p.inMatch && sameMode(p));
+/** Send our state right away (a match just ended or we left it). */
+function flushState() { if (roomCode) { lastSync = U.now(); sendState(); } }
+
 export const Net = {
-  init, join, host, leave, send, update, peers, wake, wakeProgress: Account.wakeProgress, signup, login, resume, logout,
+  init, join, host, leave, send, update, peers, matchPeers, flushState, wake, wakeProgress: Account.wakeProgress, signup, login, resume, logout,
   username: () => (session ? session.username : null),
   selfId: () => (roomCode && transport ? transport.selfId() : null),
   records, reportZombies,

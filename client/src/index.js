@@ -15,7 +15,7 @@
  *                breakable glass, props, physics queries, navigation — facade in world/index.js
  *   maps/ponte/  the map, one file per area — facade in maps/ponte/index.js
  *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
- *   bots/        bot AI (perception, navigation, combat)
+ *   bots/        bot AI (perception, navigation, combat); sync.js shares them in a room
  *   net/         multiplayer rooms (online via the server, or local tabs), accounts, records
  *   ui/          DOM: HUD, menus, scoreboard, minimap
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
@@ -46,8 +46,10 @@ import './core/color.js';
 import './styles/main.css';
 import { Main } from './app/main.js';
 import { Bots } from './bots/bots.js';
+import { BotSync } from './bots/sync.js';
 import { Config } from './core/config.js';
 import { S } from './core/state.js';
+import { Effects } from './effects/effects.js';
 import { Match } from './match/match.js';
 import { Net } from './net/net.js';
 import { Player } from './player/player.js';
@@ -56,7 +58,7 @@ import { Zombies } from './zombies/index.js';
 
 // Debug handle for the browser console and automated tests: open the page with ?debug
 if (new URLSearchParams(location.search).has('debug')) {
-  window.airblops = { S, Config, World, Bots, Net, Match, Player, Zombies };
+  window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Zombies };
 }
 
 Main.boot();

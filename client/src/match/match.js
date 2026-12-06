@@ -16,18 +16,29 @@
  * (killerId); the server counts it in both accounts' records, and the killer's
  * client counts it in the match (onPeerKill). Bots never count for the records.
  *
+ * Bots in a room are shared: one player runs them for everyone (bots/sync.js).
+ * Grenades and the airstrike are shared too (`nade` messages): everyone sees the
+ * grenade fly, the plane pass and the blast; the thrower decides the damage
+ * (bots through BotSync.hit, other players with a `hit` that carries `blast`,
+ * on which the victim's flak jacket applies).
+ *
  * API
  *   start(), leave(), update(dt), finish({ headline, sub, win, delay })
  *   onPlayerKill(bot, weaponName, head), onPeerKill(victimName, weaponName, head)
  *   damagePlayer(amount, attacker, weaponName, fromPos, head)
+ *   peerHit(dmg, peer, weaponName, head, blast)   another player's hit on us (blast: { x, y, z } | null)
+ *   launchGrenade(pos, vel, fuse)    the local player's throw (Player)
+ *   onNade(from, msg)                another player's grenade, blast or airstrike flyover
  *   callAirstrike()                  7-kill streak reward (key X; not in zombies)
  *   pickSpawn(team, who)             safest spawn for a team (furthest from enemies)
  *   scoreboard()                     data for UI.scoreboard
  * ========================================================================== */
 import * as THREE from 'three';
+import { MSG } from '@shared/protocol.js';
 import { Main } from '../app/main.js';
 import { Sfx } from '../audio/sfx.js';
 import { Bots } from '../bots/bots.js';
+import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
 import { S } from '../core/state.js';
@@ -44,8 +55,10 @@ import { Zombies } from '../zombies/index.js';
 const P = S.player;
 const G = S.game;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
-let airstrike = null, plane = null, endTimer = 0;
+let endTimer = 0;
 let pendingResult = null;   // { headline, sub, win } while the end banner is showing
+const flights = [], planes = [];   // airstrike flyovers in progress (ours carries bombs) and their pooled planes
+let nadeSeq = Math.floor(Math.random() * 9e6);
 
 const isEnemy = (teamA, teamB) => Bots.isEnemy(G.mode, teamA, teamB);
 
@@ -64,12 +77,11 @@ function start() {
   P.name = prof.name;
   Player.reset();
   Player.loadout(prof.classId);
-  airstrike = null; if (plane) plane.visible = false;
+  clearFlights();
   Effects.clear();
   World.resetGlass();
   G.phase = 'playing';
-  const bots = Math.max(1, G.players - 1 - Net.count());
-  Bots.spawn(S.three.scene, bots, G.mode, botContext(), G.botSkill);
+  BotSync.start(botContext());   // our own bots, or (others are playing) wait for the room's
   Player.spawnAt(pickSpawn(P.team, P));
   UI.setScreen('hud');
   UI.death(null);
@@ -85,10 +97,11 @@ function startZombies() {
   P.name = Config.profile.name;
   Player.reset();
   Player.setupZombies();
-  airstrike = null; if (plane) plane.visible = false;
+  clearFlights();
   Effects.clear();
   World.resetGlass();
-  Bots.clear(S.three.scene);
+  BotSync.stop();
+  Bots.clear();
   G.phase = 'playing';
   UI.setScreen('hud');
   UI.death(null);
@@ -100,13 +113,15 @@ function startZombies() {
 function leave() {
   Zombies.leave();
   UI.zombiesMode(false);
+  BotSync.stop();
   G.phase = 'menu'; G.paused = false;
   P.firing = false; P.ads = false;
   Input.clear();
-  Bots.clear(S.three.scene);
+  Bots.clear();
   Effects.clear();
-  airstrike = null; if (plane) plane.visible = false;
+  clearFlights();
   World.resetGlass();
+  Net.flushState();   // the others hide our avatar now, not at our next snapshot
   UI.setScreen('menu');
   Main.onMatchEnd();
 }
@@ -116,7 +131,9 @@ function checkEnd() {
   if (G.phase !== 'playing') return;
   let headline = null, sub = '', win = false;
   if (G.mode === 'FFA') {
-    const top = Bots.list.reduce((best, b) => (!best || b.kills > best.kills ? b : best), null);
+    // The leader among everyone else: our bots and the real players in this match
+    const rivals = [...Bots.list, ...[...Net.peers.values()].filter((p) => p.inMatch && p.mode !== 'zm')];
+    const top = rivals.reduce((best, b) => (!best || b.kills > best.kills ? b : best), null);
     if (P.kills >= G.scoreLimit) { headline = 'Victory'; sub = `First to ${G.scoreLimit} kills`; win = true; }
     else if (top && top.kills >= G.scoreLimit) { headline = 'Defeat'; sub = `${top.name} reached ${G.scoreLimit} kills`; }
     else if (G.timeLeft <= 0) { win = !top || P.kills >= top.kills; headline = win ? 'Victory' : 'Defeat'; sub = 'Time limit reached'; }
@@ -144,6 +161,8 @@ function showResults() {
   const { headline, sub, win } = pendingResult;
   G.phase = 'results';
   P.firing = false; P.ads = false;
+  BotSync.stop();
+  Net.flushState();
   if (G.mode === 'ZM') {
     UI.results({ title: headline, sub, win, ...Zombies.results() });
     UI.setScreen('results');
@@ -170,6 +189,8 @@ function pickSpawn(team, who) {
   const foes = [];
   if (who !== P && !P.dead && isEnemy(team, P.team)) foes.push(P.pos);
   Bots.list.forEach((b) => { if (b !== who && !b.dead && isEnemy(team, b.team)) foes.push(b.pos); });
+  // The other real players in the match (the bots are shared, so they count for bot spawns too)
+  if (G.mode !== 'ZM') Net.matchPeers().forEach((p) => { if (!p.dead) foes.push(p.pos); });
   let best = points[0], bestScore = -Infinity;
   points.forEach((sp) => {
     const nearest = foes.reduce((m, f) => Math.min(m, Math.hypot(f.x - sp.x, f.z - sp.z)), 80);
@@ -220,6 +241,7 @@ function onBotKill(killer, victim, weaponName, head) {
   killer.kills++; killer.score += 100;
   if (G.mode === 'TDM') G.teamScores[killer.team]++;
   UI.killfeed(killer.name, victim.name, weaponName, head);
+  Net.send({ type: MSG.KILLFEED, killer: killer.name, victim: victim.name, weaponName, isHeadshot: head });   // the room shares these bots
   checkEnd();
 }
 
@@ -250,7 +272,7 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   P.firing = false; P.ads = false;
   Player.stopActions();
   if (attacker && !self && Bots.list.includes(attacker)) {
-    attacker.kills++; attacker.score += 100;
+    BotSync.botKill(attacker);
     if (G.mode === 'TDM') G.teamScores[attacker.team]++;
   } else if (self) P.score = Math.max(0, P.score - 50);
   P.killer = attacker && !self && attacker.pos ? attacker : null;
@@ -267,10 +289,8 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
 // ------------------------------------------------------------------
 // Explosions & airstrike
 // ------------------------------------------------------------------
-function explosion(pos, owner, opts = {}) {
-  const radius = opts.radius || (P.classId === 'breacher' && owner === 'player' ? 8.5 : 7);
-  const damage = opts.damage || 160;
-  const weaponName = opts.weaponName || 'Frag grenade';
+/** Fireball, smoke, broken glass, sound, shake and flash of a blast (ours or another player's). */
+function blastEffects(pos, radius) {
   Effects.explosion(pos, radius);
   Effects.shatterNear(pos, radius * 0.8);
   Sfx.play('explosion', { pos, important: true });
@@ -278,26 +298,84 @@ function explosion(pos, owner, opts = {}) {
   Effects.addShake(U.clamp(1.3 - camDist / 22, 0, 1.2));
   if (camDist < 9) UI.flash(0.35 * (1 - camDist / 9));
   Bots.hearNoise(pos, 50, null, G.mode);
-  if (G.mode === 'ZM' && owner === 'player') Zombies.blast(pos, radius, damage);
+}
+
+const flakJacket = () => (P.classId === 'heavy' ? 0.5 : 1);
+
+/**
+ * The local player's grenade or airstrike bomb went off: effects for everyone
+ * (a `nade` boom), damage decided here. opts: { radius, damage, weaponName,
+ * friendly (spares us), id (our grenade's id), kind ('frag' | 'air') }.
+ */
+function explosion(pos, opts = {}) {
+  const radius = opts.radius || (P.classId === 'breacher' ? 8.5 : 7);
+  const damage = opts.damage || 160;
+  const weaponName = opts.weaponName || 'Frag grenade';
+  blastEffects(pos, radius);
+  Net.send({ type: MSG.NADE, ev: 'boom', id: opts.id || 0, x: pos.x, y: pos.y, z: pos.z, r: radius, kind: opts.kind === 'air' ? 'air' : 'frag' });
+  if (G.mode === 'ZM') Zombies.blast(pos, radius, damage);
 
   _v1.copy(pos).y += 0.35;   // blast origin slightly above ground for line-of-sight tests
-  Bots.list.forEach((b) => {
-    if (b.dead || (owner === 'player' && G.mode === 'TDM' && b.team === P.team)) return;
-    _v2.set(b.pos.x, b.pos.y + 1.0, b.pos.z);
+  const reach = (o) => {     // distance to o's chest if the blast reaches it, else -1
+    _v2.set(o.pos.x, o.pos.y + 1.0, o.pos.z);
     const d = _v2.distanceTo(pos);
-    if (d > radius || !World.lineClear(_v1, _v2)) return;
-    const killed = Bots.damage(b, damage * Math.pow(1 - d / radius, 0.7), owner === 'player' ? P : null, _v3.subVectors(_v2, pos).normalize(), 'body');
-    if (owner !== 'player') return;
-    if (killed) onPlayerKill(b, weaponName, false); else UI.hitmarker(false, false);
+    return d <= radius && World.lineClear(_v1, _v2) ? d : -1;
+  };
+  [...Bots.list].forEach((b) => {
+    if (b.dead || (G.mode === 'TDM' && b.team === P.team)) return;
+    const d = reach(b);
+    if (d < 0) return;
+    const dir = _v3.subVectors(_v2, pos).normalize().clone();
+    if (BotSync.hit(b, damage * Math.pow(1 - d / radius, 0.7), dir, 'body', weaponName, pos)) onPlayerKill(b, weaponName, false);
+    else UI.hitmarker(false, false);
   });
-  if (P.dead || (opts.friendly && owner === 'player')) return;
-  _v2.set(P.pos.x, P.pos.y + 1.0, P.pos.z);
-  const d = _v2.distanceTo(pos);
-  if (d < radius && World.lineClear(_v1, _v2)) {
-    const flak = P.classId === 'heavy' ? 0.5 : 1;
-    damagePlayer(Math.round(damage * 0.72 * Math.pow(1 - d / radius, 0.8) * flak), owner === 'player' ? P : { name: 'Explosion' }, weaponName, pos);
+  // The other players in the match (free-for-all: everyone is an enemy); their flak jacket applies on their side
+  if (G.mode !== 'ZM') {
+    Net.matchPeers().forEach((p) => {
+      if (p.dead) return;
+      const d = reach(p);
+      if (d < 0) return;
+      const dmg = Math.round(damage * 0.72 * Math.pow(1 - d / radius, 0.8));
+      if (dmg < 1) return;
+      Net.send({ type: MSG.HIT, to: p.id, dmg: Math.min(300, dmg), weaponName, head: false, blast: true, x: pos.x, y: pos.y, z: pos.z });
+      UI.hitmarker(false, false);
+    });
+  }
+  if (P.dead || opts.friendly) return;
+  const d = reach(P);
+  if (d >= 0) damagePlayer(Math.round(damage * 0.72 * Math.pow(1 - d / radius, 0.8) * flakJacket()), P, weaponName, pos);
+}
+
+/** Another player's hit on us (gunfire, knife, shuriken, or their blast). */
+function peerHit(dmg, peer, weaponName, head, blast) {
+  if (blast) damagePlayer(Math.max(1, Math.round(dmg * flakJacket())), peer, weaponName, blast, false);
+  else damagePlayer(dmg, peer, weaponName, peer.pos, head);
+}
+
+/** The local player's grenade leaves the hand: it flies on everyone's screen. */
+function launchGrenade(pos, vel, fuse) {
+  nadeSeq = (nadeSeq + 1) % 9999999;
+  Effects.spawnGrenade(pos, vel, 'player', fuse, nadeSeq);
+  Net.send({ type: MSG.NADE, ev: 'throw', id: nadeSeq, x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, fuse });
+}
+
+/** Effects.update: one of our grenades went off. */
+const onGrenade = (pos, owner, id) => explosion(pos, { id });
+
+/** Another player's grenade, blast or airstrike flyover (the damage reaches us as a `hit`). */
+function onNade(from, msg) {
+  if (!isLiveMatch()) return;
+  const key = `${from}:${msg.id}`;
+  if (msg.ev === 'throw') {
+    Effects.spawnGrenade(_v1.set(msg.x, msg.y, msg.z), _v2.set(msg.vx, msg.vy, msg.vz), 'remote', msg.fuse, key);
+  } else if (msg.ev === 'boom') {
+    if (msg.kind === 'frag') Effects.removeGrenade(key);
+    blastEffects(new THREE.Vector3(msg.x, msg.y, msg.z), msg.r);
+  } else if (msg.ev === 'jet') {
+    flyover(msg.z, null);
   }
 }
+const isLiveMatch = () => G.phase === 'playing' || G.phase === 'ending';
 
 /** Simple A400M silhouette (high wing, four props, T-tail) for the airstrike flyover. */
 function buildPlane() {
@@ -320,32 +398,49 @@ function buildPlane() {
 }
 
 function callAirstrike() {
-  if (!P.airstrikeReady || P.dead || airstrike || G.phase !== 'playing' || G.mode === 'ZM') return;
+  if (!P.airstrikeReady || P.dead || flights.some((f) => f.bombs) || G.phase !== 'playing' || G.mode === 'ZM') return;
   P.airstrikeReady = false;
   UI.banner('A400M inbound', 'Carpet run on enemy positions');
-  Sfx.play('jet');
-  if (!plane) { plane = buildPlane(); S.three.scene.add(plane); }
-  const foes = Bots.list.filter((b) => !b.dead && isEnemy(P.team, b.team));
+  const foes = [...Bots.list.filter((b) => !b.dead && isEnemy(P.team, b.team)), ...Net.matchPeers().filter((p) => !p.dead)];
   const z = foes.length ? foes.reduce((s, b) => s + b.pos.z, 0) / foes.length : 0;
   const bombs = foes.slice(0, 5).map((b) => ({ x: b.pos.x + U.rand(-1, 1), z: b.pos.z + U.rand(-1, 1) }));
   while (bombs.length < 6) bombs.push({ x: U.rand(-24, 24), z: z + U.rand(-8, 8) });
   bombs.sort((a, b) => a.x - b.x).forEach((b, i) => { b.t = 1.5 + i * 0.22; b.done = false; });
-  airstrike = { t: 0, z, bombs };
-  plane.visible = true;
+  flyover(z, bombs);
+  Net.send({ type: MSG.NADE, ev: 'jet', z });
 }
 
-function updateAirstrike(dt) {
-  if (!airstrike) return;
-  airstrike.t += dt;
-  plane.position.set(-170 + airstrike.t * 95, 48, airstrike.z);
-  airstrike.bombs.forEach((b) => {
-    if (b.done || airstrike.t < b.t) return;
-    b.done = true;
-    const hit = World.raycast(_v1.set(b.x, 30, b.z), _v2.set(0, -1, 0), 40, true);
-    const p = hit ? hit.point.clone().setY(hit.point.y + 0.2) : new THREE.Vector3(b.x, 0.3, b.z);
-    explosion(p, 'player', { radius: 7.5, damage: 240, weaponName: 'A400M airstrike', friendly: true });
-  });
-  if (airstrike.t > 4.2) { airstrike = null; plane.visible = false; }
+/** An A400M crosses the map along z; ours drops `bombs`, another player's (bombs null) only flies. */
+function flyover(z, bombs) {
+  let plane = planes.find((p) => !p.visible);
+  if (!plane) { plane = buildPlane(); S.three.scene.add(plane); planes.push(plane); }
+  plane.visible = true;
+  plane.position.set(-170, 48, z);
+  flights.push({ t: 0, z, plane, bombs });
+  Sfx.play('jet');
+}
+
+function updateFlights(dt) {
+  for (let i = flights.length - 1; i >= 0; i--) {
+    const f = flights[i];
+    f.t += dt;
+    f.plane.position.set(-170 + f.t * 95, 48, f.z);
+    if (f.bombs) {
+      f.bombs.forEach((b) => {
+        if (b.done || f.t < b.t) return;
+        b.done = true;
+        const hit = World.raycast(_v1.set(b.x, 30, b.z), _v2.set(0, -1, 0), 40, true);
+        const p = hit ? hit.point.clone().setY(hit.point.y + 0.2) : new THREE.Vector3(b.x, 0.3, b.z);
+        explosion(p, { radius: 7.5, damage: 240, weaponName: 'A400M airstrike', friendly: true, kind: 'air' });
+      });
+    }
+    if (f.t > 4.2) { f.plane.visible = false; flights.splice(i, 1); }
+  }
+}
+
+function clearFlights() {
+  flights.length = 0;
+  planes.forEach((p) => { p.visible = false; });
 }
 
 // ------------------------------------------------------------------
@@ -353,7 +448,8 @@ function updateAirstrike(dt) {
 // ------------------------------------------------------------------
 function botContext() {
   return {
-    player: P, mode: G.mode, damagePlayer, onBotKill, pickSpawn,
+    player: P, peers: G.mode === 'ZM' ? [] : Net.matchPeers(), mode: G.mode,
+    damagePlayer, hitPeer: BotSync.hitPeer, onBotKill, onShot: BotSync.onShot, pickSpawn,
     cameraPos: S.three.camera.position, playerLoud: P.sprinting && P.classId !== 'specops'
   };
 }
@@ -364,20 +460,21 @@ function update(dt) {
   if (G.phase === 'playing') G.timeLeft = Math.max(0, G.timeLeft - dt);
   Player.update(dt);
   if (P.dead && P.respawnTimer <= 0 && G.phase === 'playing') { Player.spawnAt(pickSpawn(P.team, P)); UI.death(null); }
-  Bots.update(dt, botContext());
-  Effects.update(dt, explosion, (p) => Sfx.play('nade_bounce', { pos: p }));
-  updateAirstrike(dt);
+  BotSync.update(dt, botContext());
+  Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
+  updateFlights(dt);
   Net.update(dt);
   UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot());
   UI.minimap(P, G, Bots.list, Net.peers, U.now() < P.uavUntil);
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
-  if (G.timeLeft <= 0) checkEnd();
+  // A real player may reach the score limit too (their kills arrive with their state)
+  if (G.timeLeft <= 0 || Net.peers.size) checkEnd();
 }
 
 function updateZombies(dt) {
   Player.update(dt);
   Zombies.update(dt);
-  Effects.update(dt, explosion, (p) => Sfx.play('nade_bounce', { pos: p }));
+  Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
   Net.update(dt);
   UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot());
   UI.minimap(P, G, Bots.list, Net.peers, false, Zombies.minimapDots());
@@ -400,4 +497,6 @@ function scoreboard() {
   };
 }
 
-export const Match = { start, leave, update, finish, onPlayerKill, onPeerKill, damagePlayer, callAirstrike, pickSpawn, scoreboard };
+export const Match = {
+  start, leave, update, finish, onPlayerKill, onPeerKill, damagePlayer, peerHit, launchGrenade, onNade, callAirstrike, pickSpawn, scoreboard
+};

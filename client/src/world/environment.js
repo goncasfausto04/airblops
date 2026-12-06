@@ -46,13 +46,16 @@ function makeSky() {
         col += vec3(1.0, 0.97, 0.9) * smoothstep(0.9991, 0.9995, sd) * 3.5 * sunBoost;
         float el = asin(clamp(d.y, -1.0, 1.0));
         vec2 flat2 = normalize(d.xz + vec2(1e-5));
-        // A few smoke plumes beyond the horizon, leaning with the wind
+        // A few smoke plumes beyond the horizon, leaning with the wind. They are thin and low, so
+        // most sky pixels skip them before the costly noise (a plume tops out below el 0.26)
         for (int i = 0; i < 3; i++) {
+          if (el < -0.005 || el > 0.27) break;
           float fi = float(i);
           float a = fi * 2.1 + 0.4 + hash(vec2(fi, 3.0)) * 0.5;
           float top = 0.10 + hash(vec2(fi, 7.0)) * 0.16;
           float dx = angleTo(vec2(sin(a), cos(a)), flat2) - el * 0.9;
           float w = 0.005 + el * 0.22;
+          if (abs(dx) > 3.5 * w || el > top) continue;   // exp(-12) and beyond: invisible
           float n = fbm(vec2(dx * 60.0, el * 30.0 - time * 0.15 + fi * 5.0));
           float m = exp(-(dx / w) * (dx / w)) * smoothstep(top, top * 0.3, el) * smoothstep(-0.004, 0.006, el) * (0.45 + 0.75 * n);
           col = mix(col, mix(vec3(0.34, 0.33, 0.33), horizon, 0.3 + el), clamp(m, 0.0, 0.7));
@@ -62,9 +65,11 @@ function makeSky() {
           vec2 uv = d.xz / (d.y + 0.12) * 1.1 + vec2(time * 0.01, time * 0.004);
           float c = fbm(uv);
           c = smoothstep(0.46, 0.82, c) * smoothstep(0.0, 0.25, d.y);
-          vec3 cloud = mix(vec3(0.62, 0.66, 0.72), vec3(1.0, 0.99, 0.96), clamp(fbm(uv + sunDir.xz * 0.35) * 1.3, 0.0, 1.0));
-          cloud += vec3(1.0, 0.8, 0.5) * pow(sd, 10.0) * 0.25;
-          col = mix(col, cloud, c * 0.85);
+          if (c > 0.0) {   // the shading noise only where there is a cloud
+            vec3 cloud = mix(vec3(0.62, 0.66, 0.72), vec3(1.0, 0.99, 0.96), clamp(fbm(uv + sunDir.xz * 0.35) * 1.3, 0.0, 1.0));
+            cloud += vec3(1.0, 0.8, 0.5) * pow(sd, 10.0) * 0.25;
+            col = mix(col, cloud, c * 0.85);
+          }
         }
         // Mushroom cloud: dark billowing stem and cap with a fiery core, lit on top
         float az = angleTo(bombDir, flat2);

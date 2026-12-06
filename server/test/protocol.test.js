@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  MAX_SYNCED_ZOMBIES, ROOM_CODE_ALPHABET, ZSTATE_STRIDE, cleanName, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
+  BSHOT_STRIDE, BSTATE_STRIDE, MAX_BOT_SHOTS, MAX_SYNCED_BOTS, MAX_SYNCED_ZOMBIES, ROOM_CODE_ALPHABET, ZSTATE_STRIDE,
+  cleanName, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
 } from '../../shared/protocol.js';
 
 test('room codes are normalised and length-checked', () => {
@@ -63,6 +64,45 @@ test('hit messages need a valid target id and clamp damage', () => {
   assert.equal(sanitizeGameMessage({ type: 'hit', to: 'bad id!', dmg: 30 }), null);
   assert.deepEqual(sanitizeGameMessage({ type: 'hit', to: 'abc_123', dmg: 1e6, head: true }),
     { type: 'hit', to: 'abc_123', dmg: 300, weaponName: 'Rifle', head: true });
+});
+
+test('explosion hits carry the blast position only when flagged', () => {
+  const blast = sanitizeGameMessage({ type: 'hit', to: 'abc', dmg: 90, weaponName: 'Frag grenade', blast: true, x: 3, y: 1e9, z: 'x' });
+  assert.deepEqual(blast, { type: 'hit', to: 'abc', dmg: 90, weaponName: 'Frag grenade', head: false, blast: true, x: 3, y: 500, z: 0 });
+  assert.equal('x' in sanitizeGameMessage({ type: 'hit', to: 'abc', dmg: 90, x: 3 }), false);
+});
+
+test('bot snapshots are cut to whole bots and shots; the roster is cleaned', () => {
+  const m = sanitizeGameMessage({
+    type: 'bstate', t: 1e9, b: [1, 100, 0, -200, 3141, 0, 87, 2, 4, 1, 99], s: [1, 5, 6, 7, 2, 'x'],
+    r: [[1, 'Beluga\u0007XL', 'awp', 2, 1], 'junk', [2, '', 'Rocket!', 99, 0]]
+  });
+  assert.deepEqual(m, {
+    type: 'bstate', t: 99999, b: [1, 100, 0, -200, 3141, 0, 87, 2, 4, 1], s: [1, 5, 6, 7, 2],
+    r: [[1, 'BelugaXL', 'awp', 2, 1], [2, 'Bot', 'm4a1', 9, 0]]
+  });
+  const big = sanitizeGameMessage({ type: 'bstate', b: new Array(BSTATE_STRIDE * 50).fill(1), s: new Array(BSHOT_STRIDE * 50).fill(1) });
+  assert.equal(big.b.length, BSTATE_STRIDE * MAX_SYNCED_BOTS);
+  assert.equal(big.s.length, BSHOT_STRIDE * MAX_BOT_SHOTS);
+  assert.equal('r' in big, false);
+});
+
+test('bot events need a known name and a peer id target', () => {
+  assert.equal(sanitizeGameMessage({ type: 'bevent', ev: 'nuke' }), null);
+  const e = sanitizeGameMessage({ type: 'bevent', ev: 'dmg', id: 3, n: 1e6, kind: 'head', weaponName: 'M4A1', to: 'host_1', x: 1, y: 2, z: 3 });
+  assert.deepEqual(e, { type: 'bevent', ev: 'dmg', id: 3, n: 9999, kind: 'head', weaponName: 'M4A1', by: '', x: 1, y: 2, z: 3, to: 'host_1' });
+  assert.equal(sanitizeGameMessage({ type: 'bevent', ev: 'die', id: 2, by: 'not an id!' }).by, '');
+  assert.equal('to' in sanitizeGameMessage({ type: 'bevent', ev: 'bye' }), false);
+});
+
+test('grenade messages: known events, clamped velocity, fuse and radius', () => {
+  assert.equal(sanitizeGameMessage({ type: 'nade', ev: 'mortar' }), null);
+  const t = sanitizeGameMessage({ type: 'nade', ev: 'throw', id: 12, x: 1, y: 2, z: 3, vx: 900, vy: -900, vz: 4, fuse: 60 });
+  assert.deepEqual(t, { type: 'nade', ev: 'throw', id: 12, x: 1, y: 2, z: 3, vx: 80, vy: -80, vz: 4, fuse: 5, r: 7, kind: 'frag' });
+  const b = sanitizeGameMessage({ type: 'nade', ev: 'boom', id: 0, r: 99, kind: 'air' });
+  assert.equal(b.r, 12);
+  assert.equal(b.kind, 'air');
+  assert.equal(sanitizeGameMessage({ type: 'nade', ev: 'boom', kind: 'nuke' }).kind, 'frag');
 });
 
 test('shoot messages only allow known sound kinds', () => {

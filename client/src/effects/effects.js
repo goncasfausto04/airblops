@@ -9,11 +9,13 @@
  *   muzzle(pos, scale, light)             world muzzle flash (bots, other players)
  *   lightFlash(pos, intensity)            brief point-light flash
  *   explosion(pos, radius)                fireball, smoke, debris, scorch, light, shake
- *   spawnGrenade(pos, vel, owner, fuse)   physical grenade; explodes via update()'s callback
+ *   spawnGrenade(pos, vel, owner, fuse, id)   physical grenade; explodes via update()'s callback
+ *                                         (owner 'remote': another player's, which never explodes
+ *                                         here: their `boom` removes it with removeGrenade(id))
  *   ejectShell(pos, kind)                 brass in the first-person scene
  *   shatterAlong(a, b), shatterNear(p, r) break windows on a shot's path / in a blast (shards, sound)
  *   shuriken(from, to, o)                 spinning thrown star; o.onStep(a, b) sees each flight step
- *   update(dt, onExplode, onBounce), clear()
+ *   update(dt, onExplode(pos, owner, id), onBounce), clear(), removeGrenade(id)
  *   grenades (live list), shake() / addShake(v)
  * ========================================================================== */
 import * as THREE from 'three';
@@ -28,7 +30,7 @@ let sparkSys = null, debrisSys = null;
 let flashLight = null, boomLight = null;
 let tIdx = 0, dIdx = 0, pIdx = 0, fIdx = 0, mIdx = 0, shIdx = 0, scIdx = 0;
 let shake = 0;
-const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _up = new THREE.Vector3(0, 0, 1);
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _up = new THREE.Vector3(0, 0, 1), _c = new THREE.Color();
 
 function makeParticles(count, size, additive, opacity = 1) {
   const geo = new THREE.BufferGeometry();
@@ -102,7 +104,8 @@ function initFirstPerson(s) {
 }
 
 function particles(sys, p, n, speed, colorHex, life, spread = 1, up = 0.5, normal = null) {
-  const c = new THREE.Color(colorHex);
+  const c = _c.setHex(colorHex);
+  sys.live = true;
   for (let k = 0; k < n; k++) {
     const i = sys.idx++ % sys.count;
     sys.pos[i * 3] = p.x; sys.pos[i * 3 + 1] = p.y; sys.pos[i * 3 + 2] = p.z;
@@ -278,14 +281,25 @@ function nadeModel() {
   }
   return nadeProto.clone();
 }
-function spawnGrenade(pos, vel, owner, fuse = 2.2) {
+function spawnGrenade(pos, vel, owner, fuse = 2.2, id = null) {
   const mesh = nadeModel();
   mesh.position.copy(pos);
   scene.add(mesh);
-  const g = { mesh, vel: vel.clone(), fuse, owner, spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8), bounces: 0 };
+  const g = { mesh, vel: vel.clone(), fuse, owner, id, spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8), bounces: 0 };
   grenades.push(g);
   return g;
 }
+
+/** Take a grenade out of the world (another player's, which just exploded on their side). */
+function removeGrenade(id) {
+  const i = grenades.findIndex((g) => g.id === id);
+  if (i < 0) return;
+  scene.remove(grenades[i].mesh);
+  grenades.splice(i, 1);
+}
+
+/** Seconds a remote grenade may outlive its fuse while its `boom` is on the way (the thrower may have left). */
+const REMOTE_GRACE = 2.5;
 
 // ---------- Viewmodel shells ----------
 function ejectShell(pos, kind = 'rifle') {
@@ -303,6 +317,7 @@ function ejectShell(pos, kind = 'rifle') {
 
 function updateParticles(sys, dt, fade) {
   const { pos, vel, life, max, colr, base, count } = sys;
+  if (!sys.live) return false;   // nothing alive since the last upload: skip the loop and the buffer upload
   let any = false;
   for (let i = 0; i < count; i++) {
     if (life[i] <= 0) continue;
@@ -317,6 +332,7 @@ function updateParticles(sys, dt, fade) {
   }
   sys.geo.attributes.position.needsUpdate = true;
   sys.geo.attributes.color.needsUpdate = true;
+  sys.live = any;   // this frame's upload parked the last ones out of sight; particles() wakes it again
   return any;
 }
 
@@ -373,11 +389,13 @@ function update(dt, onExplode, onBounce) {
     if (g.mesh.position.y <= 0.08) { g.vel.x *= 1 - dt * 3; g.vel.z *= 1 - dt * 3; }
     g.mesh.rotation.x += g.spin.x * dt * Math.min(1, g.vel.length() / 4);
     g.mesh.rotation.z += g.spin.z * dt * Math.min(1, g.vel.length() / 4);
-    if (g.fuse <= 0) {
+    if (g.owner === 'remote') {
+      if (g.fuse < -REMOTE_GRACE) { scene.remove(g.mesh); grenades.splice(i, 1); }
+    } else if (g.fuse <= 0) {
       const pos = g.mesh.position.clone();
       scene.remove(g.mesh);
       grenades.splice(i, 1);
-      onExplode(pos, g.owner);
+      onExplode(pos, g.owner, g.id);
     }
   }
   updateStars(dt);
@@ -404,7 +422,7 @@ function clear() {
 }
 
 export const Effects = {
-  init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, explosion, spawnGrenade, ejectShell, update, clear,
+  init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, explosion, spawnGrenade, removeGrenade, ejectShell, update, clear,
   shatterAlong, shatterNear, shuriken,
   grenades, shake: () => shake, addShake: (v) => { shake = Math.max(shake, v); }
 };

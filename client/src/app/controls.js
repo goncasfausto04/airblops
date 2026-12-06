@@ -5,6 +5,8 @@
  * next spawn (Player.chooseClass).
  *
  * Q / E lean (held keys, read by Player). Z switches to the last weapon.
+ * Ctrl is also crouch: while playing, Ctrl shortcuts are swallowed, and closing or
+ * reloading the page mid-match (Ctrl+W can't be blocked) asks for confirmation.
  *
  * Cheats typed during a match: "ninja" gives the shuriken (Player.ninja);
  * "metallica1999" opens the admin panel (god mode, noclip; for testing).
@@ -14,6 +16,9 @@
  * it next to a downed teammate revives them (read by Zombies through Input).
  * Outside zombies, F inspects the knife.
  *
+ * In a room with others in the match, pausing doesn't stop the match (Main keeps
+ * it running; Input reads no keys while paused), and the pause menu says so.
+ *
  * Pointer lock is requested when a match starts or the canvas is clicked. If the
  * page runs somewhere that refuses it (e.g. a sandboxed iframe), holding a mouse
  * button and dragging also aims.
@@ -22,6 +27,7 @@ import { Sfx } from '../audio/sfx.js';
 import { Input } from '../core/input.js';
 import { S, isLive } from '../core/state.js';
 import { Match } from '../match/match.js';
+import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
 import { Zombies } from '../zombies/index.js';
@@ -61,6 +67,8 @@ export function setPause(open) {
   S.game.paused = open;
   dropInput();
   UI.overlay('pause', open);
+  // In a room the match doesn't stop for one player (Main keeps it running): say so
+  document.getElementById('pause-live').hidden = !Net.matchPeers().length;
   if (open) { syncSettings(); releaseLock(); } else requestLock();
 }
 
@@ -124,7 +132,11 @@ function onKeyDown(e) {
     else setPause(!UI.isOpen('pause'));
     return;
   }
-  if (!canPlay() || e.repeat) return;
+  if (!canPlay()) return;
+  // Ctrl is crouch: keep Ctrl+S / D / F / P ... from opening browser dialogs mid-fight
+  // (browsers don't let a page block Ctrl+W, hence the beforeunload guard in bindInput)
+  if (e.ctrlKey || e.metaKey) e.preventDefault();
+  if (e.repeat) return;
   if (e.key && /^[a-z0-9]$/i.test(e.key)) {
     typed = (typed + e.key.toLowerCase()).slice(-TYPED_MAX);
     const hit = Object.keys(CHEATS).find((c) => typed.endsWith(c));
@@ -173,10 +185,21 @@ export function bindInput(target) {
     if (e.button === 2) Player.setAds(false);
   });
   addEventListener('contextmenu', (e) => { if (inMatch()) e.preventDefault(); });
+  // One weapon per wheel notch: trackpads and free-spinning wheels send bursts of events
+  let lastWheel = 0;
   addEventListener('wheel', (e) => {
-    if (!canPlay()) return;
+    if (!canPlay() || Math.abs(e.deltaY) < 1) return;
+    const t = performance.now();
+    if (t - lastWheel < 120) return;
+    lastWheel = t;
     Player.cycleSlot(e.deltaY > 0 ? 1 : -1);
   }, { passive: true });
+  // Crouch is also on Ctrl, and Ctrl+W (or a stray F5) would end the match without a word: ask first
+  addEventListener('beforeunload', (e) => {
+    if (S.game.phase !== 'playing') return;
+    e.preventDefault();
+    e.returnValue = '';
+  });
   addEventListener('mousemove', onMouseMove);
 
   document.addEventListener('pointerlockchange', onPointerLockChange);
