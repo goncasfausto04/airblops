@@ -9,8 +9,20 @@
  *
  * Lifecycle
  *   World.init(scene, renderer)   lights, sky, image-based lighting, fog, falling ash
- *   <Map>.build(World.B)          the map adds ground, meshes, colliders, spawns, POIs, routes
- *   World.finish(scene)           merge batches, build the nav grid & minimap footprints
+ *   World.buildMap(id, map, scene)   build a map (map.build(World.B) adds ground, meshes,
+ *                                 colliders, spawns, POIs, routes), merge its batches into its
+ *                                 own group, build its nav grid & minimap footprints; it
+ *                                 becomes the active map
+ *   World.register(id, map, scene)   a map to build later: in the background (buildPending), or
+ *                                 at once when useMap or mapInfo first needs it (the active map
+ *                                 stays active)
+ *   World.buildPending()          build every registered map that isn't built yet
+ *   World.useMap(id)              switch the active map: its group shows, the others hide, and
+ *                                 the shared data (colliders, spawns, nav grid, glass) is swapped
+ *   World.mapId(), World.map()    the active map's id and module
+ *   World.mapInfo(id)             { map, footprints, bounds } of any built map (menu previews)
+ * A map module: { ID, NAME, build(B), LABELS, DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
+ *                 update?(dt) } (see maps/index.js).
  *
  * Builder (World.B)
  *   mats                          shared world materials (most are vertex-coloured)
@@ -18,7 +30,9 @@
  *                                 keepUV, cast, ao, order
  *   group(object3D, o)            batch every mesh of a posed three.js group (options per mesh
  *                                 in mesh.userData) — for large scenery pieces
- *   mesh(mesh)                    add a ready-made mesh as is (own vertex colours, e.g. terrain)
+ *   mesh(object3D)                add a ready-made mesh (own vertex colours, e.g. terrain) or a
+ *                                 moving object to the map's group as is
+ *   pane(cx, cy, cz, sx, sy, sz)  breakable glass pane (axis-aligned; give it a frame yourself)
  *   box(cx,cy,cz, sx,sy,sz, mat, o)   visual + collider. o: rotY, bevel, noCol, move, shot, surface
  *   boxMM(x0,y0,z0, x1,y1,z1, mat, o) same with min/max corners
  *   wall(o)                       wall with door/window openings (see wall())
@@ -30,7 +44,8 @@
  *   setBounds(minX, maxX, minZ, maxZ)
  *
  * Per frame
- *   update(dt, camera)            animate the sky and the falling ash around the camera
+ *   update(dt, camera)            animate the sky and the falling ash around the camera, and the
+ *                                 active map's moving scenery (map.update)
  *
  * Queries
  *   resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
@@ -48,46 +63,126 @@
  * Collider surfaces ('concrete', 'metal', 'wood', 'glass', 'fabric') pick impact effects.
  * ========================================================================== */
 import * as THREE from 'three';
+import { Assets } from '../assets/index.js';
 import { airfoilLoft, latheX } from './aircraft.js';
 import { addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
-import { getEnv, initEnvironment, setShadows, update } from './environment.js';
-import { buildPanes, panesAlong, panesNear, resetPanes } from './glass.js';
+import { getEnv, initEnvironment, setShadowBox, setShadows, update as updateEnvironment } from './environment.js';
+import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
 import { initMaterials, mats } from './materials.js';
-import { buildNav, findPath, flowField, flowStep, navFree, nearestFreePoint, randomFreePoint, setBlocked } from './navigation.js';
+import { buildNav, findPath, flowField, flowStep, navFree, navState, nearestFreePoint, randomFreePoint, setBlocked, setNavState } from './navigation.js';
 import { collideSphere, lineClear, raycast, resolveMovement, sunVisible } from './physics.js';
 import { props } from './props.js';
-import { SUN_DIR, bounds, colliders, footprints, pois, routes, setBounds, spawns } from './state.js';
+import { SUN_DIR, bounds, colliders, footprints, pois, restoreState, routes, setBounds, snapshotState, spawns } from './state.js';
 import { decalTex, signTex } from './textures.js';
 
+let renderer = null;
 /** Lights, sky, environment, fog and materials. Call before building a map. */
-function init(scene, renderer) {
+function init(scene, r) {
+  renderer = r;
   initMaterials();
-  initEnvironment(scene, renderer);
+  initEnvironment(scene, r);
 }
 
 /** Merge batches, then derive navigation and minimap data from the colliders. */
-function finish(scene) {
+function finish(parent) {
   colliders.forEach((c) => {
     if (!c.map || !c.move || c.maxY < 0.9 || c.minY > 1.5 || c.hx * c.hz < 0.04) return;
     footprints.push({ cx: c.cx, cz: c.cz, hx: c.hx, hz: c.hz, rotY: c.rotY, h: c.maxY });
   });
-  flush(scene);
-  buildPanes(scene);
+  flush(parent);
+  buildPanes(parent);
   buildNav();
   routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });
+}
+
+// ---- Maps: each built map keeps its group and a snapshot of its data ----
+const slots = new Map();   // id -> { map, group, state, nav, glass }
+let active = null;
+
+/** Save the active map's data into its slot. */
+function stash() {
+  const s = slots.get(active);
+  if (s) Object.assign(s, { state: snapshotState(), nav: navState(), glass: glassState() });
+}
+
+/** Make the slot's look current: shadow box size. */
+function applyLook(map) {
+  const [w, h] = map.SHADOW || [48, 44];
+  setShadowBox(w, h);
+}
+
+/** Build `map` into its own group; it becomes the active map. */
+function buildMap(id, map, scene) {
+  if (active) { stash(); slots.get(active).group.visible = false; }
+  restoreState(null); setNavState(null); setGlassState(null);
+  const group = new THREE.Group();
+  group.name = `map-${id}`;
+  scene.add(group);
+  map.build(B);
+  finish(group);
+  slots.set(id, { map, group, state: null, nav: null, glass: null });
+  active = id;
+  applyLook(map);
+}
+
+// ---- Maps built later (boot builds only the menu's map) ----
+const pending = new Map();   // id -> { map, scene }
+
+function register(id, map, scene) { if (!slots.has(id)) pending.set(id, { map, scene }); }
+
+/** Build a registered map now if it isn't built yet; the active map stays active. */
+function ensure(id) {
+  const p = pending.get(id);
+  if (!p) return;
+  pending.delete(id);
+  const was = active;
+  buildMap(id, p.map, p.scene);
+  if (renderer) Assets.applyAnisotropy(renderer);
+  if (was) useMap(was);
+}
+
+function buildPending() { [...pending.keys()].forEach(ensure); }
+
+/** Switch to a map (built first if it was only registered; unknown ids are ignored). */
+function useMap(id) {
+  ensure(id);
+  if (id === active || !slots.has(id)) return;
+  stash();
+  slots.get(active).group.visible = false;
+  const s = slots.get(id);
+  restoreState(s.state); setNavState(s.nav); setGlassState(s.glass);
+  s.group.visible = true;
+  active = id;
+  applyLook(s.map);
+}
+
+/** A built map's preview data (the active one's live data). */
+function mapInfo(id) {
+  ensure(id);
+  const s = slots.get(id);
+  if (!s) return null;
+  if (id === active) return { map: s.map, footprints, bounds };
+  return { map: s.map, footprints: s.state.footprints, bounds: s.state.bounds };
+}
+
+/** Per frame: the sky, the ash, and the active map's moving scenery. */
+function update(dt, camera) {
+  updateEnvironment(dt, camera);
+  const s = slots.get(active);
+  if (s && s.map.update) s.map.update(dt);
 }
 
 /** Builder API handed to map modules. */
 const B = {
   get mats() { return mats; },
-  vis, group, mesh: addMesh, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
+  vis, group, mesh: addMesh, pane: addPane, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
   aircraft: { airfoilLoft, latheX },
   spawns, pois, routes
 };
 
 export const World = {
-  init, finish, update, setShadows, B,
+  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setShadows, B,
   resolveMovement, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,

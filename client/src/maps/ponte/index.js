@@ -4,7 +4,8 @@
  * notes live in layout.js; each part of the map has its own file in this
  * folder, and the real-Lisbon scenery around it is built from geo.js.
  *
- * API: MapPonte.build(World.B), MapPonte.NAME, MapPonte.LABELS (menu preview labels)
+ * API: MapPonte.build(World.B), MapPonte.NAME, MapPonte.LABELS (menu preview labels) and the
+ *      menu copy (SHORT, DESC, CREDIT); see maps/index.js
  */
 import { a380 } from './a380.js';
 import { bridge } from './bridge.js';
@@ -42,4 +43,8 @@ function build(B) {
   gameplayData(B);
 }
 
-export const MapPonte = { NAME, build, LABELS };
+export const MapPonte = {
+  ID: 'ponte', NAME, SHORT: 'Ponte', build, LABELS,
+  DESC: 'War on the bridge, 35 m over the Tagus: two command posts face off across a burnt-out double-decker bus.',
+  CREDIT: 'Scenery from map data © OpenStreetMap contributors'
+};

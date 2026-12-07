@@ -8,7 +8,8 @@
  * says so (loading.js serverWait) and the list waits for it.
  *
  * Opening a server takes a name (default "<username>'s server") and, for
- * free-for-all, how many players the bots fill up to and how good they are.
+ * free-for-all, the map, how many players the bots fill up to and how good they
+ * are (zombies is always on the bridge).
  * Whoever is on a server plays its settings; it closes when its last player leaves.
  *
  * API
@@ -19,6 +20,7 @@
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
+import { MAP_IDS, mapFor } from '../maps/index.js';
 import { Net } from '../net/net.js';
 import { serverWait } from './loading.js';
 import { segmented } from './menu.js';
@@ -29,14 +31,14 @@ const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 const MODE_NAME = { ffa: 'free-for-all', zm: 'zombies' };
 
 let mode = 'ffa', open = false, list = null, failed = false, fetching = false, lastFetch = 0, timer = 0;
-let onEnter = null, syncPlayers = null, syncSkill = null;
+let onEnter = null, syncPlayers = null, syncSkill = null, syncMap = null;
 let shownList = '', shownNote = '';
 
 const skillName = (v) => SKILL[v] || (v < 0.9 ? 'Easy' : v > 1.15 ? 'Hard' : 'Normal');
 
 function row(s) {
   const full = s.count >= s.max;
-  const match = s.mode === 'ffa' ? `<span class="sr-match ffa-only">${s.players} slots · ${skillName(s.skill)} bots</span>` : '';
+  const match = s.mode === 'ffa' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · ${s.players} slots · ${skillName(s.skill)} bots</span>` : '';
   return `<button class="srv-row${full ? ' full' : ''}" data-id="${U.esc(s.id)}" role="listitem"${full ? ' disabled' : ''}>` +
     `<span class="sr-name"><b>${U.esc(s.name)}</b><small>${full ? 'Full' : `ID ${U.esc(s.id)}`}</small></span>` +
     `<span class="sr-owner">${U.esc(s.owner)}</span>${match}` +
@@ -88,7 +90,7 @@ function enter(go) {
 
 function create() {
   const prof = Config.profile;
-  const spec = { name: U.$('srv-name').value.trim() || `${Net.username() || 'Player'}'s server`, mode, players: prof.players, skill: prof.skill };
+  const spec = { name: U.$('srv-name').value.trim() || `${Net.username() || 'Player'}'s server`, mode, map: prof.map, players: prof.players, skill: prof.skill };
   enter(() => Net.createServer(spec));
 }
 
@@ -97,6 +99,8 @@ export function wireServers(after) {
   const prof = Config.profile, save = Config.saveProfile;
   syncPlayers = segmented('srv-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); });
   syncSkill = segmented('srv-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); });
+  U.$('srv-map').innerHTML = MAP_IDS.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
+  syncMap = segmented('srv-map', prof.map, (v) => { prof.map = v; save(); });
   U.$('srv-refresh').onclick = () => { Sfx.play('ui'); lastFetch = 0; fetchList(); };
   U.$('srv-create').onclick = create;
   U.$('srv-name').onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); create(); } };
@@ -113,6 +117,7 @@ export function openServers(next) {
   U.$('srv-name').placeholder = `${Net.username() || 'Player'}'s server`;
   syncPlayers?.(Config.profile.players);
   syncSkill?.(Config.profile.skill);
+  syncMap?.(Config.profile.map);
   fetchList();
   clearInterval(timer);
   timer = setInterval(tick, 1000);

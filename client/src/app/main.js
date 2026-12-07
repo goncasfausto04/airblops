@@ -1,7 +1,7 @@
 /* ==========================================================================
  * Main — boot sequence and the frame loop
  * --------------------------------------------------------------------------
- * Boot order: start waking the server -> renderer & scenes -> World + map ->
+ * Boot order: start waking the server -> renderer & scenes -> World + maps ->
  * Effects/Viewmodel/UI -> Net -> menus -> input -> loop -> the menu (app/menu.js
  * startMenu: a saved login counts at once and is checked in the background).
  * Singleplayer never waits for the server; the wake-up request goes out first
@@ -25,7 +25,7 @@ import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { S, isLive } from '../core/state.js';
 import { Effects } from '../effects/effects.js';
-import { MapPonte } from '../maps/ponte/index.js';
+import { MAPS, MENU_MAP } from '../maps/index.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -85,8 +85,10 @@ function boot() {
   const canvas = document.getElementById('view');
   const { renderer, scene, vmScene, vmCamera } = createRenderer(canvas);
   World.init(scene, renderer);
-  MapPonte.build(World.B);
-  World.finish(scene);
+  // Every map is built once, each into its own group: the menu's map now, the others a moment after
+  // the menu shows (or as soon as a screen or a match needs one)
+  World.buildMap(MENU_MAP, MAPS[MENU_MAP], scene);
+  Object.entries(MAPS).forEach(([id, map]) => World.register(id, map, scene));
   applyQuality();
   Assets.applyAnisotropy(renderer);
   Effects.init(scene);
@@ -127,6 +129,9 @@ function boot() {
     last = now;
   }, 250);
   startMenu();
+  // The other maps: built on the menu, never in the middle of a match (half a second's work)
+  const buildRest = () => { if (S.game.phase === 'menu') World.buildPending(); else setTimeout(buildRest, 1200); };
+  setTimeout(buildRest, 1200);
 }
 
 export const Main = { boot, onMatchStart, onMatchEnd };

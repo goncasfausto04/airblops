@@ -348,20 +348,21 @@ test('servers are opened with a spec, listed for logged-in players, joined by id
 
   // Opening one: the spec is cleaned (name trimmed and cut, unknown mode -> ffa, slots and skill clamped)
   const a = await connect();
-  send(a, { type: 'join', v: PROTOCOL_VERSION, token, create: { name: '  Lisbon   night shift and a very long name  ', mode: 'zm', players: 40, skill: 9 } });
+  send(a, { type: 'join', v: PROTOCOL_VERSION, token, create: { name: '  Lisbon   night shift and a very long name  ', mode: 'zm', map: 'aeroporto', players: 40, skill: 9 } });
   const welcome = await next(a, ofType('welcome'));
   const id = welcome.room;
   assert.match(id, /^[A-Z2-9]{4}$/);
   assert.deepEqual(
     { ...welcome.server, owner: undefined },
-    { id, name: 'Lisbon night shift and a', mode: 'zm', players: 8, skill: 1.5, owner: undefined, count: 1, max: 3 }
+    { id, name: 'Lisbon night shift and a', mode: 'zm', map: 'ponte', players: 8, skill: 1.5, owner: undefined, count: 1, max: 3 }
   );
   assert.match(welcome.server.owner, /^owner\d+$/);
 
   const b = await connect();
-  send(b, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount('guest'), create: { mode: 'nope' } });
+  send(b, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount('guest'), create: { mode: 'nope', map: 'aeroporto' } });
   const other = (await next(b, ofType('welcome'))).server;
   assert.equal(other.mode, 'ffa');
+  assert.equal(other.map, 'aeroporto', 'free-for-all servers keep their map (zombies is always on the bridge)');
   assert.match(other.name, /^guest\d+'s server$/, 'a server without a name is named after its owner');
 
   const servers = (await (await list(token)).json()).servers;

@@ -115,7 +115,7 @@
 .scr-servers { display: flex; align-items: flex-start; gap: 32px; padding: 18px 0 48px; }
 .srv-main { flex: 1; max-width: 900px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .srv-table { background: rgba(10, 11, 13, 0.88); border: 1px solid var(--line); border-top: 3px solid var(--mode); }
-.srv-head, .srv-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 190px 80px; gap: 16px; align-items: center; }
+.srv-head, .srv-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 250px 80px; gap: 16px; align-items: center; }
 .lobby[data-mode="zm"] .srv-head, .lobby[data-mode="zm"] .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 80px; }
 .srv-head { padding: 10px 18px 8px 21px; font: 500 12px/1 var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
 .srv-head span:last-child, .sr-count { text-align: right; }
@@ -129,6 +129,7 @@
 .sr-name b { font: 700 22px/1.05 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sr-name small { font: 500 12px/1 var(--font-display); letter-spacing: 0.14em; text-transform: uppercase; color: var(--faint); }
 .sr-owner, .sr-match { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sr-match b { color: var(--text); font-weight: 600; }
 .sr-count { font: 500 16px/1 var(--font-display); color: var(--muted); }
 .sr-count b { font-size: 24px; color: var(--text); }
 .srv-empty { border-top: 1px solid var(--line); padding: 38px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
@@ -233,7 +234,7 @@
 @media (max-width: 1280px) {
   .col-left, .col-right { width: 320px; }
   .start-side, .srv-create { width: 300px; }
-  .srv-head, .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 150px 70px; }
+  .srv-head, .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 210px 70px; }
   .scr-title { font-size: 48px; }
   .map-card .meta .muted { display: none; }
 }

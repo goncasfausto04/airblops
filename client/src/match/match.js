@@ -10,7 +10,10 @@
  * Modes (S.game.mode): 'FFA' free-for-all against bots and the people on the
  * game server, or 'ZM' zombies (co-op, run by zombies/index.js; Match only
  * starts, ends and frames it). Singleplayer takes the mode and bot settings
- * from the profile, a game server from its own settings (Net.server()). Team deathmatch is switched off for now: the code below
+ * from the profile, a game server from its own settings (Net.server()); so does the map
+ * (free-for-all: the bridge or the airport; zombies is always on the bridge). The world
+ * switches to the match's map at start and back to the menu's map on leaving (World.useMap).
+ * Team deathmatch is switched off for now: the code below
  * still handles 'TDM', but the lobby no longer offers it.
  *
  * Kills between real players: the victim's killfeed names the killer's peer id
@@ -45,7 +48,7 @@ import { Input } from '../core/input.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
-import { MapPonte } from '../maps/ponte/index.js';
+import { MENU_MAP } from '../maps/index.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
@@ -73,6 +76,7 @@ function start() {
   // On a game server its mode and bot settings rule (whoever ends up running the bots uses them)
   const server = Net.server();
   if ((server ? server.mode === 'zm' : prof.mode === 'ZM')) { startZombies(); return; }
+  World.useMap(server ? server.map || 'ponte' : prof.map);
   G.mode = 'FFA';
   G.botSkill = server ? server.skill : prof.skill;
   G.players = server ? server.players : prof.players;
@@ -90,13 +94,14 @@ function start() {
   Player.spawnAt(pickSpawn(P.team, P));
   UI.setScreen('hud');
   UI.death(null);
-  UI.banner(G.mode === 'FFA' ? 'Free-for-all' : 'Team deathmatch', `${MapPonte.NAME} · first to ${G.scoreLimit}`);
+  UI.banner(G.mode === 'FFA' ? 'Free-for-all' : 'Team deathmatch', `${World.map().NAME} · first to ${G.scoreLimit}`);
   UI.zombiesMode(false);
   Main.onMatchStart();
 }
 
 /** Zombies: no bots, no timer; Zombies runs the rounds. */
 function startZombies() {
+  World.useMap('ponte');
   G.mode = 'ZM'; G.paused = false; G.timeLeft = 0;
   Input.clear();
   P.name = Config.profile.name;
@@ -126,6 +131,7 @@ function leave() {
   Effects.clear();
   clearFlights();
   World.resetGlass();
+  World.useMap(MENU_MAP);
   Net.flushState();   // the others hide our avatar now, not at our next snapshot
   UI.setScreen('menu');
   Main.onMatchEnd();
@@ -177,7 +183,7 @@ function showResults() {
   const acc = P.shotsFired ? Math.round(P.shotsHit / P.shotsFired * 100) : 0;
   UI.results({
     title: headline, sub, win, mode: G.mode,
-    modeLabel: G.mode === 'FFA' ? `Free-for-all · ${MapPonte.NAME}` : `Team deathmatch · ${G.teamScores.A}–${G.teamScores.B}`,
+    modeLabel: G.mode === 'FFA' ? `Free-for-all · ${World.map().NAME}` : `Team deathmatch · ${G.teamScores.A}–${G.teamScores.B}`,
     stats: [['Kills', P.kills], ['Deaths', P.deaths], ['K/D', (P.kills / Math.max(1, P.deaths)).toFixed(2)], ['Accuracy', `${acc}%`], ['Headshots', P.headshots], ['Best streak', P.bestStreak]],
     rows: rows().slice(0, 9)
   });

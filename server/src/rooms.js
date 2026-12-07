@@ -88,7 +88,7 @@ export class Rooms {
   /** What the server browser shows about one server. */
   info(room) {
     return {
-      id: room.code, name: room.name, mode: room.mode, players: room.players, skill: room.skill,
+      id: room.code, name: room.name, mode: room.mode, map: room.map, players: room.players, skill: room.skill,
       owner: room.owner, count: room.members.size, max: this.maxPlayersPerRoom
     };
   }

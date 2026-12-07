@@ -5,7 +5,7 @@
  *   start    Singleplayer or Multiplayer, plus the account (guest card or records)
  *   modes    Free-for-all or Zombies (tile pictures from menu-art.js)
  *   servers  multiplayer only: the open servers of that mode, or open one (servers.js)
- *   mp       free-for-all class screen (singleplayer: also players and bot skill)
+ *   mp       free-for-all class screen (singleplayer: also the map, players and bot skill)
  *   zm       zombies briefing
  * The class screen and the briefing end in the deploy bar (map, who you play
  * with, Deploy).
@@ -34,11 +34,12 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
+import { MAP_IDS, mapFor } from '../maps/index.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { setBackdrop } from './backdrop.js';
+import { setBackdrop, setBackdropMap } from './backdrop.js';
 import { adminAvailable, inMatch, setAdmin, setLoadoutPicker, setPause, syncAdmin } from './controls.js';
 import { serverWait } from './loading.js';
 import { showLogin } from './login.js';
@@ -176,6 +177,23 @@ function syncCopy() {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
+/** The map the deploy bar is about: the server's, or (singleplayer) the profile's; zombies is on the bridge. */
+const chosenMap = () => (play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? 'ponte' : Config.profile.map);
+let cardMap = null;
+
+/** The deploy bar's map card: plan, name, description and credit of the chosen map. */
+function syncMapCard() {
+  const id = chosenMap();
+  setBackdropMap(id);
+  if (id === cardMap) return;
+  cardMap = id;
+  const map = mapFor(id);
+  UI.drawMapPreview(id);
+  U.$('map-name').textContent = map.NAME;
+  U.$('map-desc').textContent = map.DESC;
+  U.$('map-credit').textContent = map.CREDIT || '';
+}
+
 /** The deploy bar's line: who you play with. */
 function deployInfo() {
   const prof = Config.profile;
@@ -212,6 +230,7 @@ export function showRoom() {
   U.$('mp-eyebrow').textContent = `${where} · Free-for-all`;
   U.$('zm-eyebrow').textContent = `${where} · Zombies`;
   U.$('deploy-info').innerHTML = deployInfo();
+  syncMapCard();
   U.$('btn-play').disabled = play === 'mp' && !joined();
 }
 
@@ -344,6 +363,8 @@ function wireLoadout() {
 
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
+  U.$('opt-map').innerHTML = MAP_IDS.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
+  segmented('opt-map', prof.map, (v) => { prof.map = v; save(); showRoom(); });
   segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
   segmented('opt-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); showRoom(); });
   const name = U.$('opt-name');

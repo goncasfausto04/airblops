@@ -6,8 +6,9 @@
  * through the frame), and the pane is returned so the caller can play the
  * shatter effect. resetPanes() restores every pane (new match).
  *
- * API: addPane(cx, cy, cz, sx, sy, sz), buildPanes(scene),
+ * API: addPane(cx, cy, cz, sx, sy, sz), buildPanes(parent),
  *      panesAlong(a, b) -> broken panes, panesNear(p, r) -> broken panes, resetPanes()
+ *      glassState() / setGlassState(s)   each map keeps its own panes (World swaps them)
  * A pane: { cx, cy, cz, hx, hy, hz, broken }
  */
 import * as THREE from 'three';
@@ -15,16 +16,19 @@ import { Assets } from '../assets/index.js';
 import { collider } from './builders.js';
 import { mats } from './materials.js';
 
-const panes = [];
+let panes = [];
 const VERTS = 36;          // a non-indexed box
 let mesh = null, original = null;
+
+export const glassState = () => ({ panes, mesh, original });
+export function setGlassState(s) { ({ panes, mesh, original } = s || { panes: [], mesh: null, original: null }); }
 
 export function addPane(cx, cy, cz, sx, sy, sz) {
   const c = collider(cx, cy, cz, sx, sy, sz, 0, { surface: 'glass', shot: false });
   panes.push({ cx, cy, cz, hx: sx / 2, hy: sy / 2, hz: sz / 2, sx, sy, sz, collider: c, broken: false });
 }
 
-export function buildPanes(scene) {
+export function buildPanes(parent) {
   if (!panes.length) return;
   const items = panes.map((p) => ({
     geo: Assets.boxGeo(p.sx, p.sy, p.sz), matrix: new THREE.Matrix4().makeTranslation(p.cx, p.cy, p.cz),
@@ -35,7 +39,7 @@ export function buildPanes(scene) {
   mesh = new THREE.Mesh(geo, mats.glass);
   mesh.matrixAutoUpdate = false; mesh.updateMatrix();
   mesh.renderOrder = 1;
-  scene.add(mesh);
+  parent.add(mesh);
 }
 
 function breakPane(i) {

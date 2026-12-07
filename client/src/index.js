@@ -12,8 +12,10 @@
  *   weapons/     gun models (one file per gun in models/), optics, hands, flash
  *   characters/  operator models (IK-posed arms) and procedural animation
  *   world/       batching, colliders & builders, materials, sky, falling ash,
- *                breakable glass, props, physics queries, navigation — facade in world/index.js
- *   maps/ponte/  the map, one file per area — facade in maps/ponte/index.js
+ *                breakable glass, props, aircraft lofts, physics queries, navigation, and
+ *                one slot per built map — facade in world/index.js
+ *   maps/        the list of maps (maps/index.js) and one folder per map, one file per area:
+ *                ponte/ (the bridge; zombies too), aeroporto/ (the airport, free-for-all)
  *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
  *   bots/        bot AI (perception, navigation, combat); sync.js shares them on a server
  *   net/         multiplayer game servers (through the Airblops server), accounts, records
@@ -39,7 +41,8 @@
  *   - New weapon: add an entry to Config.WEAPONS and a builder in weapons/models/.
  *   - New class:  add an entry to Config.CLASSES.
  *   - New map:    add a folder under maps/ that calls World.B helpers and fills
- *                 spawns / pois / routes (see maps/ponte/).
+ *                 spawns / pois / routes (see maps/aeroporto/), list it in maps/index.js
+ *                 and in SERVER_MAPS (shared/protocol.js; a protocol version bump).
  * ========================================================================== */
 
 // Must stay the first import: it patches THREE.Color before any colour is created.

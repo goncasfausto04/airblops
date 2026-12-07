@@ -4,28 +4,34 @@
  *
  *   'home'  three idle operators south of the bus; the camera orbits high over
  *           the map (start, mode and server screens, and the results)
- *   'mp'    the class screen: an operator carrying the class's primary in the
- *           wreck lane, framed close with a narrow lens
+ *   'mp'    the class screen: an operator carrying the class's primary, framed
+ *           close with a narrow lens, on the map the match will be played on
+ *           (setBackdropMap; on the bridge in the wreck lane, or the map's MENU_SPOT)
  *   'zm'    the zombies briefing: a few zombies swaying in the dark (the
  *           exposure dims)
  *
  * In a match none of it shows, and the match's own field of view and exposure
  * apply at once (syncBackdrop, called by Main when a match starts or ends).
+ * Every screen but the class screen stands on the menu map (MENU_MAP): the
+ * operators, the zombies and the mode tiles' pictures are placed for it.
  *
  * API
  *   placeMenuOperators(scene)   once at boot, after the mode tiles were rendered
  *   setBackdrop(kind)           'home' | 'mp' | 'zm'
+ *   setBackdropMap(id)          the map the class screen shows (the chosen map)
  *   syncBackdrop()              show what the current backdrop needs (nothing in a match)
  *   menuCamera(ms)              per frame outside matches: move the camera, animate the subjects
  */
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
+import { MENU_MAP } from '../maps/index.js';
 import { S } from '../core/state.js';
+import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { inMatch } from './controls.js';
 
-let kind = 'home';
+let kind = 'home', backdropMap = MENU_MAP;
 const menuOperators = [];
 let model = null, modelGun = '';     // the class screen's operator and the gun it carries
 let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
@@ -33,10 +39,14 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new TH
 
 /** The class screen's operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
 const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
+/** Where the class screen's operator stands on the active map. */
+const spot = () => World.map()?.MENU_SPOT || MODEL_SPOT;
 /** The zombies screen: a loose group in front of the Bravo post, swaying where they stand (right of the briefing). */
 const ZM_SPOT = { cam: [6.4, 1.5, 21.6], look: [10.9, 1.25, 14.7] };
 const ZM_POSES = [[11.2, 17.4, 0], [12.8, 16.9, 1], [13.1, 14.6, 0], [14.6, 16.0, 0], [10.6, 15.2, 2], [15.6, 14.2, 0]];
 const ZM_EXPOSURE = 0.55;
+/** Default orbit over a map: radii along X and Z, height (a map can set its own ORBIT). */
+const ORBIT = { rx: 31, rz: 23, h: 17 };
 
 /** Three idle operators south of the bus, shown behind the start, mode and server screens. */
 export function placeMenuOperators(scene) {
@@ -55,8 +65,6 @@ function showModel(gunId) {
   if (model) Characters.dispose(model);
   model = Characters.create('A', gunId, 0);
   modelGun = gunId;
-  model.position.set(MODEL_SPOT.x, 0, MODEL_SPOT.z);
-  model.rotation.y = MODEL_SPOT.yaw;
   S.three.scene.add(model);
 }
 
@@ -66,12 +74,28 @@ export function setBackdrop(next) {
   syncBackdrop();
 }
 
+/** The map the class screen shows. */
+export function setBackdropMap(id) {
+  if (id === backdropMap) return;
+  backdropMap = id;
+  syncBackdrop();
+}
+
 /** Show what the current backdrop needs (nothing of it in a match). */
 export function syncBackdrop() {
   const menu = S.game.phase === 'menu';
+  if (menu) {
+    World.useMap(kind === 'mp' ? backdropMap : MENU_MAP);
+    const sub = document.getElementById('brand-map');
+    if (sub) sub.textContent = World.map().NAME;
+  }
   menuOperators.forEach((o) => { o.visible = menu && kind === 'home'; });
   if (menu && kind === 'mp') showModel(Config.classById(Config.profile.classId).primary);
-  if (model) model.visible = menu && kind === 'mp';
+  if (model) {
+    model.visible = menu && kind === 'mp';
+    const p = spot();
+    model.position.set(p.x, 0, p.z);
+  }
   if (!(menu && kind === 'zm') && !Zombies.active()) Zombies.showcase(null);
   if (inMatch()) {
     // Straight to the match's exposure and field of view (the menu's lens is narrower)
@@ -86,18 +110,18 @@ function cameraTarget(t) {
   const menu = S.game.phase === 'menu';
   if (menu && kind === 'mp') {
     // In front of the operator, a little to its left, drifting slowly
-    const s = Math.sin(t * 0.25);
-    _pos.set(MODEL_SPOT.x - 0.6 + s * 0.2, 1.3 + Math.sin(t * 0.19) * 0.03, MODEL_SPOT.z + 4.8);
-    _look.set(MODEL_SPOT.x - 0.1, 0.95, MODEL_SPOT.z - 0.4);
+    const s = Math.sin(t * 0.25), p = spot();
+    _pos.set(p.x - 0.6 + s * 0.2, 1.3 + Math.sin(t * 0.19) * 0.03, p.z + 4.8);
+    _look.set(p.x - 0.1, 0.95, p.z - 0.4);
     wantFov = 38;
   } else if (menu && kind === 'zm') {
     _pos.set(ZM_SPOT.cam[0] + Math.sin(t * 0.2) * 0.3, ZM_SPOT.cam[1], ZM_SPOT.cam[2] + Math.sin(t * 0.2) * 0.3);
     _look.set(...ZM_SPOT.look);
     wantFov = 42;
   } else {
-    // Slow orbit high above the map
-    const a = t * 0.11;
-    _pos.set(Math.cos(a) * 31, 17 + Math.sin(a * 1.7) * 1.2, Math.sin(a) * 23);
+    // Slow orbit high above the map (the results screen orbits the map just played)
+    const a = t * 0.11, o = World.map()?.ORBIT || ORBIT;
+    _pos.set(Math.cos(a) * o.rx, o.h + Math.sin(a * 1.7) * 1.2, Math.sin(a) * o.rz);
     _look.set(0, 1.2, 0);
     wantFov = Config.settings.fov;
   }
@@ -131,7 +155,7 @@ export function menuCamera(ms) {
   if (model && model.visible) {
     Characters.animate(model.userData.rig, dt, { speed: 0, pitch: -0.12 + Math.sin(t * 0.7) * 0.015 });
     model.userData.rig.head.rotation.y = Math.sin(t * 0.37) * 0.25;
-    model.rotation.y = MODEL_SPOT.yaw + Math.sin(t * 0.21) * 0.06;
+    model.rotation.y = spot().yaw + Math.sin(t * 0.21) * 0.06;
   }
   if (zm) {
     Zombies.showcase(ZM_POSES.map(([x, z, tier], i) => ({

@@ -33,7 +33,8 @@
  * browser, open while at least one player is in them. Each has a name, a mode
  * ('ffa' free-for-all or 'zm' zombies) and, for free-for-all, how many slots the
  * bots fill and how good they are. Its id is a 4-character code.
- *   SERVER_INFO  { id, name, mode, players, skill, owner, count, max }
+ *   SERVER_INFO  { id, name, mode, map, players, skill, owner, count, max }
+ *                map: one of SERVER_MAPS (zombies is always 'ponte'),
  *                players: slots filled with bots (free-for-all), count: people in it now
  *
  * Control messages
@@ -86,7 +87,7 @@
  * friendly matches between colleagues but not cheat-proof.
  */
 
-export const PROTOCOL_VERSION = 6;
+export const PROTOCOL_VERSION = 7;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -196,6 +197,8 @@ export function randomRoomCode(random = Math.random) {
 /** Game server modes: free-for-all and zombies. */
 export const SERVER_MODES = Object.freeze(['ffa', 'zm']);
 export const SERVER_NAME_MAX_LENGTH = 24;
+/** Maps a server can run: the bridge and the airport (free-for-all only; zombies is on the bridge). */
+export const SERVER_MAPS = Object.freeze(['ponte', 'aeroporto']);
 /** Free-for-all slots the bots fill (people included), and their skill range. */
 const SERVER_SLOTS = { min: 2, max: MAX_PLAYERS_PER_ROOM, fallback: 6 };
 const BOT_SKILL = { min: 0.5, max: 1.5, fallback: 1 };
@@ -204,9 +207,11 @@ const BOT_SKILL = { min: 0.5, max: 1.5, fallback: 1 };
 export function cleanServerSpec(spec, owner = 'Player') {
   const s = spec && typeof spec === 'object' ? spec : {};
   const name = text(s.name, SERVER_NAME_MAX_LENGTH * 2).trim().replace(/\s+/g, ' ').slice(0, SERVER_NAME_MAX_LENGTH);
+  const mode = SERVER_MODES.includes(s.mode) ? s.mode : 'ffa';
   return {
     name: name || `${owner}'s server`.slice(0, SERVER_NAME_MAX_LENGTH),
-    mode: SERVER_MODES.includes(s.mode) ? s.mode : 'ffa',
+    mode,
+    map: mode === 'ffa' && SERVER_MAPS.includes(s.map) ? s.map : 'ponte',
     players: Number.isFinite(s.players) ? int(s.players, SERVER_SLOTS.min, SERVER_SLOTS.max) : SERVER_SLOTS.fallback,
     skill: Number.isFinite(s.skill) ? Math.round(num(s.skill, BOT_SKILL.min, BOT_SKILL.max) * 100) / 100 : BOT_SKILL.fallback
   };

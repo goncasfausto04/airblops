@@ -11,6 +11,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { fuselageLoft, halfWidthAt, stationAt } from '../../world/aircraft.js';
 import { WATER_Y } from './geo.js';
 
 /** Fuselage stations: [x, half width, half height, centre height]. */
@@ -40,7 +41,7 @@ export function a380(B, M) {
   };
 
   // Fuselage
-  add(ac, loft(STATIONS, 40), new THREE.MeshStandardMaterial({ map: fuselageTex(), roughness: 0.5, metalness: 0.15 }), 0, 0, 0, { keepUV: true });
+  add(ac, fuselageLoft(STATIONS, { seg: 40, x0: 0, length: LENGTH }), new THREE.MeshStandardMaterial({ map: fuselageTex(), roughness: 0.5, metalness: 0.15 }), 0, 0, 0, { keepUV: true });
 
   // Wings (port and starboard), tailplane and fin
   const wing = [
@@ -96,32 +97,7 @@ function foamMaterial() {
 }
 
 /** Half width of the fuselage at station x and height y (where a door sill meets the skin). */
-function surfaceZ(x, y) {
-  const i = Math.max(0, STATIONS.findIndex(([sx]) => sx > x) - 1), a = STATIONS[i], b = STATIONS[i + 1], t = (x - a[0]) / (b[0] - a[0]);
-  const hw = a[1] + (b[1] - a[1]) * t, hh = a[2] + (b[2] - a[2]) * t, cy = a[3] + (b[3] - a[3]) * t;
-  return hw * Math.sqrt(Math.max(0, 1 - ((y - cy) / hh) ** 2));
-}
-
-/** Elliptical fuselage loft through the stations (u along the length, v around from the crown). */
-function loft(stations, seg) {
-  const pos = [], uv = [], idx = [], row = seg + 1;
-  stations.forEach(([x, hw, hh, cy]) => {
-    for (let j = 0; j <= seg; j++) {
-      const t = (j / seg) * Math.PI * 2;
-      pos.push(x, cy + hh * Math.cos(t), hw * Math.sin(t));
-      uv.push(x / LENGTH, 1 - j / seg);
-    }
-  });
-  for (let i = 0; i < stations.length - 1; i++) {
-    for (let j = 0; j < seg; j++) { const a = i * row + j, b = a + row; idx.push(a, a + 1, b, b, a + 1, b + 1); }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
+const surfaceZ = (x, y) => halfWidthAt(stationAt(STATIONS, x), y);
 
 /** Weathered white fuselage: window rows on both decks, doors, cockpit, lettering, soot. */
 function fuselageTex() {

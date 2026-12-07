@@ -2,15 +2,15 @@
 
 A fun project for me and my colleagues at Airbus, built with the great help of [Claude](https://claude.ai).
 
-Airblops is a fast arena shooter that runs in the browser. You fight on the **25 de Abril bridge** in Lisbon, in the middle of the main span, 35 m over the Tagus, after a nuclear war: two military command posts dug in at either end, a burnt-out double-decker bus in the middle (climb to its top deck), a convoy lane with an A320 wing stranded on its trailer and a wreck lane with a dead tank. Play free-for-all against bots and colleagues, or hold out together against rounds of zombies. Play alone straight away, or open a server for your colleagues to join. Nothing to install: open the link and play.
+Airblops is a fast arena shooter that runs in the browser, on two maps in Lisbon after a nuclear war. On the **25 de Abril bridge** you fight in the middle of the main span, 35 m over the Tagus: two military command posts dug in at either end, a burnt-out double-decker bus in the middle (climb to its top deck), a convoy lane with an A320 wing stranded on its trailer and a wreck lane with a dead tank. At **Lisbon airport** you fight round gate 21, through an A350 left at the jet bridge, under its wings and in the TAP hangar, while TAP A321s taxi and take off beyond the fence. Play free-for-all against bots and colleagues, or hold out together against rounds of zombies. Play alone straight away, or open a server for your colleagues to join. Nothing to install: open the link and play.
 
 **Play:** https://airblops.vercel.app. Singleplayer needs no account. Multiplayer does, and you need the team password once, to create it.
 
-*An unofficial fan project, not an Airbus product.*
+*An unofficial fan project: not an Airbus product, and not affiliated with TAP Air Portugal or Lisbon airport.*
 
 ## What's in it
 
-- **Menus:** the main screen offers Multiplayer or Zombies on two big tiles (their pictures are rendered from the game itself when it loads). Multiplayer leads to the class screen: an operator carrying the chosen class's gun stands on the bridge between the class list and the weapon stats. Zombies leads to a short briefing with the horde behind it. Keys: 1 / 2 pick a mode, Esc goes back, Enter deploys.
+- **Menus:** the main screen offers Multiplayer or Zombies on two big tiles (their pictures are rendered from the game itself when it loads). Multiplayer leads to the class screen: an operator carrying the chosen class's gun stands on the chosen map between the class list and the weapon stats. Zombies leads to a short briefing with the horde behind it. Keys: 1 / 2 pick a mode, Esc goes back, Enter deploys.
 - **Six classes named after aircraft:** A320 Striker (rifleman), A350 Marksman (sniper), A220 Recon (rusher), A380 Heavy (gunner), A330 Breacher (shotgun) and Beluga Ghost (suppressed infiltrator). Each has its own weapons, health, speed and perk.
 - **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife (plus a secret tenth, see below). All have first-person animations: reloads, bolt and pump actions, knife flips.
 - **Modes:** free-for-all, with bots filling the empty slots (a 7-kill streak calls in an A400M airstrike), and **Zombies** (below).
@@ -21,11 +21,13 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
   - **Going down:** a teammate can revive you (hold F) before you bleed out. Alone, Second Wind gets you back up once. The game ends when nobody is left standing.
 - **Records:** each account keeps its best zombies run (highest round, then points) and its kills, deaths and K/D in multiplayer. Only kills between real players count; killing bots or dying to them never does. The main menu shows your records and the leaderboards.
 - **Changing class mid-match:** pause (Esc) → **Change class**. As in the classic shooters, the new class is equipped when you next spawn, never on the spot; the death card shows what you'll spawn as.
-- **The setting:** real Lisbon around the bridge, built from OpenStreetMap and elevation data. Over the north railing, up the river: downtown (Praça do Comércio, the castle, the Sé), Cacilhas and Lisnave, and an A380 that ditched in the river. Over the south railing, down the river: Belém and Jerónimos. The bridge's towers and cables rise over the play area; past the Almada end the deck has fallen into the river, and Cristo Rei stands above it. A mushroom cloud far up the estuary, radiation and civil-protection signs in Portuguese, sandbags and container barricades.
+- **Two maps:** free-for-all is played on either; zombies is on the bridge.
+- **Ponte 25 de Abril:** real Lisbon around the bridge, built from OpenStreetMap and elevation data. Over the north railing, up the river: downtown (Praça do Comércio, the castle, the Sé), Cacilhas and Lisnave, and an A380 that ditched in the river. Over the south railing, down the river: Belém and Jerónimos. The bridge's towers and cables rise over the play area; past the Almada end the deck has fallen into the river, and Cristo Rei stands above it. A mushroom cloud far up the estuary, radiation and civil-protection signs in Portuguese, sandbags and container barricades.
+- **Aeroporto de Lisboa:** the army holds the airport. At gate 21 an Airbus A350 is still docked at the jet bridge: go in by the jet bridge (stairs up to its rotunda), by the stairs truck at the back door, or up the evacuation slide over the wing, and fight down the two aisles between the seats, into the cockpit or into the raised catering truck. Under the aircraft, the ground equipment is cover: baggage trains, containers, loaders, the pushback tug, the fire tender. The jet bridge has glass sides, and the TAP hangar's open bay is the indoor fight. Beyond the fence, TAP A321s stand at the next gates, one taxis past and another takes off every minute and a half, with the city all round.
 - **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
 - **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the menu's top bar.
 - **A cheat:** type `ninja` during a match to get shurikens (key 4): unlimited, and each one kills in one hit.
-- **Singleplayer or multiplayer:** the main menu asks first, then the mode. Singleplayer is you against bots, or you alone against the horde, with no account. Multiplayer opens a server browser for that mode: join one of the open servers, or open your own (a name, and for free-for-all how many players bots fill up to and how good they are). Up to 8 people per server; a server closes when its last player leaves. Everyone on a free-for-all server fights the same bots (one player's game runs them; if that player leaves, another takes over), and grenades and airstrikes hit real players too. On a server the match never stops: pausing, even alone, just opens the menu over it.
+- **Singleplayer or multiplayer:** the main menu asks first, then the mode. Singleplayer is you against bots (pick the map on the class screen), or you alone against the horde, with no account. Multiplayer opens a server browser for that mode: join one of the open servers, or open your own (a name, and for free-for-all the map, how many players bots fill up to and how good they are). Up to 8 people per server; a server closes when its last player leaves. Everyone on a free-for-all server fights the same bots (one player's game runs them; if that player leaves, another takes over), and grenades and airstrikes hit real players too. On a server the match never stops: pausing, even alone, just opens the menu over it.
 - **Accounts (multiplayer only):** create one with a username, a password and the team password; after that just log in. "Stay logged in" keeps you in for 30 days, and your username is your in-game name.
 
 ## Controls
@@ -89,7 +91,7 @@ All three services are free. Set them up in this order:
    - The server creates its table itself.
 2. **Render:** click **New → Blueprint** and pick this repository ([`render.yaml`](render.yaml)).
    - Enter `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the Supabase URI). Leave `ALLOWED_ORIGINS` empty.
-   - When it's live, open `<server URL>/status`. It should show `"protocol":6` and `"accounts":"ok"`.
+   - When it's live, open `<server URL>/status`. It should show `"protocol":7` and `"accounts":"ok"`.
 3. **Vercel:** import the repository with the preset **Other**.
    - Set `VITE_SERVER_URL` to the Render URL. A build without it fails on purpose.
    - [`vercel.json`](vercel.json) holds the rest of the settings.
@@ -133,8 +135,8 @@ The game polls `/status`, never `/health`. EasyPrivacy, a list uBlock Origin ena
 client/            the game (Vite)
   index.html       every screen's markup; the loading screen is inline so it shows first
   src/index.js     entry point, with the full folder map and coding conventions
-  src/             core, app, net, ui, player, bots, match, zombies, world, maps/ponte,
-                   weapons, characters, effects, audio, assets, styles
+  src/             core, app, net, ui, player, bots, match, zombies, world, maps (ponte,
+                   aeroporto), weapons, characters, effects, audio, assets, styles
 server/            accounts + game servers relay (Node, ws, pg)
   src/             index, server, http, connection, rooms, accounts, stats (records),
                    sessions, passwords, auth, store/ (postgres, local file), config

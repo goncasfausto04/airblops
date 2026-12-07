@@ -190,7 +190,7 @@
     <div class="lobby-scrim"></div>
     <header class="topbar">
       <button id="btn-back" class="tb-back" hidden><span aria-hidden="true">&lsaquo;</span> Back <kbd>Esc</kbd></button>
-      <div class="wordmark"><b>Airblops</b><span>Ponte 25 de Abril</span></div>
+      <div class="wordmark"><b>Airblops</b><span id="brand-map">Ponte 25 de Abril</span></div>
       <div class="tb-right">
         <label class="callsign"><span id="callsign-label">Callsign</span><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /></label>
         <button id="btn-login" class="tb-btn" hidden>Log in</button>
@@ -277,6 +277,7 @@
       <aside class="srv-create block">
         <div class="block-head"><h3>Open a server</h3></div>
         <label class="field"><span class="label">Name</span><input id="srv-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" /></label>
+        <div class="field ffa-only"><span class="label">Map</span><div id="srv-map" class="seg"></div></div>
         <div class="field ffa-only"><span class="label">Players</span><div id="srv-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div>
           <span class="small faint">Bots fill the slots nobody takes.</span></div>
         <div class="field ffa-only"><span class="label">Bots</span><div id="srv-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
@@ -292,6 +293,7 @@
         <h2 class="scr-title">Choose class</h2>
         <div id="class-list" class="class-list"></div>
         <div class="block match-opts sp-only">
+          <div class="opt"><span class="label">Map</span><div id="opt-map" class="seg"></div></div>
           <div class="opt"><span class="label">Players</span><div id="opt-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
           <div class="opt"><span class="label">Bots</span><div id="opt-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
         </div>
@@ -323,9 +325,9 @@
         <canvas id="map-preview" width="400" height="286"></canvas>
         <div class="meta">
           <span class="eyebrow">Map</span>
-          <strong>Ponte 25 de Abril</strong>
-          <span class="small muted">War on the bridge, 35 m over the Tagus: two command posts face off across a burnt-out double-decker bus.</span>
-          <span class="credit">Scenery from map data © OpenStreetMap contributors</span>
+          <strong id="map-name">Ponte 25 de Abril</strong>
+          <span id="map-desc" class="small muted">War on the bridge, 35 m over the Tagus: two command posts face off across a burnt-out double-decker bus.</span>
+          <span id="map-credit" class="credit">Scenery from map data © OpenStreetMap contributors</span>
         </div>
       </div>
       <div id="deploy-info" class="deploy-info"></div>

@@ -10,7 +10,7 @@
  *   renderClasses(onPick)              menu list + in-match picker (+ detail card)
  *   hud(player, game, cls, wep, slot)  per-frame HUD values
  *   minimap(player, game, bots, peers, uav)
- *   drawMapPreview()
+ *   drawMapPreview(mapId?)           the menu's map card plan (default: the active map)
  *   banner(title, sub), toast(msg), killfeed(killer, victim, weapon, head, mine)
  *   hitmarker(head, kill, popText), damage(relAngle, strength), flash(strength)
  *   progress(label | null, fraction), hint(text | null)

@@ -135,6 +135,13 @@ export function initEnvironment(scene, renderer) {
 }
 
 export function setShadows(on) { if (sunLight) sunLight.castShadow = on; }
+
+/** Size the sun's shadow camera to a map: half its width and depth in light space (metres). */
+export function setShadowBox(halfW = 48, halfH = 44) {
+  if (!sunLight) return;
+  Object.assign(sunLight.shadow.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH, far: 150 + Math.max(halfW, halfH) });
+  sunLight.shadow.camera.updateProjectionMatrix();
+}
 /** Per frame: animate the sky and the ash, keep both centred on the camera. */
 export function update(dt, camera) {
   if (skyMat) skyMat.uniforms.time.value += dt;

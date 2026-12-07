@@ -3,7 +3,6 @@
  */
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
-import { MapPonte } from '../maps/ponte/index.js';
 import { World } from '../world/index.js';
 import { el } from './dom.js';
 
@@ -13,11 +12,10 @@ let mapCtx = null, lastMinimap = 0;
 export function initMap() { mapCtx = el.minimap.getContext('2d'); }
 
 /** Draw the collider footprints in world units on an already-transformed canvas. */
-function drawShapes(ctx) {
-  const b = World.bounds;
+function drawShapes(ctx, b = World.bounds, footprints = World.footprints) {
   ctx.fillStyle = 'rgba(148,163,184,0.12)';
   ctx.fillRect(b.minX, b.minZ, b.maxX - b.minX, b.maxZ - b.minZ);
-  World.footprints.forEach((f) => {
+  footprints.forEach((f) => {
     ctx.fillStyle = f.h > 2.5 ? 'rgba(120,132,148,0.9)' : f.h > 1.4 ? 'rgba(160,170,184,0.75)' : 'rgba(205,212,222,0.5)';
     ctx.save(); ctx.translate(f.cx, f.cz); ctx.rotate(-f.rotY);
     ctx.fillRect(-f.hx, -f.hz, f.hx * 2, f.hz * 2);
@@ -25,19 +23,20 @@ function drawShapes(ctx) {
   });
 }
 
-export function drawMapPreview() {
+/** The menu's map card: a top-down plan of map `id` (any built map) with its labels. */
+export function drawMapPreview(id = World.mapId()) {
+  const info = World.mapInfo(id);
+  if (!info) return;
   const c = el['map-preview'], ctx = c.getContext('2d');
-  const b = World.bounds;
+  const b = info.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
   const scale = Math.min(c.width / (b.maxX - b.minX + 6), c.height / (b.maxZ - b.minZ + 6));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.fillStyle = '#0a0c0f'; ctx.fillRect(0, 0, c.width, c.height);
-  ctx.setTransform(scale, 0, 0, scale, c.width / 2, c.height / 2);
-  drawShapes(ctx);
-  ctx.fillStyle = 'rgba(72,166,255,0.9)'; ctx.fillRect(b.minX + 0.5, -2, 1.2, 4);
-  ctx.fillStyle = 'rgba(242,100,100,0.9)'; ctx.fillRect(b.maxX - 1.7, -2, 1.2, 4);
+  ctx.setTransform(scale, 0, 0, scale, c.width / 2 - cx * scale, c.height / 2 - cz * scale);
+  drawShapes(ctx, b, info.footprints);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(236,238,240,0.85)';
-  MapPonte.LABELS.forEach((l) => ctx.fillText(l.text, c.width / 2 + l.x * scale, c.height / 2 + l.z * scale + 4));
+  info.map.LABELS.forEach((l) => ctx.fillText(l.text, c.width / 2 + (l.x - cx) * scale, c.height / 2 + (l.z - cz) * scale + 4));
 }
 
 /**

@@ -31,14 +31,15 @@ export function vis(geo, mat, x, y, z, o = {}) {
 /** Queue a ready-made mesh (one with its own vertex attributes, e.g. terrain) to be added at flush. */
 const loose = [];
 export function addMesh(mesh) { loose.push(mesh); }
-export function flush(scene) {
-  loose.forEach((m) => scene.add(m));
+/** Merge every batch into a mesh and add it (and the loose meshes) to `parent` (the map's group). */
+export function flush(parent) {
+  loose.forEach((m) => parent.add(m));
   loose.length = 0;
   batches.forEach((b) => {
     const mesh = new THREE.Mesh(Assets.mergeGeometries(b.items, !!b.mat.vertexColors), b.mat);
     mesh.castShadow = b.cast; mesh.receiveShadow = !b.mat.transparent && !b.mat.userData.noShadow;
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
-    scene.add(mesh);
+    parent.add(mesh);
   });
   batches.clear();
 }

@@ -17,6 +17,9 @@ import { bounds, colliders } from './state.js';
 
 const NAV = { cell: 0.5, minX: 0, minZ: 0, w: 0, h: 0, grid: null, dyn: null };
 const INFLATE = 0.45;
+/** The active map's grid, to keep while another map is active (World swaps them). */
+export const navState = () => ({ ...NAV });
+export function setNavState(s) { Object.assign(NAV, s || { minX: 0, minZ: 0, w: 0, h: 0, grid: null, dyn: null }); }
 export function buildNav() {
   NAV.minX = bounds.minX; NAV.minZ = bounds.minZ;
   NAV.w = Math.ceil((bounds.maxX - bounds.minX) / NAV.cell);
@@ -66,7 +69,7 @@ function walkable(ax, az, bx, bz) {
 let gScore = null, came = null, closed = null, stamp = 0, stampArr = null;
 export function findPath(sx, sz, tx, tz) {
   const N = NAV.w * NAV.h;
-  if (!gScore) { gScore = new Float32Array(N); came = new Int32Array(N); closed = new Uint8Array(N); stampArr = new Uint32Array(N); }
+  if (!gScore || gScore.length !== N) { gScore = new Float32Array(N); came = new Int32Array(N); closed = new Uint8Array(N); stampArr = new Uint32Array(N); stamp = 0; }
   const s = nearestFree(sx, sz), t = nearestFree(tx, tz);
   if (!s || !t) return null;
   stamp++;
@@ -163,7 +166,7 @@ export function flowField(tx, tz, field = null) {
   const t = nearestFree(tx, tz);
   if (!t) return field;
   // Binary heap over parallel typed arrays (cell index, cost); stale entries are skipped by the cost check
-  if (!flowHeap) flowHeap = { idx: new Int32Array(N * 4), cost: new Uint16Array(N * 4) };
+  if (!flowHeap || flowHeap.idx.length < N * 4) flowHeap = { idx: new Int32Array(N * 4), cost: new Uint16Array(N * 4) };
   const H = flowHeap;
   let size = 0;
   const push = (i, c) => {
