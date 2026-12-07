@@ -2,9 +2,9 @@
 
 A fun project for me and my colleagues at Airbus, built with the great help of [Claude](https://claude.ai).
 
-Airblops is a fast arena shooter that runs in the browser. You fight on the **25 de Abril bridge** in Lisbon, in the middle of the main span, 35 m over the Tagus, after a nuclear war: two military command posts dug in at either end, a burnt-out double-decker bus in the middle (climb to its top deck), a convoy lane with an A320 wing stranded on its trailer and a wreck lane with a dead tank. Play free-for-all against bots and colleagues, or hold out together against rounds of zombies. Get colleagues into the same game with a 4-character room code. Nothing to install: open the link, create an account, play.
+Airblops is a fast arena shooter that runs in the browser. You fight on the **25 de Abril bridge** in Lisbon, in the middle of the main span, 35 m over the Tagus, after a nuclear war: two military command posts dug in at either end, a burnt-out double-decker bus in the middle (climb to its top deck), a convoy lane with an A320 wing stranded on its trailer and a wreck lane with a dead tank. Play free-for-all against bots and colleagues, or hold out together against rounds of zombies. Play alone straight away, or open a server for your colleagues to join. Nothing to install: open the link and play.
 
-**Play:** https://airblops.vercel.app. You need the team password once, to create your account.
+**Play:** https://airblops.vercel.app. Singleplayer needs no account. Multiplayer does, and you need the team password once, to create it.
 
 *An unofficial fan project, not an Airbus product.*
 
@@ -14,7 +14,7 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
 - **Six classes named after aircraft:** A320 Striker (rifleman), A350 Marksman (sniper), A220 Recon (rusher), A380 Heavy (gunner), A330 Breacher (shotgun) and Beluga Ghost (suppressed infiltrator). Each has its own weapons, health, speed and perk.
 - **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife (plus a secret tenth, see below). All have first-person animations: reloads, bolt and pump actions, knife flips.
 - **Modes:** free-for-all, with bots filling the empty slots (a 7-kill streak calls in an A400M airstrike), and **Zombies** (below).
-- **Zombies:** co-op survival in rounds. Every round more zombies climb over the torn railings or up through the blast holes in the road, and they get tougher and faster. Everyone in the room who picks Zombies plays the same game.
+- **Zombies:** co-op survival in rounds. Every round more zombies climb over the torn railings or up through the blast holes in the road, and they get tougher and faster. Alone in singleplayer, or together on a zombies server.
   - **Points:** 10 per hit, more per kill (most for headshots and the knife).
   - **What points buy:** guns and ammo from wall racks; rolls of the **loot crate** (950, a random gun; after a few rolls it flies off to another spot); four perks (Armour Plating, Fast Hands, Twin Feed, Second Wind); an **overhaul** at the bench on the bus's top deck (5000: double damage, a bigger magazine); and clearing the debris that blocks the command posts' upper floors and the bus's stairs.
   - **Power-ups:** zombies sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points, for the whole team, each with its own sound and a spoken announcement.
@@ -25,8 +25,8 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
 - **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
 - **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the menu's top bar.
 - **A cheat:** type `ninja` during a match to get shurikens (key 4): unlimited, and each one kills in one hit.
-- **Multiplayer:** one player clicks **Host**, the others type the room code. Up to 8 people per room. Everyone in a match fights the same bots (one player's game runs them; if that player leaves, another takes over), and grenades and airstrikes hit real players too. In a room, pausing doesn't stop the match.
-- **Accounts:** create one with a username, a password and the team password; after that just log in. "Stay logged in" keeps you in for 30 days, and your username is your in-game name.
+- **Singleplayer or multiplayer:** the main menu asks first, then the mode. Singleplayer is you against bots, or you alone against the horde, with no account. Multiplayer opens a server browser for that mode: join one of the open servers, or open your own (a name, and for free-for-all how many players bots fill up to and how good they are). Up to 8 people per server; a server closes when its last player leaves. Everyone on a free-for-all server fights the same bots (one player's game runs them; if that player leaves, another takes over), and grenades and airstrikes hit real players too. On a server the match never stops: pausing, even alone, just opens the menu over it.
+- **Accounts (multiplayer only):** create one with a username, a password and the team password; after that just log in. "Stay logged in" keeps you in for 30 days, and your username is your in-game name.
 
 ## Controls
 
@@ -47,15 +47,15 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
 | Part | What it is | Runs on |
 |---|---|---|
 | [`client/`](client/) | The game: three.js r128 and plain ES modules, built with Vite into a static site | Vercel |
-| [`server/`](server/) | A small Node server: accounts, records and a WebSocket relay for rooms | Render (free) |
+| [`server/`](server/) | A small Node server: accounts, records, the server list and a WebSocket relay for game servers | Render (free) |
 | [`shared/`](shared/) | The protocol both sides import: messages, validation, account rules | — |
 | Database | Two PostgreSQL tables: accounts (usernames and password hashes) and records | Supabase (free) |
 
-- **The game runs in each browser.** The server never simulates anything. It checks accounts and relays messages between players in the same room, after validating each one. Each player's own browser decides their hits, which is fine between colleagues but not cheat-proof.
+- **The game runs in each browser.** The server never simulates anything. It checks accounts, keeps the list of open game servers and relays messages between the players on each one, after validating every message. Each player's own browser decides their hits, which is fine between colleagues but not cheat-proof.
 - **In zombies, one player's browser runs the horde** (the first one in the game) and sends it to the others ten times a second. If that player leaves, another takes over where things stand.
 - **Records:** when you die to another player, your browser names the killer and the server counts the kill and the death on both accounts. Zombies runs are sent at the end of a game.
 - **Passwords are stored only as scrypt hashes.** A login returns a signed token that the browser keeps in local storage.
-- **Every room join carries that token,** and the server takes the player's name from it.
+- **Every server join carries that token,** and the server takes the player's name from it.
 - **The free Render server sleeps** after 15 minutes without players. The game opens on a "Waking up the game server…" screen and carries on by itself once the server answers, which takes about a minute.
 
 ## Run it locally
@@ -68,7 +68,7 @@ cp server/.env.example server/.env     # then set GAME_PASSWORD in server/.env
 npm run dev                            # server on :8787 + game on http://localhost:5173
 ```
 
-Without `DATABASE_URL`, local accounts are saved in `server/.data/accounts.json`. To try multiplayer, use two different browsers, or a normal and a private window: tabs of the same browser share one login. Add `?server=` to the page URL to skip the server entirely (no accounts, rooms between tabs only).
+Without `DATABASE_URL`, local accounts are saved in `server/.data/accounts.json`. To try multiplayer, use two different browsers, or a normal and a private window: tabs of the same browser share one login. Add `?server=` to the page URL to skip the server entirely (singleplayer only).
 
 | Command (repo root) | What it does |
 |---|---|
@@ -89,7 +89,7 @@ All three services are free. Set them up in this order:
    - The server creates its table itself.
 2. **Render:** click **New → Blueprint** and pick this repository ([`render.yaml`](render.yaml)).
    - Enter `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the Supabase URI). Leave `ALLOWED_ORIGINS` empty.
-   - When it's live, open `<server URL>/status`. It should show `"protocol":5` and `"accounts":"ok"`.
+   - When it's live, open `<server URL>/status`. It should show `"protocol":6` and `"accounts":"ok"`.
 3. **Vercel:** import the repository with the preset **Other**.
    - Set `VITE_SERVER_URL` to the Render URL. A build without it fails on purpose.
    - [`vercel.json`](vercel.json) holds the rest of the settings.
@@ -108,7 +108,7 @@ After that, every `git push` redeploys by itself: Render when `server/` or `shar
 | `ALLOWED_ORIGINS` | Render | Optional. Sites allowed to use the server, comma-separated, such as `https://airblops.vercel.app`. |
 | `SESSION_SECRET` | Render | Optional. Signs logins. By default it is derived from `GAME_PASSWORD` + `DATABASE_URL`, so changing either logs everyone out (accounts are kept). |
 | `DATABASE_CA_CERT` | Render | Optional. The database's root certificate (PEM), to verify TLS. |
-| `MAX_ROOMS`, `MAX_CONNECTIONS` | Render | Limits (200 rooms, 400 connections by default). |
+| `MAX_ROOMS`, `MAX_CONNECTIONS` | Render | Limits (200 open game servers, 400 connections by default). |
 
 `render.yaml` marks the secret variables with `sync: false`. Render only asks for them when the Blueprint is created; add any new ones later under **Environment**.
 
@@ -123,7 +123,7 @@ After that, every `git push` redeploys by itself: Render when `server/` or `shar
 | A redeploy is *Canceled by Ignored Build Step* | Untick **Use project's Ignore Build Step** in the Redeploy dialog. |
 | Everyone was logged out | `GAME_PASSWORD` or `DATABASE_URL` changed. Accounts are kept, so everyone just logs in again. |
 | Someone forgot their password | Delete their row in Supabase → Table Editor → `airblops_accounts`, and they can sign up again. |
-| *Game and server versions differ* when joining a room | The game and the server were deployed at different times. Wait for both deploys to finish, then reload. |
+| *Game and server versions differ* when joining a server | The game and the server were deployed at different times. Wait for both deploys to finish, then reload. |
 
 The game polls `/status`, never `/health`. EasyPrivacy, a list uBlock Origin enables by default, blocks `onrender.com/health`. `/health` is only for Render's own check.
 
@@ -135,7 +135,7 @@ client/            the game (Vite)
   src/index.js     entry point, with the full folder map and coding conventions
   src/             core, app, net, ui, player, bots, match, zombies, world, maps/ponte,
                    weapons, characters, effects, audio, assets, styles
-server/            accounts + room relay (Node, ws, pg)
+server/            accounts + game servers relay (Node, ws, pg)
   src/             index, server, http, connection, rooms, accounts, stats (records),
                    sessions, passwords, auth, store/ (postgres, local file), config
   test/            node:test suites

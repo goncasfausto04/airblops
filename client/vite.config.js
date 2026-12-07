@@ -9,8 +9,8 @@
  *
  * `@shared` points at ../shared (the protocol shared with the server).
  *
- * Builds need VITE_SERVER_URL (the Render server): without it nobody can log in,
- * so the game stays on its loading screen. On Vercel a missing
+ * Builds need VITE_SERVER_URL (the Render server): without it the game is
+ * singleplayer only (no accounts, no servers). On Vercel a missing
  * or malformed value fails the build with instructions, so a broken deployment
  * never goes live; local builds only warn.
  */
@@ -36,7 +36,7 @@ function serverUrlProblem(value) {
 function checkServerUrl(value) {
   const problem = serverUrlProblem(value);
   if (!problem) return;
-  const effect = 'Without it the game cannot reach the server, so nobody can log in or play.';
+  const effect = 'Without it the game cannot reach the server: singleplayer only, no accounts or multiplayer.';
   if (process.env.VERCEL) {
     throw new Error(`${problem}. ${effect}\nFix: Vercel → your project → Settings → Environment Variables → add ` +
       'VITE_SERVER_URL = your Render URL (https://<service>.onrender.com), then redeploy. See README.md.');

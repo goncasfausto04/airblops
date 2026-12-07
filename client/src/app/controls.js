@@ -16,8 +16,9 @@
  * it next to a downed teammate revives them (read by Zombies through Input).
  * Outside zombies, F inspects the knife.
  *
- * In a room with others in the match, pausing doesn't stop the match (Main keeps
- * it running; Input reads no keys while paused), and the pause menu says so.
+ * On a multiplayer server, pausing doesn't stop the match, even with nobody else
+ * on it (Main keeps it running; Input reads no keys while paused), and the pause
+ * menu says so. Singleplayer pauses.
  *
  * Pointer lock is requested when a match starts or the canvas is clicked. If the
  * page runs somewhere that refuses it (e.g. a sandboxed iframe), holding a mouse
@@ -67,8 +68,8 @@ export function setPause(open) {
   S.game.paused = open;
   dropInput();
   UI.overlay('pause', open);
-  // In a room the match doesn't stop for one player (Main keeps it running): say so
-  document.getElementById('pause-live').hidden = !Net.matchPeers().length;
+  // On a server the match doesn't stop (Main keeps it running): say so
+  document.getElementById('pause-live').hidden = !Net.inServer();
   if (open) { syncSettings(); releaseLock(); } else requestLock();
 }
 

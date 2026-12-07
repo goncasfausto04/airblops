@@ -1,45 +1,67 @@
 /**
- * Rooms: groups of up to `maxPlayersPerRoom` connections that relay game
- * messages to each other. A room exists while it has at least one member and
- * is identified by its 4-character code.
+ * Game servers ("rooms"): groups of up to `maxPlayersPerRoom` connections that
+ * relay game messages to each other. A player opens one with a name, a mode
+ * ('ffa' | 'zm') and the free-for-all bot settings; it shows in the server
+ * browser (list()) and closes once its last player leaves. Its id is a
+ * 4-character code.
  *
  * Members are the client records created in connection.js:
  *   { id, name, room, send(obj), sendRaw(string) }
+ *
+ * API
+ *   has(code), create(client, spec, wantedCode?), join(client, code) -> null | ERROR code
+ *   leave(client), broadcast(room, msg, except?), sendTo(room, id, msg)
+ *   info(room) -> SERVER_INFO, list() -> [SERVER_INFO], stats() -> { rooms, players }
  */
-import { ERROR, MSG } from '../../shared/protocol.js';
+import { ERROR, MSG, randomRoomCode } from '../../shared/protocol.js';
 
 export class Rooms {
   constructor({ maxRooms, maxPlayersPerRoom }) {
     this.maxRooms = maxRooms;
     this.maxPlayersPerRoom = maxPlayersPerRoom;
-    /** @type {Map<string, { code: string, members: Map<string, object> }>} */
+    /** @type {Map<string, { code, name, mode, players, skill, owner, createdAt, members: Map<string, object> }>} */
     this.rooms = new Map();
   }
 
+  has(code) { return this.rooms.has(code); }
+
   /**
-   * Put `client` in room `code` (creating it if needed), send it the welcome
-   * message with the current members, and announce it to them.
+   * Open a server with a cleaned spec (protocol cleanServerSpec) and put `client` in it.
+   * `wantedCode` is kept as the id when it is free (a reconnect bringing its server back).
    * Returns null on success, otherwise an ERROR code.
    */
-  join(client, code) {
+  create(client, spec, wantedCode = null) {
     if (client.room) this.leave(client);
-    let room = this.rooms.get(code);
-    if (!room) {
-      if (this.rooms.size >= this.maxRooms) return ERROR.SERVER_FULL;
-      room = { code, members: new Map() };
-      this.rooms.set(code, room);
+    if (this.rooms.size >= this.maxRooms) return ERROR.SERVER_FULL;
+    let code = wantedCode && !this.rooms.has(wantedCode) ? wantedCode : null;
+    while (!code) {
+      const c = randomRoomCode();
+      if (!this.rooms.has(c)) code = c;
     }
+    this.rooms.set(code, { code, ...spec, owner: client.name, createdAt: Date.now(), members: new Map() });
+    return this.join(client, code);
+  }
+
+  /**
+   * Put `client` in server `code`, send it the welcome message with the server and
+   * its current members, and announce it to them. Returns null on success, otherwise an ERROR code.
+   */
+  join(client, code) {
+    const room = this.rooms.get(code);
+    if (!room) return ERROR.NO_SERVER;
+    if (client.room === room) return null;
     if (room.members.size >= this.maxPlayersPerRoom) return ERROR.ROOM_FULL;
+    if (client.room) this.leave(client);
 
     const peers = [...room.members.values()].map((m) => ({ id: m.id, name: m.name }));
     room.members.set(client.id, client);
     client.room = room;
-    client.send({ type: MSG.WELCOME, id: client.id, room: code, peers });
+    client.send({ type: MSG.WELCOME, id: client.id, room: code, server: this.info(room), peers });
     this.broadcast(room, { type: MSG.PEER_JOIN, id: client.id, name: client.name }, client);
     return null;
   }
 
-  /** Remove `client` from its room (if any), announce it, and drop the room once empty. */
+  /** Remove `client` from its server (if any), announce it, and close the server once empty. */
   leave(client) {
     const room = client.room;
     if (!room) return;
@@ -61,6 +83,21 @@ export class Rooms {
     if (!member) return false;
     member.send(msg);
     return true;
+  }
+
+  /** What the server browser shows about one server. */
+  info(room) {
+    return {
+      id: room.code, name: room.name, mode: room.mode, players: room.players, skill: room.skill,
+      owner: room.owner, count: room.members.size, max: this.maxPlayersPerRoom
+    };
+  }
+
+  /** Every open server, the busiest first, then the newest. */
+  list() {
+    return [...this.rooms.values()]
+      .sort((a, b) => b.members.size - a.members.size || b.createdAt - a.createdAt)
+      .map((room) => this.info(room));
   }
 
   stats() {

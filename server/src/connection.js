@@ -4,9 +4,10 @@
  * Every incoming frame goes through the same steps:
  *   1. rate limit (token bucket; excess frames are dropped silently)
  *   2. JSON parse
- *   3. control messages (join / leave) go to the room manager; a join must
- *      carry a valid session token (otherwise the socket is closed), and the
- *      player's name is the account's username
+ *   3. control messages (join / leave) go to the server manager (rooms.js); a
+ *      join must carry a valid session token (otherwise the socket is closed),
+ *      the player's name is the account's username, and it joins an open game
+ *      server or, with `create`, opens one
  *   4. game messages are rebuilt by sanitizeGameMessage(), stamped with the
  *      sender's id (and `state` with the account name, so nobody can pose as
  *      someone else), then relayed: a message with `to` (hits, zombies events
@@ -17,7 +18,7 @@
  */
 import { randomBytes } from 'node:crypto';
 import {
-  ERROR, MSG, PROTOCOL_VERSION, isGameMessage, normalizeRoomCode, sanitizeGameMessage
+  ERROR, MSG, PROTOCOL_VERSION, cleanServerSpec, isGameMessage, normalizeRoomCode, sanitizeGameMessage
 } from '../../shared/protocol.js';
 import { log } from './log.js';
 import { TokenBucket } from './rate-limit.js';
@@ -77,14 +78,18 @@ export function handleConnection(socket, { rooms, config, sessions, stats = null
       socket.close(4001, 'session');
       return;
     }
-    const code = normalizeRoomCode(msg.room);
-    if (!code) { fail(ERROR.BAD_ROOM, 'Room codes have 4 letters or digits.'); return; }
+    const code = msg.room === undefined || msg.room === null ? null : normalizeRoomCode(msg.room);
+    const create = msg.create && typeof msg.create === 'object';
+    if (!code && !(create && (msg.room === undefined || msg.room === null))) { fail(ERROR.BAD_ROOM, 'That is not a server id.'); return; }
     client.name = session.username;
     client.key = accountKey(session.username);
-    const err = rooms.join(client, code);
-    if (err === ERROR.ROOM_FULL) fail(err, `Room ${code} is full.`);
-    else if (err === ERROR.SERVER_FULL) fail(err, 'The server has too many open rooms. Try again later.');
-    else log.info('join', { room: code, id: client.id, players: client.room.members.size });
+    const err = code && rooms.has(code) ? rooms.join(client, code)
+      : create ? rooms.create(client, cleanServerSpec(msg.create, client.name), code)
+        : ERROR.NO_SERVER;
+    if (err === ERROR.ROOM_FULL) fail(err, 'That server is full.');
+    else if (err === ERROR.NO_SERVER) fail(err, 'That server has closed.');
+    else if (err === ERROR.SERVER_FULL) fail(err, 'There are too many servers open right now. Try again later.');
+    else log.info('join', { room: client.room.code, mode: client.room.mode, id: client.id, players: client.room.members.size });
   }
 
   function onLeave() {

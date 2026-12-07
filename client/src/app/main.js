@@ -2,14 +2,15 @@
  * Main — boot sequence and the frame loop
  * --------------------------------------------------------------------------
  * Boot order: start waking the server -> renderer & scenes -> World + map ->
- * Effects/Viewmodel/UI -> Net -> menus -> input -> loop -> accounts
- * (app/login.js: loading screen, log in, then the menu). The wake-up request
- * goes out first so a sleeping server starts while the world is being built,
- * and the loop runs right away, so the map orbits behind those screens.
+ * Effects/Viewmodel/UI -> Net -> menus -> input -> loop -> the menu (app/menu.js
+ * startMenu: a saved login counts at once and is checked in the background).
+ * Singleplayer never waits for the server; the wake-up request goes out first
+ * so a sleeping server is usually up by the time someone opens multiplayer.
  *
  * Each frame: advance the match (or orbit the menu camera), update the sky,
  * then render the world and, in a match, the first-person viewmodel on top.
- * A paused match still advances while others share it (see sharedPause).
+ * On a multiplayer server a paused match still advances (see sharedPause), and so
+ * does a match in a hidden tab (a timer steps it without drawing).
  * The menu music plays whenever the player is not in a match (loading, login,
  * lobby and results screens), unless switched off in the lobby. Audio starts at
  * boot when the browser allows it; otherwise the first click, tap or key press
@@ -33,8 +34,8 @@ import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
-import { showLogin, startAccess } from './login.js';
-import { menuCamera, placeMenuOperators, refreshRecords, showRoom, syncBackdrop, wireMenus } from './menu.js';
+import { menuCamera, placeMenuOperators, syncBackdrop } from './backdrop.js';
+import { afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
 import { applyQuality, createRenderer, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
@@ -47,15 +48,16 @@ function onMatchStart() {
 function onMatchEnd() {
   syncBackdrop();
   releaseLock();
-  if (S.game.phase === 'menu') refreshRecords();
+  if (S.game.phase === 'menu') afterMatch();
 }
 
 /**
- * Paused in a room with others in the same match: the world can't stop for one
- * player (the bots and the horde may be running here for everyone), so the match
- * goes on behind the menu; Input reads no keys and the player can't shoot.
+ * Paused on a multiplayer server: the match never stops there, even alone (the
+ * bots and the horde may be running here for everyone, and others can join at
+ * any time), so it goes on behind the menu; Input reads no keys and the player
+ * can't shoot. Only singleplayer really pauses.
  */
-const sharedPause = () => inMatch() && S.game.paused && Net.matchPeers().length > 0;
+const sharedPause = () => inMatch() && S.game.paused && Net.inServer();
 
 /** A real player's death was announced; if we were the killer, count it. */
 function onKillfeed(killer, victim, weaponName, head, killerId) {
@@ -100,7 +102,7 @@ function boot() {
     onBots: (from, msg) => BotSync.onNet(from, msg),
     onNade: Match.onNade,
     onPeerShot: (peer, from, suppressed) => BotSync.peerShot(peer, suppressed),
-    onSessionExpired: () => { if (S.game.phase === 'menu') showLogin('Your login has expired. Log in again.'); }
+    onSessionExpired
   });
   wireMenus();                // renders the mode tiles' pictures, so before the menu's own operators appear
   placeMenuOperators(scene);
@@ -114,7 +116,17 @@ function boot() {
   let last = performance.now();
   const loop = (ms) => { requestAnimationFrame(loop); frame(ms, last); last = ms; };
   requestAnimationFrame(loop);
-  startAccess();
+  // A hidden tab gets no animation frames, but a match on a server must go on (the bots or the
+  // horde may run here for everyone): simulate the time that passed, without drawing
+  setInterval(() => {
+    if (!document.hidden || !inMatch() || !Net.inServer()) return;
+    const now = performance.now();
+    for (let left = Math.min(1, (now - last) / 1000); left > 0.0001; left -= 0.05) {
+      if (isLive() || sharedPause()) Match.update(Math.min(0.05, left));
+    }
+    last = now;
+  }, 250);
+  startMenu();
 }
 
 export const Main = { boot, onMatchStart, onMatchEnd };

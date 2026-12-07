@@ -133,7 +133,7 @@
   <div id="pause" class="layer center modal" hidden>
     <div class="panel narrow">
       <h2>Paused</h2>
-      <p id="pause-live" class="small muted" hidden>Others are in this match, so it keeps going while this menu is open.</p>
+      <p id="pause-live" class="small muted" hidden>You are on a server, so the match keeps going while this menu is open.</p>
       <div class="stack">
         <label class="field"><span class="range-head">Mouse sensitivity <output id="out-sens"></output></span><input id="set-sens" type="range" min="0.2" max="3" step="0.05" /></label>
         <label class="field"><span class="range-head">Field of view <output id="out-fov"></output></span><input id="set-fov" type="range" min="65" max="105" step="1" /></label>
@@ -184,52 +184,41 @@
     </div>
   </div>
 
-  <!-- Main menu (src/app/menu.js): home (pick a mode) -> class screen (multiplayer) or briefing (zombies) -->
-  <div id="lobby" class="lobby" data-screen="home">
+  <!-- Main menu (src/app/menu.js): start (singleplayer or multiplayer) -> mode -> servers (multiplayer)
+       -> class screen (free-for-all) or briefing (zombies) -> Deploy -->
+  <div id="lobby" class="lobby" data-screen="start" data-play="sp" data-mode="ffa">
     <div class="lobby-scrim"></div>
     <header class="topbar">
       <button id="btn-back" class="tb-back" hidden><span aria-hidden="true">&lsaquo;</span> Back <kbd>Esc</kbd></button>
       <div class="wordmark"><b>Airblops</b><span>Ponte 25 de Abril</span></div>
       <div class="tb-right">
-        <label class="callsign"><span>Callsign</span><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /></label>
+        <label class="callsign"><span id="callsign-label">Callsign</span><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /></label>
+        <button id="btn-login" class="tb-btn" hidden>Log in</button>
         <button id="btn-logout" class="tb-btn" hidden>Log out</button>
         <button id="btn-keys" class="tb-btn">Controls</button>
         <button id="btn-music" class="tb-btn" aria-pressed="true">Music on</button>
       </div>
     </header>
 
-    <!-- Home: the two modes -->
-    <section id="scr-home" class="scr scr-home">
-      <div class="modes">
-        <button id="mode-mp" class="mode-tile mp" data-mode="FFA">
-          <span class="mt-art"></span>
-          <span class="mt-key">1</span>
-          <span class="mt-body">
-            <span class="mt-eyebrow">Free-for-all</span>
-            <strong>Multiplayer</strong>
-            <span class="mt-desc">Everyone for themselves on the bridge. First to 25 kills wins; bots fill the empty slots.</span>
-          </span>
+    <!-- Start: singleplayer or multiplayer -->
+    <section id="scr-start" class="scr scr-start">
+      <nav class="play-menu" aria-label="Play">
+        <button id="play-sp" class="play-item">
+          <span class="pi-key">1</span>
+          <strong>Singleplayer</strong>
+          <span class="pi-desc">You against the bots, or alone against the horde. No account needed.</span>
         </button>
-        <button id="mode-zm" class="mode-tile zm" data-mode="ZM">
-          <span class="mt-art"></span>
-          <span class="mt-key">2</span>
-          <span class="mt-body">
-            <span class="mt-eyebrow">Co-op</span>
-            <strong>Zombies</strong>
-            <span class="mt-desc">Hold the deck against the horde, round after round. Earn points, buy guns, perks and a better gun.</span>
-          </span>
+        <button id="play-mp" class="play-item">
+          <span class="pi-key">2</span>
+          <strong>Multiplayer <em id="mp-lock" class="pi-lock" hidden>Account needed</em></strong>
+          <span class="pi-desc">Join a server with your colleagues, or open one. Free-for-all or co-op zombies.</span>
         </button>
-      </div>
-      <aside class="home-side">
-        <section class="block">
-          <div class="block-head"><h3>Squad</h3><small id="room-mode"></small></div>
-          <div class="room-row">
-            <button id="room-host" class="btn">Host</button>
-            <input id="room-code" type="text" maxlength="4" placeholder="Code" aria-label="Room code" />
-            <button id="room-join" class="btn">Join</button>
-          </div>
-          <div id="room-status" class="small muted">Not in a room. Bots fill the empty slots.</div>
-          <button id="room-leave" class="btn" hidden>Leave room</button>
+      </nav>
+      <aside class="start-side">
+        <section id="guest-card" class="block guest-card" hidden>
+          <div class="block-head"><h3>Playing as a guest</h3></div>
+          <p class="small muted">Multiplayer is for the team: log in, or create an account with the team password. Your kills and zombies runs are then saved to the leaderboards.</p>
+          <button id="guest-login" class="btn">Log in or create account</button>
         </section>
         <section id="records" class="block" hidden>
           <div class="block-head"><h3>Records</h3></div>
@@ -238,18 +227,71 @@
             <div><div class="label">Zombies · best round</div><ol id="rec-zm" class="rec-list"></ol></div>
             <div><div class="label">Multiplayer · kills</div><ol id="rec-mp" class="rec-list"></ol></div>
           </div>
-          <span class="small faint">Only kills and deaths between real players count; bots never do.</span>
+          <span class="small faint">Kills and deaths count only between real players; bots never do.</span>
         </section>
       </aside>
     </section>
 
-    <!-- Multiplayer: choose a class (the operator in the middle carries its gun) -->
+    <!-- Mode: free-for-all or zombies -->
+    <section id="scr-modes" class="scr scr-modes" hidden>
+      <div class="modes-head">
+        <div class="eyebrow" id="modes-eyebrow">Singleplayer</div>
+        <h2 class="scr-title">Choose a mode</h2>
+      </div>
+      <div class="modes">
+        <button id="mode-mp" class="mode-tile mp">
+          <span class="mt-art"></span>
+          <span class="mt-key">1</span>
+          <span class="mt-body">
+            <span class="mt-eyebrow" id="mode-mp-eyebrow">Free-for-all</span>
+            <strong>Free-for-all</strong>
+            <span class="mt-desc" id="mode-mp-desc"></span>
+          </span>
+        </button>
+        <button id="mode-zm" class="mode-tile zm">
+          <span class="mt-art"></span>
+          <span class="mt-key">2</span>
+          <span class="mt-body">
+            <span class="mt-eyebrow" id="mode-zm-eyebrow">Co-op</span>
+            <strong>Zombies</strong>
+            <span class="mt-desc" id="mode-zm-desc"></span>
+          </span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Servers (multiplayer): the open servers of the chosen mode, and a form to open one -->
+    <section id="scr-servers" class="scr scr-servers" hidden>
+      <div class="srv-main">
+        <div class="eyebrow" id="srv-eyebrow">Multiplayer · Free-for-all</div>
+        <h2 class="scr-title">Servers</h2>
+        <div class="srv-table">
+          <div class="srv-head"><span>Server</span><span>Opened by</span><span class="ffa-only">Match</span><span>Players</span></div>
+          <div id="srv-list" class="srv-list" role="list"></div>
+        </div>
+        <div class="srv-foot">
+          <span id="srv-note" class="small muted" role="status" aria-live="polite"></span>
+          <button id="srv-refresh" class="btn">Refresh</button>
+        </div>
+      </div>
+      <aside class="srv-create block">
+        <div class="block-head"><h3>Open a server</h3></div>
+        <label class="field"><span class="label">Name</span><input id="srv-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" /></label>
+        <div class="field ffa-only"><span class="label">Players</span><div id="srv-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div>
+          <span class="small faint">Bots fill the slots nobody takes.</span></div>
+        <div class="field ffa-only"><span class="label">Bots</span><div id="srv-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
+        <p class="small faint zm-only">Everyone on the server plays the same zombies game. It stays open while anyone is on it.</p>
+        <button id="srv-create" class="btn primary block">Open and join</button>
+      </aside>
+    </section>
+
+    <!-- Free-for-all: choose a class (the operator in the middle carries its gun) -->
     <section id="scr-mp" class="scr scr-mp" hidden>
       <div class="col-left">
-        <div class="eyebrow">Multiplayer · Free-for-all</div>
+        <div class="eyebrow" id="mp-eyebrow">Free-for-all</div>
         <h2 class="scr-title">Choose class</h2>
         <div id="class-list" class="class-list"></div>
-        <div class="block match-opts">
+        <div class="block match-opts sp-only">
           <div class="opt"><span class="label">Players</span><div id="opt-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
           <div class="opt"><span class="label">Bots</span><div id="opt-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
         </div>
@@ -262,7 +304,7 @@
     <!-- Zombies: how it works -->
     <section id="scr-zm" class="scr scr-zm" hidden>
       <div class="col-left">
-        <div class="eyebrow">Zombies · Co-op</div>
+        <div class="eyebrow" id="zm-eyebrow">Zombies</div>
         <h2 class="scr-title">Hold the deck</h2>
         <ol class="briefing">
           <li><b>Rounds</b><span>Every round sends more of them, and faster. A short break between rounds.</span></li>
@@ -270,13 +312,12 @@
           <li><b>Perks</b><span>Four machines on the deck: Armour Plating, Fast Hands, Twin Feed and Second Wind.</span></li>
           <li><b>Mk II</b><span>The overhaul bench on the bus's top deck doubles a gun's damage.</span></li>
           <li><b>Power-ups</b><span>Kills sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points.</span></li>
-          <li><b>Downed</b><span>A teammate can hold F to revive you. When everyone is down, the run is over.</span></li>
+          <li><b>Downed</b><span class="mp-only">A teammate can hold F to revive you. When everyone is down, the run is over.</span><span class="sp-only">Alone, going down ends the run, unless you have Second Wind.</span></li>
         </ol>
-        <p class="small faint">Everyone in your squad who picks Zombies plays in the same game.</p>
       </div>
     </section>
 
-    <!-- Map, squad and Deploy (class screen and briefing) -->
+    <!-- Map, who you play with, and Deploy (class screen and briefing) -->
     <footer class="deploy-bar">
       <div class="map-card">
         <canvas id="map-preview" width="400" height="286"></canvas>
@@ -287,7 +328,7 @@
           <span class="credit">Scenery from map data © OpenStreetMap contributors</span>
         </div>
       </div>
-      <div id="squad-mini" class="squad-mini"></div>
+      <div id="deploy-info" class="deploy-info"></div>
       <button id="btn-play" class="deploy">Deploy <kbd>Enter</kbd></button>
     </footer>
   </div>
@@ -314,8 +355,9 @@
   <div id="login" class="layer center modal access" hidden>
     <div class="panel narrow">
       <header class="brand">
+        <button id="login-back" class="tb-back login-back" type="button"><span aria-hidden="true">&lsaquo;</span> Back <kbd>Esc</kbd></button>
         <h1>Airblops</h1>
-        <p id="login-sub">Log in to play.</p>
+        <p id="login-sub">Log in to play multiplayer.</p>
       </header>
       <div id="login-tabs" class="seg" role="tablist">
         <button type="button" data-v="login" role="tab">Log in</button>

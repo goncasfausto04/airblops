@@ -1,27 +1,36 @@
 /**
- * Main menu: three screens over the live map, the 3D backdrop behind them, and
- * the settings controls of the pause menu.
+ * Main menu: the screens over the live map, and the settings controls of the
+ * pause menu.
  *
- *   home  two mode tiles (Multiplayer, Zombies; their pictures come from
- *         menu-art.js), the squad (room) panel and the records
- *   mp    class screen: the class list and match options on the left, the
- *         class's weapons on the right, and in the middle an operator carrying
- *         the class's primary, standing on the deck
- *   zm    zombies briefing; a few zombies sway in the middle, in the dark
- * Both mode screens end in the deploy bar (map, squad line, Deploy). Keys: 1 / 2
- * pick a mode, Esc goes back, Enter deploys. Leaving a match comes back to the
- * screen of the mode just played.
+ *   start    Singleplayer or Multiplayer, plus the account (guest card or records)
+ *   modes    Free-for-all or Zombies (tile pictures from menu-art.js)
+ *   servers  multiplayer only: the open servers of that mode, or open one (servers.js)
+ *   mp       free-for-all class screen (singleplayer: also players and bot skill)
+ *   zm       zombies briefing
+ * The class screen and the briefing end in the deploy bar (map, who you play
+ * with, Deploy).
  *
- * The camera glides from shot to shot: a slow orbit high over the map (home and
- * results), a framing of the operator (mp) or of the zombies (zm).
+ * Singleplayer needs no account and never touches the network. Multiplayer
+ * needs one: picking it while logged out opens the login screen first. Joining
+ * or opening a server leads to its mode's screen; Back from there leaves the
+ * server. On a server, Deploy waits until the server has welcomed us, and the
+ * match uses the server's settings (Match.start reads Net.server()).
  *
- * The squad panel shows the multiplayer status from Net: online (through the
- * server) or local (tabs of this browser), depending on how the build was
- * configured (see net/server-url.js).
+ * After a match: singleplayer returns to the mode's screen; multiplayer leaves
+ * the server and returns to the server list.
+ *
+ * Keys: 1 / 2 pick on the start and mode screens, Esc / Backspace go back,
+ * Enter deploys. The 3D backdrop behind each screen lives in backdrop.js.
+ *
+ * API
+ *   wireMenus()        once after UI.init() and Net.init(), before placeMenuOperators
+ *   startMenu()        show the menu (after boot): restores the saved login, checks it in the background
+ *   showRoom()         Net's onRoomChange: the server, its players or the connection changed
+ *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
+ *   onSessionExpired() the server refused our login
+ *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
-import * as THREE from 'three';
 import { Sfx } from '../audio/sfx.js';
-import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
@@ -29,140 +38,93 @@ import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { Zombies } from '../zombies/index.js';
+import { setBackdrop } from './backdrop.js';
 import { adminAvailable, inMatch, setAdmin, setLoadoutPicker, setPause, syncAdmin } from './controls.js';
+import { serverWait } from './loading.js';
+import { showLogin } from './login.js';
 import { renderModeArt } from './menu-art.js';
 import { applyQuality } from './renderer.js';
+import { closeServers, openServers, wireServers } from './servers.js';
+
+const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm'];
+const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm' };
+const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
+
+let screen = 'start';
+let play = 'sp';      // 'sp' | 'mp'
+let mode = Config.profile.mode === 'ZM' ? 'zm' : 'ffa';
+
+const online = () => Net.mode() === 'online';
+const modeScreen = () => (mode === 'zm' ? 'zm' : 'mp');
 
 // ---------------------------------------------------------------------------
-// Backdrop: idle operators, the class screen's operator, the zombies, the camera
+// Navigation
 // ---------------------------------------------------------------------------
-let screen = 'home';                 // 'home' | 'mp' | 'zm'
-const menuOperators = [];
-let model = null, modelGun = '';     // the class screen's operator and the gun it carries
-let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
-const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
-
-/** The class screen's operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
-const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
-/** The zombies screen: a loose group in front of the Bravo post, swaying where they stand (right of the briefing). */
-const ZM_SPOT = { cam: [6.4, 1.5, 21.6], look: [10.9, 1.25, 14.7] };
-const ZM_POSES = [[11.2, 17.4, 0], [12.8, 16.9, 1], [13.1, 14.6, 0], [14.6, 16.0, 0], [10.6, 15.2, 2], [15.6, 14.2, 0]];
-const ZM_EXPOSURE = 0.55;
-
-/** Three idle operators south of the bus, shown behind the home screen. */
-export function placeMenuOperators(scene) {
-  [['A', 'm4a1', -2.4, 12.6, 2.6], ['B', 'awp', 2.2, 12.2, -2.7], ['C', 'm249', 0.2, 13.6, 3.14]].forEach(([skin, w, x, z, yaw], i) => {
-    const o = Characters.create(skin, w, i);
-    o.position.set(x, 0, z); o.rotation.y = yaw;
-    scene.add(o);
-    Characters.animate(o.userData.rig, 0.016, { speed: 0, crouch: i === 2 ? 0.6 : 0, pitch: -0.1 });
-    menuOperators.push(o);
-  });
-}
-
-/** The class screen's operator, carrying `gunId` (rebuilt when the gun changes). */
-function showModel(gunId) {
-  if (model && modelGun === gunId) return;
-  if (model) Characters.dispose(model);
-  model = Characters.create('A', gunId, 0);
-  modelGun = gunId;
-  model.position.set(MODEL_SPOT.x, 0, MODEL_SPOT.z);
-  model.rotation.y = MODEL_SPOT.yaw;
-  S.three.scene.add(model);
-}
-
-/** Show what the current screen needs (nothing of it in a match). */
-export function syncBackdrop() {
-  const menu = S.game.phase === 'menu';
-  menuOperators.forEach((o) => { o.visible = menu && screen === 'home'; });
-  if (menu && screen === 'mp') showModel(Config.classById(Config.profile.classId).primary);
-  if (model) model.visible = menu && screen === 'mp';
-  if (!(menu && screen === 'zm') && !Zombies.active()) Zombies.showcase(null);
-  if (inMatch()) {
-    // Straight to the match's exposure and field of view (the menu's lens is narrower)
-    const camera = S.three.camera;
-    S.three.renderer.toneMappingExposure = 1;
-    camera.fov = Config.settings.fov; camera.updateProjectionMatrix();
-  }
-}
-
-/** Where the camera wants to be on the current screen at time t (seconds). */
-function cameraTarget(t) {
-  const menu = S.game.phase === 'menu';
-  if (menu && screen === 'mp') {
-    // In front of the operator, a little to its left, drifting slowly
-    const s = Math.sin(t * 0.25);
-    _pos.set(MODEL_SPOT.x - 0.6 + s * 0.2, 1.3 + Math.sin(t * 0.19) * 0.03, MODEL_SPOT.z + 4.8);
-    _look.set(MODEL_SPOT.x - 0.1, 0.95, MODEL_SPOT.z - 0.4);
-    wantFov = 38;
-  } else if (menu && screen === 'zm') {
-    _pos.set(ZM_SPOT.cam[0] + Math.sin(t * 0.2) * 0.3, ZM_SPOT.cam[1], ZM_SPOT.cam[2] + Math.sin(t * 0.2) * 0.3);
-    _look.set(...ZM_SPOT.look);
-    wantFov = 42;
-  } else {
-    // Slow orbit high above the map (home and results)
-    const a = t * 0.11;
-    _pos.set(Math.cos(a) * 31, 17 + Math.sin(a * 1.7) * 1.2, Math.sin(a) * 23);
-    _look.set(0, 1.2, 0);
-    wantFov = Config.settings.fov;
-  }
-}
-
-/** Per frame on the menu and results screens: move the camera and animate the backdrop. */
-export function menuCamera(ms) {
-  const dt = Math.min(0.1, Math.max(0, (ms - lastMs) / 1000));
-  lastMs = ms;
-  const t = ms / 1000;
-  const camera = S.three.camera, renderer = S.three.renderer;
-  cameraTarget(t);
-  if (!camReady) { camPos.copy(_pos); camLook.copy(_look); camFov = wantFov; camReady = true; }
-  const k = 1 - Math.exp(-dt * 2.4);
-  camPos.lerp(_pos, k); camLook.lerp(_look, k);
-  camFov += (wantFov - camFov) * k;
-  camera.position.copy(camPos);
-  camera.lookAt(camLook);
-  if (Math.abs(camera.fov - camFov) > 0.01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
-
-  const zm = S.game.phase === 'menu' && screen === 'zm';
-  const exposure = zm ? ZM_EXPOSURE : 1;
-  renderer.toneMappingExposure += (exposure - renderer.toneMappingExposure) * Math.min(1, dt * 2.5);
-
-  menuOperators.forEach((o, i) => {
-    if (!o.visible) return;
-    const rig = o.userData.rig;
-    rig.spine.rotation.x = Math.sin(t * 1.1 + i) * 0.03 - 0.06;
-    rig.head.rotation.y = Math.sin(t * 0.5 + i * 2) * 0.4;
-  });
-  if (model && model.visible) {
-    Characters.animate(model.userData.rig, dt, { speed: 0, pitch: -0.12 + Math.sin(t * 0.7) * 0.015 });
-    model.userData.rig.head.rotation.y = Math.sin(t * 0.37) * 0.25;
-    model.rotation.y = MODEL_SPOT.yaw + Math.sin(t * 0.21) * 0.06;
-  }
-  if (zm) {
-    Zombies.showcase(ZM_POSES.map(([x, z, tier], i) => ({
-      x, z, tier, speed: 0.15, phase: t * (1.3 + i * 0.17) + i * 1.7,
-      yaw: Math.atan2(-(camPos.x - x), -(camPos.z - z)) + Math.sin(t * 0.3 + i) * 0.3
-    })));
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Screens
-// ---------------------------------------------------------------------------
-/** Switch the menu screen ('home' | 'mp' | 'zm'); the mode screens also set the match mode. */
+/** Switch the menu screen. */
 function go(name, sound = true) {
-  if (name !== 'home') {
-    Config.profile.mode = name === 'zm' ? 'ZM' : 'FFA';
-    Config.saveProfile();
-  }
+  if (screen === 'servers' && name !== 'servers') closeServers();
   screen = name;
-  U.$('lobby').dataset.screen = name;
-  ['home', 'mp', 'zm'].forEach((n) => { U.$(`scr-${n}`).hidden = n !== name; });
-  U.$('btn-back').hidden = name === 'home';
+  const lobby = U.$('lobby');
+  Object.assign(lobby.dataset, { screen: name, play, mode });
+  SCREENS.forEach((n) => { U.$(`scr-${n}`).hidden = n !== name; });
+  U.$('btn-back').hidden = name === 'start';
+  syncCopy();
+  if (name === 'servers') openServers(mode);
+  setBackdrop(BACKDROP[name]);
   showRoom();
-  syncBackdrop();
   if (sound) Sfx.play('ui');
+}
+
+/** Open the login screen; `then` runs once logged in. */
+function askLogin(note, then = null) {
+  showLogin(note, { onDone: () => { accountChanged(); then?.(); } });
+}
+
+/** Start screen: Singleplayer or Multiplayer (which needs an account). */
+function pickPlay(which) {
+  if (which === 'mp') {
+    if (!online()) { UI.toast('This copy of the game has no server, so only singleplayer works.'); return; }
+    if (!Net.username()) { Sfx.play('ui'); askLogin('', () => pickPlay('mp')); return; }
+  } else Net.leave();
+  play = which;
+  go('modes');
+}
+
+/** Mode screen: singleplayer goes straight to the mode's screen, multiplayer to its servers. */
+function pickMode(which) {
+  mode = which;
+  Config.profile.mode = which === 'zm' ? 'ZM' : 'FFA';
+  Config.saveProfile();
+  go(play === 'mp' ? 'servers' : modeScreen());
+}
+
+function back() {
+  if (screen === 'modes') go('start');
+  else if (screen === 'servers') go('modes');
+  else if (screen === 'mp' || screen === 'zm') {
+    if (play === 'mp') {
+      const name = Net.server()?.name;
+      go('servers');
+      Net.leave();
+      if (name) UI.toast(`Left ${name}`);
+    } else go('modes');
+  }
+}
+
+const joined = () => !!Net.server() && Net.status().state === 'online';
+
+function deploy() {
+  if (play === 'mp' && !joined()) { UI.toast('Still joining the server…'); return; }
+  Match.start();
+}
+
+/** A match was left and the menu is back. */
+export function afterMatch() {
+  if (play === 'mp') {
+    go(Net.username() ? 'servers' : 'start', false);
+    Net.leave();
+  } else go(modeScreen(), false);
+  refreshRecords();
 }
 
 const menuOpen = () => S.game.phase === 'menu' && !U.$('lobby').hidden;
@@ -177,14 +139,80 @@ function onMenuKey(e) {
     if (e.code === 'Escape') e.target.blur();
     return;
   }
-  if (screen === 'home') {
-    if (e.code === 'Digit1') go('mp');
-    else if (e.code === 'Digit2') go('zm');
-  } else if (e.code === 'Escape' || e.code === 'Backspace') {
-    e.preventDefault(); go('home');
-  } else if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-    e.preventDefault(); Match.start();
+  if (e.code === 'Escape' || e.code === 'Backspace') {
+    if (screen !== 'start') { e.preventDefault(); back(); }
+    return;
   }
+  const one = e.code === 'Digit1' || e.code === 'Numpad1', two = e.code === 'Digit2' || e.code === 'Numpad2';
+  // preventDefault: the key must not also type into the field the next screen focuses (the login)
+  if (screen === 'start' && (one || two)) { e.preventDefault(); pickPlay(one ? 'sp' : 'mp'); }
+  else if (screen === 'modes' && (one || two)) { e.preventDefault(); pickMode(one ? 'ffa' : 'zm'); }
+  else if ((screen === 'mp' || screen === 'zm') && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); deploy(); }
+}
+
+// ---------------------------------------------------------------------------
+// Copy that depends on singleplayer / multiplayer and the server
+// ---------------------------------------------------------------------------
+const MODE_COPY = {
+  sp: {
+    eyebrow: 'Singleplayer',
+    ffa: ['Against bots', 'Everyone for themselves on the bridge, against bots. First to 25 kills wins.'],
+    zm: ['Solo', 'Hold the deck alone against the horde, round after round. Earn points, buy guns, perks and a better gun.']
+  },
+  mp: {
+    eyebrow: 'Multiplayer',
+    ffa: ['Online', 'Everyone for themselves with your colleagues. First to 25 kills wins; bots fill the empty slots.'],
+    zm: ['Online co-op', 'Hold the deck together against the horde. Revive each other; the run ends when everyone is down.']
+  }
+};
+
+function syncCopy() {
+  const c = MODE_COPY[play];
+  U.$('modes-eyebrow').textContent = c.eyebrow;
+  U.$('mode-mp-eyebrow').textContent = c.ffa[0]; U.$('mode-mp-desc').textContent = c.ffa[1];
+  U.$('mode-zm-eyebrow').textContent = c.zm[0]; U.$('mode-zm-desc').textContent = c.zm[1];
+  U.$('srv-eyebrow').textContent = `Multiplayer · ${mode === 'zm' ? 'Zombies' : 'Free-for-all'}`;
+}
+
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+/** The deploy bar's line: who you play with. */
+function deployInfo() {
+  const prof = Config.profile;
+  if (play === 'sp') {
+    return mode === 'zm' ? '<b>Singleplayer</b><span>Just you and the horde</span>'
+      : `<b>Singleplayer</b><span>${prof.players} players · ${SKILL[prof.skill] || 'Normal'} bots</span>`;
+  }
+  const info = Net.server(), st = Net.status().state;
+  if (!info || st !== 'online') {
+    const wait = serverWait();
+    return `<b>${info ? U.esc(info.name) : 'Joining…'}</b><span>${U.esc(wait ? wait.text : st === 'reconnecting' ? 'Connection lost, reconnecting…' : 'Joining the server…')}</span>`;
+  }
+  const n = Net.count() + 1;
+  const bots = info.mode === 'ffa' ? ` · bots fill to ${info.players}` : '';
+  return `<b>${U.esc(info.name)}</b><span>${plural(n, 'player')} on the server${bots} · ID ${U.esc(info.id)}</span>`;
+}
+
+/** Refresh everything that shows the server (Net calls this whenever it changes). */
+export function showRoom() {
+  const inServer = Net.inServer();
+  U.$('btn-leave').textContent = inServer ? 'Leave server' : 'Leave match';
+  U.$('btn-menu').textContent = inServer ? 'Leave server' : 'Main menu';
+  if (S.game.phase !== 'menu') return;
+
+  // Dropped off the server (it refused us, or the connection gave up): back to the list
+  if (play === 'mp' && (screen === 'mp' || screen === 'zm') && !inServer) {
+    const { state, detail } = Net.status();
+    if (state === 'error') UI.toast(detail || 'Could not join that server.');
+    go(Net.username() ? 'servers' : 'start', false);
+    return;
+  }
+  const info = Net.server();
+  const where = play === 'mp' ? (info ? info.name : 'Joining…') : 'Singleplayer';
+  U.$('mp-eyebrow').textContent = `${where} · Free-for-all`;
+  U.$('zm-eyebrow').textContent = `${where} · Zombies`;
+  U.$('deploy-info').innerHTML = deployInfo();
+  U.$('btn-play').disabled = play === 'mp' && !joined();
 }
 
 /** Put the rendered pictures on the mode tiles (plain tiles if the GPU couldn't read them back). */
@@ -196,12 +224,66 @@ function paintTiles() {
 }
 
 // ---------------------------------------------------------------------------
+// Account: callsign, log in / out, the guest card, records
+// ---------------------------------------------------------------------------
+/** Reflect who is logged in (or not) everywhere on the menu. */
+function accountChanged() {
+  const user = Net.username(), input = U.$('opt-name');
+  if (user && Config.profile.name !== user) { Config.profile.name = user; Config.saveProfile(); }
+  input.value = Config.profile.name;
+  input.readOnly = !!user;
+  input.title = user ? 'Your username is your callsign' : '';
+  U.$('callsign-label').textContent = user ? 'Logged in' : 'Callsign';
+  U.$('btn-login').hidden = !online() || !!user;
+  U.$('btn-logout').hidden = !user;
+  U.$('guest-card').hidden = !online() || !!user;
+  const lock = U.$('mp-lock');
+  lock.hidden = !!user;
+  lock.textContent = online() ? 'Account needed' : 'Not available';
+  U.$('play-mp').classList.toggle('locked', !user);
+  refreshRecords();
+}
+
+/** The server refused our login (Net.onSessionExpired, or the check at startup). */
+export function onSessionExpired() {
+  accountChanged();
+  if (S.game.phase !== 'menu' || play !== 'mp') return;   // a match carries on; afterMatch sends them to the start
+  play = 'sp';
+  go('start', false);
+  askLogin('Your login has expired. Log in again.', () => pickPlay('mp'));
+}
+
+function logout() {
+  Net.logout();
+  if (play === 'mp') { play = 'sp'; go('start', false); }
+  accountChanged();
+  UI.toast('Logged out. Singleplayer still works without an account.');
+}
+
+/** Fetch the player's records and the leaderboards (keeps the old ones if the request fails). */
+export function refreshRecords() {
+  if (!Net.username()) { UI.records(null); return; }
+  Net.records().then((r) => { if (r && Net.username()) UI.records(r); });
+}
+
+/** Show the menu after boot: the saved login counts at once, and is checked with the server in the background. */
+export function startMenu() {
+  Net.restore();
+  accountChanged();
+  UI.setScreen('menu');
+  if (!online()) return;
+  Net.wake().then(() => Net.resume()).then((r) => {
+    if (r === 'expired') { UI.toast('Your login has expired. Log in again to play multiplayer.'); onSessionExpired(); } else accountChanged();
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Settings (pause menu)
 // ---------------------------------------------------------------------------
 let syncQuality = null;
 
 /** Wire a segmented control; returns a function that syncs the highlighted option. */
-function segmented(id, value, onPick) {
+export function segmented(id, value, onPick) {
   const root = U.$(id);
   const sync = (v) => root.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === String(v)));
   root.querySelectorAll('button').forEach((b) => { b.onclick = () => { sync(b.dataset.v); onPick(b.dataset.v); Sfx.play('ui'); }; });
@@ -243,7 +325,7 @@ function wireSettings() {
 }
 
 // ---------------------------------------------------------------------------
-// Class screen and match options
+// Class screen and singleplayer match options
 // ---------------------------------------------------------------------------
 function wireLoadout() {
   const prof = Config.profile;
@@ -254,7 +336,7 @@ function wireLoadout() {
       Player.chooseClass(c.id);
       setLoadoutPicker(false);
       UI.banner(c.name, S.player.nextClass ? 'Equipped on your next spawn' : 'Your current class');
-    } else { prof.classId = c.id; Config.saveProfile(); syncBackdrop(); }
+    } else { prof.classId = c.id; Config.saveProfile(); setBackdrop('mp'); }
     UI.renderClasses(pickClass);
   };
   UI.renderClasses(pickClass);
@@ -262,21 +344,27 @@ function wireLoadout() {
 
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
-  segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); });
-  segmented('opt-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); });
+  segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
+  segmented('opt-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); showRoom(); });
   const name = U.$('opt-name');
   name.value = prof.name;
-  name.oninput = () => { prof.name = (name.value.trim() || 'Airbus_01').slice(0, 16); save(); };
+  name.oninput = () => { if (name.readOnly) return; prof.name = (name.value.trim() || 'Airbus_01').slice(0, 16); save(); };
 }
 
 function wireButtons() {
-  U.$('mode-mp').onclick = () => go('mp');
-  U.$('mode-zm').onclick = () => go('zm');
-  U.$('btn-back').onclick = () => go('home');
+  U.$('play-sp').onclick = () => pickPlay('sp');
+  U.$('play-mp').onclick = () => pickPlay('mp');
+  U.$('mode-mp').onclick = () => pickMode('ffa');
+  U.$('mode-zm').onclick = () => pickMode('zm');
+  U.$('btn-back').onclick = back;
+  U.$('btn-login').onclick = () => askLogin('');
+  U.$('guest-login').onclick = () => askLogin('');
+  U.$('btn-logout').onclick = logout;
   U.$('btn-keys').onclick = () => { U.$('keys-help').hidden = false; };
   U.$('btn-keys-close').onclick = () => { U.$('keys-help').hidden = true; };
-  U.$('btn-play').onclick = () => Match.start();
-  U.$('btn-again').onclick = () => Match.start();
+  U.$('btn-play').onclick = deploy;
+  // Play again stays on the server; if the server was lost meanwhile, leave instead
+  U.$('btn-again').onclick = () => (play === 'mp' && !Net.inServer() ? Match.leave() : Match.start());
   U.$('btn-menu').onclick = () => Match.leave();
   U.$('btn-resume').onclick = () => setPause(false);
   U.$('btn-loadout').onclick = () => setLoadoutPicker(true);
@@ -296,76 +384,16 @@ function wireButtons() {
   addEventListener('keydown', onMenuKey);
 }
 
-// ---------------------------------------------------------------------------
-// Squad (room) panel
-// ---------------------------------------------------------------------------
-const plural = (n, word) => `${n} other ${word}${n === 1 ? '' : 's'}`;
-
-/** Text for the room status line, from Net's state. */
-function roomStatusText() {
-  const code = Net.code(), { state, detail } = Net.status(), online = Net.mode() === 'online';
-  if (state === 'error') return detail || 'Could not join the room.';
-  if (!code) return 'Not in a room. Bots fill the empty slots.';
-  if (state === 'connecting') return `Connecting to the server… A sleeping server can take up to a minute to wake up.`;
-  if (state === 'reconnecting') return `Connection lost, reconnecting to room ${code}… ${detail}`;
-  if (Net.count() === 0) {
-    return online
-      ? `In room ${code}. Waiting for others: share the code with your team.`
-      : `In room ${code}. Open this page in another tab and join with this code.`;
-  }
-  return online
-    ? `In room ${code} with ${plural(Net.count(), 'player')}. Share the code with your team.`
-    : `In room ${code} with ${plural(Net.count(), 'tab')}. Open this page in another tab and join with this code.`;
-}
-
-/** The deploy bar's one-line squad summary. */
-function squadLine() {
-  const code = Net.code(), n = Net.count() + 1;
-  if (!code) return screen === 'zm' ? '<b>Solo</b><span>Host or join a squad on the main screen to play together</span>'
-    : '<b>Solo</b><span>Bots fill the empty slots</span>';
-  const st = Net.status().state;
-  const who = st === 'connecting' || st === 'reconnecting' ? 'Connecting…' : `${n} player${n === 1 ? '' : 's'} in the room`;
-  return `<b>Squad ${U.esc(code)}</b><span>${who}</span>`;
-}
-
-/** Refresh the squad panel and the deploy bar's line (called by Net whenever the room changes). */
-export function showRoom() {
-  const code = Net.code();
-  U.$('room-leave').hidden = !code;
-  U.$('room-status').textContent = roomStatusText();
-  U.$('squad-mini').innerHTML = squadLine();
-  if (code) U.$('room-code').value = code;
-}
-
-function wireRooms() {
-  U.$('room-mode').textContent = Net.mode() === 'online' ? 'Online: anyone with the code' : 'Tabs of this browser';
-  U.$('room-host').onclick = () => { const c = Net.host(); UI.toast(`Hosting room ${c}`); };
-  U.$('room-join').onclick = () => {
-    const c = Net.join(U.$('room-code').value);
-    if (!c) { UI.toast('Enter a 4-character room code'); return; }
-    UI.toast(`Joining room ${c}`);
-  };
-  U.$('room-leave').onclick = () => { Net.leave(); UI.toast('Left the room'); };
-  showRoom();
-}
-
-// ---------------------------------------------------------------------------
-// Records (online, logged in)
-// ---------------------------------------------------------------------------
-/** Fetch the player's records and the leaderboards for the lobby (keeps the old ones if the request fails). */
-export function refreshRecords() {
-  if (!Net.username()) { UI.records(null); return; }
-  Net.records().then((r) => { if (r && Net.username()) UI.records(r); });
-}
-
 /** Wire every menu control and paint the mode tiles. Call once after UI.init() and Net.init(), before placeMenuOperators. */
 export function wireMenus() {
   paintTiles();
   wireMusicToggle();
   wireLoadout();
   wireMatchOptions();
+  wireServers(() => go(modeScreen()));
   wireButtons();
   wireSettings();
-  wireRooms();
-  go('home', false);
+  // Every second: the deploy bar's wake-up count while a server is being joined
+  setInterval(() => { if (screen === 'mp' || screen === 'zm') showRoom(); }, 1000);
+  go('start', false);
 }

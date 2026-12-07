@@ -33,7 +33,7 @@ export function createAirblopsServer(config, { store = createLocalStore() } = {}
   const limiter = createAttemptLimiter(config.passwordAttempts);
   const accounts = createAccounts({ store, sessions, teamPassword: config.gamePassword, limiter });
   const stats = createStats({ store, sessions });
-  const httpServer = http.createServer(createHttpHandler({ rooms, accounts, stats, store, originAllowed }));
+  const httpServer = http.createServer(createHttpHandler({ rooms, accounts, stats, sessions, store, originAllowed }));
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   /** @type {Map<import('ws').WebSocket, ReturnType<typeof handleConnection>>} */
   const clients = new Map();

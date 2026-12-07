@@ -7,16 +7,17 @@
  *   ending   score limit / time reached (or zombies game over): banner shown, world keeps running
  *   results  results screen over a frozen world
  *
- * Modes (S.game.mode): 'FFA' free-for-all against bots and the people in the
- * room, or 'ZM' zombies (co-op, run by zombies/index.js; Match only starts,
- * ends and frames it). Team deathmatch is switched off for now: the code below
+ * Modes (S.game.mode): 'FFA' free-for-all against bots and the people on the
+ * game server, or 'ZM' zombies (co-op, run by zombies/index.js; Match only
+ * starts, ends and frames it). Singleplayer takes the mode and bot settings
+ * from the profile, a game server from its own settings (Net.server()). Team deathmatch is switched off for now: the code below
  * still handles 'TDM', but the lobby no longer offers it.
  *
  * Kills between real players: the victim's killfeed names the killer's peer id
  * (killerId); the server counts it in both accounts' records, and the killer's
  * client counts it in the match (onPeerKill). Bots never count for the records.
  *
- * Bots in a room are shared: one player runs them for everyone (bots/sync.js).
+ * Bots on a server are shared: one player runs them for everyone (bots/sync.js).
  * Grenades and the airstrike are shared too (`nade` messages): everyone sees the
  * grenade fly, the plane pass and the blast; the thrower decides the damage
  * (bots through BotSync.hit, other players with a `hit` that carries `blast`,
@@ -69,8 +70,12 @@ function start() {
   const prof = Config.profile;
   Sfx.unlock(); Sfx.setVolume(Config.settings.volume);
   if (Zombies.active()) Zombies.leave();
-  if (prof.mode === 'ZM') { startZombies(); return; }
-  G.mode = 'FFA'; G.botSkill = prof.skill; G.players = prof.players;
+  // On a game server its mode and bot settings rule (whoever ends up running the bots uses them)
+  const server = Net.server();
+  if ((server ? server.mode === 'zm' : prof.mode === 'ZM')) { startZombies(); return; }
+  G.mode = 'FFA';
+  G.botSkill = server ? server.skill : prof.skill;
+  G.players = server ? server.players : prof.players;
   G.scoreLimit = G.mode === 'FFA' ? Config.MATCH.limitFFA : Config.MATCH.limitTDM;
   G.timeLeft = Config.MATCH.duration; G.teamScores = { A: 0, B: 0 }; G.paused = false;
   Input.clear();

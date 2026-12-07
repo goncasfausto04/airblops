@@ -30,6 +30,7 @@ table.scores td .team { display: inline-block; width: 8px; height: 8px; border-r
 .access .panel { display: flex; flex-direction: column; gap: 16px; }
 .brand h1 { font: 700 40px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; padding-left: 14px; border-left: 4px solid var(--accent); }
 .brand p { color: var(--muted); margin-top: 8px; }
+.brand .login-back { margin-bottom: 14px; border-right: 0; font-size: 15px; }
 .access input { user-select: text; -webkit-user-select: text; }
 .access .seg button { font-weight: 560; }
 #login-form:not(.signup) .signup-only { display: none; }

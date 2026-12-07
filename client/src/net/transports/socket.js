@@ -1,23 +1,30 @@
 /**
- * Online transport: a WebSocket to the Airblops server (server/ in this repo).
+ * The WebSocket to the Airblops server (server/ in this repo).
  *
  * The server owns presence (welcome / peer-join / peer-leave) and relays game
- * messages. If the connection drops while in a room, the transport reconnects
- * with exponential backoff (1 s, 2 s, 4 s ... 30 s) and re-joins the same room.
- * Fatal server errors (room full, version mismatch, expired login, ...) stop
- * the retries. The login session token is sent with every join, including
- * re-joins; the server takes the player's name from it.
+ * messages. join({ room }) enters an open game server, join({ create: spec })
+ * opens a new one. The welcome names the server's id and settings; from then
+ * on a dropped connection reconnects with exponential backoff (1 s, 2 s, 4 s ...
+ * 30 s) and re-joins the same id, carrying the spec, so that the server comes
+ * back if everyone dropped out meanwhile. Fatal server errors (server full or
+ * closed, version mismatch, expired login, ...) stop the retries. The login
+ * session token is sent with every join; the server takes the player's name from it.
  *
- * Interface shared with transports/local.js — see net/net.js.
+ * Interface (used by net/net.js)
+ *   join({ room } | { create: spec }, token), leave(), send(msg), selfId()
+ * Reports through the handlers given at creation:
+ *   onStatus(state, detail, code)   'idle' | 'connecting' | 'reconnecting' | 'online' | 'error'
+ *   onServer(info)                  SERVER_INFO from the welcome
+ *   onPeerJoin(id, name), onPeerLeave(id), onReset(), onMessage(from, msg)
  */
 import { ERROR, MSG, PROTOCOL_VERSION, WS_PATH, isGameMessage, sanitizeGameMessage } from '@shared/protocol.js';
 
-const FATAL = new Set([ERROR.BAD_VERSION, ERROR.BAD_ROOM, ERROR.ROOM_FULL, ERROR.SERVER_FULL, ERROR.BAD_SESSION]);
+const FATAL = new Set([ERROR.BAD_VERSION, ERROR.BAD_ROOM, ERROR.NO_SERVER, ERROR.ROOM_FULL, ERROR.SERVER_FULL, ERROR.BAD_SESSION]);
 const MAX_BACKOFF_MS = 30_000;
 
 export function createSocketTransport(baseUrl, handlers) {
   let ws = null;
-  let room = null, token = '';
+  let room = null, spec = null, token = '', active = false;
   let selfId = null;
   let attempt = 0, retryTimer = 0;
 
@@ -25,7 +32,9 @@ export function createSocketTransport(baseUrl, handlers) {
     handlers.onStatus(attempt ? 'reconnecting' : 'connecting');
     const socket = new WebSocket(baseUrl + WS_PATH);
     ws = socket;
-    socket.onopen = () => socket.send(JSON.stringify({ type: MSG.JOIN, v: PROTOCOL_VERSION, room, token }));
+    socket.onopen = () => socket.send(JSON.stringify({
+      type: MSG.JOIN, v: PROTOCOL_VERSION, token, ...(room ? { room } : {}), ...(spec ? { create: spec } : {})
+    }));
     socket.onmessage = (ev) => {
       let msg;
       try { msg = JSON.parse(ev.data); } catch { return; }
@@ -36,7 +45,7 @@ export function createSocketTransport(baseUrl, handlers) {
       ws = null;
       selfId = null;
       handlers.onReset();
-      if (room) scheduleReconnect();
+      if (active) scheduleReconnect();
       else handlers.onStatus('idle');
     };
     socket.onerror = () => { /* onclose follows and handles it */ };
@@ -54,6 +63,12 @@ export function createSocketTransport(baseUrl, handlers) {
       case MSG.WELCOME:
         selfId = msg.id;
         attempt = 0;
+        room = msg.room;
+        if (msg.server) {
+          const { name, mode, players, skill } = msg.server;
+          spec = { name, mode, players, skill };
+          handlers.onServer(msg.server);
+        }
         handlers.onStatus('online');
         (msg.peers || []).forEach((p) => handlers.onPeerJoin(p.id, p.name));
         break;
@@ -63,7 +78,7 @@ export function createSocketTransport(baseUrl, handlers) {
         if (FATAL.has(msg.code)) {
           // Detach first so the close event does not trigger a reconnect or overwrite the status
           const socket = ws;
-          room = null; ws = null; selfId = null;
+          room = null; spec = null; active = false; ws = null; selfId = null;
           clearTimeout(retryTimer);
           socket?.close();
           handlers.onReset();
@@ -82,16 +97,16 @@ export function createSocketTransport(baseUrl, handlers) {
     kind: 'online',
     selfId: () => selfId,
 
-    join(code, playerName, sessionToken = '') {
+    join(target, sessionToken = '') {
       this.leave();
-      room = code; token = sessionToken; attempt = 0;
+      room = target.room || null; spec = target.create || null; token = sessionToken; attempt = 0; active = true;
       connect();
     },
 
     leave() {
       clearTimeout(retryTimer);
       const socket = ws;
-      room = null;
+      room = null; spec = null; active = false;
       ws = null;
       selfId = null;
       if (socket) {

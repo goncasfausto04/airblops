@@ -1,37 +1,39 @@
 /* ==========================================================================
- * Net — "squadron rooms": play with other people in a 4-character room
+ * Net — multiplayer: game servers on the Airblops server, and accounts
  * --------------------------------------------------------------------------
- * Two transports implement the same small interface:
- *   transports/socket.js   online, through the Airblops server (VITE_SERVER_URL)
- *   transports/local.js    tabs of the same browser (no server configured)
+ * A logged-in player opens a game server (a name, free-for-all or zombies, the
+ * bot settings) or joins one from the server browser (listServers). Everyone on
+ * a server plays its mode. Singleplayer never touches Net's servers; builds
+ * without a server (VITE_SERVER_URL unset, or ?server= in dev) are 'offline':
+ * singleplayer only.
  *
- * Transport interface
- *   kind                 'online' | 'local'
- *   join(code, name, token)   enter a room (leaves the current one); token = login session
- *   leave()
- *   send(msg)            game message (shared/protocol.js); msg.to = one peer only
- *   selfId()             this client's peer id (null while not connected)
- * and it reports back through the handlers given at creation:
+ * The transport (transports/socket.js) reports back through `handlers`:
  *   onStatus(status, detail, code)   'idle' | 'connecting' | 'reconnecting' | 'online' | 'error'
- *                              (code: the server's ERROR code, for 'error')
+ *   onServer(info)   the server's SERVER_INFO (shared/protocol.js) from the welcome
  *   onPeerJoin(id, name), onPeerLeave(id), onReset()   presence
  *   onMessage(from, msg)       validated game message from peer `from`
  *
- * Net keeps two views of the room:
- *   members  everyone present (drives the lobby text and how many bots to spawn)
+ * Net keeps two views of the server's players:
+ *   members  everyone present
  *   peers    3D avatars of members that are in a match (created on their first state);
  *            an avatar shows only to players in the same mode (multiplayer or zombies)
  *
  * API
  *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onBots, onNade, onPeerShot, onSessionExpired })
+ *        onRoomChange()   anything about the server, its players or the connection changed
  *        onHit(dmg, peer, weaponName, head, blast)   blast: { x, y, z } for an explosion, else null
  *        onKillfeed(killer, victim, weaponName, head, killerId), onZombies(from, zstate | zevent)
  *        onBots(from, bstate | bevent)   multiplayer bots (bots/sync.js)
  *        onNade(from, nade, peer)        a grenade / airstrike from a player in our mode
  *        onPeerShot(peer, from, suppressed)   someone in our mode fired (the bot host lets its bots hear it)
- *   join(code) -> normalised code | null, host() -> new code, leave()
- *   code(), count(), status() -> { state, detail }, mode() -> 'online' | 'local' (usable before init)
- *   selfId() -> this client's peer id in the room (null when not in one)
+ *        onSessionExpired()   the server refused our login
+ *   Servers (logged in)
+ *   listServers() -> Promise<[SERVER_INFO] | null>   null: couldn't fetch (or the login expired)
+ *   createServer(spec), joinServer(id), leave()
+ *   inServer()   joined or joining one;  server() -> SERVER_INFO | null (once welcomed)
+ *   code() -> the server's id while on one, count() -> other players on it, status() -> { state, detail }
+ *   mode() -> 'online' | 'offline' (usable before init)
+ *   selfId() -> this client's peer id on the server (null when not on one)
  *   send(msg), update(dt), peers (Map id -> avatar)
  *   matchPeers() -> avatars of the players in a match of our mode (multiplayer or zombies)
  *   flushState()   send our state now (a match just ended: the others hide our avatar at once)
@@ -40,14 +42,17 @@
  *   reportZombies({ round, score, kills }) -> Promise<{ best, improved } | null>
  *   Accounts (online only; see account.js)
  *   wake() -> Promise<status>  start waking the server (idempotent; call it early)
+ *   awake() -> has it answered?   wakeStarted() -> performance.now() of the first wake()
+ *   accountsDown() -> the server answered that its account database is unavailable
  *   wakeProgress()             { attempts, unreachable } so far (see account.js)
  *   signup(fields, remember), login(fields, remember) -> Promise<result>
  *                              on success the session is kept and used for joins
- *   resume() -> Promise<'ok' | 'none' | 'expired'>   continue a saved session
+ *   restore() -> username | null   take the session saved in this browser (no request)
+ *   resume() -> Promise<'ok' | 'none' | 'expired'>   check it with the server
  *   logout(), username() -> name of the logged-in account | null
  * ========================================================================== */
 import * as THREE from 'three';
-import { ERROR, MSG, normalizeRoomCode, randomRoomCode } from '@shared/protocol.js';
+import { ERROR, MSG } from '@shared/protocol.js';
 import { Effects } from '../effects/effects.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
@@ -56,7 +61,6 @@ import { U } from '../core/utils.js';
 import * as Account from './account.js';
 import { animateRemotePlayer, applyState, createRemotePlayer, removeRemotePlayer } from './remote-players.js';
 import { httpUrl, serverUrl } from './server-url.js';
-import { createLocalTransport } from './transports/local.js';
 import { createSocketTransport } from './transports/socket.js';
 
 /** Seconds between state snapshots we send (20 Hz). */
@@ -67,10 +71,11 @@ const AVATAR_TIMEOUT = 6;
 let transport = null;
 const baseUrl = serverUrl();
 let session = null;          // { token, username } while logged in
-let waking = null;
+let waking = null, awakeStatus = null, wakeStart = 0;
 let hostScene = null;
 let callbacks = {};
-let roomCode = null;
+let target = null;           // the server we joined or asked to open (while on one)
+let serverInfo = null;       // its SERVER_INFO once welcomed
 let status = { state: 'idle', detail: '' };
 let lastSync = 0;
 const members = new Map();   // id -> name
@@ -89,8 +94,10 @@ const handlers = {
   onStatus(state, detail = '', code = null) {
     status = { state, detail };
     changed();
-    if (code === ERROR.BAD_SESSION) { session = null; Account.clearSession(); callbacks.onSessionExpired?.(); }
+    if (state === 'error') { target = null; serverInfo = null; changed(); }
+    if (code === ERROR.BAD_SESSION) expire();
   },
+  onServer(info) { serverInfo = info; changed(); },
   onPeerJoin(id, name) { members.set(id, name); changed(); },
   onPeerLeave(id) { members.delete(id); removeAvatar(id); changed(); },
   onReset() { members.clear(); [...peers.keys()].forEach(removeAvatar); changed(); },
@@ -155,17 +162,29 @@ function remoteStar(a, b) {
   Sfx.play('shuriken', { pos: a });
 }
 
-/** Pick the transport. */
 function init(scene, cbs) {
   hostScene = scene;
   callbacks = cbs;
-  transport = baseUrl ? createSocketTransport(baseUrl, handlers) : createLocalTransport(handlers);
+  transport = baseUrl ? createSocketTransport(baseUrl, handlers) : null;
 }
 
 // ---- Accounts (online only) ----
 const http = () => httpUrl(baseUrl);
 /** Start waking the server: free Render instances sleep when idle and take ~1 min to start. */
-const wake = () => (waking ??= Account.wakeServer(http()));
+function wake() {
+  if (!waking) {
+    wakeStart = performance.now();
+    waking = Account.wakeServer(http()).then((s) => { awakeStatus = s; return s; });
+  }
+  return waking;
+}
+
+/** The server refused our login: forget it. */
+function expire() {
+  session = null;
+  Account.clearSession();
+  callbacks.onSessionExpired?.();
+}
 
 async function enter(promise, remember) {
   const result = await promise;
@@ -175,12 +194,18 @@ async function enter(promise, remember) {
 const signup = (fields, remember) => enter(Account.signup(http(), fields), remember);
 const login = (fields, remember) => enter(Account.login(http(), fields), remember);
 
-/** Continue the session saved in this browser, if the server still accepts it. */
+/** Take the session saved in this browser at once (resume() checks it with the server later). */
+function restore() {
+  if (baseUrl) session = Account.savedSession();
+  return session ? session.username : null;
+}
+
+/** Check the saved session with the server; an expired one is dropped. */
 async function resume() {
-  const saved = Account.savedSession();
+  const saved = session || Account.savedSession();
   if (!saved) return 'none';
   const check = await Account.checkSession(http(), saved.token);
-  if (check === 'expired') { Account.clearSession(); return 'expired'; }
+  if (check === 'expired') { if (session && session.token === saved.token) session = null; Account.clearSession(); return 'expired'; }
   session = saved;   // 'ok', or the check could not run: the server verifies the token again on join
   return 'ok';
 }
@@ -191,29 +216,40 @@ function logout() {
   Account.clearSession();
 }
 
-/** Join a room. Returns the normalised code, or null if `code` is not a valid room code. */
-function join(code) {
-  const c = normalizeRoomCode(code);
-  if (!c) return null;
-  if (roomCode) leave();
-  roomCode = c;
-  transport.join(c, Config.profile.name, session ? session.token : '');
-  changed();
-  return c;
+// ---- Game servers (logged in) ----
+/** The open game servers, or null if the list couldn't be fetched (an expired login also logs out). */
+async function listServers() {
+  if (!session || !baseUrl) return null;
+  const token = session.token;
+  const r = await Account.servers(http(), token);
+  if (r.ok) return r.servers;
+  if (r.expired && session && session.token === token) expire();
+  return null;
 }
 
-/** Create a room with a fresh random code. */
-const host = () => join(randomRoomCode());
+function enterServer(t) {
+  if (!transport || !session) return;
+  leave();
+  target = t;
+  transport.join(t, session.token);
+  changed();
+}
+
+/** Open a game server: spec { name, mode: 'ffa' | 'zm', players, skill } (the server cleans it). */
+const createServer = (spec) => enterServer({ create: spec });
+/** Join an open game server by id. */
+const joinServer = (id) => enterServer({ room: id });
 
 function leave() {
-  if (!roomCode) return;
+  if (!target) return;
   transport.leave();
-  roomCode = null;
+  target = null;
+  serverInfo = null;
   changed();
 }
 
 function send(msg) {
-  if (roomCode) transport.send(msg);
+  if (target) transport.send(msg);
 }
 
 /** Our state snapshot (position, aim, stance, mode, score). */
@@ -230,7 +266,7 @@ function sendState() {
 
 /** Per frame while a match runs: send our snapshot and animate the avatars. */
 function update(dt) {
-  if (!roomCode) return;
+  if (!target) return;
   const now = U.now();
   if (now - lastSync > SYNC_INTERVAL) {
     lastSync = now;
@@ -250,15 +286,19 @@ const reportZombies = (run) => (session && baseUrl ? Account.reportZombies(http(
 /** Avatars of the players in a match of our mode. */
 const matchPeers = () => [...peers.values()].filter((p) => p.inMatch && sameMode(p));
 /** Send our state right away (a match just ended or we left it). */
-function flushState() { if (roomCode) { lastSync = U.now(); sendState(); } }
+function flushState() { if (target) { lastSync = U.now(); sendState(); } }
 
 export const Net = {
-  init, join, host, leave, send, update, peers, matchPeers, flushState, wake, wakeProgress: Account.wakeProgress, signup, login, resume, logout,
+  init, listServers, createServer, joinServer, leave, send, update, peers, matchPeers, flushState,
+  wake, awake: () => !!awakeStatus, accountsDown: () => awakeStatus?.accounts === 'unavailable', wakeStarted: () => wakeStart, wakeProgress: Account.wakeProgress,
+  signup, login, restore, resume, logout,
   username: () => (session ? session.username : null),
-  selfId: () => (roomCode && transport ? transport.selfId() : null),
+  selfId: () => (target && transport ? transport.selfId() : null),
   records, reportZombies,
-  code: () => roomCode,
+  inServer: () => !!target,
+  server: () => (target ? serverInfo : null),
+  code: () => (target && serverInfo ? serverInfo.id : null),
   count: () => members.size,
   status: () => status,
-  mode: () => (baseUrl ? 'online' : 'local')
+  mode: () => (baseUrl ? 'online' : 'offline')
 };

@@ -1,7 +1,7 @@
 /* ==========================================================================
  * Input — raw keyboard state (filled by app/controls.js, read by Player)
  * --------------------------------------------------------------------------
- * Held keys read as up while the game is paused: in a room the match keeps
+ * Held keys read as up while the game is paused: on a server the match keeps
  * running behind the pause menu, and the player must not walk off meanwhile.
  * ========================================================================== */
 import { S } from './state.js';

@@ -1,38 +1,36 @@
 /**
- * Accounts screen: log in, or create an account. Nobody reaches the menu (bot
- * matches included) without one. Creating an account needs the team password
- * (the server's GAME_PASSWORD); after that it is username + password. With
- * "Stay logged in", the session is kept in this browser and returning players
- * go straight from the loading screen to the menu.
+ * Accounts screen: log in, or create an account. Singleplayer needs none;
+ * multiplayer does, and creating an account needs the team password (the
+ * server's GAME_PASSWORD), so only the team gets on the servers. The menu opens
+ * this screen when someone picks Multiplayer without being logged in, or when
+ * the server refuses a login; Back returns to the menu. With "Stay logged in",
+ * the session is kept in this browser (Net.restore() picks it up at boot).
  *
- * The username is the in-game callsign: the menu shows it read-only, next to
- * a Log out button.
+ * The username is the in-game callsign: the menu's top bar shows it read-only,
+ * next to a Log out button.
  *
- * Builds without a server have nothing to log in to: development builds
- * (npm run dev with ?server=) skip accounts and keep an editable callsign;
- * production builds stay locked on the loading screen and say why.
+ * If the server is still waking up, the screen says so (loading.js serverWait)
+ * and a submit waits for it.
  *
  * API
- *   startAccess()     loading screen -> saved session? -> this screen -> menu
- *   showLogin(note)   back to this screen (after log out or an expired session)
+ *   showLogin(note, { onDone, onBack })   onDone() after logging in, onBack() on Back
+ *   rememberUser(name)                     prefill the username next time
  */
 import { passwordProblem, usernameProblem } from '@shared/protocol.js';
-import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
-import { showLocked, waitForServer } from './loading.js';
-import { refreshRecords } from './menu.js';
+import { serverWait } from './loading.js';
 
 const LAST_USER_KEY = 'airblops.lastUser';
 const DB_DOWN = 'The account database is not responding, so logging in may fail. If nobody has played for a week, ' +
   'the free Supabase project pauses and its owner has to restore it at supabase.com.';
 
-let wired = false, mode = 'login', busy = false, dbDown = false;
+let wired = false, mode = 'login', busy = false, note = '', waitTimer = 0, done = null, back = null, waiting = false;
 const $ = (id) => U.$(id);
 
 function lastUser() { try { return localStorage.getItem(LAST_USER_KEY) || ''; } catch { return ''; } }
-function rememberUser(name) { try { localStorage.setItem(LAST_USER_KEY, name); } catch { /* storage disabled */ } }
+export function rememberUser(name) { try { localStorage.setItem(LAST_USER_KEY, name); } catch { /* storage disabled */ } }
 
 function say(text, kind = 'error') {
   const el = $('login-status');
@@ -50,9 +48,22 @@ function setMode(next) {
   });
   $('login-submit').textContent = mode === 'signup' ? 'Create account' : 'Log in';
   $('acc-password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
-  $('login-sub').textContent = mode === 'signup' ? 'Create your account. From then on you just log in.' : 'Log in to play.';
-  say(dbDown ? DB_DOWN : '', 'note');
+  $('login-sub').textContent = mode === 'signup'
+    ? 'Multiplayer is for the team: creating an account needs the team password. After that you just log in.'
+    : 'Multiplayer needs an account. Log in to see the servers.';
+  showNote();
 }
+
+/** The standing note: the server waking up, the account database down, or what the caller asked to say. */
+function showNote() {
+  if (busy) return;
+  const wait = serverWait();
+  waiting = !!wait;
+  if (wait) { say(wait.text, 'note'); return; }
+  say(Net.accountsDown() ? DB_DOWN : note, 'note');
+}
+/** Every half second while the screen shows: keep the wake-up count going, and drop it once the server answers. */
+const tickNote = () => { if (waiting || serverWait()) showNote(); };
 
 function setBusy(on) {
   busy = on;
@@ -90,6 +101,11 @@ async function submit(e) {
 
   const remember = $('acc-remember').checked;
   setBusy(true);
+  if (!Net.awake()) {
+    const tick = setInterval(() => { const w = serverWait(); if (w) say(w.text, 'note'); }, 250);
+    await Net.wake();
+    clearInterval(tick);
+  }
   say(mode === 'signup' ? 'Creating your account…' : 'Logging in…', 'note');
   const result = mode === 'signup'
     ? await Net.signup({ username: f.username.trim(), password: f.password, teamPassword: f.teamPassword }, remember)
@@ -97,7 +113,9 @@ async function submit(e) {
   setBusy(false);
   if (result.ok) {
     ['acc-password', 'acc-confirm', 'acc-team'].forEach((id) => { $(id).value = ''; });
-    enterMenu();
+    rememberUser(Net.username());
+    close();
+    done?.();
     return;
   }
   say(result.message);
@@ -113,51 +131,26 @@ function wire() {
   wired = true;
   $('login-tabs').querySelectorAll('button').forEach((b) => { b.onclick = () => { setMode(b.dataset.v); $('acc-username').focus(); }; });
   $('login-form').onsubmit = submit;
-  $('btn-logout').onclick = () => {
-    Net.logout();
-    UI.records(null);
-    const input = $('opt-name');
-    input.readOnly = false;
-    $('btn-logout').hidden = true;
-    showLogin('You are logged out.');
-  };
+  $('login-back').onclick = () => { if (busy) return; close(); back?.(); };
+  addEventListener('keydown', (e) => {
+    if (e.code === 'Escape' && !$('login').hidden && !busy) { e.preventDefault(); close(); back?.(); }
+  });
 }
 
-/** Logged in: the username becomes the callsign, then the menu. */
-function enterMenu() {
-  const name = Net.username();
-  rememberUser(name);
-  Config.profile.name = name;
-  Config.saveProfile();
-  const input = $('opt-name');
-  input.value = name;
-  input.readOnly = true;
-  input.title = 'Your username is your callsign';
-  $('btn-logout').hidden = false;
+function close() {
+  clearInterval(waitTimer);
   UI.setScreen('menu');
-  refreshRecords();
 }
 
-export function showLogin(note = '') {
+/** Open the accounts screen; `onDone` runs once logged in, `onBack` when the player goes back. */
+export function showLogin(text = '', { onDone = null, onBack = null } = {}) {
   wire();
+  note = text; done = onDone; back = onBack;
   const last = lastUser();
   setMode(last ? 'login' : 'signup');   // a browser that never logged in probably needs an account
   $('acc-username').value = last;
-  if (note) say(note, 'note');
   UI.setScreen('login');
   $(last ? 'acc-password' : 'acc-username').focus();
-}
-
-export async function startAccess() {
-  wire();   // before anything else: a saved session goes straight to the menu, whose Log out button lives here
-  if (Net.mode() === 'local') {
-    if (import.meta.env.DEV) UI.setScreen('menu');
-    else showLocked('This copy of the game has no game server configured (VITE_SERVER_URL), so nobody can log in.');
-    return;
-  }
-  const health = await waitForServer();
-  dbDown = health?.accounts === 'unavailable';
-  const resumed = await Net.resume();
-  if (resumed === 'ok') enterMenu();
-  else showLogin(resumed === 'expired' ? 'Your login has expired. Log in again.' : '');
+  clearInterval(waitTimer);
+  waitTimer = setInterval(tickNote, 500);
 }

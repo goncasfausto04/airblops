@@ -22,6 +22,7 @@
  *   checkSession(httpBase, token) -> Promise<'ok' | 'expired' | 'unreachable'>
  *   records(httpBase, token) -> Promise<{ username, me, zombies, players } | null>
  *   reportZombies(httpBase, token, { round, score, kills }) -> Promise<{ best, improved } | null>
+ *   servers(httpBase, token) -> Promise<{ ok: true, servers } | { ok: false, expired }>   the server browser
  *   savedSession() -> { token, username } | null
  *   saveSession({ token, username }, remember), clearSession()
  */
@@ -98,6 +99,21 @@ async function postData(httpBase, path, body) {
 
 export const records = (httpBase, token) => postData(httpBase, ACCOUNT_PATHS.records, { token });
 export const reportZombies = (httpBase, token, run) => postData(httpBase, ACCOUNT_PATHS.zombies, { token, ...run });
+
+/** The open game servers. `expired` when the server no longer accepts the login. */
+export async function servers(httpBase, token) {
+  try {
+    const res = await fetch(httpBase + ACCOUNT_PATHS.servers, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }),
+      cache: 'no-store', signal: AbortSignal.timeout(20_000)
+    });
+    const data = res.ok ? await res.json() : null;
+    if (data && Array.isArray(data.servers)) return { ok: true, servers: data.servers };
+    return { ok: false, expired: res.status === 401 };
+  } catch {
+    return { ok: false, expired: false };
+  }
+}
 
 export async function checkSession(httpBase, token) {
   const result = await post(httpBase, ACCOUNT_PATHS.session, { token });

@@ -11,6 +11,7 @@
  *   POST /account/session   { token }                            -> 200 { username }
  *   POST /account/records   { token } -> 200 { username, me, zombies, players }   (stats.js)
  *   POST /account/zombies   { token, round, score, kills } -> 200 { best, improved }
+ *   POST /account/servers   { token } -> 200 { servers }   the server browser (rooms.js list())
  *                           errors: { error, message } with 400 / 401 / 409 / 429 / 503
  *                           (see accounts.js and stats.js), 403 if the page origin is
  *                           not in ALLOWED_ORIGINS, 413 if the body is too large
@@ -81,12 +82,20 @@ function createDbStatus(store) {
   };
 }
 
+/** The open game servers, for logged-in players only (multiplayer needs an account). */
+function serverList(rooms, sessions) {
+  return ({ token }) => (sessions && sessions.verify(token)
+    ? { status: 200, body: { servers: rooms.list() } }
+    : { status: 401, body: { error: 'session', message: 'Log in to see the servers.' } });
+}
+
 /** POST routes: path -> (input, address) => Promise<{ status, body }>. */
-function postRoutes(accounts, stats) {
+function postRoutes(accounts, stats, rooms, sessions) {
   return {
     [ACCOUNT_PATHS.signup]: accounts.signup,
     [ACCOUNT_PATHS.login]: accounts.login,
     [ACCOUNT_PATHS.session]: accounts.session,
+    [ACCOUNT_PATHS.servers]: serverList(rooms, sessions),
     ...(stats ? { [ACCOUNT_PATHS.records]: stats.records, [ACCOUNT_PATHS.zombies]: stats.zombies } : {})
   };
 }
@@ -105,9 +114,9 @@ async function handlePost(req, res, handler, originAllowed) {
   sendJson(res, status, body);
 }
 
-export function createHttpHandler({ rooms, accounts, stats, store, originAllowed, startedAt = Date.now() }) {
+export function createHttpHandler({ rooms, accounts, stats, sessions, store, originAllowed, startedAt = Date.now() }) {
   const dbStatus = createDbStatus(store);
-  const routes = postRoutes(accounts, stats);
+  const routes = postRoutes(accounts, stats, rooms, sessions);
   return (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
     if (req.method === 'OPTIONS') {

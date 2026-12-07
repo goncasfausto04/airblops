@@ -21,17 +21,30 @@
  *   POST /account/zombies  { token, round, score, kills } -> 200 { best, improved }
  *                          a finished zombies run; the server keeps each account's best
  *                          (highest round, then most points)
+ *   POST /account/servers  { token } -> 200 { servers: [SERVER_INFO] }
+ *                          the open game servers (the server browser; logged in only)
  *   Errors answer { error, message } with 400 (invalid input), 401 (wrong team
  *   password / credentials / session), 409 (username taken), 429 (too many wrong
  *   guesses from this address), 403 (page origin not allowed) or 503 (account
  *   database unavailable). The token is a signed session (30 days) that the
  *   client keeps in browser storage and sends with every join.
  *
+ * Game servers ("rooms" in the code): created by a player, listed in the server
+ * browser, open while at least one player is in them. Each has a name, a mode
+ * ('ffa' free-for-all or 'zm' zombies) and, for free-for-all, how many slots the
+ * bots fill and how good they are. Its id is a 4-character code.
+ *   SERVER_INFO  { id, name, mode, players, skill, owner, count, max }
+ *                players: slots filled with bots (free-for-all), count: people in it now
+ *
  * Control messages
- *   client -> server  { type: 'join', v: PROTOCOL_VERSION, room: 'ABCD', token }
- *                     (the player's name comes from the account, not the message)
+ *   client -> server  { type: 'join', v: PROTOCOL_VERSION, token, room?: 'ABCD', create?: SERVER_SPEC }
+ *                     joins server `room`; if it doesn't exist (any more) and `create` is
+ *                     given, opens a new server with that spec (keeping `room` as its id
+ *                     when it is free: a reconnect after the last player dropped out
+ *                     brings the same server back). SERVER_SPEC { name, mode, players, skill },
+ *                     cleaned by cleanServerSpec(). The player's name comes from the account.
  *                     { type: 'leave' }
- *   server -> client  { type: 'welcome', id, room, peers: [{ id, name }] }
+ *   server -> client  { type: 'welcome', id, room, server: SERVER_INFO, peers: [{ id, name }] }
  *                     { type: 'peer-join', id, name }
  *                     { type: 'peer-leave', id }
  *                     { type: 'error', code, message }        code: one of ERROR
@@ -73,7 +86,7 @@
  * friendly matches between colleagues but not cheat-proof.
  */
 
-export const PROTOCOL_VERSION = 5;
+export const PROTOCOL_VERSION = 6;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -82,7 +95,7 @@ export const STATUS_PATH = '/status';
 /** HTTP endpoints for accounts (POST, JSON bodies). */
 export const ACCOUNT_PATHS = Object.freeze({
   signup: '/account/signup', login: '/account/login', session: '/account/session',
-  records: '/account/records', zombies: '/account/zombies'
+  records: '/account/records', zombies: '/account/zombies', servers: '/account/servers'
 });
 
 /** Usernames: 3-16 letters, digits, _ or - (they are also the in-game callsign). */
@@ -143,6 +156,7 @@ export const ERROR = Object.freeze({
   BAD_VERSION: 'bad-version',
   BAD_SESSION: 'bad-session',
   BAD_ROOM: 'bad-room',
+  NO_SERVER: 'no-server',
   ROOM_FULL: 'room-full',
   SERVER_FULL: 'server-full',
   NOT_IN_ROOM: 'not-in-room'
@@ -179,6 +193,25 @@ export function randomRoomCode(random = Math.random) {
   return code;
 }
 
+/** Game server modes: free-for-all and zombies. */
+export const SERVER_MODES = Object.freeze(['ffa', 'zm']);
+export const SERVER_NAME_MAX_LENGTH = 24;
+/** Free-for-all slots the bots fill (people included), and their skill range. */
+const SERVER_SLOTS = { min: 2, max: MAX_PLAYERS_PER_ROOM, fallback: 6 };
+const BOT_SKILL = { min: 0.5, max: 1.5, fallback: 1 };
+
+/** A game server's settings as sent in a join, cleaned; the name falls back to "<owner>'s server". */
+export function cleanServerSpec(spec, owner = 'Player') {
+  const s = spec && typeof spec === 'object' ? spec : {};
+  const name = text(s.name, SERVER_NAME_MAX_LENGTH * 2).trim().replace(/\s+/g, ' ').slice(0, SERVER_NAME_MAX_LENGTH);
+  return {
+    name: name || `${owner}'s server`.slice(0, SERVER_NAME_MAX_LENGTH),
+    mode: SERVER_MODES.includes(s.mode) ? s.mode : 'ffa',
+    players: Number.isFinite(s.players) ? int(s.players, SERVER_SLOTS.min, SERVER_SLOTS.max) : SERVER_SLOTS.fallback,
+    skill: Number.isFinite(s.skill) ? Math.round(num(s.skill, BOT_SKILL.min, BOT_SKILL.max) * 100) / 100 : BOT_SKILL.fallback
+  };
+}
+
 /** Player callsign: printable characters only, trimmed, at most NAME_MAX_LENGTH. */
 export function cleanName(name, fallback = 'Player') {
   const n = text(name, NAME_MAX_LENGTH * 2).trim().slice(0, NAME_MAX_LENGTH);
@@ -211,7 +244,7 @@ function text(v, max, fallback = '') {
   return typeof v === 'string' ? v.replace(CONTROL_CHARS, '').slice(0, max) : fallback;
 }
 
-/** Peer ids are short URL-safe tokens issued by the server (or the local transport). */
+/** Peer ids are short URL-safe tokens issued by the server. */
 const isPeerId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v);
 /** A short lower-case word (zombies event kinds, weapon ids, power-up names). */
 const word = (v) => (typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v) ? v : '');

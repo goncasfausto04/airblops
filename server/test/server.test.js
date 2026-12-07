@@ -70,7 +70,8 @@ function next(ws, match, timeout = 2000) {
 }
 
 const send = (ws, msg) => ws.send(JSON.stringify(msg));
-const join = (ws, room, token) => send(ws, { type: 'join', v: PROTOCOL_VERSION, room, token });
+/** Join server `room`, opening it (as a free-for-all server) if it isn't open: what a client's reconnect sends. */
+const join = (ws, room, token, create = { name: 'Test server', mode: 'ffa' }) => send(ws, { type: 'join', v: PROTOCOL_VERSION, room, token, create });
 const closed = (ws) => new Promise((resolve) => { if (ws.readyState === WebSocket.CLOSED) resolve(); else ws.once('close', resolve); });
 const ofType = (type) => (m) => m.type === type;
 const settle = () => new Promise((r) => setTimeout(r, 150));
@@ -338,6 +339,54 @@ test('zombies runs keep the best per account and feed the leaderboard', async ()
   assert.deepEqual(top, [...top].sort((x, y) => y - x), 'best rounds first');
   assert.ok(r.zombies.some((z) => z.round === 7 && z.score === 5100));
   assert.equal((await post('/account/records', { token: 'bad' })).status, 401);
+});
+
+test('servers are opened with a spec, listed for logged-in players, joined by id and closed when empty', async () => {
+  const token = await newAccount('owner');
+  const list = async (t) => post('/account/servers', { token: t });
+  assert.equal((await list('forged.token')).status, 401, 'the server browser needs an account');
+
+  // Opening one: the spec is cleaned (name trimmed and cut, unknown mode -> ffa, slots and skill clamped)
+  const a = await connect();
+  send(a, { type: 'join', v: PROTOCOL_VERSION, token, create: { name: '  Lisbon   night shift and a very long name  ', mode: 'zm', players: 40, skill: 9 } });
+  const welcome = await next(a, ofType('welcome'));
+  const id = welcome.room;
+  assert.match(id, /^[A-Z2-9]{4}$/);
+  assert.deepEqual(
+    { ...welcome.server, owner: undefined },
+    { id, name: 'Lisbon night shift and a', mode: 'zm', players: 8, skill: 1.5, owner: undefined, count: 1, max: 3 }
+  );
+  assert.match(welcome.server.owner, /^owner\d+$/);
+
+  const b = await connect();
+  send(b, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount('guest'), create: { mode: 'nope' } });
+  const other = (await next(b, ofType('welcome'))).server;
+  assert.equal(other.mode, 'ffa');
+  assert.match(other.name, /^guest\d+'s server$/, 'a server without a name is named after its owner');
+
+  const servers = (await (await list(token)).json()).servers;
+  assert.deepEqual(servers.map((s) => s.id).sort(), [id, other.id].sort());
+  assert.equal(servers.find((s) => s.id === id).count, 1);
+
+  // Joining by id, without a spec; an unknown id without a spec is refused
+  const c = await connect();
+  send(c, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount('join'), room: id });
+  const cw = await next(c, ofType('welcome'));
+  assert.equal(cw.server.count, 2);
+  assert.deepEqual(cw.peers.map((p) => p.id), [welcome.id]);
+  const lost = await connect();
+  send(lost, { type: 'join', v: PROTOCOL_VERSION, token, room: 'ZZZZ' });
+  assert.equal((await next(lost, ofType('error'))).code, 'no-server');
+
+  // The last player out closes it; a reconnect with its spec brings it back under the same id
+  a.close(); c.close(); b.close();
+  await settle();
+  assert.deepEqual((await (await list(token)).json()).servers, []);
+  join(lost, id, token, { name: 'Back again', mode: 'zm' });
+  const again = await next(lost, ofType('welcome'));
+  assert.equal(again.room, id);
+  assert.equal(again.server.name, 'Back again');
+  lost.close();
 });
 
 test('rooms disappear when empty', async () => {

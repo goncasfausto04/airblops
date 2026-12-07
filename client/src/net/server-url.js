@@ -9,12 +9,11 @@
  * http becomes https when the page itself is https (browsers block ws:// there).
  *
  * In development builds only, `?server=<url>` in the page URL overrides it and
- * `?server=` (empty) forces local mode. Production builds always use
- * VITE_SERVER_URL, so the login cannot be skipped from the address bar.
+ * `?server=` (empty) forces offline mode. Production builds always use
+ * VITE_SERVER_URL.
  *
- * An empty value means "no server": rooms then only connect tabs of the same
- * browser (see transports/local.js), and a production build stays locked
- * because nobody can log in (see app/login.js).
+ * An empty value means "no server": the game is offline, singleplayer only
+ * (multiplayer needs the server for accounts and game servers).
  */
 
 /** Turn a configured URL into a WebSocket origin (ws(s)://host[:port]), or '' if unusable. */
@@ -29,7 +28,7 @@ function normalize(value) {
   return `${secure ? 'wss' : 'ws'}://${url.host}`;
 }
 
-/** WebSocket base URL (no trailing slash), or '' for local mode. */
+/** WebSocket base URL (no trailing slash), or '' when offline. */
 export function serverUrl() {
   const override = import.meta.env.DEV ? new URLSearchParams(location.search).get('server') : null;
   return normalize(override ?? import.meta.env.VITE_SERVER_URL);
