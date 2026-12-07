@@ -47,20 +47,20 @@ export function latheX(pts, seg = 28, dir = 1) {
  * out (an open door; t in 0..2π, +Z side below π), o.inset shrinks every section (a cabin lining).
  */
 export function fuselageLoft(stations, o = {}) {
-  const seg = o.seg || 40, x0 = o.x0 ?? stations[0][0], len = o.length ?? (stations[stations.length - 1][0] - x0), inset = o.inset || 0;
+  const x0 = o.x0 ?? stations[0][0], len = o.length ?? (stations[stations.length - 1][0] - x0), inset = o.inset || 0;
+  const ts = o.ts || uniformAngles(o.seg || 40), seg = ts.length - 1;
   const pos = [], uv = [], idx = [], row = seg + 1;
   stations.forEach(([x, hw, hh, cy]) => {
     const w = Math.max(0.01, hw - inset), h = Math.max(0.01, hh - inset);
-    for (let j = 0; j <= seg; j++) {
-      const t = (j / seg) * Math.PI * 2;
+    ts.forEach((t) => {
       pos.push(x, cy + h * Math.cos(t), w * Math.sin(t));
-      uv.push((x - x0) / len, 1 - j / seg);
-    }
+      uv.push((x - x0) / len, 1 - t / (Math.PI * 2));
+    });
   });
   for (let i = 0; i < stations.length - 1; i++) {
     const xm = (stations[i][0] + stations[i + 1][0]) / 2;
     for (let j = 0; j < seg; j++) {
-      if (o.skip && o.skip(xm, ((j + 0.5) / seg) * Math.PI * 2)) continue;
+      if (o.skip && o.skip(xm, (ts[j] + ts[j + 1]) / 2)) continue;
       const a = i * row + j, b = a + row;
       idx.push(a, a + 1, b, b, a + 1, b + 1);
     }
@@ -86,4 +86,63 @@ export function stationAt(stations, x) {
 export function halfWidthAt([hw, hh, cy], y) {
   const k = (y - cy) / hh;
   return Math.abs(k) >= 1 ? 0 : hw * Math.sqrt(1 - k * k);
+}
+
+/** seg + 1 angles evenly round a section, 0..2π (0 = the crown, the +Z side first). */
+export function uniformAngles(seg) {
+  return Array.from({ length: seg + 1 }, (_, j) => (j / seg) * Math.PI * 2);
+}
+
+/** Sorted values with the extra ones merged in (values closer than eps to one already there are dropped). */
+export function mergeSorted(base, extra, eps = 1e-3) {
+  const out = [...base, ...extra].sort((a, b) => a - b);
+  return out.filter((v, i) => i === 0 || v - out[i - 1] > eps);
+}
+
+/**
+ * The stations re-sampled at xs as well (every original station is kept), so holes can start
+ * and end exactly on a station.
+ */
+export function resampleStations(stations, xs) {
+  const all = mergeSorted(stations.map((s) => s[0]), xs.filter((x) => x > stations[0][0] && x < stations[stations.length - 1][0]), 0.004);
+  return all.map((x) => [x, ...stationAt(stations, x)]);
+}
+
+/** A point on the loft's surface at x and angle t (from the crown), the section shrunk by inset. */
+export function loftPoint(stations, x, t, inset = 0) {
+  const [hw, hh, cy] = stationAt(stations, x);
+  return new THREE.Vector3(x, cy + (hh - inset) * Math.cos(t), (hw - inset) * Math.sin(t));
+}
+
+/**
+ * The reveals of holes cut through a skin and a lining inset inside it: strips joining the two
+ * surfaces round each hole, facing into it. holes: [{ x0, x1, t0, t1 }] in loft coordinates (the
+ * edges should lie on stations and angles of both lofts); xs / ts: those stations and angles.
+ */
+export function holeReveals(stations, holes, inset, xs, ts) {
+  const pos = [];
+  const quad = (a, b, c, d, centre) => {
+    const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(d, a));
+    const mid = new THREE.Vector3().add(a).add(b).add(c).add(d).multiplyScalar(0.25);
+    const flip = n.dot(centre.clone().sub(mid)) < 0;
+    const tri = flip ? [a, d, c, a, c, b] : [a, b, c, a, c, d];
+    tri.forEach((p) => pos.push(p.x, p.y, p.z));
+  };
+  holes.forEach((h) => {
+    const within = (arr, lo, hi) => [lo, ...arr.filter((v) => v > lo + 1e-4 && v < hi - 1e-4), hi];
+    const hx = within(xs, h.x0, h.x1), ht = within(ts, h.t0, h.t1);
+    const centre = loftPoint(stations, (h.x0 + h.x1) / 2, (h.t0 + h.t1) / 2, inset / 2);
+    // The loop round the hole in (x, t): along t0, up x1, back along t1, down x0
+    const loop = [...hx.map((x) => [x, h.t0]), ...ht.slice(1).map((t) => [h.x1, t]),
+      ...hx.slice(0, -1).reverse().map((x) => [x, h.t1]), ...ht.slice(1, -1).reverse().map((t) => [h.x0, t]), [h.x0, h.t0]];
+    for (let k = 0; k < loop.length - 1; k++) {
+      const [xa, ta] = loop[k], [xb, tb] = loop[k + 1];
+      quad(loftPoint(stations, xa, ta), loftPoint(stations, xb, tb), loftPoint(stations, xb, tb, inset), loftPoint(stations, xa, ta, inset), centre);
+    }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0.5), 2));
+  g.computeVertexNormals();
+  return g;
 }

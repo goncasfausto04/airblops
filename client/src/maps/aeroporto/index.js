@@ -16,6 +16,7 @@ import { gameplayData } from './gameplay.js';
 import { groundEquipment } from './gse.js';
 import { hangar } from './hangar.js';
 import { jetBridge } from './jetbridge.js';
+import { military } from './military.js';
 import { BOUNDS, LABELS, NAME } from './layout.js';
 import { scenery } from './scenery.js';
 
@@ -26,6 +27,7 @@ function build(B) {
   a350(B, M);
   jetBridge(B, M);
   groundEquipment(B, M);
+  military(B, M);
   hangar(B, M);
   scenery(B, M);
   parkedA321s(B);

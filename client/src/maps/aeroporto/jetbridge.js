@@ -107,7 +107,7 @@ function corridor(B, M, x, w, z0, z1, o) {
 let signMat = null;
 /** Gate number over the cab's inner door. */
 function gateSign(B) {
-  if (!signMat) signMat = B.decalMat(B.signTex([{ text: 'PORTA 21  ·  GATE 21', y: 0.52, size: 0.5 }], { bg: '#ffd400', fg: '#111', w: 512, h: 192 }));
+  if (!signMat) signMat = B.decalMat(B.signTex([{ text: 'PORTA 21', y: 0.34, size: 0.4 }, { text: 'GATE 21', y: 0.74, size: 0.3 }], { bg: '#ffd400', fg: '#111', w: 512, h: 192 }));
   signMat.transparent = false; signMat.depthWrite = true;
   return signMat;
 }

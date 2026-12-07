@@ -31,12 +31,12 @@ export function gameplayData(B) {
   B.routes.push({
     name: 'JETBRIDGE', deadEnd: false,
     pts: [[28.9, 0, JET.rotunda], [23.2, F, JET.rotunda], [JET.x, F, JET.rotunda + 1.4], [JET.x, F, -6], [JET.x, F, -4], [JET.x, F, -2.3],
-      [JET.x - 0.2, F, -1.15], [xd3, F, -1.15], [xd3, F, -2.5], [xd3, F - 0.3, -3.4], [xd3, 0.1, slideFoot - 0.2], [xd3, 0, slideFoot - 2]]
+      [JET.x - 0.2, F, -AC.aisle], [xd3, F, -AC.aisle], [xd3, F, -2.5], [xd3, F - 0.3, -3.4], [xd3, 0.1, slideFoot - 0.2], [xd3, 0, slideFoot - 2]]
   });
   // Up the stairs truck and along the cabin to the cockpit
   const xd4 = AC.doors[3];
   B.routes.push({
     name: 'CABIN', deadEnd: true,
-    pts: [[xd4, 0, 9.6], [xd4, F, 4.3], [xd4, F, 3.0], [xd4, F, 1.15], [21.5, F, 1.15], [21.5, F, 0], [AC.cabin.cockpit + 0.3, F, 0]]
+    pts: [[xd4, 0, 9.6], [xd4, F, 4.3], [xd4, F, 3.0], [xd4, F, AC.aisle], [21.5, F, AC.aisle], [21.5, F, 0], [AC.cabin.cockpit + 0.6, F, 0]]
   });
 }
