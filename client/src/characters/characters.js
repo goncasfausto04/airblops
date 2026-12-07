@@ -58,7 +58,7 @@ const HOLDS = {
   rifle: {
     headTilt: -0.16,                       // cheek on the stock
     right: { wristOffset: [0.012, -0.035, 0.06], pole: [0.6, -0.8, 0.3], glove: { size: [0.07, 0.095, 0.085], rot: [-0.26, 0, 0], offset: [0.004, 0, 0] } },
-    left: { wristOffset: [-0.03, -0.03, 0.065], pole: [-0.7, -0.8, -0.1], glove: { size: [0.075, 0.07, 0.1], rot: [0, 0, 0.35], offset: [-0.012, -0.006, 0] } }
+    left: { wristOffset: [-0.03, -0.03, 0.065], pole: [-0.7, -0.8, -0.1], glove: { size: [0.075, 0.07, 0.1], rot: [0, 0, 0.35], offset: [-0.012, -0.006, 0], fingers: [1, 0, 0] } }
   },
   pistol: {
     headTilt: -0.07,
@@ -82,12 +82,13 @@ const shared = {
   boot: std({ color: 0x2a2520, roughness: 0.8 }),
   sole: std({ color: 0x141414, roughness: 0.9 }),
   strap: std({ color: 0x1b1d20, roughness: 0.8 }),
-  glove: std({ color: 0x24252a, roughness: 0.75 }),
+  glove: std({ color: 0x5a5142, roughness: 0.88 }),       // the first-person gloves' colours
+  glovePalm: std({ color: 0x3a322a, roughness: 0.62 }),
   pad: std({ color: 0x1f2125, roughness: 0.6 }),
   bala: std({ color: 0x1a1b1e, roughness: 0.95 }),
   tones: [0xd6a888, 0xa87452, 0x6b4630].map((c) => std({ color: c, roughness: 0.62 }))
 };
-[shared.boot, shared.sole, shared.strap, shared.glove, shared.pad, shared.bala, ...shared.tones].forEach((m) => { m.envMapIntensity = 0.4; });
+[shared.boot, shared.sole, shared.strap, shared.glove, shared.glovePalm, shared.pad, shared.bala, ...shared.tones].forEach((m) => { m.envMapIntensity = 0.4; });
 
 const skinCache = {};
 function skinMaterials(key) {
@@ -239,9 +240,18 @@ function create(skinKey, weaponId, tone = 0) {
     // wrist cuff bridging forearm and glove
     const cuff = new THREE.Mesh(Assets.cylGeo(0.045, 0.045, 1, 10), shared.glove);
     Assets.placeLimb(cuff, wrist, wrist.clone().lerp(gripPos, 0.55)); t.add(cuff);
+    // glove: the back of the hand, and the curled fingers (darker leather) on the side g.fingers names
     const g = a.glove;
-    part(t, CB(g.size[0], g.size[1], g.size[2], 0.022), shared.glove,
-      gripPos.x + g.offset[0], gripPos.y + g.offset[1], gripPos.z + g.offset[2], g.rot[0], g.rot[1], g.rot[2]);
+    const at = gripPos.clone().add(new THREE.Vector3().fromArray(g.offset));
+    const rot = new THREE.Euler(g.rot[0], g.rot[1], g.rot[2]);
+    const fd = g.fingers || [0, 0, -1];
+    const fs = g.size.map((v, i) => (fd[i] ? v * 0.42 : v * 0.96));
+    const hs = g.size.map((v, i) => (fd[i] ? v * 0.66 : v * 0.88));
+    const off = (k) => new THREE.Vector3(fd[0], fd[1], fd[2]).multiply(new THREE.Vector3().fromArray(g.size)).multiplyScalar(k).applyEuler(rot).add(at);
+    let q = off(-0.17);
+    part(t, CB(hs[0], hs[1], hs[2], 0.02), shared.glove, q.x, q.y, q.z, g.rot[0], g.rot[1], g.rot[2]);
+    q = off(0.29);
+    part(t, CB(fs[0], fs[1], fs[2], 0.014), shared.glovePalm, q.x, q.y, q.z, g.rot[0], g.rot[1], g.rot[2]);
     hitbox(spine, 0.13, 0.13, 0.13, (a.shoulder.x + elbow.x) / 2, (a.shoulder.y + elbow.y) / 2, (a.shoulder.z + elbow.z) / 2, 'limb');
   });
   bake(spine, t);

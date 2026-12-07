@@ -6,6 +6,7 @@
  * coordinate system and the info object.
  */
 import { Config } from '../../core/config.js';
+import { underGrip } from '../hands.js';
 import { M } from '../kit.js';
 import { ironSights } from '../optics.js';
 
@@ -40,7 +41,7 @@ export function buildM870(K, R, parts) {
     muzzleZ: -0.606, muzzleY: 0.007, ejector: [0.02, 0.005, -0.03], flashScale: 1.35,
     hands: {
       right: { pose: 'trigger', pos: [0.025, -0.055, 0.13], palm: [-1, 0, 0], fingers: [0, -0.32, -0.95], elbow: [0.11, -0.26, 0.43] },
-      left:  { pose: 'support', pos: [-0.045, -0.051, -0.249], palm: [0.15, 1, 0], fingers: [1, -0.15, -0.55], elbow: [-0.34, -0.24, 0.04] }
+      left: underGrip([0, -0.02, -0.255], 0.027)
     },
     magWell: [0, -0.034, -0.065]
   };

@@ -5,7 +5,9 @@
  * its snapshots with smoothing (position/yaw lerp at 20 Hz input). Its hit meshes
  * carry `userData.ownerPeer`, which is how Player's gunfire knows it hit a person
  * (and sends a `hit` message) instead of a bot. A downed zombies player lies on
- * the ground like a fallen one until revived.
+ * the ground like a fallen one until revived. The avatar holds the weapon the peer
+ * has out (state.weaponId: primaries, pistols, the knife, the shuriken); a switch
+ * rebuilds the character, since its arms are baked round the gun's grips.
  */
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
@@ -26,28 +28,41 @@ function makeNameSprite(text) {
   return spr;
 }
 
-/** Primary weapons a remote avatar may hold (anything else shows an M4). */
+/** The weapon an avatar shows: the peer's own if the game knows it (an unknown id shows an M4). */
 function avatarWeapon(id) {
-  const w = Config.WEAPONS[id];
-  return w && !w.isMelee && w.slot === 1 ? id : 'm4a1';
+  return Object.prototype.hasOwnProperty.call(Config.WEAPONS, id) ? id : 'm4a1';
+}
+
+/** Build (or rebuild) p's character holding p.weaponId, in place of the old one. */
+function buildAvatar(p, parent, sprite) {
+  const old = p.group;
+  const group = Characters.create('A', p.weaponId, 1);
+  group.add(sprite);
+  if (old) {
+    group.position.copy(old.position); group.rotation.copy(old.rotation); group.visible = old.visible;
+    // carry the gait phase over, so a switch doesn't make the legs jump
+    group.userData.rig.phase = p.rig.phase; group.userData.rig.hipYaw = p.rig.hipYaw;
+    parent.remove(old);
+    old.remove(sprite);
+    Characters.dispose(old);
+  }
+  parent.add(group);
+  p.group = group; p.rig = group.userData.rig; p.hitMeshes = group.userData.hitMeshes;
+  for (const hm of p.hitMeshes) hm.userData.ownerPeer = p;
 }
 
 /** Create the avatar for peer `id` from its first state message and add it to `scene`. */
 export function createRemotePlayer(scene, id, state) {
   const weaponId = avatarWeapon(state.weaponId);
-  const group = Characters.create('A', weaponId, 1);
-  group.add(makeNameSprite(state.name));
-  scene.add(group);
   const pos = new THREE.Vector3(state.x, state.y, state.z);
   const p = {
-    id, name: state.name, team: state.team, weaponId, group,
-    rig: group.userData.rig, hitMeshes: group.userData.hitMeshes,
+    id, name: state.name, team: state.team, weaponId, group: null, rig: null, hitMeshes: [], sprite: makeNameSprite(state.name),
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
     yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: 0, lean: 0, targetLean: 0,
     dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
     mode: state.mode, down: false, score: 0, inMatch: state.inMatch
   };
-  for (const hm of p.hitMeshes) hm.userData.ownerPeer = p;
+  buildAvatar(p, scene, p.sprite);
   return p;
 }
 
@@ -66,6 +81,8 @@ export function applyState(p, s) {
   p.name = s.name;
   p.kills = s.kills; p.deaths = s.deaths; p.score = s.score;
   p.mode = s.mode; p.inMatch = s.inMatch;
+  const w = avatarWeapon(s.weaponId);
+  if (w !== p.weaponId && p.group.parent) { p.weaponId = w; buildAvatar(p, p.group.parent, p.sprite); }
 }
 
 const _prev = new THREE.Vector3();

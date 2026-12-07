@@ -49,10 +49,11 @@ export const gunMats = {
   tritium:    new THREE.MeshBasicMaterial({ color: 0x7dff9a }),
   fiber:      new THREE.MeshBasicMaterial({ color: 0xff8f1f }),
   blade:      std({ color: 0xdfe3e7, metalness: 1.0, roughness: 0.16 }),
-  glove:      std({ color: 0x3b3a35, metalness: 0.0, roughness: 0.9, bumpMap: fabric, bumpScale: 0.002 }),
-  knuckle:    std({ color: 0x232428, metalness: 0.1, roughness: 0.48 }),
-  sleeve:     std({ color: 0x18202f, metalness: 0.0, roughness: 0.98, bumpMap: fabric, bumpScale: 0.003 }),
-  cuff:       std({ color: 0x14171c, metalness: 0.0, roughness: 0.85 }),
+  glove:      std({ color: 0x5a5142, metalness: 0.0, roughness: 0.88, bumpMap: fabric, bumpScale: 0.0015 }),
+  glovePalm:  std({ color: 0x3a322a, metalness: 0.0, roughness: 0.62 }),
+  knuckle:    std({ color: 0x26272a, metalness: 0.05, roughness: 0.55 }),
+  sleeve:     std({ color: 0x1c2533, metalness: 0.0, roughness: 0.98, bumpMap: fabric, bumpScale: 0.003 }),
+  cuff:       std({ color: 0x1a1c20, metalness: 0.0, roughness: 0.85 }),
   watch:      std({ color: 0x111214, metalness: 0.6, roughness: 0.35 }),
   watchFace:  new THREE.MeshBasicMaterial({ color: 0x0f2a40 })
 };

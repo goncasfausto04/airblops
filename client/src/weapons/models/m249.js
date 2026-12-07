@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { Config } from '../../core/config.js';
+import { underGrip } from '../hands.js';
 import { M } from '../kit.js';
 import { holoSight } from '../optics.js';
 
@@ -54,7 +55,7 @@ export function buildM249(K, R, parts) {
     muzzleZ: -0.67, muzzleY: 0.004, ejector: [0.028, 0.01, -0.02], flashScale: 1.15,
     hands: {
       right: { pose: 'trigger', pos: [0.029, -0.06, 0.128], palm: [-1, 0, 0], fingers: [0, -0.27, -0.96], elbow: [0.12, -0.26, 0.43] },
-      left:  { pose: 'support', pos: [-0.047, -0.055, -0.254], palm: [0.15, 1, 0], fingers: [1, -0.15, -0.55], elbow: [-0.34, -0.24, 0.04] }
+      left: underGrip([0, -0.026, -0.26], 0.032)
     },
     magWell: [-0.012, -0.05, -0.065]
   };

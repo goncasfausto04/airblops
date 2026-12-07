@@ -26,6 +26,7 @@ import { Sfx } from '../audio/sfx.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
+import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 
@@ -138,7 +139,7 @@ function animate(dt, pl, wep, speedH) {
   let px = U.lerp(hip[0], 0, ap), py = U.lerp(hip[1], -wep.sightY, ap), pz = U.lerp(hip[2], wep.adsZ, ap);
   let rx = 0, ry = 0, rz = 0;
   const inv = 1 - ap * 0.88;
-  if (wep.isMelee) { rx += 0.25; ry += 0.65; rz += 1.45; }
+  if (wep.isMelee) { rx += 0.25; ry += 0.5; rz += 0.75; }
   if (wep.thrown) { rx += 0.1; ry -= 0.25; rz += 0.15; }
   // idle breathing
   px += Math.sin(now * 1.3) * 0.0011 * inv; py += Math.sin(now * 1.9) * 0.0014 * inv; rx += Math.sin(now * 1.6) * 0.004 * inv;
@@ -282,8 +283,8 @@ function animate(dt, pl, wep, speedH) {
     }
   }
   // arms follow hands
-  if (P.leftHand && P.leftArm) Assets.placeLimb(P.leftArm, P.leftHand.position, lb.elbow);
-  if (P.rightHand && P.rightArm) Assets.placeLimb(P.rightArm, P.rightHand.position, rb.elbow);
+  if (P.leftHand && P.leftArm) poseArm(P.leftArm, P.leftHand.position, lb.elbow);
+  if (P.rightHand && P.rightArm) poseArm(P.rightArm, P.rightHand.position, rb.elbow);
 
   // springs (recoil & landing)
   step(springs.kz, 22, dt); step(springs.kr, 20, dt); step(springs.kroll, 18, dt); step(springs.ky, 14, dt);

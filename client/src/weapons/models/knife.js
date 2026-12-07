@@ -32,9 +32,11 @@ export function buildKnife(K, R, parts) {
     grips: { right: [0, 0, 0.06], left: null },
     muzzleZ: -0.14, ejector: [0, 0, 0], flashScale: 0,
     hands: {
-      // Fist round the safe handle (the hand follows it through flips, see Viewmodel): the handle runs
-      // along the knuckle line, fingers point up and curl round it, the forearm continues down from the wrist
-      right: { pose: 'fist', pos: [0.0275, -0.088, 0.082], palm: [-1, 0, 0], fingers: [0, 1, 0.08], elbow: [0.06, -0.37, 0.19] }
+      // Hammer grip round the closed handles, index finger by the blade: the hand on the -X side, palm
+      // toward the handles, fingers rising from the wrist and curling over and down the +X side, the
+      // thumb across them; the wrist under the handle, the forearm down and back from it. (The hand
+      // follows the safe handle through flips, see Viewmodel.)
+      right: { pose: 'fist', pos: [-0.031, -0.077, 0.055], palm: [1, 0, 0], fingers: [0, 1, 0], elbow: [-0.01, -0.34, 0.2] }
     }
   };
 }
