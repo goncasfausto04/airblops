@@ -34,18 +34,18 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { showLogin, startAccess } from './login.js';
-import { menuCamera, placeMenuOperators, refreshRecords, setOperatorsVisible, showRoom, wireMenus } from './menu.js';
+import { menuCamera, placeMenuOperators, refreshRecords, showRoom, syncBackdrop, wireMenus } from './menu.js';
 import { applyQuality, createRenderer, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
-  setOperatorsVisible(false);
+  syncBackdrop();
   UI.adminTag(false, false);   // Player.reset turned the admin switches off
   warmUp();
   requestLock();
 }
 
 function onMatchEnd() {
-  setOperatorsVisible(S.game.phase === 'menu');
+  syncBackdrop();
   releaseLock();
   if (S.game.phase === 'menu') refreshRecords();
 }
@@ -92,7 +92,6 @@ function boot() {
   Viewmodel.init(vmScene, vmCamera);
   UI.init();
   UI.drawMapPreview();
-  placeMenuOperators(scene);
   Net.init(scene, {
     onRoomChange: showRoom,
     onHit: Match.peerHit,
@@ -103,7 +102,8 @@ function boot() {
     onPeerShot: (peer, from, suppressed) => BotSync.peerShot(peer, suppressed),
     onSessionExpired: () => { if (S.game.phase === 'menu') showLogin('Your login has expired. Log in again.'); }
   });
-  wireMenus();
+  wireMenus();                // renders the mode tiles' pictures, so before the menu's own operators appear
+  placeMenuOperators(scene);
   Player.loadout(Config.profile.classId);
   bindInput(canvas);
   // Audio: try right away (allowed if the browser trusts the site), else on the first gesture

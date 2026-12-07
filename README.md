@@ -10,6 +10,7 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
 
 ## What's in it
 
+- **Menus:** the main screen offers Multiplayer or Zombies on two big tiles (their pictures are rendered from the game itself when it loads). Multiplayer leads to the class screen: an operator carrying the chosen class's gun stands on the bridge between the class list and the weapon stats. Zombies leads to a short briefing with the horde behind it. Keys: 1 / 2 pick a mode, Esc goes back, Enter deploys.
 - **Six classes named after aircraft:** A320 Striker (rifleman), A350 Marksman (sniper), A220 Recon (rusher), A380 Heavy (gunner), A330 Breacher (shotgun) and Beluga Ghost (suppressed infiltrator). Each has its own weapons, health, speed and perk.
 - **Nine weapons:** M4A1, M4A1-S, MP5K, M249, AWP, M870, Desert Eagle, USP-S and a butterfly knife (plus a secret tenth, see below). All have first-person animations: reloads, bolt and pump actions, knife flips.
 - **Modes:** free-for-all, with bots filling the empty slots (a 7-kill streak calls in an A400M airstrike), and **Zombies** (below).
@@ -18,11 +19,11 @@ Airblops is a fast arena shooter that runs in the browser. You fight on the **25
   - **What points buy:** guns and ammo from wall racks; rolls of the **loot crate** (950, a random gun; after a few rolls it flies off to another spot); four perks (Armour Plating, Fast Hands, Twin Feed, Second Wind); an **overhaul** at the bench on the bus's top deck (5000: double damage, a bigger magazine); and clearing the debris that blocks the command posts' upper floors and the bus's stairs.
   - **Power-ups:** zombies sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points, for the whole team, each with its own sound and a spoken announcement.
   - **Going down:** a teammate can revive you (hold F) before you bleed out. Alone, Second Wind gets you back up once. The game ends when nobody is left standing.
-- **Records:** each account keeps its best zombies run (highest round, then points) and its kills, deaths and K/D in multiplayer. Only kills between real players count; killing bots or dying to them never does. The lobby shows your records and the leaderboards.
+- **Records:** each account keeps its best zombies run (highest round, then points) and its kills, deaths and K/D in multiplayer. Only kills between real players count; killing bots or dying to them never does. The main menu shows your records and the leaderboards.
 - **Changing class mid-match:** pause (Esc) → **Change class**. As in the classic shooters, the new class is equipped when you next spawn, never on the spot; the death card shows what you'll spawn as.
 - **The setting:** real Lisbon around the bridge, built from OpenStreetMap and elevation data. Over the north railing, up the river: downtown (Praça do Comércio, the castle, the Sé), Cacilhas and Lisnave, and an A380 that ditched in the river. Over the south railing, down the river: Belém and Jerónimos. The bridge's towers and cables rise over the play area; past the Almada end the deck has fallen into the river, and Cristo Rei stands above it. A mushroom cloud far up the estuary, radiation and civil-protection signs in Portuguese, sandbags and container barricades.
 - **Breakable glass:** shots, grenades and airstrikes break the windows. A crouch-jump gets you through a broken one.
-- **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the lobby.
+- **Menu music:** an original theme generated live in the browser (no audio files). It plays everywhere except during a match. Turn it off with the **Music** button in the menu's top bar.
 - **A cheat:** type `ninja` during a match to get shurikens (key 4): unlimited, and each one kills in one hit.
 - **Multiplayer:** one player clicks **Host**, the others type the room code. Up to 8 people per room. Everyone in a match fights the same bots (one player's game runs them; if that player leaves, another takes over), and grenades and airstrikes hit real players too. In a room, pausing doesn't stop the match.
 - **Accounts:** create one with a username, a password and the team password; after that just log in. "Stay logged in" keeps you in for 30 days, and your username is your in-game name.
@@ -146,4 +147,4 @@ CLAUDE.md          project notes that Claude Code reads at the start of each ses
 
 Every source file starts with a comment describing what it owns and its API. Modules expose one namespace object (`World`, `Player`, `UI`, `Net`…) and talk to each other only through those objects and the shared state `S`.
 
-three.js is © its authors, MIT License. The Lisbon scenery is built from map data © OpenStreetMap contributors, available under the Open Database License (openstreetmap.org/copyright), and SRTM elevation data (NASA, public domain) served by OpenTopoData. `scripts/bake-lisbon.js` turns them into `client/src/maps/ponte/geo-data.js`.
+three.js is © its authors, MIT License. The menu typeface is Barlow Condensed by Jeremy Tribby, SIL Open Font License 1.1 (bundled from @fontsource/barlow-condensed). The Lisbon scenery is built from map data © OpenStreetMap contributors, available under the Open Database License (openstreetmap.org/copyright), and SRTM elevation data (NASA, public domain) served by OpenTopoData. `scripts/bake-lisbon.js` turns them into `client/src/maps/ponte/geo-data.js`.

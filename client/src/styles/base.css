@@ -11,7 +11,15 @@ html, body {
 [hidden] { display: none !important; }
 #view { display: block; width: 100vw; height: 100vh; }
 h1, h2, h3, p { margin: 0; }
-h2 { font-size: 18px; font-weight: 650; letter-spacing: -0.01em; }
+h2, h3 { font-family: var(--font-display); font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; line-height: 1; }
+h2 { font-size: 30px; }
+h3 { font-size: 20px; }
+kbd {
+  font: 600 11px/1 var(--font); letter-spacing: 0; text-transform: none; color: var(--muted);
+  border: 1px solid var(--line-2); border-radius: 2px; padding: 3px 5px; vertical-align: middle;
+}
 .muted { color: var(--muted); }
+.faint { color: var(--faint); }
 .small { font-size: 12px; }
 .num { font-variant-numeric: tabular-nums; }
+.eyebrow { font: 500 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent); }

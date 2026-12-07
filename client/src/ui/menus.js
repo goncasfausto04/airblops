@@ -8,23 +8,29 @@ import { el, html, show, shown, text } from './dom.js';
 
 export function renderClasses(onPick) {
   const current = Config.profile.classId;
-  const item = (c) => {
+  const item = (c, i) => {
     const b = document.createElement('button');
     b.className = 'class-item' + (c.id === current ? ' on' : '');
-    b.innerHTML = `<span class="name">${U.esc(c.name)}</span><span class="hp">${c.hp} HP</span>` +
-      `<span class="meta">${U.esc(c.role)} · ${U.esc(Config.WEAPONS[c.primary].name)}</span>`;
+    b.innerHTML = `<span class="ci-num">${String(i + 1).padStart(2, '0')}</span><span class="ci-name">${U.esc(c.name)}</span>` +
+      `<span class="ci-hp">${c.hp}<small>HP</small></span><span class="ci-meta">${U.esc(c.role)} · ${U.esc(Config.WEAPONS[c.primary].name)}</span>`;
     b.onclick = () => onPick(c);
     return b;
   };
   el['class-list'].replaceChildren(...Config.CLASSES.map(item));
   el['loadout-list'].replaceChildren(...Config.CLASSES.map(item));
 
+  // Class screen: the class, its two guns with stat bars, its perk
   const c = Config.classById(current);
-  const stat = (label, v) => `<div class="stat"><span>${label}</span><i><b style="width:${v}%"></b></i></div>`;
-  const weapon = (w) => `<div><div class="w-cat">${U.esc(w.category)}</div><div class="w-name">${U.esc(w.name)}</div>` +
+  const stat = (label, v) => `<div class="stat"><span>${label}</span><i><b style="width:${v}%;--w:${Math.max(1, v)}"></b></i></div>`;
+  const weapon = (slot, w) => `<div class="cd-weapon"><div class="cd-slot">${slot} · ${U.esc(w.category)}</div><div class="cd-wname">${U.esc(w.name)}</div>` +
     stat('Damage', w.stats.damage) + stat('Fire rate', w.stats.rate) + stat('Range', w.stats.range) + stat('Mobility', w.stats.mobility) + '</div>';
-  el['class-detail'].innerHTML = weapon(Config.WEAPONS[c.primary]) + weapon(Config.WEAPONS[c.secondary]) +
-    `<div class="perk"><b>${U.esc(c.perk)}.</b> ${U.esc(c.perkDesc)} ${c.grenades} frag grenades, butterfly knife.</div>`;
+  el['class-detail'].innerHTML =
+    `<div class="cd-head"><span class="eyebrow">${U.esc(c.role)}</span><h3>${U.esc(c.name)}</h3></div>` +
+    `<div class="cd-chips"><div><small>Health</small><b>${c.hp}</b></div><div><small>Speed</small><b>${Math.round(c.speed * 100)}%</b></div>` +
+    `<div><small>Frags</small><b>${c.grenades}</b></div></div>` +
+    weapon('Primary', Config.WEAPONS[c.primary]) + weapon('Secondary', Config.WEAPONS[c.secondary]) +
+    `<div class="cd-perk"><span class="eyebrow">Perk</span><b>${U.esc(c.perk)}</b><span>${U.esc(c.perkDesc)}</span></div>` +
+    '<div class="cd-extra">Also carries a butterfly knife</div>';
 }
 
 /** Table rows: first column is the (team-dotted) name, `cols` produce the rest. */

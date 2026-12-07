@@ -6,7 +6,6 @@
  *                          timers, the use prompt (with a progress bar while reviving), downed state
  *   zombiesPoints(n)       "+n" floating up from your points
  *   records(data | null)   lobby: your kills, deaths and K/D, your best zombies run, leaderboards
- *   lobbyMode(mode)        lobby: hide the bot settings when zombies is picked
  */
 import { U } from '../core/utils.js';
 import { el, html, show, shown, text } from './dom.js';
@@ -44,10 +43,6 @@ export function zombiesPoints(n) {
   el['zm-pops'].appendChild(s);
   setTimeout(() => s.remove(), 900);
   while (el['zm-pops'].children.length > 12) el['zm-pops'].firstChild.remove();
-}
-
-export function lobbyMode(mode) {
-  document.body.classList.toggle('lobby-zm', mode === 'ZM');
 }
 
 /** Lobby records panel (hidden when there is nothing to show: local play or not logged in). */

@@ -1,21 +1,25 @@
-/* Design tokens: colours, radius, font stack. Everything else reads these variables. */
+/* Design tokens: colours, edges, type. Everything else reads these variables. */
 
 :root {
-  --bg: #0c0e11;
-  --surface: #121519;
-  --surface-2: #181c21;
-  --surface-3: #20252b;
+  --bg: #0a0b0d;
+  --surface: #101215;
+  --surface-2: #16191d;
+  --surface-3: #1f2329;
+  --scrim: rgba(8, 9, 11, 0.78);
   --line: rgba(255, 255, 255, 0.08);
-  --line-2: rgba(255, 255, 255, 0.15);
-  --text: #eceef0;
-  --muted: #9ba1a8;
-  --faint: #6b7179;
-  --accent: #1d9bd7;
-  --accent-hover: #33ace4;
+  --line-2: rgba(255, 255, 255, 0.16);
+  --text: #eef0f2;
+  --muted: #a3a9b0;
+  --faint: #6d737a;
+  --accent: #f2b33d;          /* signal amber: selection, primary actions, your own rows */
+  --accent-hover: #ffc55c;
+  --accent-ink: #17130a;      /* text on the accent */
+  --zm: #9be15d;              /* zombies screens */
   --danger: #e5484d;
   --warn: #f0a020;
   --team-a: #48a6ff;
   --team-b: #f26464;
-  --radius: 6px;
+  --radius: 2px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-display: "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", var(--font);
 }

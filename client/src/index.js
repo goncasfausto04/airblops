@@ -17,13 +17,14 @@
  *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
  *   bots/        bot AI (perception, navigation, combat); sync.js shares them in a room
  *   net/         multiplayer rooms (online via the server, or local tabs), accounts, records
- *   ui/          DOM: HUD, menus, scoreboard, minimap
+ *   ui/          DOM: HUD, menus, scoreboard, minimap; fonts.js registers the display face
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
  *   match/       match flow, scoring, spawns, killstreaks, explosions
  *   zombies/     co-op zombies mode: rules, horde (host simulation and mirror), instanced
  *                zombie models, stations (racks, crate, perks, bench, debris), power-ups
  *                — facade in zombies/index.js
- *   app/         renderer, input & pointer lock, loading screen, login, menu wiring,
+ *   app/         renderer, input & pointer lock, loading screen, login, menu screens and
+ *                their 3D backdrop (menu.js; menu-art.js renders the mode tiles' pictures),
  *                boot & frame loop
  *
  * Conventions
@@ -44,6 +45,7 @@
 // Must stay the first import: it patches THREE.Color before any colour is created.
 import './core/color.js';
 import './styles/main.css';
+import './ui/fonts.js';
 import { Main } from './app/main.js';
 import { Bots } from './bots/bots.js';
 import { BotSync } from './bots/sync.js';

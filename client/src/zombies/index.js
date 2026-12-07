@@ -37,6 +37,8 @@
  *   interact()                    E / F: buy, open, take
  *   onNet(from, msg)              zstate / zevent from Net
  *   scoreboard(), results(), minimapDots()
+ *   showcase(poses | null)        menu art: draw posed zombies ([{ x, z, yaw, phase, speed, tier, attack }]),
+ *                                 or hide them; does nothing while a game runs
  * ========================================================================== */
 import * as THREE from 'three';
 import { MSG } from '@shared/protocol.js';
@@ -56,7 +58,7 @@ import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Horde } from './horde.js';
-import { draw, hideAll, initModels, raycastZombies, zombiesNear } from './model.js';
+import { draw, hideAll, initModels, newLook, raycastZombies, zombiesNear } from './model.js';
 import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from './powerups.js';
 import { CRATE_SPOTS, DOORS, PERKS, PLAYER_START, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
 import * as St from './stations.js';
@@ -744,7 +746,31 @@ function minimapDots() {
   return out;
 }
 
+// ---------------------------------------------------------------------------
+// Menu art
+// ---------------------------------------------------------------------------
+const posed = [];
+
+/** Draw zombies standing where the menu wants them (they share the horde's meshes, so never during a game). */
+function showcase(poses) {
+  if (Z.on) return;
+  if (!poses) { hideAll(); return; }
+  poses.forEach((p, i) => {
+    const z = posed[i] || (posed[i] = { pos: new THREE.Vector3(), yaw: 0, look: newLook(seeded(i * 7 + 3)), hb: null, anim: { yOff: 0, fall: 0, flinch: 0, climb: false } });
+    z.pos.set(p.x, p.y || 0, p.z);
+    z.yaw = p.yaw;
+    Object.assign(z.anim, { phase: p.phase || 0, speed: p.speed || 0, tier: p.tier || 0, attack: p.attack ?? -1 });
+  });
+  draw(posed.slice(0, poses.length));
+}
+
+/** A small deterministic generator, so the menu zombies look the same every visit. */
+function seeded(seed) {
+  let s = seed >>> 0;
+  return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
+}
+
 export const Zombies = {
   init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
-  scoreboard, results, minimapDots
+  scoreboard, results, minimapDots, showcase
 };

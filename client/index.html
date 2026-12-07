@@ -13,25 +13,26 @@
   <!-- Loading screen styles, inline so it shows before any script or stylesheet loads (src/app/loading.js) -->
   <style>
     #boot { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: #0c0e11; color: #eceef0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #0a0b0d; color: #eceef0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       transition: background 0.6s; }
     #boot.ready { background: rgba(6, 7, 9, 0.55); }
     #boot[hidden] { display: none; }
-    #boot .boot-card { width: 100%; max-width: 380px; background: #121519; border: 1px solid rgba(255, 255, 255, 0.08);
-      border-radius: 10px; padding: 22px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45); }
-    #boot h1 { margin: 0 0 4px; font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+    #boot .boot-card { width: 100%; max-width: 380px; background: #0e1013; border: 1px solid rgba(255, 255, 255, 0.08);
+      border-top: 3px solid #f2b33d; padding: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
+    #boot h1 { margin: 0 0 10px; padding-left: 14px; border-left: 4px solid #f2b33d; font: 700 40px/1 "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
+      letter-spacing: 0.1em; text-transform: uppercase; }
     #boot p { margin: 0; }
     #boot-status { color: #eceef0; }
     #boot-hint { margin-top: 10px; font-size: 12px; color: #9ba1a8; }
     #boot-hint:empty { display: none; }
-    #boot .boot-bar { position: relative; height: 4px; margin-top: 14px; border-radius: 2px; background: #20252b; overflow: hidden; }
-    #boot .boot-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #1d9bd7; border-radius: 2px; transition: width 0.5s ease-out; }
+    #boot .boot-bar { position: relative; height: 4px; margin-top: 14px; background: #20252b; overflow: hidden; }
+    #boot .boot-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #f2b33d; transition: width 0.5s ease-out; }
     #boot .boot-bar.busy i { width: 30%; animation: boot-slide 1.1s ease-in-out infinite; }
     #boot.error #boot-status { color: #ff9a9d; }
     #boot.error .boot-bar { display: none; }
     @keyframes boot-slide { from { left: -30%; } to { left: 100%; } }
   </style>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121519'/%3E%3Cpath d='M6 19h20l-3-3H17l-5-7h-3l3 7H8l-2-2H4z' fill='%231d9bd7'/%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23121519'/%3E%3Cpath d='M6 19h20l-3-3H17l-5-7h-3l3 7H8l-2-2H4z' fill='%23f2b33d'/%3E%3C/svg%3E" />
 </head>
 <body>
   <!-- Loading screen: shown until the game is built and the server is awake -->
@@ -183,76 +184,128 @@
     </div>
   </div>
 
-  <!-- Main menu -->
-  <div id="lobby" class="lobby">
-    <aside class="lobby-panel">
-      <header class="brand">
-        <div>
-          <h1>Airblops</h1>
-          <p>Close-quarters war on the 25 de Abril bridge, 35 m over the Tagus.</p>
-        </div>
-        <button id="btn-music" class="btn music-toggle" aria-pressed="true">Music on</button>
-      </header>
+  <!-- Main menu (src/app/menu.js): home (pick a mode) -> class screen (multiplayer) or briefing (zombies) -->
+  <div id="lobby" class="lobby" data-screen="home">
+    <div class="lobby-scrim"></div>
+    <header class="topbar">
+      <button id="btn-back" class="tb-back" hidden><span aria-hidden="true">&lsaquo;</span> Back <kbd>Esc</kbd></button>
+      <div class="wordmark"><b>Airblops</b><span>Ponte 25 de Abril</span></div>
+      <div class="tb-right">
+        <label class="callsign"><span>Callsign</span><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /></label>
+        <button id="btn-logout" class="tb-btn" hidden>Log out</button>
+        <button id="btn-keys" class="tb-btn">Controls</button>
+        <button id="btn-music" class="tb-btn" aria-pressed="true">Music on</button>
+      </div>
+    </header>
 
-      <section class="mp-only">
-        <div class="section-title">Loadout</div>
+    <!-- Home: the two modes -->
+    <section id="scr-home" class="scr scr-home">
+      <div class="modes">
+        <button id="mode-mp" class="mode-tile mp" data-mode="FFA">
+          <span class="mt-art"></span>
+          <span class="mt-key">1</span>
+          <span class="mt-body">
+            <span class="mt-eyebrow">Free-for-all</span>
+            <strong>Multiplayer</strong>
+            <span class="mt-desc">Everyone for themselves on the bridge. First to 25 kills wins; bots fill the empty slots.</span>
+          </span>
+        </button>
+        <button id="mode-zm" class="mode-tile zm" data-mode="ZM">
+          <span class="mt-art"></span>
+          <span class="mt-key">2</span>
+          <span class="mt-body">
+            <span class="mt-eyebrow">Co-op</span>
+            <strong>Zombies</strong>
+            <span class="mt-desc">Hold the deck against the horde, round after round. Earn points, buy guns, perks and a better gun.</span>
+          </span>
+        </button>
+      </div>
+      <aside class="home-side">
+        <section class="block">
+          <div class="block-head"><h3>Squad</h3><small id="room-mode"></small></div>
+          <div class="room-row">
+            <button id="room-host" class="btn">Host</button>
+            <input id="room-code" type="text" maxlength="4" placeholder="Code" aria-label="Room code" />
+            <button id="room-join" class="btn">Join</button>
+          </div>
+          <div id="room-status" class="small muted">Not in a room. Bots fill the empty slots.</div>
+          <button id="room-leave" class="btn" hidden>Leave room</button>
+        </section>
+        <section id="records" class="block" hidden>
+          <div class="block-head"><h3>Records</h3></div>
+          <div id="rec-me" class="rec-me"></div>
+          <div class="rec-boards">
+            <div><div class="label">Zombies · best round</div><ol id="rec-zm" class="rec-list"></ol></div>
+            <div><div class="label">Multiplayer · kills</div><ol id="rec-mp" class="rec-list"></ol></div>
+          </div>
+          <span class="small faint">Only kills and deaths between real players count; bots never do.</span>
+        </section>
+      </aside>
+    </section>
+
+    <!-- Multiplayer: choose a class (the operator in the middle carries its gun) -->
+    <section id="scr-mp" class="scr scr-mp" hidden>
+      <div class="col-left">
+        <div class="eyebrow">Multiplayer · Free-for-all</div>
+        <h2 class="scr-title">Choose class</h2>
         <div id="class-list" class="class-list"></div>
+        <div class="block match-opts">
+          <div class="opt"><span class="label">Players</span><div id="opt-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
+          <div class="opt"><span class="label">Bots</span><div id="opt-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
+        </div>
+      </div>
+      <div class="col-right">
         <div id="class-detail" class="class-detail"></div>
-      </section>
+      </div>
+    </section>
 
-      <section>
-        <div class="section-title">Match</div>
-        <div class="field"><span class="label">Mode</span><div id="opt-mode" class="seg"><button data-v="FFA">Free-for-all</button><button data-v="ZM">Zombies</button></div>
-          <span class="small muted zm-only">Co-op rounds against the horde. Everyone in your room who picks Zombies plays in the same game.</span></div>
-        <div class="field-row mp-only">
-          <label class="field"><span class="label">Players</span>
-            <select id="opt-players"><option value="4">4</option><option value="6">6</option><option value="8">8</option></select></label>
-          <label class="field"><span class="label">Bot difficulty</span>
-            <select id="opt-skill"><option value="0.75">Easy</option><option value="1">Normal</option><option value="1.3">Hard</option></select></label>
-        </div>
-        <div class="field"><span class="label">Callsign</span>
-          <div class="callsign-row"><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /><button id="btn-logout" class="btn" hidden>Log out</button></div></div>
-      </section>
+    <!-- Zombies: how it works -->
+    <section id="scr-zm" class="scr scr-zm" hidden>
+      <div class="col-left">
+        <div class="eyebrow">Zombies · Co-op</div>
+        <h2 class="scr-title">Hold the deck</h2>
+        <ol class="briefing">
+          <li><b>Rounds</b><span>Every round sends more of them, and faster. A short break between rounds.</span></li>
+          <li><b>Points</b><span>Hits and kills pay. Buy guns off the wall racks, roll the loot crate, clear the debris off the upper floors.</span></li>
+          <li><b>Perks</b><span>Four machines on the deck: Armour Plating, Fast Hands, Twin Feed and Second Wind.</span></li>
+          <li><b>Mk II</b><span>The overhaul bench on the bus's top deck doubles a gun's damage.</span></li>
+          <li><b>Power-ups</b><span>Kills sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points.</span></li>
+          <li><b>Downed</b><span>A teammate can hold F to revive you. When everyone is down, the run is over.</span></li>
+        </ol>
+        <p class="small faint">Everyone in your squad who picks Zombies plays in the same game.</p>
+      </div>
+    </section>
 
-      <section>
-        <div class="section-title">Squadron room <small id="room-mode"></small></div>
-        <div class="room-row">
-          <button id="room-host" class="btn">Host</button>
-          <input id="room-code" type="text" maxlength="4" placeholder="Code" />
-          <button id="room-join" class="btn">Join</button>
-        </div>
-        <div id="room-status" class="small muted">Not in a room. Bots fill the empty slots.</div>
-        <button id="room-leave" class="btn" hidden>Leave room</button>
-      </section>
-
-      <section id="records" hidden>
-        <div class="section-title">Records</div>
-        <div id="rec-me" class="rec-me"></div>
-        <div class="rec-boards">
-          <div><div class="label">Zombies · best round</div><ol id="rec-zm" class="rec-list"></ol></div>
-          <div><div class="label">Multiplayer · kills</div><ol id="rec-mp" class="rec-list"></ol></div>
-        </div>
-        <span class="small muted">Only kills and deaths between real players count; bots never do.</span>
-      </section>
-
-      <button id="btn-play" class="btn primary big lobby-play">Play</button>
-    </aside>
-
-    <div class="lobby-side">
+    <!-- Map, squad and Deploy (class screen and briefing) -->
+    <footer class="deploy-bar">
       <div class="map-card">
         <canvas id="map-preview" width="400" height="286"></canvas>
-        <div class="meta"><strong>Ponte 25 de Abril</strong><span class="small muted">War on the bridge, 35 m over the Tagus: two command posts dug in at either end of the main span face off across a burnt-out double-decker bus. Up the river, downtown Lisbon and an A380 that ditched in the water; down the river, Belém; past the Almada end, where the deck has fallen, Cristo Rei. Climb to the upper floors or the bus's top deck, shoot out the windows, or flank along the convoy lane or the wreck lane. Scenery from map data © OpenStreetMap contributors.</span></div>
+        <div class="meta">
+          <span class="eyebrow">Map</span>
+          <strong>Ponte 25 de Abril</strong>
+          <span class="small muted">War on the bridge, 35 m over the Tagus: two command posts face off across a burnt-out double-decker bus.</span>
+          <span class="credit">Scenery from map data © OpenStreetMap contributors</span>
+        </div>
       </div>
+      <div id="squad-mini" class="squad-mini"></div>
+      <button id="btn-play" class="deploy">Deploy <kbd>Enter</kbd></button>
+    </footer>
+  </div>
+
+  <!-- Controls (opened from the menu's top bar) -->
+  <div id="keys-help" class="layer center modal" hidden>
+    <div class="panel">
+      <div class="result-head"><h2>Controls</h2><button id="btn-keys-close" class="btn">Close</button></div>
       <div class="keys">
-        <kbd>W A S D</kbd><span>Move — Shift sprint, Space jump</span>
-        <kbd>C / Ctrl</kbd><span>Crouch — slide while sprinting</span>
-        <kbd>Mouse</kbd><span>Fire, aim — Shift steadies the scope</span>
+        <kbd>W A S D</kbd><span>Move · Shift sprint · Space jump</span>
+        <kbd>C / Ctrl</kbd><span>Crouch · slide while sprinting</span>
+        <kbd>Mouse</kbd><span>Fire, aim · Shift steadies the scope</span>
         <kbd>Q · E</kbd><span>Lean left · lean right</span>
         <kbd>R · Z · 1–3</kbd><span>Reload · last weapon · select weapon</span>
         <kbd>G · V · F</kbd><span>Grenade · quick knife · inspect knife</span>
         <kbd>X · Tab</kbd><span>Airstrike · scores</span>
         <kbd>F</kbd><span>Zombies: buy, clear debris, hold to revive</span>
-        <kbd>Esc</kbd><span>Pause — change class for your next spawn</span>
+        <kbd>Esc</kbd><span>Pause · change class for your next spawn</span>
       </div>
     </div>
   </div>

@@ -2,10 +2,10 @@
 
 .layer { position: fixed; inset: 0; pointer-events: none; }
 .center { display: flex; align-items: center; justify-content: center; padding: 16px; }
-.modal { pointer-events: auto; background: rgba(6, 7, 9, 0.6); z-index: 40; }
+.modal { pointer-events: auto; background: radial-gradient(ellipse at center, rgba(6, 7, 9, 0.55), rgba(6, 7, 9, 0.82)); z-index: 40; }
 .panel {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
-  padding: 22px; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
+  background: rgba(14, 16, 19, 0.97); border: 1px solid var(--line); border-top: 3px solid var(--accent); border-radius: 0;
+  padding: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55);
   width: 100%; max-width: 560px;
 }
 .panel.narrow { max-width: 380px; }
@@ -17,16 +17,19 @@
 .actions.row .btn { flex: 1; }
 
 table.scores { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-table.scores th { font-size: 12px; font-weight: 500; color: var(--faint); text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+table.scores th { font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); text-align: right; padding: 6px 8px; border-bottom: 1px solid var(--line); }
 table.scores th:first-child, table.scores td:first-child { text-align: left; }
 table.scores td { padding: 7px 8px; text-align: right; border-bottom: 1px solid var(--line); }
-table.scores tr.me td { color: #fff; background: rgba(29, 155, 215, 0.12); }
+table.scores tr.me td { color: #fff; background: rgba(242, 179, 61, 0.12); }
+table.scores tr.me td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 table.scores td .team { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; }
 .team-a { background: var(--team-a); }
 .team-b { background: var(--team-b); }
 
 /* Log in / create account (the loading screen's styles are inline in index.html) */
 .access .panel { display: flex; flex-direction: column; gap: 16px; }
+.brand h1 { font: 700 40px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; padding-left: 14px; border-left: 4px solid var(--accent); }
+.brand p { color: var(--muted); margin-top: 8px; }
 .access input { user-select: text; -webkit-user-select: text; }
 .access .seg button { font-weight: 560; }
 #login-form:not(.signup) .signup-only { display: none; }
@@ -36,7 +39,7 @@ table.scores td .team { display: inline-block; width: 8px; height: 8px; border-r
 
 #toast {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 60;
-  background: var(--surface-3); border: 1px solid var(--line-2); border-radius: var(--radius);
+  background: var(--surface-3); border: 1px solid var(--line-2); border-left: 3px solid var(--accent); border-radius: var(--radius);
   padding: 8px 14px; font-size: 13px; opacity: 0; transition: opacity 0.2s; pointer-events: none;
 }
 #toast.show { opacity: 1; }
