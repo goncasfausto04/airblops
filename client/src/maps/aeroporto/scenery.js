@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { houseRoof, storeyHeight, townMaterials } from '../ponte/city.js';
-import { RUNWAY_Z, TAXIWAY_Z } from './a321.js';
+import { RUNWAY_Z, STANDS_X, TAXIWAY_Z } from './a321.js';
 import { TERMINAL } from './apron.js';
 
 const c = { cast: false };
@@ -37,7 +37,7 @@ function terminalWings(B, M) {
   B.vis(Assets.boxGeo(170, h, 40), M.concPlain, 46.5 + 85, h / 2, z - 20, { ...c, tint: 0xd8d4cb });
   B.vis(Assets.boxGeo(170, h - 5, 0.2), curtain, 46.5 + 85, 4.4 + (h - 5) / 2, z + 0.05, c);
   B.vis(Assets.boxGeo(170, 0.3, 1.6), M.white, 46.5 + 85, 4.55, z + 0.8, { ...c, tint: 0xd5d3cc });
-  [78, 118, 158].forEach((x) => standBridge(B, M, x, z));
+  STANDS_X.forEach((x) => standBridge(B, M, x, z));
   // West, behind the hangar: older, lower buildings
   B.vis(Assets.boxGeo(140, 10, 46), M.concPlain, -190, 5, z - 10, { ...c, tint: 0xcfcbc2 });
   B.vis(Assets.boxGeo(60, 8, 36), M.concPlain, -150, 4, 48, { ...c, tint: 0xd2cdc2 });

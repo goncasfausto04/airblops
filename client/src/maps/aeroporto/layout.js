@@ -2,7 +2,7 @@
  * MapAeroporto — Lisbon airport, a gate on the apron of Terminal 1
  * --------------------------------------------------------------------------
  * The same war as the bridge map, a few days on: the army holds Lisbon's
- * airport for the evacuation airlift. TAP A321s still taxi out and take off
+ * airport for the evacuation airlift. Airliners still taxi out and take off
  * beyond the perimeter, but at gate 21 the boarding of an Airbus A350 was cut
  * short by the fighting: the jet bridge is still docked at the front door, a
  * slide hangs from a door over the wing, the stairs truck and the catering

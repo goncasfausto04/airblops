@@ -94,11 +94,12 @@ function floorAndCeiling(B, m) {
     const door = nearDoor(cx, DOOR_ZONE);
     B.vis(Assets.boxGeo(len + 0.01, 0.06, w * 2), m.fabric, cx, F - 0.03, 0, { tint: door ? 0x6d7177 : 0x2c3442, ...inner });
     if (door) B.vis(Assets.boxGeo(len + 0.01, 0.062, 1.1), m.fabric, cx, F - 0.03, 0, { tint: 0x2c3442, ...inner });   // the carpet runs on across
-    // Over the door zones: a flat ceiling across, with a light panel
-    if (door) {
+    // Over the door zones and the galley behind the last door: a flat ceiling across, with a light
+    // panel (over the galley, the fin's and the tailplane's roots run forward into the hull's crown)
+    if (door || cx < AC.doors[3]) {
       const wc = Math.min(liningHalf(xa, ROOF), liningHalf(xb, ROOF));
       B.vis(Assets.boxGeo(len + 0.01, 0.04, wc * 2), m.ceiling, cx, ROOF + 0.02, 0, inner);
-      B.vis(Assets.boxGeo(Math.min(len - 0.2, 1.0), 0.02, 0.6), m.led, cx, ROOF - 0.005, 0, { cast: false });
+      if (len > 0.5) B.vis(Assets.boxGeo(Math.min(len - 0.2, 1.0), 0.02, 0.6), m.led, cx, ROOF - 0.005, 0, { cast: false });
     }
   });
 }
@@ -260,33 +261,56 @@ function seatKit(n, sw, c) {
   return { fabric: get('fabric'), shell: get('shell'), white: get('white'), metal: get('metal'), dark: get('dark'), screen: get('screen') };
 }
 
-/** Business: 1-2-1 suites between x0 and x1 (a window suite each side, a pair in the middle). */
+/**
+ * Business: 1-2-1 suites between x0 and x1 (a window suite each side, a pair in the middle).
+ * Each suite: a shell (the aisle-side wall, open beside the seat, the front wall with the screen,
+ * a back wall on the last row), a seat on a pedestal (cushion, a reclined back with a headrest
+ * cover laid on it), an ottoman; window suites have a console against the wall, the middle pair
+ * a full-height divider between them with a raised privacy panel on top.
+ */
 function suites(B, m, x0, x1) {
   const cols = [[-2.76, -1.6], [-0.66, 0], [0, 0.66], [1.6, 2.76]];
   [[-2.76, -1.6], [-0.66, 0.66], [1.6, 2.76]].forEach(([z0, z1]) => B.collider((x0 + x1) / 2, F + 0.6, (z0 + z1) / 2, x1 - x0, 1.2, z1 - z0, 0, { surface: 'fabric', map: false }));
-  const L = 2.2, last = x0 + L / 2 - 0.3;
+  const L = 2.2, last = x0 + L / 2 - 0.3, SH = 1.14;
+  const shell = { tint: 0xe4e1da, ...inner }, seat = { tint: 0x2a2f3a, ...inner };
+  const RECLINE = 0.22, BACK = 0.78, ca = Math.cos(RECLINE), sa = Math.sin(RECLINE);
   for (let x = x1 - L / 2; x > last; x -= L) {
+    const lastRow = x - L < last;
     cols.forEach(([z0, z1], i) => {
       const wall = liningHalf(x, F + 0.6) - 0.04;
-      const za = Math.max(z0, -wall), zb = Math.min(z1, wall), z = (za + zb) / 2, w = zb - za;
-      const aisle = i === 0 ? 1 : i === 3 ? -1 : i === 1 ? -1 : 1;   // which side of the suite faces the aisle
-      const shell = { tint: 0xe4e1da, ...inner };
-      // Shell: the aisle-side wall (open at the entry beside the seat), the front wall with the screen,
-      // the back wall on the last row, a privacy divider between the middle pair
-      B.vis(Assets.chamferBox(L - 0.8, 1.14, 0.06, 0.02), m.plastic, x + 0.35, F + 0.57, aisle > 0 ? zb - 0.03 : za + 0.03, shell);
-      B.vis(Assets.chamferBox(0.08, 1.14, w, 0.02), m.plastic, x + L / 2 - 0.04, F + 0.57, z, shell);
-      if (x - L < last) B.vis(Assets.chamferBox(0.08, 1.14, w, 0.02), m.plastic, x - L / 2 + 0.06, F + 0.57, z, shell);
-      if (i === 1 || i === 2) B.vis(Assets.boxGeo(L - 0.5, 0.42, 0.02), m.plastic, x + 0.05, F + 1.32, i === 1 ? -0.005 : 0.005, { tint: 0xbdb7ab, ...inner });
-      // Seat (upright) with headrest wings; the console on the outer side with a lamp
-      B.vis(Assets.chamferBox(0.62, 0.16, w - 0.42, 0.04), m.seat, x - 0.5, F + 0.48, z + aisle * 0.1, { tint: 0x2a2f3a, ...inner });
-      B.vis(Assets.chamferBox(0.14, 0.92, w - 0.44, 0.04), m.seat, x - 0.86, F + 0.95, z + aisle * 0.1, { rz: 0.2, tint: 0x2a2f3a, ...inner });
-      B.vis(Assets.boxGeo(0.03, 0.24, w - 0.5), m.plastic, x - 0.8, F + 1.27, z + aisle * 0.1, { rz: 0.2, tint: 0xf1efe9, ...inner });
-      B.vis(Assets.chamferBox(1.1, 0.62, 0.3, 0.03), m.plastic, x - 0.25, F + 0.31, aisle > 0 ? za + 0.18 : zb - 0.18, { tint: 0x6b5a46, ...inner });
-      B.vis(Assets.boxGeo(0.12, 0.05, 0.12), m.led, x - 0.6, F + 0.66, aisle > 0 ? za + 0.18 : zb - 0.18, { cast: false });
-      // Ottoman and the screen on the suite ahead's back wall
-      B.vis(Assets.chamferBox(0.5, 0.4, w - 0.5, 0.04), m.seat, x + 0.62, F + 0.2, z + aisle * 0.1, { tint: 0x3a404d, ...inner });
-      B.vis(Assets.boxGeo(0.02, 0.3, 0.48), m.dark, x + L / 2 - 0.09, F + 0.9, z + aisle * 0.1, inner);
-      B.vis(Assets.boxGeo(0.01, 0.26, 0.44), m.screen, x + L / 2 - 0.105, F + 0.9, z + aisle * 0.1, { cast: false });
+      const za = Math.max(z0, -wall), zb = Math.min(z1, wall), w = zb - za;
+      const aisle = i === 0 || i === 2 ? 1 : -1;   // which side of the suite faces the aisle (+Z or -Z)
+      const zAisle = aisle > 0 ? zb : za, zOut = aisle > 0 ? za : zb;
+      const middle = i === 1 || i === 2;
+      // Shell
+      B.vis(Assets.chamferBox(L - 0.8, SH, 0.06, 0.02), m.plastic, x + 0.35, F + SH / 2, zAisle - aisle * 0.03, shell);
+      B.vis(Assets.chamferBox(0.08, SH, w, 0.02), m.plastic, x + L / 2 - 0.04, F + SH / 2, (za + zb) / 2, shell);
+      if (lastRow) B.vis(Assets.chamferBox(0.08, SH, w, 0.02), m.plastic, x - L / 2 + 0.06, F + SH / 2, (za + zb) / 2, shell);
+      if (i === 1) {
+        B.vis(Assets.chamferBox(L - 0.3, SH, 0.05, 0.02), m.plastic, x + 0.07, F + SH / 2, 0, shell);
+        B.vis(Assets.boxGeo(L - 0.9, 0.3, 0.04), m.plastic, x + 0.2, F + SH + 0.15, 0, { tint: 0xbdb7ab, ...inner });
+        B.collider(x + 0.2, F + SH + 0.15, 0, L - 0.9, 0.3, 0.06, 0, { surface: 'fabric', map: false });   // (it rises over the suites' block)
+      }
+      // The seat: beside the console (window suites) or in the middle of the suite (the pair)
+      const consoleW = middle ? 0 : 0.3;
+      const sw = Math.min(0.6, w - consoleW - 0.16);
+      const zs = middle ? (za + zb) / 2 : zOut + aisle * (consoleW + 0.06 + sw / 2);
+      const px = x - 0.72, py = F + 0.48;   // the seat back's pivot: rear of the cushion
+      B.vis(Assets.boxGeo(0.42, 0.34, sw - 0.12), m.dark, x - 0.45, F + 0.17, zs, { tint: 0x30343b, ...inner });
+      B.vis(Assets.chamferBox(0.64, 0.14, sw, 0.04), m.seat, px + 0.32, py - 0.07, zs, seat);
+      B.vis(Assets.chamferBox(0.12, BACK, sw, 0.04), m.seat, px - sa * BACK / 2 - ca * 0.06, py + ca * BACK / 2 - sa * 0.06, zs, { ...seat, rz: RECLINE });
+      const hr = BACK - 0.16;
+      B.vis(Assets.boxGeo(0.015, 0.22, sw - 0.12), m.plastic, px - sa * hr + ca * 0.008, py + ca * hr + sa * 0.008, zs, { rz: RECLINE, tint: 0xf1efe9, ...inner });
+      // Ottoman, the screen on the wall ahead
+      B.vis(Assets.chamferBox(0.46, 0.4, sw - 0.06, 0.04), m.seat, x + 0.66, F + 0.2, zs, { tint: 0x3a404d, ...inner });
+      B.vis(Assets.boxGeo(0.02, 0.3, 0.48), m.dark, x + L / 2 - 0.09, F + 0.86, zs, inner);
+      B.vis(Assets.boxGeo(0.01, 0.26, 0.44), m.screen, x + L / 2 - 0.105, F + 0.86, zs, { cast: false });
+      // Console against the wall, with a reading lamp
+      if (!middle) {
+        const zc = zOut + aisle * 0.17;
+        B.vis(Assets.chamferBox(1.1, 0.62, 0.28, 0.03), m.plastic, x - 0.25, F + 0.31, zc, { tint: 0x6b5a46, ...inner });
+        B.vis(Assets.boxGeo(0.12, 0.05, 0.12), m.led, x - 0.6, F + 0.645, zc, { cast: false });
+      }
     });
   }
 }

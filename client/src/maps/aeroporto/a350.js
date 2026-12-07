@@ -164,22 +164,35 @@ export function wingAt(z) {
 function engines(B, M, m) {
   const E = ENGINE;
   const nacelle = Assets.getGeo('a350Nacelle', () => B.aircraft.latheX([[1.28, 0], [1.48, 0.15], [1.55, 0.9], [1.52, 3.4], [1.32, 5.0], [1.0, 6.0], [0.72, E.len]], 28, -1));
+  // The inside of the cowl: the intake duct back to the fan, and the bypass duct's last metre
+  // (the lathe's points run backwards, so its faces look inward; the outer cowl is single-sided
+  // and was see-through from the front)
+  const intake = Assets.getGeo('a350Intake', () => B.aircraft.latheX([[1.3, 1.05], [1.33, 0.6], [1.29, 0.12], [1.28, 0]], 28, -1));
+  const exhaust = Assets.getGeo('a350Exhaust', () => B.aircraft.latheX([[0.72, E.len], [0.9, E.len - 1.1]], 28, -1));
   const plug = Assets.getGeo('a350Plug', () => new THREE.ConeGeometry(0.62, 1.4, 16).rotateZ(Math.PI / 2));
   const spinner = Assets.getGeo('a350Spinner', () => new THREE.ConeGeometry(0.42, 0.75, 16).rotateZ(-Math.PI / 2));
+  // Pylon: a blade from the top of the cowl up into the wing's underside, its nose ahead of
+  // the leading edge but below it, and the aft fairing under the wing (side view, x / y)
+  const pylon = Assets.getGeo('a350Pylon', () => {
+    const sh = new THREE.Shape([[3.9, 3.45], [3.4, 3.62], [1.4, 3.95], [0.6, 4.02], [-3.2, 3.92], [-4.3, 3.74], [-3.4, 3.42], [-2.0, 3.02], [-0.4, 3.24], [1.2, 3.44]].map(([x, y]) => new THREE.Vector2(x, y)));
+    const g = new THREE.ExtrudeGeometry(sh, { depth: 0.36, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.04, bevelSegments: 1, curveSegments: 1 });
+    return g.translate(0, 0, -0.18);
+  });
   [-1, 1].forEach((s) => {
-    const z = s * E.z, p = wingAt(E.z);
+    const z = s * E.z;
     B.vis(nacelle, m.nacelle, E.intake, E.y, z, { keepUV: true });
+    B.vis(intake, M.steel, E.intake, E.y, z, { tint: 0x9ba1a8 });
+    B.vis(exhaust, M.dark, E.intake, E.y, z, { tint: 0x2a2d31 });
     B.vis(Assets.getGeo('a350Lip', () => new THREE.TorusGeometry(1.38, 0.1, 8, 28).rotateY(Math.PI / 2)), M.chrome, E.intake + 0.02, E.y, z, { tint: 0xc9ced4 });
-    B.vis(Assets.cylGeo(1.3, 1.3, 0.05, 28), M.dark, E.intake - 0.45, E.y, z, { rz: Math.PI / 2 });
-    B.vis(spinner, M.dark, E.intake - 0.6, E.y, z, { tint: 0x2a2d31 });
+    B.vis(Assets.cylGeo(1.3, 1.3, 0.05, 28), M.dark, E.intake - 1.0, E.y, z, { rz: Math.PI / 2 });
+    B.vis(spinner, M.dark, E.intake - 0.68, E.y, z, { tint: 0x2a2d31 });
     B.vis(plug, M.steel, E.intake - E.len - 0.45, E.y, z, { tint: 0x6a6460 });
-    const pyX = E.intake - 2.9, pyY = E.y + E.r + 0.32;
-    B.vis(Assets.chamferBox(6.4, 0.72, 0.42, 0.12), m.nacelle, pyX, pyY, z);   // pylon
-    B.vis(Assets.boxGeo(3.2, Math.max(0.2, p.y - pyY), 0.36), m.nacelle, pyX - 1.6, (p.y + pyY) / 2, z);
+    B.vis(pylon, m.nacelle, E.intake - 4.6, 0, z);
     // (two boxes follow the round nacelle: a full one round the middle, a narrower one under it)
     B.collider(E.intake + 0.12 - (E.len + 0.12) / 2, E.y + 0.25, z, E.len + 0.12, E.r * 2 - 0.5, E.r * 2, 0, metal);   // (to the intake lip)
     B.collider(E.intake - 2.8, E.y - E.r + 0.25, z, 5.6, 0.5, E.r * 1.5, 0, metal);
-    B.collider(pyX, pyY, z, 6.4, 0.72, 0.45, 0, { ...metal, map: false });
+    B.collider(E.intake - 4.6 + 2.4, 3.72, z, 3.0, 0.5, 0.44, 0, { ...metal, map: false });
+    B.collider(E.intake - 4.6 - 1.7, 3.55, z, 5.2, 0.7, 0.44, 0, { ...metal, map: false });
   });
 }
 

@@ -17,7 +17,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { fuselageLoft, latheX } from '../../world/aircraft.js';
+import { fuselageLoft, latheX, mergeSorted, resampleStations, uniformAngles } from '../../world/aircraft.js';
 
 const c0 = { cast: false };
 const OLIVE = 0x5d6450, KHAKI = 0xa89a74;
@@ -68,9 +68,48 @@ function helicopter(B, M, m, x, z, ry) {
     [-4.4, 0.25, 0.3, 2.45], [-3.6, 0.7, 0.75, 2.2], [-2.2, 1.25, 1.05, 1.85], [0, 1.4, 1.15, 1.75], [2.2, 1.35, 1.1, 1.72],
     [3.6, 1.2, 0.95, 1.6], [4.6, 0.85, 0.7, 1.45], [5.2, 0.35, 0.35, 1.35], [5.4, 0.05, 0.05, 1.3]
   ];
-  const body = Assets.getGeo('heliBody', () => fuselageLoft(stations, { seg: 24 }));
-  // (the loft runs along X; the frame turns it so +X is the nose)
-  f.vis(body, m.heli, 0, 0, 0, { ry: -Math.PI / 2 });
+  // Glazing and the open door, in the loft's terms (x along the body, t round it from the roof;
+  // the loft's +Z side, t < π, is the frame's -X side): every pane is a patch of the loft laid
+  // just over the skin, so it follows the body (flat boxes stood off it)
+  const TAU = Math.PI * 2, both = (p) => [p, { ...p, t0: TAU - p.t1, t1: TAU - p.t0 }];
+  const PANES = [
+    ...both({ x0: 4.0, x1: 5.12, t0: 0.05, t1: 1.3 }),     // windscreen, split by the centre post
+    ...both({ x0: 4.45, x1: 5.0, t0: 1.55, t1: 2.15 }),    // chin windows
+    ...both({ x0: 2.75, x1: 3.7, t0: 0.72, t1: 1.45 }),    // cockpit doors
+    { x0: -1.7, x1: -0.95, t0: 0.95, t1: 1.45 }, { x0: 0.15, x1: 0.9, t0: 0.95, t1: 1.45 },   // cabin, closed side
+    { x0: -3.1, x1: -2.55, t0: TAU - 1.45, t1: TAU - 1.0 }
+  ];
+  const DOOR = { x0: -0.2, x1: 1.4, t0: TAU - 2.45, t1: TAU - 0.86 };   // open, frame +X side
+  const SLID = { x0: -2.05, x1: -0.35, t0: DOOR.t0, t1: DOOR.t1 };      // the door slid back over the cabin
+  const SLID_PANE = { x0: -1.6, x1: -0.8, t0: TAU - 1.45, t1: TAU - 0.95 };
+  const edges = [...PANES, DOOR, SLID, SLID_PANE];
+  const xs = mergeSorted(Array.from({ length: 50 }, (_, i) => -4.4 + i * 0.2), edges.flatMap((p) => [p.x0, p.x1]), 0.02);
+  const fine = resampleStations(stations, xs);
+  const ts = mergeSorted(uniformAngles(48), edges.flatMap((p) => [p.t0, p.t1]), 0.01);
+  const inP = (p, x, t) => x > p.x0 && x < p.x1 && t > p.t0 && t < p.t1;
+  const loft = (key, o) => Assets.getGeo(key, () => fuselageLoft(fine, { ts, ...o }));
+  const turn = { ry: -Math.PI / 2 };   // (the loft runs along X; the frame turns it so +X is the nose)
+  f.vis(loft('heliBody', { skip: (x, t) => inP(DOOR, x, t) }), m.heli, 0, 0, 0, turn);
+  f.vis(loft('heliGlass', { inset: -0.015, skip: (x, t) => !PANES.some((p) => inP(p, x, t)) }), m.glass, 0, 0, 0, { ...turn, cast: false });
+  f.vis(loft('heliSlid', { inset: -0.06, skip: (x, t) => !inP(SLID, x, t) }), m.heli, 0, 0, 0, turn);
+  f.vis(loft('heliSlidPane', { inset: -0.075, skip: (x, t) => !inP(SLID_PANE, x, t) }), m.glass, 0, 0, 0, { ...turn, cast: false });
+  // The cabin seen through the door: a lining facing inward, end walls, the floor at the sill, a bench
+  f.vis(Assets.getGeo('heliCabin', () => {
+    const g = fuselageLoft(fine.filter(([x]) => x >= -0.6 && x <= 1.8), { ts, inset: 0.05 }), idx = g.index.array;
+    for (let i = 0; i < idx.length; i += 3) { const k = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = k; }
+    g.computeVertexNormals();
+    return g;
+  }), M.dark, 0, 0, 0, { ...turn, tint: 0x3a3f38, cast: false });
+  const endWall = (x) => Assets.getGeo(`heliEnd${x}`, () => {
+    const [, hw, hh, cy] = fine.find((st) => Math.abs(st[0] - x) < 0.11) || [x, 1.3, 1.1, 1.75];
+    const sh = new THREE.Shape(); sh.absellipse(0, cy, hw - 0.04, hh - 0.04, 0, TAU, false, 0);
+    return new THREE.ShapeGeometry(sh, 24);
+  });
+  f.vis(endWall(-0.6), M.dark, 0, 0, -0.6, { tint: 0x2e322c, cast: false });
+  f.vis(endWall(1.8), M.dark, 0, 0, 1.8, { tint: 0x2e322c, cast: false, ry: Math.PI });
+  f.vis(Assets.boxGeo(1.5, 0.06, 2.3), M.dark, 0, 0.84, 0.6, { tint: 0x23262a, cast: false });
+  f.vis(Assets.boxGeo(0.45, 0.42, 1.9), M.fabric, -0.85, 1.06, 0.6, { tint: 0x5a5f4a, cast: false });
+  f.vis(Assets.boxGeo(0.12, 0.6, 1.9), M.fabric, -1.06, 1.5, 0.6, { tint: 0x5a5f4a, cast: false });
   // Colliders following the loft: per segment, three boxes with their corners on the elliptical
   // section (a single box left the nose, the tail cone and the lower sides walk-through)
   for (let i = 0; i < stations.length - 2; i++) {
@@ -92,16 +131,11 @@ function helicopter(B, M, m, x, z, ry) {
   f.box(0, 3.5, -10.6, 0.25, 2.3, 1.6, m.heli, { surface: 'metal' });
   f.vis(Assets.boxGeo(3.0, 0.08, 0.7), m.heli, 0, 2.6, -10.0);
   for (let k = 0; k < 2; k++) f.vis(Assets.boxGeo(0.05, 2.2, 0.18), M.dark, 0.2, 3.9, -10.8, { rz: k * Math.PI / 2 });
-  // Windscreen and cabin windows, the open side door with a bench inside, the wheels
-  f.vis(Assets.boxGeo(2.0, 0.8, 0.1), m.glass, 0, 2.3, 4.35, { rx: -0.6 });
+  // The wheels and the sponsons
   [-1, 1].forEach((s) => {
-    f.vis(Assets.boxGeo(0.06, 0.7, 1.1), m.glass, s * 1.33, 2.25, 3.2, c0);
-    f.vis(Assets.boxGeo(0.06, 0.55, 0.7), m.glass, s * 1.38, 2.25, -1.8, c0);
     [[2.9, 0.36], [-1.4, 0.42]].forEach(([lz, r]) => f.vis(Assets.cylGeo(r, r, 0.25, 12), M.rubber, s * 1.25, r, lz, { rz: Math.PI / 2 }));
     f.vis(Assets.boxGeo(0.5, 0.6, 1.8), m.heli, s * 1.45, 0.9, -1.4);   // sponsons
   });
-  f.vis(Assets.boxGeo(0.05, 1.5, 1.6), M.dark, 1.41, 1.75, 0.6, c0);   // the open door's dark interior
-  f.vis(Assets.boxGeo(0.06, 1.55, 1.6), m.heli, 1.5, 1.85, -0.9);      // the door slid back
 }
 
 // ---------------------------------------------------------------------------
@@ -135,7 +169,11 @@ function tent(B, M, x, z, ry, w, d, tint, roofMat = null) {
   const roof = Assets.profileGeo(`tentRoof_${w}`, [[-w / 2 - 0.15, 0], [w / 2 + 0.15, 0], [0, ridge - wall]], 1, 0);
   // (profileGeo extrudes along X: turned so it runs along the tent's Z)
   f.vis(roof, M.fabric, 0, wall, 0, { ry: Math.PI / 2, sx: d + 0.2, tint });
-  if (roofMat) [-1, 1].forEach((s) => f.vis(Assets.boxGeo(1.2, 0.02, 1.2), roofMat, s * w / 4, wall + (ridge - wall) / 2 + 0.03, 0, { rz: s * -Math.atan2(ridge - wall, w / 2), ...c0 }));
+  // Panels laid on the roof's slopes (the slope runs from the eave, w / 2 + 0.15 out, to the ridge)
+  if (roofMat) {
+    const half = w / 2 + 0.15, slope = Math.atan2(ridge - wall, half), y = wall + (ridge - wall) * (1 - w / 4 / half) + 0.02 / Math.cos(slope);
+    [-1, 1].forEach((s) => f.vis(Assets.boxGeo(1.2, 0.02, 1.2), roofMat, s * w / 4, y, 0, { rz: -s * slope, ...c0 }));
+  }
   // The door flap rolled up on one end, guy ropes' pegs
   f.vis(Assets.boxGeo(1.3, 1.6, 0.04), M.dark, 0, 0.8, d / 2 + 0.01, c0);
   f.vis(Assets.cylGeo(0.12, 0.12, 1.4, 8), M.fabric, 0, 1.68, d / 2 + 0.05, { rz: Math.PI / 2, tint });

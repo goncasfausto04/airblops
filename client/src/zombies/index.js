@@ -34,7 +34,7 @@
  *   meleeTarget(origin, fwd, range) -> zombie | null
  *   blast(pos, radius, damage)    the local player's explosion
  *   hurt(amount, fromPos)         damage to the local player (downs instead of killing)
- *   interact()                    E / F: buy, open, take
+ *   interact()                    F: buy, open, take; true when F was a use (no melee)
  *   onNet(from, msg)              zstate / zevent from Net
  *   scoreboard(), results(), minimapDots()
  *   showcase(poses | null)        menu art: draw posed zombies ([{ x, z, yaw, phase, speed, tier, attack }]),
@@ -558,14 +558,18 @@ function stationText(st) {
   }
 }
 
+/** F pressed: use the station in front of us. True when F is a use key here (a station
+ * with a prompt, or a downed teammate to revive), so it doesn't also stab. */
 function interact() {
-  if (!standing() || S.game.phase !== 'playing' || !Z.station) return;
+  if (!standing() || S.game.phase !== 'playing' || !Z.prompt) return false;
   const st = Z.station;
+  if (!st) return true;   // the revive prompt: holding F is read in updateLocal
   if (st.kind === 'rack') buyRack(st.rack);
   else if (st.kind === 'perk') buyPerk(st.machine);
   else if (st.kind === 'crate') useCrate();
   else if (st.kind === 'bench') useBench();
   else if (st.kind === 'door') { if (!St.isDoorOpen(st.door.id) && spend(st.door.price)) openDoor(st.door.id, true); }
+  return true;
 }
 
 function buyRack(r) {

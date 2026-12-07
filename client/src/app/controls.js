@@ -12,9 +12,10 @@
  * "metallica1999" opens the admin panel (god mode, noclip; for testing).
  * Once opened, the pause menu also has an Admin button for the rest of the session.
  *
- * Zombies: F buys, clears debris and takes weapons (Zombies.interact); holding
- * it next to a downed teammate revives them (read by Zombies through Input).
- * Outside zombies, F inspects the knife.
+ * F is the quick melee (a stab, then back to the gun; Player.quickKnife), and V
+ * inspects the knife in hand. In zombies, F at a station or next to a downed
+ * teammate is the use key instead (Zombies.interact returns true): it buys,
+ * clears debris and takes weapons, and held it revives (read through Input).
  *
  * On a multiplayer server, pausing doesn't stop the match, even with nobody else
  * on it (Main keeps it running; Input reads no keys while paused), and the pause
@@ -113,8 +114,8 @@ const KEY_ACTIONS = {
   KeyR: () => Player.startReload(),
   KeyG: () => Player.throwGrenade(),
   KeyX: () => Match.callAirstrike(),
-  KeyV: () => Player.quickKnife(),
-  KeyF: () => (Zombies.active() ? Zombies.interact() : Player.inspect())
+  KeyV: () => Player.inspect(),
+  KeyF: () => { if (!(Zombies.active() && Zombies.interact())) Player.quickKnife(); }
 };
 
 function onKeyDown(e) {

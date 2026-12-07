@@ -50,8 +50,9 @@ export const HOLES = [
   ...cockpitHoles, ...cockpitHoles.map(mirror)
 ];
 
-/** Stations along x: the layout's, every 0.5 m along the constant section, every hole's edges, the cockpit door. */
-export const XS = mergeSorted([AC.cabin.cockpit, 28.2], HOLES.flatMap((h) => [h.x0, h.x1]), 0.004);
+/** Stations along x: the layout's, every 0.5 m along the constant section, every hole's edges, the aft bulkhead
+ * (the cabin lining starts there: without it a ring of open skin showed round the bulkhead), the cockpit door. */
+export const XS = mergeSorted([AC.cabin.aft, AC.cabin.cockpit, 28.2], HOLES.flatMap((h) => [h.x0, h.x1]), 0.004);
 export const HULL = resampleStations(STATIONS, XS);
 /** Angles round every section: 72 even steps plus every hole's edges. */
 export const TS = mergeSorted(uniformAngles(72), HOLES.flatMap((h) => [h.t0, h.t1]), 0.004);

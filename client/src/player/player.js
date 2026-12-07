@@ -68,7 +68,7 @@ function createState() {
     shellPhase: null, shellTimer: 0, shellDur: 0.5, shellWasEmpty: false,
     action: null, actionT: 0, actionDur: 1, actionFlags: {},
     drawTimer: 0, drawDur: 0.38, inspectTimer: 0, meleeTimer: 0, meleeDur: 0.42, meleeHeavy: false, meleePending: -1,
-    knifeBack: null,   // quick knife (V): { slot, swung } — back to that gun once the swing is over
+    knifeBack: null,   // quick knife (F): { slot, swung } — back to that gun once the swing is over
     throwT: 0, nadeSpawned: false, starT: 0, slideKick: 0, slideLocked: false, breath: 4, breathOut: 0,
     // camera feel
     recoilPitch: 0, recoilYaw: 0, punchPitch: 0, punchYaw: 0, roll: 0, bobPhase: 0, stepCount: 0, landDip: 0, swayX: 0, swayY: 0,
@@ -262,7 +262,7 @@ function setFiring(on) { P.firing = on; if (on) fire(); }
 function inspect() {
   if (currentWeapon().isMelee && P.meleeTimer <= 0) { P.inspectTimer = 1.2; Sfx.play('knife_flip'); }
 }
-/** V: a quick stab, then straight back to the gun (as in the genre). */
+/** F: a quick stab, then straight back to the gun (as in the genre). */
 function quickKnife() {
   if (P.down || P.dead) return;
   if (currentWeapon().isMelee) { melee(false); return; }

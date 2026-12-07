@@ -1,6 +1,7 @@
 /**
  * Aeroporto de Lisboa — gate 21 on the apron, an A350 you can walk through,
- * TAP A321s taxiing and taking off beyond the perimeter. Free-for-all only
+ * A321s (TAP, Lufthansa, Iberia, easyJet, Azul) parked at the next stands, taxiing
+ * and taking off beyond the perimeter. Free-for-all only
  * (zombies stays on the bridge). The layout diagram and design notes live in
  * layout.js; each part of the map has its own file in this folder.
  *

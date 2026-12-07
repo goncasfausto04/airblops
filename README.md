@@ -39,9 +39,9 @@ Airblops is a fast arena shooter that runs in the browser, on two maps in Lisbon
 | Mouse | Fire and aim (Shift steadies the sniper scope) |
 | Q · E | Lean left · lean right (hold) |
 | R · Z · 1–3 | Reload · last weapon · select weapon |
-| G · V · F | Grenade · quick knife · inspect knife |
+| F · G · V | Quick melee · grenade · inspect knife |
 | X · Tab | Airstrike · scoreboard |
-| F | Zombies: buy, clear debris, take a weapon; hold next to a downed teammate to revive |
+| F (zombies, at a prompt) | Buy, clear debris, take a weapon; hold next to a downed teammate to revive |
 | Esc | Pause; **Change class** there applies on your next spawn |
 
 ## How it works
