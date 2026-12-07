@@ -42,8 +42,7 @@ export function hud(player, game, cls, wep, slot) {
   text('hud-nades', `Frag ×${player.grenades}`);
 
   if (zm) { text('hud-score', ''); text('hud-time', ''); }
-  else if (game.mode === 'FFA') text('hud-score', `${player.kills} / ${game.scoreLimit}`);
-  else html('hud-score', `<span class="a">${game.teamScores.A}</span> – <span class="b">${game.teamScores.B}</span>`);
+  else text('hud-score', `${player.kills} / ${game.scoreLimit}`);
   if (!zm) text('hud-time', U.fmtTime(game.timeLeft));
 
   const now = U.now(), tags = [];

@@ -62,6 +62,7 @@ function createModel(id, vm) {
     const ej = new THREE.Object3D(); ej.name = 'ejector'; ej.position.fromArray(info.ejector); R.add(ej); parts.ejector = ej;
     addHands(R, parts, info.hands);
     if (info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale);
+    bakeStatic(id, R, parts);
     // Store base transforms of animated parts
     ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'safeHandle', 'biteHandle', 'star'].forEach(k => {
       if (parts[k]) parts[k].userData.base = { pos: parts[k].position.clone(), rot: parts[k].rotation.clone() };
@@ -70,6 +71,37 @@ function createModel(id, vm) {
   R.userData.parts = parts;
   R.userData.info = info;
   return R;
+}
+
+/**
+ * Viewmodel: merge the meshes that never move on their own (every mesh outside the animated parts,
+ * the hands, the arms and the flash; transparent ones keep their own sorting) into one mesh per
+ * material. A gun is about a hundred small meshes otherwise, each a draw call. The merged geometry
+ * is cached per weapon, so equipping again reuses it.
+ */
+const staticCache = new Map();
+function bakeStatic(id, R, parts) {
+  const moving = new Set(Object.values(parts).filter((o) => o && o.isObject3D));
+  R.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(R.matrixWorld).invert();
+  const found = [];
+  R.traverse((o) => {
+    if (!o.isMesh || o.material.transparent) return;
+    for (let p = o; p && p !== R; p = p.parent) if (moving.has(p) || !p.visible) return;
+    found.push(o);
+  });
+  let merged = staticCache.get(id);
+  if (!merged) {
+    const byMat = new Map();
+    found.forEach((o) => {
+      if (!byMat.has(o.material)) byMat.set(o.material, []);
+      byMat.get(o.material).push({ geo: o.geometry, matrix: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) });
+    });
+    merged = [...byMat].map(([mat, items]) => ({ mat, geo: Assets.mergeGeometries(items) }));
+    staticCache.set(id, merged);
+  }
+  found.forEach((o) => o.parent.remove(o));
+  merged.forEach(({ mat, geo }) => R.add(new THREE.Mesh(geo, mat)));
 }
 
 const infoCache = new Map();

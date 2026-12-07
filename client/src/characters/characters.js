@@ -90,6 +90,13 @@ const shared = {
 };
 [shared.boot, shared.sole, shared.strap, shared.glove, shared.glovePalm, shared.pad, shared.bala, ...shared.tones].forEach((m) => { m.envMapIntensity = 0.4; });
 
+// The shared vertex-coloured materials body parts are merged into (see create's bake)
+const bodyMats = {
+  plain: std({ vertexColors: true, roughness: 0.82 }),
+  fabric: std({ vertexColors: true, roughness: 0.9, bumpMap: fabricBump, bumpScale: 0.004 })
+};
+bodyMats.plain.envMapIntensity = bodyMats.fabric.envMapIntensity = 0.4;
+
 const skinCache = {};
 function skinMaterials(key) {
   if (skinCache[key]) return skinCache[key];
@@ -145,11 +152,25 @@ function create(skinKey, weaponId, tone = 0) {
     m.position.set(x, y, z); m.visible = false; m.userData.hitZone = zone;
     bone.add(m); hitMeshes.push(m);
   };
-  // Baked meshes own their merged geometry (dispose() frees it); the gun clone shares its geometry with every other copy
+  // Each body part is merged into a few meshes: the plain and fabric materials into two shared
+  // vertex-coloured ones (their colours go into the vertices), the glossy, metal and glowing ones
+  // (helmet, visor, accents) on their own. Baked meshes own their geometry (dispose() frees it);
+  // the gun clone shares its geometry with every other copy.
   const bake = (bone, tmp) => {
-    const baked = Assets.bakeGroup(tmp, true);
-    baked.children.forEach((m) => { if (m.isMesh) m.userData.ownGeo = true; });
-    bone.add(baked);
+    tmp.updateMatrixWorld(true);
+    const buckets = new Map();
+    tmp.traverse((o) => {
+      if (!o.isMesh) return;
+      const m = o.material, own = m.emissive.getHex() !== 0 || m.metalness >= 0.1 || m.roughness < 0.6;
+      const into = own ? m : m.bumpMap ? bodyMats.fabric : bodyMats.plain;
+      if (!buckets.has(into)) buckets.set(into, []);
+      buckets.get(into).push({ geo: o.geometry, matrix: o.matrixWorld.clone(), color: own ? null : m.color });
+    });
+    buckets.forEach((items, mat) => {
+      const mesh = new THREE.Mesh(Assets.mergeGeometries(items, !!mat.vertexColors), mat);
+      mesh.castShadow = true; mesh.userData.ownGeo = true;
+      bone.add(mesh);
+    });
   };
 
   // ---- Hips & legs ----

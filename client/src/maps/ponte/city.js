@@ -109,7 +109,7 @@ export function city(B, M) {
         if ((kind !== CLS.forest && kind !== CLS.park) || keepOut(x, z)) continue;
         const g = groundAt(x, z), s = tr * (0.7 + h(10 + t, 3) * 0.6);
         if (g < 0.5 - DROP) continue;
-        B.vis(Assets.sphGeo(1, 7, 5), M.grass, x, g + s * 0.55, z, { sx: s * 1.25, sy: s, sz: s * 1.25, tint: kind === CLS.forest ? 0x3d6334 : 0x4f7a3e, ...c });
+        B.vis(Assets.sphGeo(1, 6, 4), M.grass, x, g + s * 0.55, z, { sx: s * 1.25, sy: s, sz: s * 1.25, tint: kind === CLS.forest ? 0x3d6334 : 0x4f7a3e, ...c });
       }
     }
   }

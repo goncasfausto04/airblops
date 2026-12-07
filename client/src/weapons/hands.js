@@ -76,8 +76,19 @@ function capsule(r0, r1, L, flat = 0.9) {
 
 const mesh = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
 
-/** A gloved hand in pose poseName (POSES); side +1 right, -1 left; watch on the left wrist. */
+/**
+ * A gloved hand in pose poseName (POSES); side +1 right, -1 left; watch on the left wrist.
+ * The fingers never move once posed, so each hand is merged into one mesh per material, once per
+ * pose, and cloned (the clones share the geometry).
+ */
+const handCache = new Map();
 function makeHand(side, poseName, watch = false) {
+  const key = `${side}|${poseName}|${watch}`;
+  if (!handCache.has(key)) handCache.set(key, Assets.bakeGroup(buildHand(side, poseName, watch), false));
+  return handCache.get(key).clone();
+}
+
+function buildHand(side, poseName, watch) {
   const pose = POSES[poseName] || POSES.wrap;
   const hand = new THREE.Group();
   // Palm: tapered from the wrist (narrow) to the knuckles, the leather heel and thumb pad on the palm side

@@ -33,12 +33,11 @@ export function renderClasses(onPick) {
     '<div class="cd-extra">Also carries a butterfly knife</div>';
 }
 
-/** Table rows: first column is the (team-dotted) name, `cols` produce the rest. */
-function rowsHtml(rows, mode, cols) {
+/** Table rows: the first column is the name, `cols` produce the rest. */
+function rowsHtml(rows, cols) {
   return rows.map((r) => {
-    const team = mode === 'TDM' ? `<span class="team ${r.team === 'A' ? 'team-a' : 'team-b'}"></span>` : '';
     const cells = cols.map((c) => `<td>${U.esc(c(r))}</td>`).join('');
-    return `<tr class="${r.me ? 'me' : ''}"><td>${team}${U.esc(r.name)}</td>${cells}</tr>`;
+    return `<tr class="${r.me ? 'me' : ''}"><td>${U.esc(r.name)}</td>${cells}</tr>`;
   }).join('');
 }
 
@@ -56,8 +55,8 @@ export function scoreboard(visible, data) {
   }
   // Called every frame while Tab is held: html() only touches the DOM when a row changed
   html('sb-body', zm
-    ? rowsHtml(data.rows, data.mode, [(r) => r.state, (r) => r.kills, (r) => r.score.toLocaleString()])
-    : rowsHtml(data.rows, data.mode, [
+    ? rowsHtml(data.rows, [(r) => r.state, (r) => r.kills, (r) => r.score.toLocaleString()])
+    : rowsHtml(data.rows, [
       (r) => r.weapon, (r) => r.kills, (r) => r.deaths, (r) => (r.kills / Math.max(1, r.deaths)).toFixed(2), (r) => r.score
     ]));
 }
@@ -71,8 +70,8 @@ export function results(d) {
   el['res-stats'].innerHTML = d.stats.map(([k, v]) => `<div><small>${U.esc(k)}</small><b>${U.esc(v)}</b></div>`).join('');
   el['res-head'].innerHTML = zm ? head(['Player', 'Kills', 'Points']) : head(['Player', 'Kills', 'Deaths', 'Score']);
   el['res-body'].innerHTML = zm
-    ? rowsHtml(d.rows, d.mode, [(r) => r.kills, (r) => r.score.toLocaleString()])
-    : rowsHtml(d.rows, d.mode, [(r) => r.kills, (r) => r.deaths, (r) => r.score]);
+    ? rowsHtml(d.rows, [(r) => r.kills, (r) => r.score.toLocaleString()])
+    : rowsHtml(d.rows, [(r) => r.kills, (r) => r.deaths, (r) => r.score]);
   resultsNote(d.note || '');
 }
 

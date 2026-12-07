@@ -34,7 +34,7 @@ export function buildPanes(parent) {
     geo: Assets.boxGeo(p.sx, p.sy, p.sz), matrix: new THREE.Matrix4().makeTranslation(p.cx, p.cy, p.cz),
     uvScale: mats.glass.userData.uv || 0, color: null, ao: false
   }));
-  const geo = Assets.mergeGeometries(items, false);
+  const geo = Assets.mergeGeometries(items, false, false);   // non-indexed: each pane owns VERTS vertices
   original = geo.attributes.position.array.slice();
   mesh = new THREE.Mesh(geo, mats.glass);
   mesh.matrixAutoUpdate = false; mesh.updateMatrix();

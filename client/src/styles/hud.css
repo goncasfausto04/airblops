@@ -4,8 +4,6 @@
 #minimap { position: absolute; top: 16px; left: 16px; width: 168px; height: 168px; border-radius: 8px; background: rgba(10, 12, 15, 0.6); }
 .hud-top { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); text-align: center; }
 .hud-score { font-size: 22px; font-weight: 650; }
-.hud-score .a { color: var(--team-a); }
-.hud-score .b { color: var(--team-b); }
 .hud-time { font-size: 13px; color: var(--muted); }
 .hud-tags { margin-top: 6px; display: flex; gap: 6px; justify-content: center; font-size: 12px; }
 .hud-tags span { background: rgba(10, 12, 15, 0.6); padding: 2px 8px; border-radius: 4px; }

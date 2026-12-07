@@ -21,7 +21,7 @@ const PHYS = {
 
 /** Match rules. */
 const MATCH = {
-  duration: 360, limitFFA: 25, limitTDM: 40,
+  duration: 360, limitFFA: 25,
   respawnPlayer: 3.2, respawnBot: 3.4,
   regenDelay: 4, regenRate: 28,
   streaks: { uav: 3, afterburner: 5, airstrike: 7 }

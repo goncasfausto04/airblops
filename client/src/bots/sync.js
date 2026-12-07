@@ -94,7 +94,7 @@ function stop() {
 function becomeHost(fresh, ctx) {
   B.role = 'host'; B.host = null;
   B.rosterDirty = true; B.balanceT = BALANCE_INTERVAL; B.sendT = 0;
-  if (fresh) Bots.spawn(S.three.scene, wanted(), G.mode, ctx, G.botSkill);
+  if (fresh) Bots.spawn(S.three.scene, wanted(), ctx, G.botSkill);
   else Bots.adopt();
 }
 
@@ -134,7 +134,7 @@ function balance(dt, ctx) {
   if ((B.balanceT -= dt) > 0) return;
   B.balanceT = BALANCE_INTERVAL;
   const want = wanted(), list = Bots.list;
-  if (list.length < want) { Bots.add(S.three.scene, G.mode, ctx); B.rosterDirty = true; }
+  if (list.length < want) { Bots.add(S.three.scene, ctx); B.rosterDirty = true; }
   else if (list.length > want) {
     // a dead bot leaves first (nobody sees it go), else the one with the fewest kills
     const out = list.find((b) => b.dead) || list.reduce((m, b) => (b.kills < m.kills ? b : m), list[0]);
@@ -183,7 +183,7 @@ function hitPeer(peer, dmg, bot, weaponName, fromPos, head) {
 
 /** Another player fired: the host's bots hear it like the local player's shots. */
 function peerShot(peer, suppressed) {
-  if (isHost()) Bots.hearNoise(peer.pos, suppressed ? 9 : 42, peer.team, G.mode);
+  if (isHost()) Bots.hearNoise(peer.pos, suppressed ? 9 : 42);
 }
 
 // ---------------------------------------------------------------------------
@@ -270,7 +270,7 @@ function onState(from, msg) {
   const shots = msg.s, cam = S.three.camera.position;
   for (let i = 0; i + BSHOT_STRIDE <= shots.length; i += BSHOT_STRIDE) {
     const bot = Bots.byId(shots[i]);
-    if (bot && bot.mirror && bot.net) Bots.showShot(bot, _end.set(shots[i + 1] / 100, shots[i + 2] / 100, shots[i + 3] / 100), shots[i + 4], cam, G.mode);
+    if (bot && bot.mirror && bot.net) Bots.showShot(bot, _end.set(shots[i + 1] / 100, shots[i + 2] / 100, shots[i + 3] / 100), shots[i + 4], cam);
   }
   // One clock for everyone in the match
   if (G.phase === 'playing' && Math.abs(G.timeLeft - msg.t / 10) > 0.5) G.timeLeft = msg.t / 10;

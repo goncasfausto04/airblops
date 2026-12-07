@@ -293,10 +293,7 @@ function startReload() {
 /** Hitboxes of everything the player may shoot (enemy bots + remote players). */
 function hitTargets() {
   const list = [];
-  Bots.list.forEach((b) => {
-    if (b.dead || (S.game.mode === 'TDM' && b.team === P.team)) return;
-    list.push(...b.hitMeshes);
-  });
+  Bots.list.forEach((b) => { if (!b.dead) list.push(...b.hitMeshes); });
   if (S.game.mode !== 'ZM') Net.peers.forEach((p) => { if (!p.dead && p.group.visible) list.push(...p.hitMeshes); });
   return list;
 }
@@ -344,8 +341,8 @@ function fire(carry = 0) {
   Sfx.play('shot', { kind: wep.audio, suppressed: !!wep.suppressed, important: true });
   if (!wep.suppressed) {
     Effects.lightFlash(muzzle, wep.pellets ? 3 : 2.2);
-    Bots.hearNoise(P.pos, wep.isSniper || wep.pellets ? 55 : 42, P.team, S.game.mode);
-  } else Bots.hearNoise(P.pos, 9, P.team, S.game.mode);
+    Bots.hearNoise(P.pos, wep.isSniper || wep.pellets ? 55 : 42);
+  } else Bots.hearNoise(P.pos, 9);
   const kick = wep.recoilKick * (1 - P.adsProgress * 0.28) * (P.crouching ? 0.85 : 1);
   P.recoilPitch += kick * 0.7;                                 // recovers by itself
   P.pitch = U.clamp(P.pitch + kick * 0.38, -1.45, 1.45);       // permanent climb the player pulls down
@@ -468,7 +465,7 @@ function throwStar(wep) {
   });
   Net.send({ type: 'shoot', fx: from.x, fy: from.y, fz: from.z, tx: aim.x, ty: aim.y, tz: aim.z, kind: 'knife', sup: true });
   Sfx.play('shuriken');
-  Bots.hearNoise(P.pos, 8, P.team, S.game.mode);
+  Bots.hearNoise(P.pos, 8);
 }
 
 /** A shuriken reached a character: always lethal. */
@@ -528,7 +525,7 @@ function resolveMelee() {
     const d = _v1.length();
     if (d < bestD && _fwd.dot(_v1.multiplyScalar(1 / d)) > 0.6) { bestD = d; best = o; }
   };
-  Bots.list.forEach((b) => { if (!b.dead && !(S.game.mode === 'TDM' && b.team === P.team)) consider(b); });
+  Bots.list.forEach((b) => { if (!b.dead) consider(b); });
   Net.matchPeers().forEach((p) => { if (!p.dead) consider(p); });   // the other players in the match
   if (!best) return;
   _right.set(-Math.sin(best.yaw), 0, -Math.cos(best.yaw));   // the victim's forward

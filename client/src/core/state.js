@@ -9,7 +9,7 @@ export const S = {
   three: { renderer: null, scene: null, camera: null, vmScene: null, vmCamera: null },
   game: {
     phase: 'menu', paused: false, mode: 'FFA', scoreLimit: 25, timeLeft: 0,
-    teamScores: { A: 0, B: 0 }, botSkill: 1, players: 6
+    botSkill: 1, players: 6
   },
   player: null
 };

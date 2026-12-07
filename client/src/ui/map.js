@@ -63,9 +63,7 @@ export function minimap(player, game, bots, peers, uav, extra = null) {
   };
   bots.forEach((bot) => {
     if (bot.dead) return;
-    const ally = game.mode === 'TDM' && bot.team === player.team;
-    if (ally) dot(bot.pos.x, bot.pos.z, '#48a6ff');
-    else if (uav || now - (bot.lastFireT || -9) < 1.2) dot(bot.pos.x, bot.pos.z, '#f26464');
+    if (uav || now - (bot.lastFireT || -9) < 1.2) dot(bot.pos.x, bot.pos.z, '#f26464');
   });
   peers.forEach((p) => { if (!p.dead && p.group.visible) dot(p.pos.x, p.pos.z, '#3fb27f', 3.4); });
   if (extra) extra.forEach((e) => dot(e.x, e.z, e.color, e.r));

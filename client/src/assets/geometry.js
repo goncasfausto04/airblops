@@ -70,55 +70,114 @@ export function placeLimb(mesh, a, b, baseLen = 1) {
   mesh.scale.set(1, L / baseLen, 1);
 }
 
-// Merge geometries (baked matrices) into one non-indexed BufferGeometry.
-// item: { geo, matrix, color?: THREE.Color, uvScale?: number, ao?: bool }
+/**
+ * Index for a non-indexed geometry (extrusions, custom lofts): vertices equal in position, normal and
+ * uv are welded. Cached per geometry, so each source shape is welded once.
+ */
+const welded = new WeakMap();
+function sourceIndex(g) {
+  if (g.index) return g.index.array;
+  let idx = welded.get(g);
+  if (idx) return idx;
+  const P = g.attributes.position.array, N = g.attributes.normal && g.attributes.normal.array, U = g.attributes.uv && g.attributes.uv.array;
+  const n = g.attributes.position.count, seen = new Map(), q = (v) => Math.round(v * 1e5);
+  idx = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    let key = q(P[i * 3]) + ',' + q(P[i * 3 + 1]) + ',' + q(P[i * 3 + 2]);
+    if (N) key += ',' + q(N[i * 3]) + ',' + q(N[i * 3 + 1]) + ',' + q(N[i * 3 + 2]);
+    if (U) key += ',' + q(U[i * 2]) + ',' + q(U[i * 2 + 1]);
+    const k = seen.get(key);
+    if (k === undefined) { seen.set(key, i); idx[i] = i; } else idx[i] = k;
+  }
+  welded.set(g, idx);
+  return idx;
+}
+
+/**
+ * Merge geometries (baked matrices) into one indexed BufferGeometry.
+ * item: { geo, matrix, color?: THREE.Color, uvScale?: number, ao?: bool, groundY?: number }
+ * uvScale > 0 gives world-space UVs (metres per repeat), projected along the axis the triangle faces
+ * most: chosen per triangle, so a curved surface never mixes two projections inside one triangle
+ * (that smeared the texture into streaks); a vertex shared by triangles projected differently is split.
+ * ao darkens vertex colours near the ground. indexed: false keeps three vertices per triangle in item
+ * order (the glass panes collapse their own vertex ranges).
+ */
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
-export function mergeGeometries(items, withColor = false) {
-  let total = 0;
-  const prepared = items.map(it => {
-    const g = it.geo.index ? it.geo.toNonIndexed() : it.geo;
-    total += g.attributes.position.count;
-    return { it, g };
-  });
-  const pos = new Float32Array(total * 3), nor = new Float32Array(total * 3), uv = new Float32Array(total * 2);
-  const col = withColor ? new Float32Array(total * 3) : null;
-  let o = 0;
-  for (const { it, g } of prepared) {
-    const P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
+let remap = new Int32Array(0);
+export function mergeGeometries(items, withColor = false, indexed = true) {
+  let cap = 0;
+  for (const it of items) { const g = it.geo; cap += g.index ? g.index.count : g.attributes.position.count; }
+  const pos = new Float32Array(cap * 3), nor = new Float32Array(cap * 3), uv = new Float32Array(cap * 2);
+  const col = withColor ? new Float32Array(cap * 3) : null;
+  const index = indexed ? new Uint32Array(cap) : null;
+  let o = 0, ic = 0;
+  for (const it of items) {
+    const g = it.geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    const src = indexed ? sourceIndex(g) : (g.index ? g.index.array : null);
+    const tris = (src ? src.length : P.count) / 3;
+    const proj = it.uvScale ? 3 : 1;
+    if (indexed) {
+      if (remap.length < P.count * proj) remap = new Int32Array(P.count * proj * 2);
+      remap.fill(-1, 0, P.count * proj);
+    }
     _nm.getNormalMatrix(it.matrix);
     const cr = it.color ? it.color.r : 1, cg = it.color ? it.color.g : 1, cb = it.color ? it.color.b : 1;
     const groundY = it.groundY ?? 0;
-    for (let i = 0; i < P.count; i++, o++) {
-      _v.fromBufferAttribute(P, i).applyMatrix4(it.matrix);
-      if (N) _n.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize(); else _n.set(0, 1, 0);
-      pos[o * 3] = _v.x; pos[o * 3 + 1] = _v.y; pos[o * 3 + 2] = _v.z;
-      nor[o * 3] = _n.x; nor[o * 3 + 1] = _n.y; nor[o * 3 + 2] = _n.z;
+    for (let t = 0; t < tris; t++) {
+      const i0 = src ? src[t * 3] : t * 3, i1 = src ? src[t * 3 + 1] : t * 3 + 1, i2 = src ? src[t * 3 + 2] : t * 3 + 2;
+      let axis = 0;
       if (it.uvScale) {
-        const ax = Math.abs(_n.x), ay = Math.abs(_n.y), az = Math.abs(_n.z);
-        let u, w;
-        if (ay >= ax && ay >= az) { u = _v.x; w = _v.z; }
-        else if (ax >= az) { u = _v.z; w = _v.y; }
-        else { u = _v.x; w = _v.y; }
-        uv[o * 2] = u / it.uvScale; uv[o * 2 + 1] = w / it.uvScale;
-      } else if (U) {
-        uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i);
-      }
-      if (col) {
-        let f = 1;
-        if (it.ao) {
-          const h = _v.y - groundY;
-          if (_n.y < -0.6) f = 0.55;
-          else if (_n.y < 0.6) { const s = Math.min(1, Math.max(0, h / 1.3)); f = 0.52 + 0.48 * (s * s * (3 - 2 * s)); }
+        // the triangle's world normal picks the projection (its vertex normals if it has no area)
+        _a.fromBufferAttribute(P, i0).applyMatrix4(it.matrix);
+        _b.fromBufferAttribute(P, i1).applyMatrix4(it.matrix).sub(_a);
+        _c.fromBufferAttribute(P, i2).applyMatrix4(it.matrix).sub(_a);
+        _n.crossVectors(_b, _c);
+        if (_n.lengthSq() < 1e-14) {
+          if (N) _n.set(N.getX(i0) + N.getX(i1) + N.getX(i2), N.getY(i0) + N.getY(i1) + N.getY(i2), N.getZ(i0) + N.getZ(i1) + N.getZ(i2)).applyMatrix3(_nm);
+          else _n.set(0, 1, 0);
         }
-        col[o * 3] = cr * f; col[o * 3 + 1] = cg * f; col[o * 3 + 2] = cb * f;
+        const ax = Math.abs(_n.x), ay = Math.abs(_n.y), az = Math.abs(_n.z);
+        axis = ay >= ax && ay >= az ? 1 : ax >= az ? 0 : 2;
+      }
+      for (let c = 0; c < 3; c++) {
+        const i = c === 0 ? i0 : c === 1 ? i1 : i2;
+        if (indexed) {
+          const key = i * proj + (proj === 3 ? axis : 0);
+          if (remap[key] >= 0) { index[ic++] = remap[key]; continue; }
+          remap[key] = o; index[ic++] = o;
+        }
+        _v.fromBufferAttribute(P, i).applyMatrix4(it.matrix);
+        if (N) _n.fromBufferAttribute(N, i).applyMatrix3(_nm).normalize(); else _n.set(0, 1, 0);
+        pos[o * 3] = _v.x; pos[o * 3 + 1] = _v.y; pos[o * 3 + 2] = _v.z;
+        nor[o * 3] = _n.x; nor[o * 3 + 1] = _n.y; nor[o * 3 + 2] = _n.z;
+        if (it.uvScale) {
+          const u = axis === 2 ? _v.x : axis === 1 ? _v.x : _v.z, w = axis === 1 ? _v.z : _v.y;
+          uv[o * 2] = u / it.uvScale; uv[o * 2 + 1] = w / it.uvScale;
+        } else if (U) {
+          uv[o * 2] = U.getX(i); uv[o * 2 + 1] = U.getY(i);
+        }
+        if (col) {
+          let f = 1;
+          if (it.ao) {
+            const h = _v.y - groundY;
+            if (_n.y < -0.6) f = 0.55;
+            else if (_n.y < 0.6) { const s = Math.min(1, Math.max(0, h / 1.3)); f = 0.52 + 0.48 * (s * s * (3 - 2 * s)); }
+          }
+          col[o * 3] = cr * f; col[o * 3 + 1] = cg * f; col[o * 3 + 2] = cb * f;
+        }
+        o++;
       }
     }
   }
   const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  if (col) out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  // copy out only what was used (shared vertices leave the tail of the buffers empty)
+  const used = (a, k) => (o * k === a.length ? a : a.slice(0, o * k));
+  out.setAttribute('position', new THREE.BufferAttribute(used(pos, 3), 3));
+  out.setAttribute('normal', new THREE.BufferAttribute(used(nor, 3), 3));
+  out.setAttribute('uv', new THREE.BufferAttribute(used(uv, 2), 2));
+  if (col) out.setAttribute('color', new THREE.BufferAttribute(used(col, 3), 3));
+  if (indexed) out.setIndex(new THREE.BufferAttribute(o > 65535 ? index.slice(0, ic) : Uint16Array.from(index.subarray(0, ic)), 1));
   out.computeBoundingSphere(); out.computeBoundingBox();
   return out;
 }

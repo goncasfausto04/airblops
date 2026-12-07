@@ -135,7 +135,7 @@ function fuselageTex() {
       g.addColorStop(0, 'rgba(14,12,10,0.55)'); g.addColorStop(0.5, 'rgba(30,24,18,0.25)'); g.addColorStop(1, 'rgba(30,24,18,0)');
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
-  }, { height: H });
+  }, { height: H, res: 0.5 });   // drawn at 2048 x 512, kept at 1024 x 256: the wreck lies far out in the river
 }
 
 /** Fin: dark blue with a lighter band and the type number, faded and sooty. */

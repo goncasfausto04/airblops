@@ -13,8 +13,7 @@
  * from the profile, a game server from its own settings (Net.server()); so does the map
  * (free-for-all: the bridge or the airport; zombies is always on the bridge). The world
  * switches to the match's map at start and back to the menu's map on leaving (World.useMap).
- * Team deathmatch is switched off for now: the code below
- * still handles 'TDM', but the lobby no longer offers it.
+ * (Team deathmatch was removed in round 22; an old profile's 'TDM' loads as free-for-all.)
  *
  * Kills between real players: the victim's killfeed names the killer's peer id
  * (killerId); the server counts it in both accounts' records, and the killer's
@@ -64,7 +63,6 @@ let pendingResult = null;   // { headline, sub, win } while the end banner is sh
 const flights = [], planes = [];   // airstrike flyovers in progress (ours carries bombs) and their pooled planes
 let nadeSeq = Math.floor(Math.random() * 9e6);
 
-const isEnemy = (teamA, teamB) => Bots.isEnemy(G.mode, teamA, teamB);
 
 // ------------------------------------------------------------------
 // Lifecycle
@@ -80,8 +78,8 @@ function start() {
   G.mode = 'FFA';
   G.botSkill = server ? server.skill : prof.skill;
   G.players = server ? server.players : prof.players;
-  G.scoreLimit = G.mode === 'FFA' ? Config.MATCH.limitFFA : Config.MATCH.limitTDM;
-  G.timeLeft = Config.MATCH.duration; G.teamScores = { A: 0, B: 0 }; G.paused = false;
+  G.scoreLimit = Config.MATCH.limitFFA;
+  G.timeLeft = Config.MATCH.duration; G.paused = false;
   Input.clear();
   P.name = prof.name;
   Player.reset();
@@ -139,21 +137,14 @@ function leave() {
 
 /** End the match when a score limit or the timer is reached. */
 function checkEnd() {
-  if (G.phase !== 'playing') return;
+  if (G.phase !== 'playing' || G.mode !== 'FFA') return;   // zombies ends in Zombies (everyone down)
   let headline = null, sub = '', win = false;
-  if (G.mode === 'FFA') {
-    // The leader among everyone else: our bots and the real players in this match
-    const rivals = [...Bots.list, ...[...Net.peers.values()].filter((p) => p.inMatch && p.mode !== 'zm')];
-    const top = rivals.reduce((best, b) => (!best || b.kills > best.kills ? b : best), null);
-    if (P.kills >= G.scoreLimit) { headline = 'Victory'; sub = `First to ${G.scoreLimit} kills`; win = true; }
-    else if (top && top.kills >= G.scoreLimit) { headline = 'Defeat'; sub = `${top.name} reached ${G.scoreLimit} kills`; }
-    else if (G.timeLeft <= 0) { win = !top || P.kills >= top.kills; headline = win ? 'Victory' : 'Defeat'; sub = 'Time limit reached'; }
-  } else {
-    const { A, B } = G.teamScores;
-    if (A >= G.scoreLimit) { headline = 'Victory'; sub = 'Alpha wins'; win = true; }
-    else if (B >= G.scoreLimit) { headline = 'Defeat'; sub = 'Bravo wins'; }
-    else if (G.timeLeft <= 0) { win = A >= B; headline = A === B ? 'Draw' : win ? 'Victory' : 'Defeat'; sub = 'Time limit reached'; }
-  }
+  // The leader among everyone else: our bots and the real players in this match
+  const rivals = [...Bots.list, ...[...Net.peers.values()].filter((p) => p.inMatch && p.mode !== 'zm')];
+  const top = rivals.reduce((best, b) => (!best || b.kills > best.kills ? b : best), null);
+  if (P.kills >= G.scoreLimit) { headline = 'Victory'; sub = `First to ${G.scoreLimit} kills`; win = true; }
+  else if (top && top.kills >= G.scoreLimit) { headline = 'Defeat'; sub = `${top.name} reached ${G.scoreLimit} kills`; }
+  else if (G.timeLeft <= 0) { win = !top || P.kills >= top.kills; headline = win ? 'Victory' : 'Defeat'; sub = 'Time limit reached'; }
   if (!headline) return;
   finish({ headline, sub, win });
   Sfx.play('streak');
@@ -183,7 +174,7 @@ function showResults() {
   const acc = P.shotsFired ? Math.round(P.shotsHit / P.shotsFired * 100) : 0;
   UI.results({
     title: headline, sub, win, mode: G.mode,
-    modeLabel: G.mode === 'FFA' ? `Free-for-all · ${World.map().NAME}` : `Team deathmatch · ${G.teamScores.A}–${G.teamScores.B}`,
+    modeLabel: `Free-for-all · ${World.map().NAME}`,
     stats: [['Kills', P.kills], ['Deaths', P.deaths], ['K/D', (P.kills / Math.max(1, P.deaths)).toFixed(2)], ['Accuracy', `${acc}%`], ['Headshots', P.headshots], ['Best streak', P.bestStreak]],
     rows: rows().slice(0, 9)
   });
@@ -196,10 +187,10 @@ function showResults() {
 // ------------------------------------------------------------------
 /** Spawn furthest from living enemies (plus a little randomness), facing the map centre. */
 function pickSpawn(team, who) {
-  const points = G.mode === 'TDM' ? World.spawns.filter((s) => s.team === team) : World.spawns;
+  const points = World.spawns;
   const foes = [];
-  if (who !== P && !P.dead && isEnemy(team, P.team)) foes.push(P.pos);
-  Bots.list.forEach((b) => { if (b !== who && !b.dead && isEnemy(team, b.team)) foes.push(b.pos); });
+  if (who !== P && !P.dead) foes.push(P.pos);
+  Bots.list.forEach((b) => { if (b !== who && !b.dead) foes.push(b.pos); });
   // The other real players in the match (the bots are shared, so they count for bot spawns too)
   if (G.mode !== 'ZM') Net.matchPeers().forEach((p) => { if (!p.dead) foes.push(p.pos); });
   let best = points[0], bestScore = -Infinity;
@@ -219,7 +210,6 @@ function onPlayerKill(bot, weaponName, head) {
   const points = head ? 150 : 100;
   P.score += points;
   if (head) P.headshots++;
-  if (G.mode === 'TDM') G.teamScores[P.team]++;
   UI.killfeed(P.name, bot.name, weaponName, head, true);
   Net.send({ type: 'killfeed', killer: P.name, victim: bot.name, weaponName, isHeadshot: head });
   UI.hitmarker(head, true, head ? `+${points} headshot` : `+${points}`);
@@ -250,7 +240,6 @@ function rewardStreak() {
 
 function onBotKill(killer, victim, weaponName, head) {
   killer.kills++; killer.score += 100;
-  if (G.mode === 'TDM') G.teamScores[killer.team]++;
   UI.killfeed(killer.name, victim.name, weaponName, head);
   Net.send({ type: MSG.KILLFEED, killer: killer.name, victim: victim.name, weaponName, isHeadshot: head });   // the room shares these bots
   checkEnd();
@@ -284,7 +273,6 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   Player.stopActions();
   if (attacker && !self && Bots.list.includes(attacker)) {
     BotSync.botKill(attacker);
-    if (G.mode === 'TDM') G.teamScores[attacker.team]++;
   } else if (self) P.score = Math.max(0, P.score - 50);
   P.killer = attacker && !self && attacker.pos ? attacker : null;
   UI.killfeed(killerName, P.name, weaponName, head);
@@ -333,7 +321,7 @@ function explosion(pos, opts = {}) {
     return d <= radius && World.lineClear(_v1, _v2) ? d : -1;
   };
   [...Bots.list].forEach((b) => {
-    if (b.dead || (G.mode === 'TDM' && b.team === P.team)) return;
+    if (b.dead) return;
     const d = reach(b);
     if (d < 0) return;
     const dir = _v3.subVectors(_v2, pos).normalize().clone();
@@ -412,7 +400,7 @@ function callAirstrike() {
   if (!P.airstrikeReady || P.dead || flights.some((f) => f.bombs) || G.phase !== 'playing' || G.mode === 'ZM') return;
   P.airstrikeReady = false;
   UI.banner('A400M inbound', 'Carpet run on enemy positions');
-  const foes = [...Bots.list.filter((b) => !b.dead && isEnemy(P.team, b.team)), ...Net.matchPeers().filter((p) => !p.dead)];
+  const foes = [...Bots.list.filter((b) => !b.dead), ...Net.matchPeers().filter((p) => !p.dead)];
   const z = foes.length ? foes.reduce((s, b) => s + b.pos.z, 0) / foes.length : 0;
   const bombs = foes.slice(0, 5).map((b) => ({ x: b.pos.x + U.rand(-1, 1), z: b.pos.z + U.rand(-1, 1) }));
   while (bombs.length < 6) bombs.push({ x: U.rand(-24, 24), z: z + U.rand(-8, 8) });
@@ -496,14 +484,14 @@ function updateZombies(dt) {
 function rows() {
   const list = [{ name: P.name, weapon: Player.currentClass().name, kills: P.kills, deaths: P.deaths, score: P.score, team: P.team, me: true }];
   Bots.list.forEach((b) => list.push({ name: b.name, weapon: Config.WEAPONS[b.weaponId].name, kills: b.kills, deaths: b.deaths, score: b.score, team: b.team }));
-  Net.peers.forEach((p) => { if (p.inMatch && p.mode !== 'zm') list.push({ name: p.name, weapon: 'Squadron', kills: p.kills, deaths: p.deaths, score: p.kills * 100, team: p.team }); });
+  Net.peers.forEach((p) => { if (p.inMatch && p.mode !== 'zm') list.push({ name: p.name, weapon: Config.WEAPONS[p.weaponId]?.name || '', kills: p.kills, deaths: p.deaths, score: p.kills * 100, team: p.team }); });
   return list.sort((a, b) => b.score - a.score || b.kills - a.kills);
 }
 
 function scoreboard() {
   if (G.mode === 'ZM') return Zombies.scoreboard();
   return {
-    title: G.mode === 'FFA' ? 'Free-for-all' : `Alpha ${G.teamScores.A} – ${G.teamScores.B} Bravo`,
+    title: 'Free-for-all',
     timeLeft: G.timeLeft, mode: G.mode, rows: rows()
   };
 }

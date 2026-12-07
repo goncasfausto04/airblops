@@ -2,7 +2,9 @@
  * Procedural noise and canvas-backed textures.
  *
  * hash / vnoise / fbm   deterministic value noise (tileable with `period`)
- * canvasTex(size, draw) texture drawn with the 2D canvas API
+ * canvasTex(size, draw, o) texture drawn with the 2D canvas API; o: height, srgb, clamp, repeat,
+ *                        aniso, res (a factor, or [x, y], for a smaller canvas: draw keeps its own
+ *                        coordinates and is scaled down, for art that is only ever seen from far away)
  * pixelTex(size, fn)    texture computed per pixel: fn(u, v, x, y) -> [r, g, b(, a)]
  * applyAnisotropy(r)    raise anisotropic filtering on textures flagged `aniso`
  */
@@ -33,9 +35,12 @@ export function fbm(x, y, period, seed, oct = 4) {
 
 export function canvasTex(size, draw, opts = {}) {
   const c = document.createElement('canvas');
-  c.width = size; c.height = opts.height || size;
+  const w = size, h = opts.height || size;
+  const [rx, ry] = Array.isArray(opts.res) ? opts.res : [opts.res || 1, opts.res || 1];
+  c.width = Math.max(1, Math.round(w * rx)); c.height = Math.max(1, Math.round(h * ry));
   const ctx = c.getContext('2d');
-  draw(ctx, c.width, c.height);
+  if (rx !== 1 || ry !== 1) ctx.scale(c.width / w, c.height / h);
+  draw(ctx, w, h);
   const t = new THREE.CanvasTexture(c);
   if (opts.srgb !== false) t.encoding = THREE.sRGBEncoding;
   t.wrapS = t.wrapT = opts.clamp ? THREE.ClampToEdgeWrapping : THREE.RepeatWrapping;

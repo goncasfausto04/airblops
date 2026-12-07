@@ -366,7 +366,7 @@ function liveryTex(L) {
       L.body(title);
       title(-17.2, 3.9, (c) => label(c, L.reg, 'bold 16px Arial, sans-serif', '#4a5157', 70));
     });
-  }, { height: H });
+  }, { height: H, res: [0.5, 1] });   // drawn at 2048 x 512, kept at 1024 x 512: these planes stand 30 m and more away
 }
 
 /** The fin's canvas: each half is one side in elevation (FIN_BOX), painted by the livery. */
@@ -379,7 +379,7 @@ function finTex(L) {
       L.fin(ctx, P, side, S);
       ctx.restore();
     });
-  }, { height: 512 });
+  }, { height: 512, res: 0.5 });
 }
 
 /** The nacelles: the livery's colour, its art on both sides, the exhaust's grey band. */
