@@ -64,14 +64,20 @@ export function military(B, M) {
 /** A twin-engine utility helicopter (generic), nose toward local +X; rotor 16 m across. */
 function helicopter(B, M, m, x, z, ry) {
   const f = B.frame(x, z, ry + Math.PI / 2);   // (frame's local +Z is the nose)
-  const body = Assets.getGeo('heliBody', () => fuselageLoft([
+  const stations = [
     [-4.4, 0.25, 0.3, 2.45], [-3.6, 0.7, 0.75, 2.2], [-2.2, 1.25, 1.05, 1.85], [0, 1.4, 1.15, 1.75], [2.2, 1.35, 1.1, 1.72],
     [3.6, 1.2, 0.95, 1.6], [4.6, 0.85, 0.7, 1.45], [5.2, 0.35, 0.35, 1.35], [5.4, 0.05, 0.05, 1.3]
-  ], { seg: 24 }));
+  ];
+  const body = Assets.getGeo('heliBody', () => fuselageLoft(stations, { seg: 24 }));
   // (the loft runs along X; the frame turns it so +X is the nose)
   f.vis(body, m.heli, 0, 0, 0, { ry: -Math.PI / 2 });
-  f.col(0, 2.0, 0.4, 2.5, 1.8, 7.6, { surface: 'metal' });
-  f.col(0, 0.85, 0.4, 1.8, 0.5, 6.8, { surface: 'metal' });
+  // Colliders following the loft: per segment, three boxes with their corners on the elliptical
+  // section (a single box left the nose, the tail cone and the lower sides walk-through)
+  for (let i = 0; i < stations.length - 2; i++) {
+    const [x0, w0, h0, c0] = stations[i], [x1, w1, h1, c1] = stations[i + 1];
+    const w = Math.min(w0, w1), h = Math.min(h0, h1), c = (c0 + c1) / 2;
+    [[0.95, 0.31], [0.78, 0.63], [0.45, 0.89]].forEach(([a, b], k) => f.col(0, c, (x0 + x1) / 2, w * a * 2, h * b * 2, x1 - x0, { surface: 'metal', map: k === 0 }));
+  }
   [-1, 1].forEach((s) => f.col(s * 1.45, 0.9, -1.4, 0.5, 0.6, 1.8, { surface: 'metal', map: false }));
   // Engine deck and the rotor mast, the main rotor (four drooping blades)
   f.box(0, 3.1, -0.4, 1.5, 0.7, 4.2, m.heli, { surface: 'metal', bevel: 0.2 });
@@ -119,6 +125,7 @@ function checkpoint(B, M, m) {
   B.box(39.6, 0.45, -11.4, 1.4, 0.9, 0.8, M.paint, { tint: OLIVE, surface: 'metal', bevel: 0.05 });
   B.vis(Assets.boxGeo(1.6, 0.05, 0.8), M.panel, 40.2, 0.78, -6.6, { tint: 0x6b6f62 });
   B.vis(Assets.boxGeo(0.4, 0.3, 0.3), M.dark, 40.0, 0.95, -6.6);
+  B.collider(40.2, 0.4, -6.6, 1.6, 0.8, 0.8, 0, { surface: 'metal', map: false });
 }
 
 /** A ridge tent (walls plus a pitched roof) of w x d, its ridge along local Z, on a frame at (x, z, ry). */
@@ -141,6 +148,7 @@ function fieldHospital(B, M, m, x, z) {
   [[-1.2, 2.9], [1.2, 2.9]].forEach(([dx, dz]) => {
     B.vis(Assets.boxGeo(2.0, 0.06, 0.6), M.fabric, x + dx, 0.62, z + dz, { tint: 0x5a6b52 });
     [-0.8, 0.8].forEach((e) => B.vis(Assets.boxGeo(0.06, 0.6, 0.6), M.steel, x + dx + e, 0.3, z + dz, { tint: 0x55595e }));
+    B.collider(x + dx, 0.33, z + dz, 2.0, 0.66, 0.6, 0, { surface: 'fabric', map: false });
   });
   B.collider(x, 0.33, z + 2.9, 4.6, 0.66, 0.7, 0, { surface: 'fabric', map: false });
   [[4.9, -1.6], [5.2, -0.5], [4.9, 0.6]].forEach(([dx, dz], i) => B.box(x + dx, 0.3, z + dz, 0.9, 0.6, 0.6, M.paint, { tint: i % 2 ? 0x3e4a3a : 0x6b6f62, surface: 'metal', bevel: 0.04 }));

@@ -20,9 +20,21 @@ export function ground(B, M) {
   // The real bridge's middle lanes are open steel grating: here the two lanes either side of the centre line
   B.vis(B.plane(HALF_X * 2 + 3, 7.4), M.grating, 0, 0.006, 0, { cast: false, tint: 0x9aa0a4, uv: 0.3 });
   // Lane markings: double centre line, dashed lanes, solid edge lines; a kerb and the walkway beyond the railing
-  [-0.18, 0.18].forEach((z) => B.line(-HALF_X - 1.5, z, HALF_X + 1.5, z, 0.12, M.whiteLine, 0.012));
+  // (never under the command posts: their floors are 3 cm thick, and the lines' polygon offset showed
+  // them through it at a grazing angle)
+  const paint = (x0, x1, z, width) => {
+    const cuts = Math.abs(z) < OPS.halfZ + 0.1 ? [[-OPS.front - OPS.depth, -OPS.front], [OPS.front, OPS.front + OPS.depth]] : [];
+    let a = x0;
+    for (const [c0, c1] of cuts) {
+      if (c1 <= a || c0 >= x1) continue;
+      if (c0 > a) B.line(a, z, c0, z, width, M.whiteLine, 0.012);
+      a = Math.max(a, c1);
+    }
+    if (x1 > a) B.line(a, z, x1, z, width, M.whiteLine, 0.012);
+  };
+  [-0.18, 0.18].forEach((z) => paint(-HALF_X - 1.5, HALF_X + 1.5, z, 0.12));
   [-3.7, 3.7, -7.6, 7.6, -11.5, 11.5, -15.4, 15.4, -19.3, 19.3].forEach((z) => {
-    for (let x = -HALF_X - 1.5; x < HALF_X + 1.5; x += 9) B.line(x, z, Math.min(x + 4, HALF_X + 1.5), z, 0.14, M.whiteLine, 0.012);
+    for (let x = -HALF_X - 1.5; x < HALF_X + 1.5; x += 9) paint(x, Math.min(x + 4, HALF_X + 1.5), z, 0.14);
   });
   [-23.2, 23.2].forEach((z) => B.line(-HALF_X - 1.5, z, HALF_X + 1.5, z, 0.18, M.whiteLine, 0.012));
   [-1, 1].forEach((sz) => {
@@ -78,12 +90,14 @@ export function perimeter(B, M) {
       B.box(x, 1.25, sz * (HALF_Z + 0.25), 2.8, 2.5, 0.08, M.steel, { tint: 0x5d6166, surface: 'metal' });
       [-1.3, 1.3].forEach((dx) => B.vis(Assets.boxGeo(0.1, 2.6, 0.12), M.steel, x + dx, 1.3, sz * (HALF_Z + 0.3), { tint: 0x3f4347 }));
     });
-    // Guard rail (W-beam) on short posts along the kerb, broken where the railing is torn
+    // Guard rail (W-beam) on short posts along the kerb, broken where the railing is torn, and missing
+    // in front of the zombies perk machine on the north walkway (zombies/rules.js PERK_SPOTS, x = -14)
     FENCE[sz].forEach((h, i) => {
       const x0 = -HALF_X + i * 4;
-      if (h < RAIL || plated(x0, sz)) return;
+      if (h < RAIL || plated(x0, sz) || (sz < 0 && x0 < -14 && x0 + 4 > -14)) return;
       B.vis(Assets.boxGeo(4, 0.32, 0.08), M.steel, x0 + 2, 0.62, sz * (HALF_Z - 0.85), { tint: 0xb4b9bd });
       B.vis(Assets.boxGeo(0.1, 0.62, 0.1), M.steel, x0 + 2, 0.31, sz * (HALF_Z - 0.75), { tint: 0x6b7075 });
+      B.collider(x0 + 2, 0.39, sz * (HALF_Z - 0.82), 4, 0.78, 0.16, 0, { surface: 'metal', map: false });
     });
   });
   // Lamp posts along both kerbs (the lamps are dead); the north and south runs are offset

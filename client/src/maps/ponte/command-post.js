@@ -76,7 +76,21 @@ export function commandPost(B, M, s) {
   B.props.crate(X(4.6), 1.7);
   B.props.crate(X(4.7), 1.5, 1.0, 1.2, 0.3);
   B.props.crate(X(7.8), -1.6, 1.2);
-  blk(10.1, 10.7, 0, 2.4, -4.2, -1.8, M.steel, { tint: 0x1d4ed8, surface: 'metal' });
+  // Steel shelving against the back wall: uprights, four shelves, boxes and ammo cans on them
+  // (one collider for the whole unit)
+  {
+    const [sx0, sx1] = xRange(10.1, 10.7), cx = (sx0 + sx1) / 2;
+    B.collider(cx, 1.2, -3.0, 0.6, 2.4, 2.4, 0, { surface: 'metal' });
+    [[10.12, -4.18], [10.12, -1.82], [10.68, -4.18], [10.68, -1.82]].forEach(([d, z]) => B.vis(Assets.boxGeo(0.05, 2.4, 0.05), M.steel, X(d), 1.2, z, { tint: 0x2c4a7a }));
+    [0.12, 0.75, 1.4, 2.05].forEach((y, k) => {
+      B.vis(Assets.boxGeo(0.6, 0.04, 2.4), M.steel, cx, y, -3.0, { tint: 0x3a5f96 });
+      [-3.7, -3.05, -2.3].forEach((z, i) => {
+        if ((k + i) % 3 === 2) return;
+        const tall = (k * 7 + i * 3) % 4 === 0;
+        B.vis(Assets.boxGeo(0.42, tall ? 0.42 : 0.28, 0.5), M.paint, cx, y + 0.02 + (tall ? 0.21 : 0.14), z, { tint: (k + i) % 2 ? 0x4b5a3a : 0xb08a5a });
+      });
+    });
+  }
   // Upper floor cover: console desk facing the window, lockers, a crate
   blk(1.4, 2.2, F, F + 0.95, -3.4, 3.4, M.paint, { tint: 0x374151, surface: 'metal', bevel: 0.03 });
   blk(10.1, 10.7, F, F + 2.0, 0.5, 5.5, M.paint, { tint: 0x64748b, surface: 'metal' });

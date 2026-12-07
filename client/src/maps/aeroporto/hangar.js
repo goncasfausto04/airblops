@@ -28,7 +28,7 @@ export function hangar(B, M) {
   B.box(x - t / 2, doorH + (h - doorH) / 2, 0, t, h - doorH, door * 2, M.corr, clad);
   B.vis(Assets.boxGeo(0.06, 2.6, 30), hangarSign(B), x + 0.04, doorH + 4, 0, { ...c, keepUV: true });
   B.vis(Assets.boxGeo(0.3, 0.5, door * 2 + 0.4), M.steel, x + 0.1, doorH + 0.25, 0, { tint: 0x5f656c });
-  B.vis(Assets.boxGeo(0.3, 0.12, door * 2), M.hazard, x + 0.02, 0.06, 0, { uv: 0.8, ...c });   // door track
+  B.vis(Assets.boxGeo(0.3, 0.03, door * 2), M.hazard, x + 0.02, 0.015, 0, { uv: 0.8, ...c });   // door track (flush: nothing to trip over)
 
   // The bay: back wall (fire curtain), roof, lights; floor painted grey
   B.box(back - 0.3, doorH / 2, 0, 0.6, doorH, end * 2, M.corr, { tint: 0x8d949b, surface: 'metal' });

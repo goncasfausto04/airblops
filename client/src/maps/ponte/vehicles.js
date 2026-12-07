@@ -49,10 +49,18 @@ export function car(B, M, x, z, ry, tint, o = {}) {
     body.add(w);
   });
   B.group(root);
-  // Collider in the pose: upright 1.45 m high; on its side as tall as the car is wide
-  const f = B.frame(x, z, ry);
-  if (roll) f.col(0, wid / 2, 0, 1.45, wid, len, { surface: 'metal' });
-  else f.col(0, 0.72, 0, wid, 1.44, len, { surface: 'metal' });
+  // Colliders in the pose: the body full length, the cabin only over its own length (one box to the
+  // roof made an invisible wall over the bonnet and the boot). On its side the car's up is local
+  // -sign(roll) X: the body slab lies against the wheels' side, the cabin beyond it
+  const f = B.frame(x, z, ry), metal = { surface: 'metal' };
+  if (roll) {
+    const sg = Math.sign(roll);
+    f.col(sg * 0.23, wid / 2, 0, 0.85, wid, len, metal);
+    f.col(-sg * 0.43, wid / 2, cz, 0.52, cw, cabin, { ...metal, map: false });
+  } else {
+    f.col(0, 0.47, 0, wid, 0.94, len, metal);
+    f.col(0, 1.18, cz, cw, 0.52, cabin, { ...metal, map: false });
+  }
   if (burnt) B.props.scorch(x, z, len * 0.9, ry);
 }
 
@@ -101,7 +109,7 @@ export function tank(B, M, x, z, ry, turret = 0) {
   const f = B.frame(x, z, ry), burnt = { tint: 0x4a4a3c, surface: 'metal' };
   f.box(0, 1.15, 0, 2.5, 1.2, 6.4, M.paint, { ...burnt, bevel: 0.12 });
   f.vis(Assets.boxGeo(2.3, 0.5, 1.2), M.paint, 0, 1.5, -3.25, { rx: -0.5, tint: 0x4a4a3c });
-  f.col(0, 1.47, -3.45, 2.3, 0.55, 0.7, { surface: 'metal' });
+  f.col(0, 1.35, -3.48, 2.3, 0.8, 0.8, { surface: 'metal' });   // the plate's lower lip comes down to about 1 m
   [-1, 1].forEach((s) => {
     f.box(s * 1.42, 0.5, 0, 0.62, 1.0, 6.6, M.rubber, { surface: 'metal', bevel: 0.2 });
     for (let k = -2.6; k <= 2.6; k += 1.04) f.vis(Assets.cylGeo(0.36, 0.36, 0.5, 12), M.steel, s * 1.42, 0.48, k, { rz: Math.PI / 2, tint: 0x3a3a34 });
@@ -141,7 +149,7 @@ export function wingTrailer(B, M, x, z) {
   // Stencil on both faces near the root
   const stencil = B.decalMat(B.decalTex((ctx, w, h) => {
     ctx.fillStyle = 'rgba(30,40,60,0.8)'; ctx.font = 'bold 44px "Arial Narrow", Arial, sans-serif'; ctx.textBaseline = 'middle';
-    ctx.fillText('AIRBUS A320 · LH WING', 8, h * 0.35); ctx.font = '30px "Arial Narrow", Arial, sans-serif'; ctx.fillText('MSN 54 · ST-NAZAIRE → LISBOA', 8, h * 0.75);
+    ctx.fillText('AIRBUS A320 · LH WING', 8, h * 0.35, w - 16); ctx.font = '30px "Arial Narrow", Arial, sans-serif'; ctx.fillText('MSN 54 · ST-NAZAIRE → LISBOA', 8, h * 0.75, w - 16);
   }, 512, 128));
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(3.2, 0.8, 0.005), stencil, x - 3.9, deck + 1.7, z + s * 0.225, { keepUV: true, cast: false }));
   // Colliders: the wing in two steps (tall root half, lower tip half)

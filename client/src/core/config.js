@@ -84,7 +84,7 @@ const WEAPONS = {
     damage: 17, damageMin: 5, rangeStart: 6, rangeEnd: 22, headMult: 1.35, fireRate: 0.82, auto: false,
     magSize: 7, reloadTime: 0.48, reloadEmptyTime: 0.48,
     spreadHip: 0.068, spreadAds: 0.052, spreadMove: 0.01, recoilKick: 0.042, recoilSide: 0.01,
-    adsTime: 0.2, adsFov: 64, moveMult: 1.0, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.14,
+    adsTime: 0.2, adsFov: 64, moveMult: 1.0, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.23,
     stats: { damage: 96, rate: 22, range: 24, mobility: 78 }
   },
   deagle: {

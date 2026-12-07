@@ -247,9 +247,32 @@ function fireTender(B, M, x, z) {
 function apronBus(B, M, x, z) {
   const f = B.frame(x, z, Math.PI / 2), len = 13, wid = 3, h = 2.9;
   f.box(0, 0.25 + h / 2, 0, wid, h, len, M.paint, { tint: 0xe9ebee, surface: 'metal', bevel: 0.15 });
-  [-1, 1].forEach((s) => f.vis(Assets.boxGeo(0.04, 1.6, len - 1.2), M.dark, s * (wid / 2 + 0.005), 1.85, 0, c0));
+  // Glazing: panes between white pillars and two double doors down each side, a windscreen at each end
+  const side = new THREE.MeshStandardMaterial({ map: busSideTex(), roughness: 0.25, metalness: 0.2 });
+  [-1, 1].forEach((s) => f.vis(Assets.boxGeo(0.04, 1.7, len - 1.2), side, s * (wid / 2 + 0.005), 1.8, 0, { keepUV: true, ...c0 }));
+  [-1, 1].forEach((e) => f.vis(Assets.boxGeo(wid - 0.4, 1.25, 0.04), M.dark, 0, 2.2, e * (len / 2 + 0.005), c0));
   f.vis(Assets.boxGeo(wid + 0.02, 0.3, len + 0.02), M.paint, 0, 0.75, 0, { tint: 0x1d4f91, cast: false });
   [-4.6, 4.6].forEach((lz) => [-1, 1].forEach((s) => f.vis(Assets.cylGeo(0.45, 0.45, 0.3, 14), M.rubber, s * (wid / 2 - 0.1), 0.45, lz, { rz: Math.PI / 2 })));
+}
+
+/** Apron bus side: tinted panes between white pillars, two glazed double doors (u along the bus). */
+function busSideTex() {
+  return Assets.canvasTex(1024, (ctx, w, h) => {
+    ctx.fillStyle = '#e9ebee'; ctx.fillRect(0, 0, w, h);
+    const pane = (x0, x1, y0, y1) => {
+      const g = ctx.createLinearGradient(x0, y0, x1, y1);
+      g.addColorStop(0, '#1d2733'); g.addColorStop(0.55, '#2e3c4c'); g.addColorStop(1, '#18202a');
+      ctx.fillStyle = g; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    };
+    const doors = [[0.2, 0.3], [0.7, 0.8]].map(([a, b]) => [a * w, b * w]);
+    // Windows above the waist rail, between pillars
+    for (let x = 0; x < w; x += w / 9) pane(x + 7, x + w / 9 - 7, h * 0.08, h * 0.62);
+    doors.forEach(([a, b]) => {
+      ctx.fillStyle = '#9aa1a8'; ctx.fillRect(a - 6, 0, b - a + 12, h);
+      pane(a, (a + b) / 2 - 3, h * 0.05, h * 0.97); pane((a + b) / 2 + 3, b, h * 0.05, h * 0.97);
+      ctx.fillStyle = '#c9ced3'; ctx.fillRect(a + 10, h * 0.5, (b - a) / 2 - 20, 5); ctx.fillRect((a + b) / 2 + 10, h * 0.5, (b - a) / 2 - 20, 5);
+    });
+  }, { height: 192 });
 }
 
 /** A horseshoe of sandbags (open to local -Z). */

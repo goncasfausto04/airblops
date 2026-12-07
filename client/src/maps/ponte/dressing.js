@@ -86,7 +86,7 @@ function radiationTex() {
       ctx.beginPath(); ctx.arc(cx, cy, r0 * 4.6, a - Math.PI / 6, a + Math.PI / 6); ctx.arc(cx, cy, r0 * 1.5, a + Math.PI / 6, a - Math.PI / 6, true); ctx.closePath(); ctx.fill();
     });
     ctx.textAlign = 'center'; ctx.font = 'bold 64px "Arial Narrow", Arial, sans-serif';
-    ctx.fillText('PERIGO', cx, 360); ctx.font = 'bold 50px "Arial Narrow", Arial, sans-serif'; ctx.fillText('RADIAÇÃO', cx, 425);
+    ctx.fillText('PERIGO', cx, 360); ctx.font = 'bold 50px "Arial Narrow", Arial, sans-serif'; ctx.fillText('RADIAÇÃO', cx, 425, w - 60);
     weather(ctx, w, h, 4);
   }, { height: 480, clamp: true });
 }
@@ -117,9 +117,9 @@ function zoneTex() {
     ctx.fillStyle = '#e4ddd0'; ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#9b2a22'; ctx.fillRect(0, 0, w, 110);
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#efe8dc'; ctx.font = 'bold 76px "Arial Narrow", Arial, sans-serif'; ctx.fillText('ZONA CONTAMINADA', w / 2, 82);
-    ctx.fillStyle = '#1a1a1a'; ctx.font = 'bold 56px "Arial Narrow", Arial, sans-serif'; ctx.fillText('ACESSO PROIBIDO', w / 2, 190);
-    ctx.font = '32px "Arial Narrow", Arial, sans-serif'; ctx.fillText('Proteção Civil · Ponte 25 de Abril', w / 2, 255);
+    ctx.fillStyle = '#efe8dc'; ctx.font = 'bold 76px "Arial Narrow", Arial, sans-serif'; ctx.fillText('ZONA CONTAMINADA', w / 2, 82, w - 40);
+    ctx.fillStyle = '#1a1a1a'; ctx.font = 'bold 56px "Arial Narrow", Arial, sans-serif'; ctx.fillText('ACESSO PROIBIDO', w / 2, 190, w - 40);
+    ctx.font = '32px "Arial Narrow", Arial, sans-serif'; ctx.fillText('Proteção Civil · Ponte 25 de Abril', w / 2, 255, w - 40);
     weather(ctx, w, h, 9);
   }, { height: 300, clamp: true });
 }

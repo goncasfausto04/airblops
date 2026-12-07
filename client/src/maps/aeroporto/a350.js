@@ -143,7 +143,13 @@ function wings(B, M, m) {
     }
   });
   // Wing-to-body fairing: the belly bulge under the wing box blocks the middle underneath
-  B.vis(Assets.getGeo('a350Belly', () => new THREE.SphereGeometry(1, 28, 14)), m.wing, -0.6, 3.05, 0, { sx: 9.6, sy: 1.35, sz: 2.75 });
+  // (its upper half is flattened: a full ellipsoid rose to 4.4 m, through the cabin floor at 4.15 in both aisles)
+  B.vis(Assets.getGeo('a350Belly', () => {
+    const g = new THREE.SphereGeometry(1, 28, 14), p = g.attributes.position;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) p.setY(i, p.getY(i) * 0.76);
+    g.computeVertexNormals();
+    return g;
+  }), m.wing, -0.6, 3.05, 0, { sx: 9.6, sy: 1.35, sz: 2.75 });
   B.collider(-0.6, 2.55, 0, 16.5, 1.6, 4.4, 0, metal);
 }
 
@@ -171,8 +177,8 @@ function engines(B, M, m) {
     B.vis(Assets.chamferBox(6.4, 0.72, 0.42, 0.12), m.nacelle, pyX, pyY, z);   // pylon
     B.vis(Assets.boxGeo(3.2, Math.max(0.2, p.y - pyY), 0.36), m.nacelle, pyX - 1.6, (p.y + pyY) / 2, z);
     // (two boxes follow the round nacelle: a full one round the middle, a narrower one under it)
-    B.collider(E.intake - E.len / 2, E.y + 0.25, z, E.len, E.r * 2 - 0.5, E.r * 2, 0, metal);
-    B.collider(E.intake - E.len / 2, E.y - E.r + 0.25, z, E.len - 1.0, 0.5, E.r * 1.3, 0, metal);
+    B.collider(E.intake + 0.12 - (E.len + 0.12) / 2, E.y + 0.25, z, E.len + 0.12, E.r * 2 - 0.5, E.r * 2, 0, metal);   // (to the intake lip)
+    B.collider(E.intake - 2.8, E.y - E.r + 0.25, z, 5.6, 0.5, E.r * 1.5, 0, metal);
     B.collider(pyX, pyY, z, 6.4, 0.72, 0.45, 0, { ...metal, map: false });
   });
 }
@@ -223,11 +229,14 @@ function slide(B, M) {
   for (let i = 0; i < steps; i++) f.col(0, rise * (i + 0.5), (i + 0.5) * run, width, rise, run, { surface: 'fabric', map: i > steps / 2 });
   const pitch = Math.atan2(F, len), slope = Math.hypot(F, len), yellow = 0xe2b636;
   // Bed and the two inflated side tubes (the bed rides along the steps' front corners)
-  f.vis(Assets.boxGeo(width - 0.3, 0.12, slope), M.fabric, 0, F / 2 + rise * 0.55, len / 2, { rx: -pitch, tint: 0xc9a43a });
+  // (the bed's top runs halfway between the steps' front and back corners: feet neither sink into it
+  // nor float over it by more than half a riser)
+  const bedY = F / 2 + rise / 2 - 0.06 / Math.cos(pitch);
+  f.vis(Assets.boxGeo(width - 0.3, 0.12, slope), M.fabric, 0, bedY, len / 2, { rx: -pitch, tint: 0xc9a43a });
   const tube = Assets.cylGeo(0.24, 0.24, slope + 0.4, 12);
-  [-1, 1].forEach((sx) => f.vis(tube, M.fabric, sx * (width / 2 - 0.1), F / 2 + rise * 0.55 + 0.2, len / 2, { rx: Math.PI / 2 - pitch, tint: yellow }));
+  [-1, 1].forEach((sx) => f.vis(tube, M.fabric, sx * (width / 2 - 0.1), bedY + 0.2, len / 2, { rx: Math.PI / 2 - pitch, tint: yellow }));
   f.vis(Assets.cylGeo(0.26, 0.26, width + 0.2, 12), M.fabric, 0, F + 0.15, len - 0.1, { rz: Math.PI / 2, tint: yellow });       // the girt at the sill
-  f.vis(Assets.cylGeo(0.3, 0.3, width + 0.3, 12), M.fabric, 0, 0.3, -0.05, { rz: Math.PI / 2, tint: yellow });             // toe end on the apron
+  f.vis(Assets.cylGeo(0.3, 0.3, width + 0.3, 12), M.fabric, 0, 0.17, -0.05, { rz: Math.PI / 2, sx: 0.55, tint: yellow });   // toe end on the apron (squashed flat: you walk over it)
 }
 
 // ---------------------------------------------------------------------------

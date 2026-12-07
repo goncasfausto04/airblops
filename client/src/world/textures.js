@@ -142,7 +142,10 @@ export function signTex(lines, o = {}) {
     lines.forEach(L => {
       ctx.fillStyle = L.color || o.fg || '#f8fafc';
       ctx.font = `${L.weight || 700} ${Math.round(h * L.size)}px "Arial Narrow", "Helvetica Neue", Arial, sans-serif`;
-      ctx.fillText(L.text, w * (L.x ?? 0.5), h * L.y);
+      // "Arial Narrow" is missing on most Linux and many Windows machines, and the wider fallback
+      // ran past the board's edges: squeeze each line into the board instead
+      const x = L.x ?? 0.5;
+      ctx.fillText(L.text, w * x, h * L.y, w * Math.min(x, 1 - x) * 2 - h * 0.16);
     });
   }, { height: h, clamp: true });
 }
