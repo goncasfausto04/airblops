@@ -11,7 +11,7 @@
  * game server, or 'ZM' zombies (co-op, run by zombies/index.js; Match only
  * starts, ends and frames it). Singleplayer takes the mode and bot settings
  * from the profile, a game server from its own settings (Net.server()); so does the map
- * (free-for-all: the bridge or the airport; zombies is always on the bridge). The world
+ * (the bridge or the airport, in either mode; zombies plays at night). The world
  * switches to the match's map at start and back to the menu's map on leaving (World.useMap).
  * (Team deathmatch was removed in round 22; an old profile's 'TDM' loads as free-for-all.)
  *
@@ -48,6 +48,7 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { MENU_MAP } from '../maps/index.js';
+import { ZOMBIES_MAPS } from '../zombies/places/index.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
@@ -73,8 +74,10 @@ function start() {
   if (Zombies.active()) Zombies.leave();
   // On a game server its mode and bot settings rule (whoever ends up running the bots uses them)
   const server = Net.server();
-  if ((server ? server.mode === 'zm' : prof.mode === 'ZM')) { startZombies(); return; }
-  World.useMap(server ? server.map || 'ponte' : prof.map);
+  const mapId = server ? server.map || 'ponte' : prof.map;
+  if ((server ? server.mode === 'zm' : prof.mode === 'ZM')) { startZombies(mapId); return; }
+  World.useMap(mapId);
+  World.setMood('day');
   G.mode = 'FFA';
   G.botSkill = server ? server.skill : prof.skill;
   G.players = server ? server.players : prof.players;
@@ -97,9 +100,10 @@ function start() {
   Main.onMatchStart();
 }
 
-/** Zombies: no bots, no timer; Zombies runs the rounds. */
-function startZombies() {
-  World.useMap('ponte');
+/** Zombies (on either map, at night): no bots, no timer; Zombies runs the rounds. */
+function startZombies(mapId) {
+  World.useMap(ZOMBIES_MAPS.includes(mapId) ? mapId : 'ponte');
+  World.setMood('night');
   G.mode = 'ZM'; G.paused = false; G.timeLeft = 0;
   Input.clear();
   P.name = Config.profile.name;
@@ -130,6 +134,7 @@ function leave() {
   clearFlights();
   World.resetGlass();
   World.useMap(MENU_MAP);
+  World.setMood('day');
   Net.flushState();   // the others hide our avatar now, not at our next snapshot
   UI.setScreen('menu');
   Main.onMatchEnd();

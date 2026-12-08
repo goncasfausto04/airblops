@@ -118,8 +118,11 @@ function updateLighting(dt, cam) {
   if (sunT <= 0) { sunT = 0.15; sunVis = World.sunVisible(cam.position) ? 1 : 0; }
   sunSmooth = U.lerp(sunSmooth, sunVis, Math.min(1, dt * 5));
   key.position.copy(World.SUN_DIR).applyQuaternion(_q.copy(cam.quaternion).invert());
-  key.intensity = 0.25 + 1.05 * sunSmooth;
-  hemi.intensity = 0.22 + 0.14 * sunSmooth;
+  // (at night, zombies: moonlight, and the night sky's image-based lighting)
+  const night = World.mood() === 'night';
+  if (scene.environment !== World.getEnv()) scene.environment = World.getEnv();
+  key.intensity = (0.25 + 1.05 * sunSmooth) * (night ? 0.22 : 1);
+  hemi.intensity = (0.22 + 0.14 * sunSmooth) * (night ? 0.5 : 1);
 }
 
 function update(dt, pl, wep, speedH, cam) {

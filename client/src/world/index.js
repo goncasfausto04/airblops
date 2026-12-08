@@ -48,7 +48,10 @@
  *                                 active map's moving scenery (map.update)
  *
  * Graphics
- *   setGraphics({ shadows, sky, ash })   sun shadows (map size, 0 = off), 'full' or 'lite' sky, dust
+ *   setGraphics({ shadows, sky, ash, flashlight })   sun shadows (map size, 0 = off), 'full' or 'lite' sky, dust,
+ *                                     the flashlight (zombies' nights; off on the low preset)
+ *   setMood('day' | 'night'), mood()     zombies plays at night: sky, lights, fog, image-based lighting
+ *                                        (and each built map's own setMood, e.g. the A350's cabin lights)
  *                                        on/off (app/renderer.js applyQuality passes a preset)
  *
  * Queries
@@ -71,7 +74,7 @@ import { Assets } from '../assets/index.js';
 import { airfoilLoft, latheX } from './aircraft.js';
 import { addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
-import { getEnv, initEnvironment, setGraphics, setShadowBox, update as updateEnvironment } from './environment.js';
+import { getEnv, getMood, initEnvironment, setGraphics, setMood as setEnvMood, setShadowBox, update as updateEnvironment } from './environment.js';
 import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
 import { initMaterials, mats } from './materials.js';
 import { buildNav, findPath, flowField, flowStep, navFree, navState, nearestFreePoint, randomFreePoint, setBlocked, setNavState } from './navigation.js';
@@ -128,6 +131,13 @@ function buildMap(id, map, scene) {
   slots.set(id, { map, group, state: null, nav: null, glass: null });
   active = id;
   applyLook(map);
+  map.setMood?.(getMood());
+}
+
+/** Day or night, for the sky and lights and for every built map (its own lights). */
+function setMood(name) {
+  setEnvMood(name);
+  slots.forEach((s) => s.map.setMood?.(name));
 }
 
 // ---- Maps built later (boot builds only the menu's map) ----
@@ -186,7 +196,7 @@ const B = {
 };
 
 export const World = {
-  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics, B,
+  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics, setMood, mood: getMood, B,
   resolveMovement, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,

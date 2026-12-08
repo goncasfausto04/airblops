@@ -177,8 +177,8 @@ function syncCopy() {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The map the deploy bar is about: the server's, or (singleplayer) the profile's; zombies is on the bridge. */
-const chosenMap = () => (play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? 'ponte' : Config.profile.map);
+/** The map the deploy bar is about: the server's, or (singleplayer) the profile's. */
+const chosenMap = () => (play === 'mp' ? Net.server()?.map || 'ponte' : Config.profile.map);
 let cardMap = null;
 
 /** The deploy bar's map card: plan, name, description and credit of the chosen map. */
@@ -373,8 +373,12 @@ function wireLoadout() {
 
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
-  U.$('opt-map').innerHTML = MAP_IDS.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
-  segmented('opt-map', prof.map, (v) => { prof.map = v; save(); showRoom(); });
+  // One map choice for both modes (the class screen's and the briefing's pickers stay in step)
+  const maps = MAP_IDS.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
+  U.$('opt-map').innerHTML = maps; U.$('opt-zmap').innerHTML = maps;
+  const syncs = [];
+  const pickMap = (v) => { prof.map = v; save(); syncs.forEach((f) => f(v)); showRoom(); };
+  syncs.push(segmented('opt-map', prof.map, pickMap), segmented('opt-zmap', prof.map, pickMap));
   segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
   segmented('opt-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); showRoom(); });
   const name = U.$('opt-name');

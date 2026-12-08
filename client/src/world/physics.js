@@ -3,6 +3,7 @@
  *
  * resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
  * raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface, collider } | null
+ *     shotOnly: true (what stops bullets), false (every collider), 'move' (what stops movement)
  *     The returned object is reused: copy what you need before the next call.
  * lineClear(a, b), sunVisible(p)
  * collideSphere(pos, r, vel, bounce) -> hit?   (grenades; mutates pos and vel)
@@ -33,31 +34,49 @@ export function resolveMovement(pos, radius, height, velY) {
       pos.z = c.cz - lx * c.sin + lz * c.cos;
     }
   }
-  let floorY = 0;
+  // Floor: the highest top under the footprint within a step of the feet. Snapping up (a step,
+  // or a ledge a few cm over the feet) only counts if the body fits there: snapping up under a low
+  // roof put the head inside the roof, and the next push-out shoved the body sideways through the
+  // nearest wall.
+  let floorY = 0, levelY = 0;
   const fr = radius * 0.7;
   for (let i = 0; i < n; i++) {
     const c = colliders[i];
-    if (!c.move) continue;
-    if (pos.x + fr <= c.aabbMinX || pos.x - fr >= c.aabbMaxX || pos.z + fr <= c.aabbMinZ || pos.z - fr >= c.aabbMaxZ) continue;
-    const dx = pos.x - c.cx, dz = pos.z - c.cz;
-    const lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
-    if (Math.abs(lx) < c.hx + fr && Math.abs(lz) < c.hz + fr) {
-      if (c.maxY <= pos.y + stepH && c.maxY > floorY) floorY = c.maxY;
-      if (velY > 0 && pos.y + height > c.minY && pos.y < c.minY) { pos.y = c.minY - height; velY = 0; }
-    }
+    if (!c.move || !footprint(c, pos, fr)) continue;
+    if (c.maxY <= pos.y + stepH && c.maxY > floorY && !c.thin) floorY = c.maxY;
+    if (c.maxY <= pos.y + 1e-3 && c.maxY > levelY && !c.thin) levelY = c.maxY;
+    if (velY > 0 && pos.y + height > c.minY && pos.y < c.minY) { pos.y = c.minY - height; velY = 0; }
   }
+  if (floorY > levelY && !headroom(pos, fr, floorY, height, stepH)) floorY = levelY;
   let grounded = false;
   if (pos.y <= floorY + 0.06 && velY <= 0) { pos.y = floorY; velY = 0; grounded = true; }
   return { velY, grounded, floorY };
+}
+
+/** Does collider c lie under a footprint of half-size fr round pos? */
+function footprint(c, pos, fr) {
+  if (pos.x + fr <= c.aabbMinX || pos.x - fr >= c.aabbMaxX || pos.z + fr <= c.aabbMinZ || pos.z - fr >= c.aabbMaxZ) return false;
+  const dx = pos.x - c.cx, dz = pos.z - c.cz;
+  return Math.abs(dx * c.cos - dz * c.sin) < c.hx + fr && Math.abs(dx * c.sin + dz * c.cos) < c.hz + fr;
+}
+
+/** Room for a body of this height standing at y? (Anything it could step onto from there is no obstacle.) */
+function headroom(pos, fr, y, height, stepH) {
+  for (let i = 0, n = colliders.length; i < n; i++) {
+    const c = colliders[i];
+    if (c.move && c.maxY > y + stepH && c.minY < y + height - 0.04 && footprint(c, pos, fr)) return false;
+  }
+  return true;
 }
 
 // Ray vs all colliders + ground plane. Returns {dist, point, normal, surface} or null
 const _hit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: 'concrete', collider: null };
 export function raycast(o, d, maxDist = 200, shotOnly = true) {
   let best = maxDist, bc = null, bnx = 0, bny = 0, bnz = 0;
+  const moveOnly = shotOnly === 'move';
   for (let i = 0, n = colliders.length; i < n; i++) {
     const c = colliders[i];
-    if (shotOnly && !c.shot) continue;
+    if (moveOnly ? !c.move : shotOnly && !c.shot) continue;
     const ox = o.x - c.cx, oz = o.z - c.cz;
     const lox = ox * c.cos - oz * c.sin, loz = ox * c.sin + oz * c.cos, loy = o.y - c.cy;
     const ldx = d.x * c.cos - d.z * c.sin, ldz = d.x * c.sin + d.z * c.cos, ldy = d.y;

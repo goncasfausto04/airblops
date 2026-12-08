@@ -1,12 +1,14 @@
 /* ==========================================================================
- * Zombies — co-op survival against rounds of zombies on the bridge (facade)
+ * Zombies — co-op survival against rounds of zombies, on either map (facade)
  * --------------------------------------------------------------------------
- * The usual shape of the genre, in an original setting: every round more
- * zombies climb over the railings or crawl up through holes in the road.
+ * The usual shape of the genre, in an original setting, at night: every round
+ * more zombies climb over the railings or barriers, stagger out of doors or
+ * crawl up through holes in the road (each map's places are in places/).
  * Shooting them earns points (10 a hit, more for a kill, most for a knife or
  * a headshot); points buy guns off the wall racks, rolls of the loot crate,
- * perks, an overhaul of your gun at the bench on the bus, and clearing the
- * debris that closes the upper floors and the bus's upper deck. Zombies sometimes drop
+ * perks, an overhaul of your gun at the bench, and clearing the debris that
+ * closes the paid areas (the upper floors and the bus's upper deck on the
+ * bridge; the jet bridge and the A350 at the airport). Zombies sometimes drop
  * power-ups for the whole team: Max Ammo, Insta-Kill, Kaboom, Double Points.
  * A player who goes down can be revived by a teammate before bleeding out;
  * alone, Second Wind gets you back up once. When nobody is left standing the
@@ -42,6 +44,7 @@
  * ========================================================================== */
 import * as THREE from 'three';
 import { MSG } from '@shared/protocol.js';
+import { Ambience } from '../audio/ambience.js';
 import { Announcer } from '../audio/announcer.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
@@ -49,8 +52,6 @@ import { Input } from '../core/input.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
-import { HALF_X, HALF_Z } from '../maps/ponte/layout.js';
-import { MapPonte } from '../maps/ponte/index.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -60,7 +61,8 @@ import { World } from '../world/index.js';
 import { Horde } from './horde.js';
 import { draw, hideAll, initModels, newLook, raycastZombies, zombiesNear } from './model.js';
 import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from './powerups.js';
-import { CRATE_SPOTS, DOORS, PERKS, PLAYER_START, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
+import { placesFor } from './places/index.js';
+import { PERKS, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
 import * as St from './stations.js';
 
 let P = null, scene = null;
@@ -78,6 +80,8 @@ const team = new Map();     // key ('self' | peer id) -> { key, pos, standing, n
 const _fwd = new THREE.Vector3(), _a = new THREE.Vector3(), _v = new THREE.Vector3();
 
 const now = U.now;
+/** The current map's zombies places (start, racks, crate spots, doors…). */
+const places = () => placesFor(World.mapId());
 const isHost = () => Z.host === 'self';
 const selfId = () => Net.selfId() || '';
 const zmPeers = () => [...Net.peers.values()].filter((p) => p.inMatch && p.mode === 'zm');
@@ -99,7 +103,7 @@ function init(s) {
 // ---------------------------------------------------------------------------
 function start() {
   P = S.player;
-  St.buildStations(scene);
+  St.buildStations(scene, World.mapId(), places());
   Object.assign(Z, {
     on: true, phase: 'wait', round: 0, left: 0, toSpawn: 0, breakT: 0, spawnT: 0,
     host: null, waitT: 1.2, heardHost: now(), syncT: 0,
@@ -113,9 +117,10 @@ function start() {
   St.resetStations(0);
   P.score = Z.points; P.kills = 0;
   const others = zmPeers();
-  const sp = PLAYER_START[Math.min(others.length, PLAYER_START.length - 1)];
+  const start = places().start, sp = start[Math.min(others.length, start.length - 1)];
   Player.spawnAt({ x: sp.x, z: sp.z, yaw: 0 });
   P.grenades = ZM.grenades;
+  Ambience.start();
   if (!Net.code() || !others.length) becomeHost(true);
 }
 
@@ -127,6 +132,7 @@ function leave() {
   Horde.reset(); hideAll(); clearDrops();
   St.setActive(false);
   Announcer.stop();
+  Ambience.stop();
 }
 
 /** Take over the horde: a new game (fresh), or the game in progress when the host left. */
@@ -243,6 +249,7 @@ function update(dt) {
     }
   }
   draw(Horde.list);
+  Ambience.update(dt, P.down || P.dead ? 1 : 1 - P.hp / Math.max(1, P.maxHp));
   if (Z.phase === 'over') return;
   updateLocal(dt, players);
   if (St.updateStations(dt) === 'crate-moved') UI.toast('The loot crate was airlifted somewhere else');
@@ -401,7 +408,7 @@ function respawn() {
   Z.out = false;
   Player.setupZombies();
   const mate = teamList().find((p) => p.key !== 'self' && p.standing && p.pos.y < 0.5);
-  const sp = (mate && World.nearestFreePoint(mate.pos.x + 1.2, mate.pos.z)) || PLAYER_START[0];
+  const sp = (mate && World.nearestFreePoint(mate.pos.x + 1.2, mate.pos.z)) || places().start[0];
   Player.spawnAt({ x: sp.x, z: sp.z, yaw: P.yaw });
   P.grenades = ZM.grenades;
   UI.death(null);
@@ -488,7 +495,8 @@ function spend(price) {
 // ---------------------------------------------------------------------------
 function maybeDrop(z) {
   if (Z.dropsThisRound >= ZM.maxDrops || Math.random() > ZM.dropChance) return;
-  if (Math.abs(z.pos.z) > HALF_Z - 0.8 || Math.abs(z.pos.x) > HALF_X - 0.8 || z.anim.yOff < -0.5) return;   // on the railing / still below the deck
+  const b = World.bounds;
+  if (z.pos.x < b.minX + 0.8 || z.pos.x > b.maxX - 0.8 || z.pos.z < b.minZ + 0.8 || z.pos.z > b.maxZ - 0.8 || z.anim.yOff < -0.5) return;   // still coming in / below the deck
   Z.dropsThisRound++;
   const kind = POWERUP_KINDS[Math.floor(Math.random() * POWERUP_KINDS.length)];
   const id = Z.dropSeq = (Z.dropSeq + 1) % 9_999_999;
@@ -602,7 +610,7 @@ function useCrate() {
   if (c.state !== 'idle' || !spend(ZM.boxPrice)) return;
   const move = St.crateShouldMove();
   const result = move ? 'move' : St.crateWeapon(Player.ownedWeapons());
-  const spots = CRATE_SPOTS.map((_, i) => i).filter((i) => i !== c.spot);
+  const spots = places().crateSpots.map((_, i) => i).filter((i) => i !== c.spot);
   const next = move ? spots[Math.floor(Math.random() * spots.length)] : c.spot;
   St.rollCrate('self', result, next);
   Z.crateRefunded = false;
@@ -626,9 +634,8 @@ function useBench() {
 
 function openDoor(id, mine) {
   if (!St.openDoor(id)) return;
-  const d = DOORS.find((x) => x.id === id);
-  const [x0, x1, z0, z1] = d.piles[0];
-  Sfx.play('door', { pos: _v.set((x0 + x1) / 2, 1, (z0 + z1) / 2) });
+  const d = places().doors.find((x) => x.id === id), p = d.piles[0], [x0, x1, z0, z1] = Array.isArray(p) ? p : p.box;
+  Sfx.play('door', { pos: _v.set((x0 + x1) / 2, (Array.isArray(p) ? 0 : p.y0) + 1, (z0 + z1) / 2) });
   if (mine) send('door', { kind: id });
   else UI.toast(`The way to ${d.name} is open`);
 }
@@ -733,7 +740,7 @@ function scoreboard() {
 
 function results() {
   return {
-    mode: 'ZM', modeLabel: `Zombies · ${MapPonte.NAME}`,
+    mode: 'ZM', modeLabel: `Zombies · ${World.map().NAME}`,
     stats: [['Round', Math.max(1, Z.round)], ['Points earned', Z.earned.toLocaleString()], ['Kills', Z.kills], ['Headshots', Z.headshots], ['Downs', Z.downs], ['Revives', Z.revives]],
     rows: rows(),
     note: P.cheated ? 'Not saved to your records: admin tools were used' : Z.best ? recordNote(Z.best) : Net.mode() === 'online' && Net.username() ? 'Saving your run…' : ''

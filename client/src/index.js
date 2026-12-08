@@ -7,7 +7,7 @@
  *   core/        utils (U), config (settings, weapon & class tables), shared
  *                state (S), keyboard state (Input), colour-management patch
  *   audio/       procedural Web Audio (gunshots, footsteps, UI, zombies), the menu music,
- *                the zombies announcer (speech synthesis)
+ *                the zombies night's ambience, the zombies announcer (speech synthesis)
  *   assets/      geometry kit, procedural textures, gun materials, effect sprites
  *   weapons/     gun models (one file per gun in models/), optics, hands, flash
  *   characters/  operator models (IK-posed arms) and procedural animation
@@ -15,15 +15,16 @@
  *                breakable glass, props, aircraft lofts, physics queries, navigation, and
  *                one slot per built map — facade in world/index.js
  *   maps/        the list of maps (maps/index.js) and one folder per map, one file per area:
- *                ponte/ (the bridge; zombies too), aeroporto/ (the airport, free-for-all)
+ *                ponte/ (the bridge), aeroporto/ (the airport); both play free-for-all and zombies
  *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
  *   bots/        bot AI (perception, navigation, combat); sync.js shares them on a server
  *   net/         multiplayer game servers (through the Airblops server), accounts, records
  *   ui/          DOM: HUD, menus, scoreboard, minimap; fonts.js registers the display face
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
  *   match/       match flow, scoring, spawns, killstreaks, explosions
- *   zombies/     co-op zombies mode: rules, horde (host simulation and mirror), instanced
- *                zombie models, stations (racks, crate, perks, bench, debris), power-ups
+ *   zombies/     co-op zombies mode: rules, horde (host simulation and mirror; climbs to
+ *                campers), instanced zombie models, stations (racks, crate, perks, bench,
+ *                debris), power-ups, and places/ (where all that goes on each map)
  *                — facade in zombies/index.js
  *   app/         renderer, input & pointer lock, server wake-up (loading.js), login, menu
  *                screens (menu.js; servers.js is the server browser), their 3D backdrop
@@ -59,11 +60,12 @@ import { Match } from './match/match.js';
 import { Net } from './net/net.js';
 import { Player } from './player/player.js';
 import { World } from './world/index.js';
+import { Horde } from './zombies/horde.js';
 import { Zombies } from './zombies/index.js';
 
 // Debug handle for the browser console and automated tests: open the page with ?debug
 if (new URLSearchParams(location.search).has('debug')) {
-  window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Zombies };
+  window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Zombies, Horde };
 }
 
 Main.boot();

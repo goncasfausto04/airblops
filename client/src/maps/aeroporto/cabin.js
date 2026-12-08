@@ -17,9 +17,11 @@
  * shades half down) look out for real.
  *
  * Lighting is the materials' own glow (cabin light); daylight comes in through
- * the windows and the open doors.
+ * the windows and the open doors. At night (zombies) the cabin lights are down
+ * to a quarter and flicker now and then; the seat-back screens and the EXIT
+ * signs stay on.
  *
- * API: cabin(B, M)
+ * API: cabin(B, M), cabinNight(on), updateCabin(dt) (the flicker, at night)
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -51,7 +53,29 @@ function materials(M) {
     exit: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: exitTex(), emissiveIntensity: 1.1 }),
     seat: M.seat, fabric: M.fabric, dark: M.dark, alu: M.alu
   };
+  ['wall', 'plastic', 'ceiling', 'led', 'galley', 'lav'].forEach((k) => lights.set(mats[k], mats[k].emissiveIntensity));
   return mats;
+}
+
+// ---- Cabin lights: down at night, and flickering now and then ----
+const NIGHT = 0.26;
+const lights = new Map();       // material -> its daytime emissive intensity
+let night = false, flick = 0, nextFlick = 3;
+const dimTo = (k) => lights.forEach((ei, m) => { m.emissiveIntensity = ei * k; });
+
+export function cabinNight(on) {
+  night = on; flick = 0; nextFlick = 2 + Math.random() * 4;
+  dimTo(on ? NIGHT : 1);
+}
+
+export function updateCabin(dt) {
+  if (!night || !lights.size) return;
+  if (flick > 0) {
+    flick -= dt;
+    dimTo(flick > 0 ? NIGHT * (Math.random() < 0.45 ? 0.12 : 1.15) : NIGHT);
+  } else if ((nextFlick -= dt) <= 0) {
+    flick = 0.25 + Math.random() * 1.1; nextFlick = 4 + Math.random() * 9;
+  }
 }
 const decal = (map) => new THREE.MeshStandardMaterial({ map, roughness: 0.6, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.18 });
 

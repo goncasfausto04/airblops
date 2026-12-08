@@ -1,11 +1,12 @@
 /**
- * The maps. Free-for-all can be played on any of them; zombies only on the
- * bridge (its stations, climb points and rise holes are placed there). The menu
- * shows the bridge behind it, except the class screen, which shows the chosen
- * map (a map's MENU_SPOT places the operator there; app/backdrop.js).
+ * The maps. Free-for-all and zombies can be played on either (zombies' places
+ * on each map are in zombies/places/). The menu shows the bridge behind it,
+ * except the class screen, which shows the chosen map (a map's MENU_SPOT places
+ * the operator there; app/backdrop.js).
  *
  * API
- *   MAPS            id -> map module ({ ID, NAME, SHORT, DESC, CREDIT?, LABELS, build, ... })
+ *   MAPS            id -> map module ({ ID, NAME, SHORT, DESC, CREDIT?, LABELS, build, ... };
+ *                   optional: update(dt) while active, setMood('day' | 'night') on a mood change)
  *   MAP_IDS         ids in menu order (the same list as the protocol's SERVER_MAPS)
  *   mapFor(id)      the map module (unknown ids: the bridge)
  *   MENU_MAP        the map behind the menu

@@ -91,7 +91,7 @@ export function perimeter(B, M) {
       [-1.3, 1.3].forEach((dx) => B.vis(Assets.boxGeo(0.1, 2.6, 0.12), M.steel, x + dx, 1.3, sz * (HALF_Z + 0.3), { tint: 0x3f4347 }));
     });
     // Guard rail (W-beam) on short posts along the kerb, broken where the railing is torn, and missing
-    // in front of the zombies perk machine on the north walkway (zombies/rules.js PERK_SPOTS, x = -14)
+    // in front of the zombies perk machine on the north walkway (zombies/places/ponte.js perkSpots, x = -14)
     FENCE[sz].forEach((h, i) => {
       const x0 = -HALF_X + i * 4;
       if (h < RAIL || plated(x0, sz) || (sz < 0 && x0 < -14 && x0 + 4 > -14)) return;

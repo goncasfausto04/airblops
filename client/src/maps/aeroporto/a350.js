@@ -70,36 +70,67 @@ export function a350(B, M) {
 // Hull colliders
 // ---------------------------------------------------------------------------
 function hullColliders(B) {
+  // Every box is collected per cabin segment, then runs of identical boxes along the constant
+  // section are merged into one (the hull has few holes above the windows, so few boxes remain)
+  const specs = [];
+  const put = (xa, xb, y0, y1, z0, z1, o = metal) => specs.push({ xa, xb, y0, y1, z0, z1, o });
   cabinSegments().forEach(([xa, xb]) => {
-    const cx = (xa + xb) / 2, len = xb - xa, [, hh, cy] = sec(cx), w = cabinHalf(xa, xb);
+    const cx = (xa + xb) / 2, [, hh, cy] = sec(cx);
     // Floor and the lower lobe (two slabs, each as wide as the hull at its lower edge)
-    B.collider(cx, F - 0.175, 0, len, 0.35, minHalf(xa, xb, F - 0.35) * 2, 0, metal);
+    const half = (y) => minHalf(xa, xb, y);
+    put(xa, xb, F - 0.35, F, -half(F - 0.35), half(F - 0.35));
     const yb = cy - hh * 0.9, ym = (yb + F - 0.35) / 2;
-    B.collider(cx, (ym + F - 0.35) / 2, 0, len, F - 0.35 - ym, minHalf(xa, xb, ym) * 2, 0, metal);
-    B.collider(cx, (yb + ym) / 2, 0, len, ym - yb, minHalf(xa, xb, yb) * 2, 0, metal);
-    // Side walls, on the lining where a body is (knees to head: the nose narrows fast above that);
-    // an open door leaves only the header above it
+    put(xa, xb, ym, F - 0.35, -half(ym), half(ym));
+    put(xa, xb, yb, ym, -half(yb), half(yb));
+    // Side walls: one flush box each side from the floor to the ceiling (an open door leaves only
+    // the header above it), out to the skin where the skin is narrowest below the ceiling's edge.
+    // No steps on the outside: the physics climbs any ledge within 0.56 m of the feet, so a stack
+    // of slices following the round skin was a staircase up the hull. The top edge stands up to
+    // 10 cm proud of the skin at 6.5 m, out of anyone's reach.
     const doorHere = (side) => OPEN_DOORS.some(([i, s]) => s === side && cx > AC.doors[i] - DW / 2 && cx < AC.doors[i] + DW / 2);
     const wall = Math.min(...[xa, xb].flatMap((x) => [F + 0.5, F + 1.2, F + 1.6].map((y) => liningHalf(x, y))));
+    const outer = Math.min(half(F), half(CEIL - 0.25)) - 0.01, inner = Math.min(wall, outer - 0.12);
     [-1, 1].forEach((side) => {
       const y0 = doorHere(side) ? F + DH : F;
-      B.collider(cx, (y0 + CEIL) / 2, side * (wall + 0.2), len, CEIL - y0, 0.4, 0, metal);
+      put(xa, xb, y0, CEIL, side > 0 ? inner : -outer, side > 0 ? outer : -inner);
     });
-    void w;
-    // Ceiling and the upper lobe
-    const top = cy + hh * 0.92;
-    B.collider(cx, (CEIL + top) / 2, 0, len, top - CEIL, minHalf(xa, xb, CEIL) * 2, 0, { ...metal, map: false });
+    // Ceiling and the upper lobe, in slices as wide as the skin at their tops; the first one runs
+    // out over the side walls, so there is no gap above the bins to climb into
+    const top = cy + hh * 0.92, lobe = [CEIL, CEIL + (top - CEIL) * 0.45, CEIL + (top - CEIL) * 0.8, top];
+    for (let k = 0; k < 3; k++) {
+      const w = k === 0 ? Math.max(outer, half(lobe[1]) - 0.01) : half(lobe[k + 1]) - 0.01;
+      put(xa, xb, lobe[k], lobe[k + 1], -w, w, { ...metal, map: false });
+    }
   });
+  // Merge each box with the same box on the next segment
+  const key = (b) => [b.y0, b.y1, b.z0, b.z1].map((v) => v.toFixed(4)).join() + (b.o.map === false ? 'n' : 'm');
+  const runs = new Map();
+  specs.sort((a, b) => a.xa - b.xa).forEach((b) => {
+    const k = key(b), r = runs.get(k);
+    const last = r && r[r.length - 1];
+    if (last && Math.abs(last.xb - b.xa) < 1e-6) last.xb = b.xb;
+    else if (r) r.push({ ...b }); else runs.set(k, [{ ...b }]);
+  });
+  runs.forEach((r) => r.forEach((b) => B.collider((b.xa + b.xb) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2, b.xb - b.xa, b.y1 - b.y0, b.z1 - b.z0, 0, b.o)));
   // Nose ahead of the instrument panel and the tail cone behind the aft bulkhead: solid (over the
   // glareshield the nose's blocks only keep you off the windscreen: shots go through the glass)
+  // (each section is a cross of two boxes inscribed in the ellipse: no corner pokes out of the skin)
+  // Over the glareshield the nose is one box per slice, from the cut out to the skin (its top
+  // corners stand outside the skin, out of reach): the cross left pockets under the windscreen
+  // that a jump over the panel reached, and from them the crown.
   const solid = (xa, xb) => {
     const [hwa, hha, cya] = sec(xa), [hwb, hhb, cyb] = sec(xb);
-    const hwMin = Math.min(hwa, hwb), hhMin = Math.min(hha, hhb), cy = (cya + cyb) / 2;
-    const y0 = cy - hhMin * 0.85, y1 = cy + hhMin * 0.85, cut = F + 1.32;
-    if (xa >= AC.cabin.fwd - 1e-3 && y1 > cut && y0 < cut) {
-      B.collider((xa + xb) / 2, (y0 + cut) / 2, 0, xb - xa, cut - y0, hwMin * 1.7, 0, { ...metal, map: false });
-      B.collider((xa + xb) / 2, (cut + y1) / 2, 0, xb - xa, y1 - cut, hwMin * 1.7, 0, { ...metal, map: false, shot: false });
-    } else B.collider((xa + xb) / 2, cy, 0, xb - xa, hhMin * 1.7, hwMin * 1.7, 0, { ...metal, map: false });
+    const hwMin = Math.min(hwa, hwb), hhMin = Math.min(hha, hhb), cy = (cya + cyb) / 2, cut = F + 1.32;
+    const nose = xa >= AC.cabin.fwd - 1e-3, top = Math.max(cya + hha, cyb + hhb) + 0.02;
+    [[0.88, 0.45], [0.45, 0.88]].forEach(([kw, kh]) => {
+      const y0 = cy - hhMin * kh, y1 = nose ? Math.min(cut, cy + hhMin * kh) : cy + hhMin * kh, w = hwMin * kw * 2;
+      if (y1 > y0) B.collider((xa + xb) / 2, (y0 + y1) / 2, 0, xb - xa, y1 - y0, w, 0, { ...metal, map: false });
+    });
+    if (nose && top > cut) {
+      const hw = Math.max(hwa, hwb), hh = Math.max(hha, hhb), cyMax = Math.max(cya, cyb), u = Math.max(0, cut - cyMax) / hh;
+      const w = 2 * hw * Math.sqrt(Math.max(0, 1 - Math.min(1, u) ** 2)) + 0.04;
+      B.collider((xa + xb) / 2, (cut + top) / 2, 0, xb - xa, top - cut, w, 0, { ...metal, map: false, shot: false });
+    }
   };
   for (let x = AC.cabin.fwd; x < AC.nose - 0.3; x += 0.5) solid(x, Math.min(AC.nose, x + 0.5));
   for (let x = AC.tail; x < AC.cabin.aft; x += 1.2) solid(x, Math.min(AC.cabin.aft, x + 1.2));

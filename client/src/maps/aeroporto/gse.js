@@ -99,6 +99,11 @@ function cateringTruck(B, M, x) {
   B.box(x, F + h / 2, z1 - 0.05, hw * 2, h, 0.1, M.paint, box);
   B.box(x, F - 0.04, 2.95, 1.6, 0.08, 0.6, M.grating, { tint: 0xa9adb1, surface: 'metal', uv: 0.5 });
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.05, 1.0, 0.05), M.paint, x + s * 0.8, F + 0.5, 2.7, { tint: YELLOW }));
+  // Rubber bellows from the box's mouth to the skin (a canopy and a curtain each side): the door
+  // and the box are one tunnel, with no gap to squeeze up through onto the roof and the crown
+  const seal = { tint: 0x2b2d30, surface: 'metal' }, zs = 2.62, ds = z0 - zs;
+  B.box(x, F + h + 0.1, zs + ds / 2, hw * 2 + 0.2, 0.2, ds, M.rubber, seal);
+  [-1, 1].forEach((s) => B.box(x + s * (hw + 0.05), F + h / 2, zs + ds / 2, 0.1, h, ds, M.rubber, seal));
   B.vis(Assets.boxGeo(0.03, 0.7, len - 0.6), cateringSide(B), x + hw + 0.115, F + 1.3, cz, { keepUV: true, cast: false });
   B.vis(Assets.boxGeo(0.03, 0.7, len - 0.6), cateringSide(B), x - hw - 0.115, F + 1.3, cz, { keepUV: true, cast: false, ry: Math.PI });
   B.vis(Assets.boxGeo(hw * 2 - 0.2, 0.02, 0.8), M.lightPanel, x, F + h - 0.01, cz, c0);

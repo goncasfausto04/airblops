@@ -1,20 +1,21 @@
 /**
- * Zombies-mode stations on the bridge, built the first time zombies mode starts
- * and hidden in multiplayer:
+ * Zombies-mode stations, one set per map (built the first time zombies starts on it, from
+ * places/), hidden in multiplayer and on the other maps:
  *   - weapon racks on the walls (buy the gun, or ammo for one you carry)
  *   - the loot crate: a random gun; after a few rolls it is airlifted to another spot
  *   - four perk machines
- *   - the overhaul bench on the bus's upper deck (doubles a gun's damage)
- *   - debris at the foot of the stairs: the upper floors and the bus's upper deck stay
- *     closed until someone pays
- * Everything solid has colliders (and blocks the ground navigation grid),
- * switched off outside zombies mode.
+ *   - the overhaul bench (doubles a gun's damage)
+ *   - debris closing the paid areas: piles where you pay (at a stair foot, or barricading a
+ *     doorway) and lids filling stairwells at the top, so jumping past a pile leads nowhere
+ * Everything solid has colliders (and blocks the ground navigation grid), switched off outside
+ * zombies mode. The crate and bench models are shared by the sets and moved to the active one.
  *
  * The crate and the doors are shared between co-op players (index.js sends
  * their events); the bench and the racks are personal.
  *
  * API
- *   buildStations(scene), setActive(on), resetStations(crateSpot), updateStations(dt)
+ *   buildStations(scene, mapId, places)  build (once per map) and make that map's set current
+ *   setActive(on), resetStations(crateSpot), updateStations(dt)
  *   nearestStation(pos, fwd) -> { kind: 'rack' | 'crate' | 'perk' | 'bench' | 'door', ... } | null
  *   openDoor(id) -> newly opened?, isDoorOpen(id), openDoorIds()
  *   crate: { spot, state, owner, weaponId, t } ; rollCrate(owner, weaponId | 'move', nextSpot), takeCrateWeapon(),
@@ -27,11 +28,12 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
-import { BENCH_SPOT, CRATE_POOL, CRATE_SPOTS, DOORS, PERKS, PERK_SPOTS, WALL_BUYS, ZM } from './rules.js';
+import { CRATE_POOL, PERKS, ZM } from './rules.js';
 
-let built = false, active = false;
-const racks = [], machines = [], doors = [];
-export const crate = { spot: 0, state: 'idle', owner: null, weaponId: null, t: 0, nextSpot: 0, group: null, lid: null, glow: null, beam: null, display: null, displayId: null, solids: [], use: null };
+let shared = false, active = false;
+const sets = new Map();     // mapId -> { id, places, racks, machines, doors, crateSolids, benchSolid, benchUse }
+let cur = null;
+export const crate = { spot: 0, state: 'idle', owner: null, weaponId: null, t: 0, nextSpot: 0, group: null, lid: null, glow: null, beam: null, display: null, displayId: null, use: null };
 export const bench = { state: 'idle', weaponId: null, up: false, t: 0, group: null, display: null, displayId: null, glow: null };
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.7, ...o });
@@ -70,7 +72,7 @@ function enable(s, on) {
 // ---------------------------------------------------------------------------
 // Building
 // ---------------------------------------------------------------------------
-function buildRack(scene, w) {
+function buildRack(scene, set, w) {
   const wep = Config.WEAPONS[w.id];
   const g = new THREE.Group();
   const yaw = Math.atan2(-w.nx, -w.nz);    // local -Z (the front) along the wall normal, toward the player
@@ -91,10 +93,10 @@ function buildRack(scene, w) {
   scene.add(g);
   g.visible = false;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  racks.push({ ...w, group: g, use: new THREE.Vector3(w.x + fx * 0.4, 1.0, w.z + fz * 0.4) });
+  set.racks.push({ ...w, group: g, use: new THREE.Vector3(w.x + fx * 0.4, 1.0, w.z + fz * 0.4) });
 }
 
-function buildMachine(scene, spot) {
+function buildMachine(scene, set, spot) {
   const p = PERKS[spot.id], col = new THREE.Color(p.color);
   const g = new THREE.Group();
   g.position.set(spot.x, spot.y, spot.z); g.rotation.y = spot.ry;
@@ -111,7 +113,7 @@ function buildMachine(scene, spot) {
   g.visible = false;
   const fx = -Math.sin(spot.ry), fz = -Math.cos(spot.ry);
   const s = solid(spot.x, spot.y + 1.025, spot.z, 0.95, 2.05, 0.75, spot.ry);
-  machines.push({ ...spot, perk: p, group: g, solid: s, use: new THREE.Vector3(spot.x + fx * 0.75, spot.y + 1.0, spot.z + fz * 0.75) });
+  set.machines.push({ ...spot, perk: p, group: g, solid: s, use: new THREE.Vector3(spot.x + fx * 0.75, spot.y + 1.0, spot.z + fz * 0.75) });
 }
 
 function buildCrate(scene) {
@@ -148,14 +150,12 @@ function buildCrate(scene) {
     map: beamTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false
   }), 0, 14.6, 0, { cast: false });
   crate.group = g;
-  crate.solids = CRATE_SPOTS.map((p) => solid(p.x, 0.4, p.z, 1.6, 0.8, 0.85, p.ry));
   scene.add(g);
   g.visible = false;
 }
 
 function buildBench(scene) {
-  const s = BENCH_SPOT, g = new THREE.Group();
-  g.position.set(s.x, s.y, s.z); g.rotation.y = s.ry;
+  const g = new THREE.Group();
   const steel = std({ color: 0x5b6470, metalness: 0.5, roughness: 0.45 });
   add(g, Assets.boxGeo(0.72, 0.06, 0.62), std({ color: 0x8a5a34, roughness: 0.8 }), 0, 0.88, 0);
   [-0.31, 0.31].forEach((x) => [-0.26, 0.26].forEach((z) => add(g, Assets.boxGeo(0.05, 0.86, 0.05), steel, x, 0.43, z)));
@@ -169,42 +169,89 @@ function buildBench(scene) {
   bench.group = g;
   scene.add(g);
   g.visible = false;
-  const fx = -Math.sin(s.ry), fz = -Math.cos(s.ry);
-  bench.solid = solid(s.x, s.y + 0.6, s.z, 0.72, 1.2, 0.62, s.ry);
-  bench.use = new THREE.Vector3(s.x + fx * 0.55, s.y + 1.0, s.z + fz * 0.55);
 }
 
-function buildDoor(scene, d) {
+/** A map's bench: its collider and use point (the shared model moves there when the set is current). */
+function benchSpot(set) {
+  const s = set.places.bench, fx = -Math.sin(s.ry), fz = -Math.cos(s.ry);
+  set.benchSolid = solid(s.x, s.y + 0.6, s.z, 0.72, 1.2, 0.62, s.ry);
+  set.benchUse = new THREE.Vector3(s.x + fx * 0.55, s.y + 1.0, s.z + fz * 0.55);
+}
+
+/** A pile as { box, y0, h, use } (a bare [minX, maxX, minZ, maxZ] is a 2.3 m pile on the ground, used from its centre). */
+const pileOf = (p) => (Array.isArray(p) ? { box: p, y0: 0, h: 2.3, use: null } : { y0: 0, h: 2.3, use: null, ...p });
+
+function buildDoor(scene, set, d) {
   const g = new THREE.Group();
-  const wood = std({ color: 0x6b4a2b, roughness: 0.9 }), plate = std({ color: 0x6b7280, metalness: 0.45, roughness: 0.55 });
-  const solids = [];
-  let use = null;
-  d.piles.forEach(([x0, x1, z0, z1], k) => {
-    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sx = x1 - x0, sz = z1 - z0, H = 2.3;
-    const along = sx > sz;          // the pile spans the stair's width
+  const wood = std({ color: 0x6b4a2b, roughness: 0.9 }), plate = std({ color: 0x6b7280, metalness: 0.45, roughness: 0.55 }), dark = std({ color: 0x3b3229, roughness: 0.95 });
+  const solids = [], uses = [];
+  d.piles.map(pileOf).forEach(({ box: [x0, x1, z0, z1], y0, h, use }, k) => {
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sx = x1 - x0, sz = z1 - z0;
+    const along = sx > sz;          // planks span the pile's long side (the stair's width, the doorway)
     const L = along ? sx : sz;
-    for (let i = 0; i < 5; i++) {   // planks and sheets wedged across, crooked
-      const y = 0.25 + i * 0.44, tilt = (Assets.hash(i, k, 7) - 0.5) * 0.5;
+    const n = Math.max(3, Math.round((h - 0.3) / 0.44) + 1);
+    for (let i = 0; i < n; i++) {   // planks and sheets wedged across, crooked
+      const y = y0 + 0.25 + i * (h - 0.4) / (n - 1), tilt = (Assets.hash(i, k, 7) - 0.5) * 0.5;
       add(g, Assets.boxGeo(along ? L + 0.1 : 0.06, 0.22, along ? 0.06 : L + 0.1), i % 2 ? plate : wood, cx, y, cz, { rx: along ? 0 : tilt, rz: along ? tilt : 0 });
     }
-    add(g, Assets.boxGeo(along ? 0.5 : 0.36, 0.5, along ? 0.36 : 0.5), wood, cx + (along ? -L * 0.25 : 0), 0.25, cz + (along ? 0 : L * 0.25));
-    add(g, Assets.boxGeo(along ? L * 0.9 : 0.02, 0.2, along ? 0.02 : L * 0.9), sign([{ text: `CLEAR DEBRIS · ${d.price}`, y: 0.55, size: 0.58 }], { w: 512, h: 72, bg: '#2a1a0c', fg: '#ffcf70' }), cx, 1.15, cz, { cast: false });
-    solids.push(solid(cx, H / 2, cz, sx, H, sz, 0, 'wood'));
-    if (!use) use = new THREE.Vector3(cx, 1.0, cz);
+    add(g, Assets.boxGeo(along ? 0.5 : 0.36, 0.5, along ? 0.36 : 0.5), wood, cx + (along ? -L * 0.25 : 0), y0 + 0.25, cz + (along ? 0 : L * 0.25));
+    // The price board, in front of the planks on the side it is bought from (both sides of a bare pile)
+    const board = sign([{ text: `CLEAR DEBRIS · ${d.price}`, y: 0.55, size: 0.58 }], { w: 512, h: 72, bg: '#2a1a0c', fg: '#ffcf70' });
+    const sides = use ? [Math.sign(along ? use[1] - cz : use[0] - cx) || 1] : [-1, 1];
+    sides.forEach((sd) => add(g, Assets.boxGeo(along ? L * 0.9 : 0.02, 0.2, along ? 0.02 : L * 0.9), board, cx + (along ? 0 : sd * 0.08), y0 + 1.15, cz + (along ? sd * 0.08 : 0), { cast: false }));
+    solids.push(solid(cx, y0 + h / 2, cz, sx, h, sz, 0, 'wood'));
+    uses.push(new THREE.Vector3(use ? use[0] : cx, y0 + 1.0, use ? use[1] : cz));
+  });
+  (d.lids || []).forEach((lid, k) => {
+    buildLid(g, lid, k, wood, plate, dark);
+    const [x0, x1, z0, z1] = lid.box;
+    solids.push(solid((x0 + x1) / 2, (lid.y0 + lid.y1) / 2, (z0 + z1) / 2, x1 - x0, lid.y1 - lid.y0, z1 - z0, 0, 'wood'));
   });
   scene.add(g);
   g.visible = false;
-  doors.push({ ...d, group: g, solids, open: false, use, uses: d.piles.map(([x0, x1, z0, z1]) => new THREE.Vector3((x0 + x1) / 2, 1.0, (z0 + z1) / 2)) });
+  set.doors.push({ ...d, group: g, solids, open: false, use: uses[0], uses });
 }
 
-export function buildStations(scene) {
-  if (built) return;
-  built = true;
-  WALL_BUYS.forEach((w) => buildRack(scene, w));
-  PERK_SPOTS.forEach((p) => buildMachine(scene, p));
-  buildCrate(scene);
-  buildBench(scene);
-  DOORS.forEach((d) => buildDoor(scene, d));
+/**
+ * Debris filling a stairwell: boards across the hole at its bottom (seen from the stairs below),
+ * and a heap of blocks and sheets on them up to the lid's top (seen from the floor above).
+ */
+function buildLid(g, { box: [x0, x1, z0, z1], y0, y1 }, k, wood, plate, dark) {
+  const alongX = x1 - x0 > z1 - z0, L = alongX ? x1 - x0 : z1 - z0, W = alongX ? z1 - z0 : x1 - x0;
+  const at = (u, v) => (alongX ? [x0 + u, z0 + v] : [x0 + v, z0 + u]);   // u along the hole, v across it
+  const box = (l, h, w) => Assets.boxGeo(alongX ? l : w, h, alongX ? w : l);
+  for (let u = 0.15, i = 0; u < L; u += 0.3, i++) {
+    const [x, z] = at(u, W / 2), tilt = (Assets.hash(i, k, 3) - 0.5) * 0.1;
+    add(g, box(0.27, 0.06, W + 0.08), i % 3 === 1 ? plate : wood, x, y0 + 0.05, z, alongX ? { rx: tilt } : { rz: tilt });
+  }
+  const n = Math.max(2, Math.round(L / 0.9)), seg = L / n, H = y1 - y0 - 0.1;
+  for (let i = 0; i < n; i++) {
+    const r = (j) => Assets.hash(i, k, j + 11);
+    const hh = H * (0.8 + 0.2 * r(1)), [x, z] = at(seg * (i + 0.5), W / 2);
+    add(g, box(seg * (0.82 + 0.12 * r(2)), hh, W * (0.82 + 0.12 * r(3))), r(4) < 0.5 ? wood : dark, x, y0 + 0.1 + hh / 2, z, { ry: (r(5) - 0.5) * 0.2 });
+    const sh = Math.min(H + 0.2, 1.3), [px, pz] = at(seg * (i + 0.3 + 0.4 * r(6)), W * (0.25 + 0.5 * r(7)));
+    add(g, box(seg * 0.8, sh, 0.03), plate, px, y0 + 0.1 + sh / 2, pz, alongX ? { rx: (r(8) - 0.5) * 0.5 } : { rz: (r(8) - 0.5) * 0.5 });
+  }
+}
+
+/** Build a map's set (once) and make it the current one; the shared crate and bench models the first time. */
+export function buildStations(scene, mapId, places) {
+  if (!shared) { shared = true; buildCrate(scene); buildBench(scene); }
+  if (cur && cur.id !== mapId) setActive(false);
+  let set = sets.get(mapId);
+  if (!set) {
+    set = { id: mapId, places, racks: [], machines: [], doors: [] };
+    places.wallBuys.forEach((w) => buildRack(scene, set, w));
+    places.perkSpots.forEach((p) => buildMachine(scene, set, p));
+    set.crateSolids = places.crateSpots.map((p) => solid(p.x, 0.4, p.z, 1.6, 0.8, 0.85, p.ry));
+    benchSpot(set);
+    places.doors.forEach((d) => buildDoor(scene, set, d));
+    sets.set(mapId, set);
+  }
+  cur = set;
+  const b = places.bench;
+  bench.group.position.set(b.x, b.y, b.z); bench.group.rotation.y = b.ry;
+  bench.use = set.benchUse;
 }
 
 // ---------------------------------------------------------------------------
@@ -212,29 +259,32 @@ export function buildStations(scene) {
 // ---------------------------------------------------------------------------
 function placeCrate(spot) {
   crate.spot = spot;
-  const s = CRATE_SPOTS[spot];
+  const s = cur.places.crateSpots[spot];
   crate.group.position.set(s.x, 0, s.z);
   crate.group.rotation.y = s.ry;
-  crate.solids.forEach((c, i) => enable(c, active && i === spot));
+  cur.crateSolids.forEach((c, i) => enable(c, active && i === spot));
   crate.use = new THREE.Vector3(s.x, 0.8, s.z);
 }
 
-/** Show or hide everything (and switch the colliders) for zombies mode. */
+/**
+ * Show or hide the current map's set (and switch its colliders) for zombies mode. Call it while
+ * that map is the active one: the colliders and navigation blocks live in its slot.
+ */
 export function setActive(on) {
-  if (!built) return;
+  if (!cur) return;
   active = on;
-  racks.forEach((r) => { r.group.visible = on; });
-  machines.forEach((m) => { m.group.visible = on; enable(m.solid, on); });
-  bench.group.visible = on; enable(bench.solid, on);
+  cur.racks.forEach((r) => { r.group.visible = on; });
+  cur.machines.forEach((m) => { m.group.visible = on; enable(m.solid, on); });
+  bench.group.visible = on; enable(cur.benchSolid, on);
   crate.group.visible = on && crate.state !== 'away';
-  crate.solids.forEach((c, i) => enable(c, on && i === crate.spot && crate.state !== 'away'));
-  doors.forEach((d) => { d.group.visible = on && !d.open; d.solids.forEach((s) => enable(s, on && !d.open)); });
+  cur.crateSolids.forEach((c, i) => enable(c, on && i === crate.spot && crate.state !== 'away'));
+  cur.doors.forEach((d) => { d.group.visible = on && !d.open; d.solids.forEach((s) => enable(s, on && !d.open)); });
   if (!on) clearDisplay(crate), clearDisplay(bench);
 }
 
 /** New game: doors closed, crate idle at `crateSpot`, bench free. */
 export function resetStations(crateSpot) {
-  doors.forEach((d) => { d.open = false; });
+  cur.doors.forEach((d) => { d.open = false; });
   Object.assign(crate, { state: 'idle', owner: null, weaponId: null, t: 0, uses: 0, moveAfter: rollMoveAfter() });
   placeCrate(crateSpot);
   Object.assign(bench, { state: 'idle', weaponId: null, up: false, t: 0 });
@@ -246,19 +296,19 @@ export function resetStations(crateSpot) {
 const rollMoveAfter = () => ZM.boxMoveAfter[0] + Math.floor(Math.random() * (ZM.boxMoveAfter[1] - ZM.boxMoveAfter[0] + 1));
 
 export function openDoor(id) {
-  const d = doors.find((x) => x.id === id);
+  const d = cur?.doors.find((x) => x.id === id);
   if (!d || d.open) return false;
   d.open = true;
   d.group.visible = false;
   d.solids.forEach((s) => enable(s, false));
   return true;
 }
-export const isDoorOpen = (id) => !!doors.find((x) => x.id === id)?.open;
-export const openDoorIds = () => doors.filter((d) => d.open).map((d) => d.id);
+export const isDoorOpen = (id) => !!cur?.doors.find((x) => x.id === id)?.open;
+export const openDoorIds = () => (cur ? cur.doors.filter((d) => d.open).map((d) => d.id) : []);
 
 /** Put the idle crate at another spot straight away (syncing a player who joins mid-game). */
 export function moveCrate(spot) {
-  if (crate.state !== 'idle' || !CRATE_SPOTS[spot] || spot === crate.spot) return;
+  if (crate.state !== 'idle' || !cur?.places.crateSpots[spot] || spot === crate.spot) return;
   placeCrate(spot);
 }
 
@@ -349,7 +399,7 @@ export function updateStations(dt) {
     c.t += dt;
     c.group.position.y = Math.max(0, (c.t - 0.6) * (c.t - 0.6) * 3);
     c.group.rotation.y += dt * c.t * 2;
-    if (c.t > 3.2) { c.state = 'away'; c.t = 0; c.group.visible = false; crate.solids.forEach((x) => enable(x, false)); }
+    if (c.t > 3.2) { c.state = 'away'; c.t = 0; c.group.visible = false; cur.crateSolids.forEach((x) => enable(x, false)); }
   } else if (c.state === 'away') {
     c.t += dt;
     if (c.t > 5) {
@@ -388,11 +438,11 @@ export function nearestStation(pos, fwd) {
     if (d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < 0.15) return;   // roughly facing it
     if (d < bd) { bd = d; best = item; }
   };
-  racks.forEach((r) => consider(r.use, 1.5, { kind: 'rack', rack: r }));
-  machines.forEach((m) => consider(m.use, 1.4, { kind: 'perk', machine: m }));
+  cur.racks.forEach((r) => consider(r.use, 1.5, { kind: 'rack', rack: r }));
+  cur.machines.forEach((m) => consider(m.use, 1.4, { kind: 'perk', machine: m }));
   if (crate.state !== 'away' && crate.state !== 'leaving') consider(crate.use, 1.9, { kind: 'crate' });
   consider(bench.use, 1.4, { kind: 'bench' });
-  doors.forEach((d) => { if (!d.open) d.uses.forEach((u) => consider(u, 1.6, { kind: 'door', door: d })); });
+  cur.doors.forEach((d) => { if (!d.open) d.uses.forEach((u) => consider(u, 1.6, { kind: 'door', door: d })); });
   return best;
 }
 

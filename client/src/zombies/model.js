@@ -103,7 +103,7 @@ export function initModels(scene) {
   const tex = textures();
   const mat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.9, ...o });
   const shirt = mat(tex.shirt), pants = mat(tex.pants), skin = mat(tex.skin, { roughness: 0.75 }), face = mat(tex.face, { roughness: 0.75 });
-  const eyes = new THREE.MeshBasicMaterial({ color: 0xb8ff4d, toneMapped: false });
+  const eyes = new THREE.MeshBasicMaterial({ color: 0xb8ff4d, toneMapped: false, fog: false });   // (no fog: at night, far off, the eyes are all you see)
   const defs = [
     { geo: box(0.34, 0.2, 0.21), mat: pants, nodes: ['pelvis'], color: 'pants' },
     { geo: box(0.42, 0.56, 0.25, 0, 0.28, 0), mat: shirt, nodes: ['spine'], color: 'shirt' },

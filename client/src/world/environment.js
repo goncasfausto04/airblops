@@ -3,20 +3,34 @@
  * hemisphere fill, a procedural sky dome (blue sky, drifting clouds, a few
  * smoke plumes on the horizon and a distant mushroom cloud), image-based
  * lighting (PMREM) built from that sky, light haze and a little drifting dust.
+ *
+ * Zombies plays at night (setMood('night')): the same sky darkened under a
+ * dim moon and stars, the mushroom cloud's core still glowing, a night PMREM
+ * (built the first time), weak blue moonlight, dark fog that swallows the
+ * city, and a flashlight on the camera (left out on the low preset, where the
+ * night is a little lighter instead; adding or removing a light recompiles
+ * every material, so it only changes with the preset).
  */
 import * as THREE from 'three';
 import { createAsh, setAsh, updateAsh } from './ash.js';
 import { SUN_DIR } from './state.js';
 
-let sunLight = null, skyMesh = null, skyMat = null, envTex = null, rendererRef = null;
-const _size = new THREE.Vector2();
+let sunLight = null, hemiLight = null, skyMesh = null, skyMat = null, envTex = null, rendererRef = null, sceneRef = null;
+let nightEnv = null, mood = 'day', flash = null, flashOn = false;
+const _size = new THREE.Vector2(), _fwd = new THREE.Vector3(), _right = new THREE.Vector3();
+
+/** Light, fog and sky for each mood (night: lowLit is the low preset's, with no flashlight). */
+const MOODS = {
+  day: { hemiSky: 0xd4e4ff, hemiGround: 0x6b6964, hemi: 0.55, sun: 0xfff0dc, sunI: 2.3, fog: 0xc2c8c8, fogD: 0.0009, night: 0 },
+  night: { hemiSky: 0x5a6a92, hemiGround: 0x23242a, hemi: 0.2, sun: 0xa7b8dc, sunI: 0.34, fog: 0x0b0c11, fogD: 0.019, night: 1, lowLit: { hemi: 0.42, sunI: 0.5 } }
+};
 
 /** Horizontal direction of the mushroom cloud (south-west, beyond the river and the bridge). */
 const BOMB_DIR = new THREE.Vector2(0.24, -0.97).normalize();   // far up the estuary, beyond Cacilhas (game north-north-east)
 
 function makeSky() {
   skyMat = new THREE.ShaderMaterial({
-    uniforms: { sunDir: { value: SUN_DIR.clone() }, time: { value: 0 }, sunBoost: { value: 1 }, bombDir: { value: BOMB_DIR.clone() } },
+    uniforms: { sunDir: { value: SUN_DIR.clone() }, time: { value: 0 }, sunBoost: { value: 1 }, bombDir: { value: BOMB_DIR.clone() }, night: { value: 0 } },
     vertexShader: `
       varying vec3 vDir;
       void main() {
@@ -25,7 +39,7 @@ function makeSky() {
         gl_Position = p.xyww;
       }`,
     fragmentShader: `
-      uniform vec3 sunDir; uniform float time; uniform float sunBoost; uniform vec2 bombDir;
+      uniform vec3 sunDir; uniform float time; uniform float sunBoost; uniform vec2 bombDir; uniform float night;
       varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -62,6 +76,7 @@ function makeSky() {
         }
         #endif
         // Clouds (the lite sky, for the low graphics setting, has none: they are its costliest part)
+        float cloudAmt = 0.0;
         #ifndef LITE
         if (d.y > 0.0) {
           vec2 uv = d.xz / (d.y + 0.12) * 1.1 + vec2(time * 0.01, time * 0.004);
@@ -71,11 +86,13 @@ function makeSky() {
             vec3 cloud = mix(vec3(0.62, 0.66, 0.72), vec3(1.0, 0.99, 0.96), clamp(fbm(uv + sunDir.xz * 0.35) * 1.3, 0.0, 1.0));
             cloud += vec3(1.0, 0.8, 0.5) * pow(sd, 10.0) * 0.25;
             col = mix(col, cloud, c * 0.85);
+            cloudAmt = c;
           }
         }
         #endif
         // Mushroom cloud: dark billowing stem and cap with a fiery core, lit on top
         float az = angleTo(bombDir, flat2);
+        vec3 fire = vec3(0.0);
         if (abs(az) < 0.45 && el > -0.02 && el < 0.45) {
           #ifdef LITE
           float n = 0.5 + 0.25 * sin(az * 60.0 + el * 40.0), n2 = 0.5;
@@ -93,9 +110,26 @@ function makeSky() {
           float lit = clamp((el - capY) / capH * 0.6 + 0.4, 0.0, 1.0) * cap * (0.5 + 0.7 * n2);
           vec3 smoke = mix(vec3(0.34, 0.30, 0.28), vec3(1.0, 0.86, 0.68), lit);
           float core = exp(-dCap * 2.4) * smoothstep(capY + capH, capY - capH, el) + stem * smoothstep(0.03, capY, el) * 0.5;
-          smoke += vec3(1.3, 0.5, 0.15) * core * (0.25 + n2 * 0.6);
+          fire = vec3(1.3, 0.5, 0.15) * core * (0.25 + n2 * 0.6);
+          smoke += fire;
           smoke = mix(smoke, horizon, 0.22);
           col = mix(col, smoke, clamp(m, 0.0, 1.0));
+          fire *= clamp(m, 0.0, 1.0);
+        }
+        // Night: the same sky, dark (clouds show as dim shapes), a reddish glow low on the horizon
+        // from the fires, the moon where the sun was, stars between the clouds
+        if (night > 0.0) {
+          vec3 dark = col * vec3(0.045, 0.05, 0.085) + mix(vec3(0.055, 0.03, 0.026), vec3(0.004, 0.006, 0.014), pow(h, 0.3));
+          if (d.y < 0.0) dark = vec3(0.012, 0.012, 0.016);
+          dark += fire * 0.55;
+          dark += vec3(0.75, 0.8, 0.95) * smoothstep(0.99955, 0.99975, sd) * (1.0 - cloudAmt * 0.8);
+          dark += vec3(0.2, 0.24, 0.32) * pow(sd, 400.0) * 0.6;
+          #ifndef LITE
+          vec2 sp = d.xz / (d.y + 0.35) * 220.0;
+          float star = step(0.9965, hash(floor(sp))) * smoothstep(0.05, 0.35, d.y) * (1.0 - cloudAmt);
+          dark += vec3(0.55, 0.58, 0.65) * star * (0.5 + 0.5 * hash(floor(sp) + 7.0));
+          #endif
+          col = mix(col, dark, night);
         }
         gl_FragColor = vec4(col, 1.0);
         #include <tonemapping_fragment>
@@ -108,28 +142,32 @@ function makeSky() {
   return skyMesh;
 }
 
-function makeEnvironment(renderer) {
+/** Image-based lighting from the sky (and a ground disc); at night from the night sky. */
+function makeEnvironment(renderer, night = false) {
   try {
     const pm = new THREE.PMREMGenerator(renderer);
     const envScene = new THREE.Scene();
     const s = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat.clone());
     s.material.uniforms.sunBoost.value = 0.25;
+    s.material.uniforms.night.value = night ? 1 : 0;
     envScene.add(s);
     // ground bounce
-    const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: 0x77756f }));
+    const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: night ? 0x111216 : 0x77756f }));
     g.rotation.x = -Math.PI / 2; g.position.y = -2; envScene.add(g);
-    envTex = pm.fromScene(envScene, 0.02).texture;
+    const tex = pm.fromScene(envScene, 0.02).texture;
     pm.dispose();
-  } catch (e) { envTex = null; }
-  return envTex;
+    s.material.dispose();
+    return tex;
+  } catch (e) { return null; }
 }
 
 /** Add lights, sky, environment map and fog to the scene. */
 export function initEnvironment(scene, renderer) {
-  rendererRef = renderer;
+  rendererRef = renderer; sceneRef = scene;
   // (the ground colours are a neutral grey: both maps stand on concrete or asphalt, and the old brown
   // tinted every underside olive, the wings' above all)
-  scene.add(new THREE.HemisphereLight(0xd4e4ff, 0x6b6964, 0.55));
+  hemiLight = new THREE.HemisphereLight(0xd4e4ff, 0x6b6964, 0.55);
+  scene.add(hemiLight);
   sunLight = new THREE.DirectionalLight(0xfff0dc, 2.3);
   sunLight.position.copy(SUN_DIR).multiplyScalar(90);
   sunLight.castShadow = false;   // (the graphics preset switches them on: setGraphics)
@@ -138,16 +176,36 @@ export function initEnvironment(scene, renderer) {
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.03;
   scene.add(sunLight, sunLight.target);
   scene.add(makeSky());
-  scene.environment = makeEnvironment(renderer);
+  envTex = makeEnvironment(renderer);
+  scene.environment = envTex;
   scene.fog = new THREE.FogExp2(0xc2c8c8, 0.0009);
   createAsh(scene);
+  // The flashlight (zombies at night): a soft-edged beam from just right of the eyes
+  flash = new THREE.SpotLight(0xfff0d8, 0, 38, 0.46, 0.6, 1.3);
+  flash.castShadow = false;
 }
+
+/** Day or night ('day' | 'night'): sky, lights, fog, image-based lighting and the flashlight. */
+export function setMood(name) {
+  const m = MOODS[name] || MOODS.day;
+  mood = MOODS[name] ? name : 'day';
+  if (!hemiLight) return;
+  const lit = m.lowLit && !flashOn ? m.lowLit : {};
+  hemiLight.color.setHex(m.hemiSky); hemiLight.groundColor.setHex(m.hemiGround); hemiLight.intensity = lit.hemi ?? m.hemi;
+  sunLight.color.setHex(m.sun); sunLight.intensity = lit.sunI ?? m.sunI;
+  sceneRef.fog.color.setHex(m.fog); sceneRef.fog.density = m.fogD;
+  skyMat.uniforms.night.value = m.night;
+  if (m.night && !nightEnv && rendererRef) nightEnv = makeEnvironment(rendererRef, true);
+  sceneRef.environment = m.night ? nightEnv || envTex : envTex;
+  if (flash) flash.intensity = m.night && flashOn ? 2.6 : 0;
+}
+export const getMood = () => mood;
 
 /**
  * Apply a graphics preset's world side: shadows (map size, 0 = off), the sky (lite: no clouds or
  * smoke plumes, a smooth mushroom cloud) and the falling dust.
  */
-export function setGraphics({ shadows, sky, ash }) {
+export function setGraphics({ shadows, sky, ash, flashlight = true }) {
   if (sunLight) {
     sunLight.castShadow = shadows > 0;
     if (shadows > 0 && sunLight.shadow.mapSize.x !== shadows) {
@@ -161,6 +219,11 @@ export function setGraphics({ shadows, sky, ash }) {
     skyMat.needsUpdate = true;
   }
   setAsh(ash);
+  if (flash && sceneRef && flashlight !== flashOn) {
+    flashOn = flashlight;
+    if (flashOn) sceneRef.add(flash, flash.target); else sceneRef.remove(flash, flash.target);
+    setMood(mood);
+  }
 }
 
 /** Size the sun's shadow camera to a map: half its width and depth in light space (metres). */
@@ -173,8 +236,14 @@ export function setShadowBox(halfW = 48, halfH = 44) {
 export function update(dt, camera) {
   if (skyMat) skyMat.uniforms.time.value += dt;
   if (skyMesh && camera) skyMesh.position.copy(camera.position);
+  if (flashOn && camera && flash.intensity > 0) {
+    camera.getWorldDirection(_fwd);
+    _right.set(-_fwd.z, 0, _fwd.x).normalize();
+    flash.position.copy(camera.position).addScaledVector(_right, 0.22).y -= 0.18;
+    flash.target.position.copy(camera.position).addScaledVector(_fwd, 12);
+  }
   if (rendererRef) updateAsh(dt, camera, rendererRef.getDrawingBufferSize(_size).y);
 }
 
-/** The PMREM environment texture (null if the GPU could not build it). */
-export const getEnv = () => envTex;
+/** The PMREM environment texture of the current mood (null if the GPU could not build it). */
+export const getEnv = () => (sceneRef && sceneRef.environment) || envTex;

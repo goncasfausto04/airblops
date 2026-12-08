@@ -2,18 +2,22 @@
  * The horde: zombie simulation on the zombies host, and the mirrored horde on
  * every other player's screen.
  *
- * Host: zombies climb in over the torn bays of the railings or crawl up
- * through the holes in the yards' road, then chase the nearest standing player.
- * Chasing uses flow fields (one per chased player, refreshed as they move;
- * see world/navigation.js), a straight run when the player is in plain sight,
- * and the map's elevated routes (stairs, the bus) when the player is upstairs.
- * Zombies push each other apart, and swing at players in reach.
+ * Host: zombies come in at the map's entries (places/: climbing over railings
+ * or barriers, walking out of doors, crawling up out of holes), then chase the
+ * nearest standing player. Chasing uses flow fields (one per chased player,
+ * refreshed as they move; see world/navigation.js), a straight run when the
+ * player is in plain sight, and the map's elevated routes (stairs, the bus,
+ * the jet bridge, the cabin) when a route serves the player's spot and no
+ * closed debris lies on it. Anywhere else up high (a truck bed, a container,
+ * a wing, a roof) they climb up beside the player, and when the player goes
+ * back down they drop off the edge where they climbed. Zombies push each other
+ * apart, and swing at players in reach.
  *
  * Clients rebuild the same list from the host's zstate snapshots and smooth it.
  * If the host leaves, adopt() turns the mirror into the simulation.
  *
  * A zombie: { id, pos, yaw, hp, maxHp, tier, speed, state ('climb' | 'rise' |
- * 'chase' | 'attack' | 'dead'), dead, anim, look, hb (hit spheres, model.js) }
+ * 'chase' | 'scale' | 'attack' | 'dead'), dead, anim, look, hb (hit spheres, model.js) }
  *
  * API
  *   list, reset(), alive()
@@ -29,18 +33,20 @@
 import * as THREE from 'three';
 import { ZSTATE_STRIDE } from '@shared/protocol.js';
 import { Config } from '../core/config.js';
-import { HALF_Z } from '../maps/ponte/layout.js';
 import { World } from '../world/index.js';
 import { newLook } from './model.js';
-import { CLIMB_POINTS, RISE_POINTS, SPEEDS, ZM, speedTier, zombieHealth } from './rules.js';
+import { placesFor } from './places/index.js';
+import { CLIMB_SPEEDS, SPEEDS, ZM, speedTier, zombieHealth } from './rules.js';
 
 const list = [];
 const index = new Map();       // id -> zombie
 let nextId = 1;
 const fields = new Map();      // flow-field key -> { field, x, z, t }
-let fieldBudget = 0, entries = null;
-const _dir = new THREE.Vector3(), _step = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
-const RADIUS = 0.32, HEIGHT = 1.75;
+let fieldBudget = 0, climbBudget = 0;
+const entries = new Map();     // mapId -> entry points with their landing spots
+const plans = new Map(), climbs = new Map(), routeBlocks = new Map();   // route plans and climbing spots per elevated spot; blocked route segments
+const _dir = new THREE.Vector3(), _step = new THREE.Vector3(), _a = new THREE.Vector3(), _ab = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _ray = new THREE.Vector3();
+const RADIUS = 0.32, HEIGHT = 1.75, DOWN = new THREE.Vector3(0, -1, 0);
 const now = () => performance.now() / 1000;
 
 /** Small seeded random generator, so every screen gives zombie #id the same look. */
@@ -53,7 +59,7 @@ function create(id, tier) {
   const z = {
     id, tier, speed: SPEEDS[tier] * (0.92 + Math.random() * 0.16), hp: 100, maxHp: 100,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), velY: 0, yaw: 0, dead: false, deathT: 0, state: 'chase',
-    climb: null, riseT: 0, target: null, retargetT: 0, route: null, attackT: 0, hitDone: false,
+    climb: null, scale: null, climbedAt: null, descend: null, riseT: 0, target: null, retargetT: 0, route: null, attackT: 0, hitDone: false,
     stuckT: 0, stuckPos: new THREE.Vector3(), nudge: null, nudgeT: 0, groanT: 1 + Math.random() * 4,
     anim: { phase: Math.random() * 6, speed: 0, tier, attack: -1, climb: false, yOff: 0, fall: 0, flinch: 0 },
     look: newLook(seeded(id)), hb: null,
@@ -73,7 +79,7 @@ function remove(z) {
 function reset() {
   list.length = 0;
   index.clear();
-  fields.clear();
+  fields.clear(); plans.clear(); climbs.clear(); routeBlocks.clear();
   nextId = 1;
 }
 
@@ -82,17 +88,18 @@ const alive = () => list.reduce((n, z) => n + (z.dead ? 0 : 1), 0);
 // ---------------------------------------------------------------------------
 // Spawning (host)
 // ---------------------------------------------------------------------------
-/** Entry points with their landing spots (computed once the nav grid exists). */
+/** The map's entry points with their landing spots (worked out once the nav grid and the stations exist). */
 function entryPoints() {
-  if (entries) return entries;
-  entries = [
-    ...CLIMB_POINTS.map((c) => {
-      const land = World.nearestFreePoint(c.x, c.sz * (HALF_Z - 2.6)) || new THREE.Vector3(c.x, 0, c.sz * (HALF_Z - 3));
-      return { kind: 'climb', x: c.x, z: c.sz * (HALF_Z + 3), land, top: c.h + 0.45, sz: c.sz };
-    }),
-    ...RISE_POINTS.map((r) => ({ kind: 'rise', ...(World.nearestFreePoint(r.x, r.z) || new THREE.Vector3(r.x, 0, r.z)) }))
-  ];
-  return entries;
+  const id = World.mapId();
+  let e = entries.get(id);
+  if (e) return e;
+  e = placesFor(id).entries.map((p) => {
+    if (p.kind === 'rise') { const q = World.nearestFreePoint(p.x, p.z) || new THREE.Vector3(p.x, 0, p.z); return { kind: 'rise', x: q.x, z: q.z }; }
+    const land = World.nearestFreePoint(p.x1, p.z1) || new THREE.Vector3(p.x1, 0, p.z1);
+    return { kind: p.kind, x: p.x0, z: p.z0, land, top: p.top || 0, yaw: Math.atan2(-(land.x - p.x0), -(land.z - p.z0)) };
+  });
+  entries.set(id, e);
+  return e;
 }
 
 /** Pick an entry near the players, but not right next to one. */
@@ -100,7 +107,7 @@ function pickEntry(players) {
   const standing = players.filter((p) => p.standing);
   const all = entryPoints();
   const weights = all.map((e) => {
-    const x = e.kind === 'climb' ? e.land.x : e.x, z = e.kind === 'climb' ? e.land.z : e.z;
+    const x = e.land ? e.land.x : e.x, z = e.land ? e.land.z : e.z;
     const d = standing.reduce((m, p) => Math.min(m, Math.hypot(p.pos.x - x, p.pos.z - z)), 99);
     return d < 6 ? 0.05 : d < 32 ? 1 : 0.3;
   });
@@ -114,11 +121,12 @@ function spawn(round, players) {
   if (nextId > 9000000) nextId = 1;
   z.hp = z.maxHp = zombieHealth(round);
   const e = pickEntry(players);
-  if (e.kind === 'climb') {
+  if (e.land) {          // over something (climb), or out of a door (walk)
     z.state = 'climb';
-    z.climb = { x0: e.x, z0: e.z, x1: e.land.x, z1: e.land.z, top: e.top, t: 0, dur: 1.8 + Math.random() * 0.5 };
+    const walk = e.kind === 'walk', dist = Math.hypot(e.land.x - e.x, e.land.z - e.z);
+    z.climb = { walk, x0: e.x, z0: e.z, x1: e.land.x, z1: e.land.z, top: e.top, t: 0, dur: walk ? dist / 1.1 + Math.random() * 0.6 : 1.8 + Math.random() * 0.5 };
     z.pos.set(e.x, 0, e.z);
-    z.yaw = e.sz < 0 ? Math.PI : 0;
+    z.yaw = e.yaw;
   } else {
     z.state = 'rise';
     z.riseT = 0;
@@ -144,18 +152,138 @@ function fieldTo(key, x, z) {
   return f.field;
 }
 
-/** For a player upstairs: the route to take and where to leave it (the route point closest to them). */
-function routeFor(target) {
-  let best = null, bd = 1e9;
-  World.routes.forEach((r) => r.vec.forEach((v, i) => {
-    if (v.y < 1) return;
-    const d = v.distanceTo(target);
-    if (d < bd) { bd = d; best = { r, stop: i }; }
-  }));
-  if (!best) return null;
-  const pts = best.r.vec;
-  const ends = best.r.deadEnd ? [0] : [0, pts.length - 1];
-  return { ...best, ends: ends.filter((i) => pts[i].y < 0.5) };
+/** Steer down the flow field toward (x, z) (straight at it if the field has no step). */
+function flowTo(z, key, x, zz) {
+  const step = World.flowStep(fieldTo(key, x, zz), z.pos.x, z.pos.z, _step);
+  if (step) { steerTo(z, step.x, step.z); return true; }
+  if (Math.hypot(x - z.pos.x, zz - z.pos.z) > 0.4) { steerTo(z, x, zz); return true; }
+  return false;
+}
+
+/** Nothing that stops movement on the straight line a -> b? */
+function walkClear(ax, ay, az, bx, by, bz) {
+  _ray.set(bx - ax, by - ay, bz - az);
+  const d = _ray.length();
+  if (d < 1e-3) return true;
+  _ray.multiplyScalar(1 / d);
+  return !World.raycast(_c.set(ax, ay, az), _ray, d, 'move');
+}
+
+/** Can a zombie at a (feet) see b (feet) at chest height? */
+const sight = (a, b) => walkClear(a.x, a.y + 1.0, a.z, b.x, b.y + 1.0, b.z);
+
+/**
+ * A route's segments that something blocks (closed debris on the stairs, a barricaded door),
+ * checked along each segment at knee and chest height; refreshed every second or so.
+ */
+function blockedSegments(r) {
+  let c = routeBlocks.get(r);
+  if (!c || now() - c.t > 1.2) {
+    const v = r.vec, b = [];
+    for (let i = 0; i + 1 < v.length; i++) {
+      const p = v[i], q = v[i + 1];
+      b.push(!walkClear(p.x, p.y + 0.6, p.z, q.x, q.y + 0.6, q.z) || !walkClear(p.x, p.y + 1.3, p.z, q.x, q.y + 1.3, q.z));
+    }
+    c = { t: now(), b };
+    routeBlocks.set(r, c);
+  }
+  return c.b;
+}
+
+/**
+ * For a player up somewhere a route serves (stairs, the bus, a jet bridge, a cabin): the route,
+ * the ground end to start from, and where to leave it (the point of the route nearest the player,
+ * on their level and in sight of them). Cached briefly per spot. null: no route goes there.
+ */
+function routePlan(t) {
+  const key = spotKey(t), hit = plans.get(key);
+  if (hit && now() - hit.t < 1) return hit.plan;
+  let plan = null, bd = 1e9;
+  World.routes.forEach((r) => {
+    const v = r.vec, blocked = blockedSegments(r);
+    for (let i = 0; i + 1 < v.length; i++) {
+      const a = v[i], b = v[i + 1];
+      _ab.subVectors(b, a);
+      const L2 = _ab.lengthSq(), k = L2 > 0 ? Math.max(0, Math.min(1, _p.subVectors(t, a).dot(_ab) / L2)) : 0;
+      const p = _p.copy(a).addScaledVector(_ab, k);   // (not _c: walkClear and ledgeAt use that)
+      if (p.y < 1 || Math.abs(p.y - t.y) > 1.2) continue;
+      const d = p.distanceTo(t);
+      if (d >= bd || d > 16 || !sight(p, t)) continue;
+      // a ground end from which nothing blocks the way to segment i
+      const ends = (r.deadEnd ? [0] : [0, v.length - 1]).filter((e) => v[e].y < 0.5 && (e <= i ? !blocked.slice(e, i).some(Boolean) : !blocked.slice(i + 1, e).some(Boolean)) && !blocked[i]);
+      if (!ends.length || !walkable(p, t)) continue;
+      bd = d;
+      plan = { r, seg: i, exit: p.clone(), ends };
+    }
+  });
+  if (plans.size > 300) plans.clear();
+  plans.set(key, { t: now(), plan });
+  return plan;
+}
+
+/** Floor all the way along a -> b (feet): no drop over 0.9 m, no step up over 0.6 m (probed every 0.5 m). */
+function walkable(a, b) {
+  const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.5);
+  let y = a.y;
+  for (let i = 1; i <= n; i++) {
+    const k = i / n, f = ledgeAt(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, y);
+    const g = f === null ? (y < 1.2 ? 0 : null) : f;
+    if (g === null || g - y > 0.6 || y - g > 0.9) return false;
+    y = g;
+  }
+  return Math.abs(b.y - y) < 0.7;
+}
+
+/** Distance from p to the segment a-b. */
+function segDist(p, a, b) {
+  _ab.subVectors(b, a);
+  const L2 = _ab.lengthSq(), k = L2 > 0 ? Math.max(0, Math.min(1, _a.subVectors(p, a).dot(_ab) / L2)) : 0;
+  return _a.copy(a).addScaledVector(_ab, k).distanceTo(p);
+}
+
+/** Spot key (0.5 m cells) for the plan and climb caches. */
+const spotKey = (p) => `${World.mapId()}:${Math.round(p.x * 2)},${Math.round(p.y * 4)},${Math.round(p.z * 2)}`;
+
+/**
+ * Where to climb up beside an elevated spot p no route serves: free ground close by (out to
+ * 6.4 m, for wide things like a wing), a ledge just inside it at about p's height, nothing
+ * overhead up to above that ledge, and a clear way across to p. Each is worked out once per
+ * spot, a few per frame, cheapest tests first. Returns { x, z, y } (y: the ledge's height) |
+ * null (nowhere), or undefined (not worked out yet).
+ */
+const RINGS = [[0.75, 16], [1.1, 16], [1.5, 16], [2.0, 16], [2.6, 16], [3.3, 16], [4.2, 14], [5.2, 14], [6.4, 14]];
+function climbSpot(p) {
+  const key = spotKey(p);
+  if (climbs.has(key)) return climbs.get(key);
+  if (climbBudget <= 0) return undefined;
+  climbBudget--;
+  let found = null;
+  if (p.y <= ZM.climbMax) {
+    for (const [r, n] of RINGS) {
+      for (let i = 0; i < n && !found; i++) {
+        const a = i * Math.PI * 2 / n + r * 0.7, ux = Math.cos(a), uz = Math.sin(a), x = p.x + ux * r, z = p.z + uz * r;
+        if (!World.navFree(x, z)) continue;
+        // the ledge: a surface just inside the column, toward p, within a metre of p's height
+        let top = ledgeAt(x - ux * 0.5, z - uz * 0.5, p.y);
+        if (top === null && r > 1.2) top = ledgeAt(x - ux * 1.0, z - uz * 1.0, p.y);
+        if (top === null || top < 1.0 || Math.abs(top - p.y) > 1.0) continue;
+        // the column it climbs: nothing in the way from the knees to above its head on the ledge
+        if ([[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([ox, oz]) => !walkClear(x + ox, 0.5, z + oz, x + ox, top + 1.9, z + oz))) continue;
+        if (!walkClear(x, top + 0.9, z, p.x, p.y + 0.9, p.z) || !walkClear(x, top + 1.5, z, p.x, p.y + 1.5, p.z)) continue;
+        found = { x, z, y: top };
+      }
+      if (found) break;
+    }
+  }
+  if (climbs.size > 400) climbs.clear();
+  climbs.set(key, found);
+  return found;
+}
+
+/** Height of the surface something can stand on at (x, z), within 1.2 m of y; null if none. */
+function ledgeAt(x, z, y) {
+  const hit = World.raycast(_c.set(x, y + 1.2, z), DOWN, 2.4, 'move');
+  return hit && hit.collider ? hit.point.y : null;
 }
 
 /** Steer toward a point on the same level; returns the unit direction in _dir. */
@@ -166,62 +294,134 @@ function steerTo(z, x, zz) {
   return d;
 }
 
+/** Follow the current route point by point, then off it to where the player is. */
+function followRoute(z) {
+  const R = z.route, pts = R.r.vec;
+  if (R.idx === null) {           // past the last point: to the exit, then off the route
+    if (steerTo(z, R.exit.x, R.exit.z) < 0.45) z.route = null;
+    if (z.pos.y < R.exit.y - 1.3) z.route = null;   // fell off
+    return true;
+  }
+  const p = pts[R.idx];
+  if (!p) { z.route = null; return false; }
+  if (steerTo(z, p.x, p.z) < 0.45) {
+    if (R.idx !== R.stop) R.idx += R.dir;
+    else if (R.exit) R.idx = null;
+    else { z.route = null; return true; }
+  }
+  if (R.idx !== null) {
+    const prev = pts[Math.max(0, Math.min(pts.length - 1, R.idx - R.dir))];
+    if (z.pos.y < Math.min(pts[R.idx].y, prev.y) - 1.3) z.route = null;   // fell off
+  }
+  return true;
+}
+
+/** Start climbing up the column at `spot` beside elevated spot t. */
+function startScale(z, spot, t) {
+  const dx = t.x - spot.x, dz = t.z - spot.z, d = Math.hypot(dx, dz) || 1;
+  z.state = 'scale';
+  z.scale = { phase: 'up', x: spot.x, z: spot.z, y1: spot.y ?? t.y, dx: dx / d, dz: dz / d, t: 0, yaw: Math.atan2(-dx, -dz), rate: CLIMB_SPEEDS[z.tier] * (0.9 + Math.random() * 0.2) };
+  z.vel.set(0, 0, 0); z.velY = 0; z.route = null;
+  z.climbedAt = { x: spot.x, z: spot.z };
+}
+
+/**
+ * Stuck just below the target with a ledge in the way (a wing's edge beside a slide, a truck bed,
+ * the end of a route that stops short): climb onto it, if there is headroom. true if it did.
+ */
+function stepUp(z, t) {
+  const tp = t.pos, dy = tp.y - z.pos.y, dx = tp.x - z.pos.x, dz = tp.z - z.pos.z, d = Math.hypot(dx, dz);
+  if (dy < 0.45 || dy > 3.2 || d > 4 || d < 0.1) return false;
+  const ux = dx / d, uz = dz / d;
+  let top = ledgeAt(z.pos.x + ux * 0.55, z.pos.z + uz * 0.55, tp.y);
+  if (top === null) top = ledgeAt(z.pos.x + ux * 1.0, z.pos.z + uz * 1.0, tp.y);
+  if (top === null || top < z.pos.y + 0.4 || top > z.pos.y + 3.2) return false;
+  if (!walkClear(z.pos.x, z.pos.y + 1.0, z.pos.z, z.pos.x, top + 1.9, z.pos.z)) return false;
+  startScale(z, { x: z.pos.x, z: z.pos.z, y: top }, tp);
+  return true;
+}
+
+/** Climbing: up the column, then over the edge onto the ledge (vault: a hop off a ledge, down). */
+function updateScale(z, dt) {
+  const s = z.scale, a = z.anim;
+  a.climb = s.phase !== 'vault'; a.speed = 1; a.phase += dt * 4;
+  if (s.phase === 'up') {
+    z.pos.y = Math.min(s.y1 + 0.05, z.pos.y + s.rate * dt);
+    const k = Math.min(1, dt * 6);
+    z.pos.x += (s.x - z.pos.x) * k; z.pos.z += (s.z - z.pos.z) * k;
+    turnTo(z, s.yaw, dt, 6);
+    if (z.pos.y >= s.y1 + 0.05 - 1e-4) { s.phase = 'over'; s.t = 0; }
+  } else if (s.phase === 'over') {
+    s.t += dt;
+    z.pos.x += s.dx * 1.3 * dt; z.pos.z += s.dz * 1.3 * dt;
+    const res = World.resolveMovement(z.pos, RADIUS, HEIGHT, 0);
+    if (res.grounded && res.floorY > s.y1 - 0.4) z.pos.y = res.floorY;
+    if ((res.grounded && res.floorY > s.y1 - 0.4) || s.t > 1.5) { z.state = 'chase'; z.scale = null; z.velY = 0; a.climb = false; }
+  } else {                        // vault: over whatever is in the way, to the spot where it drops
+    s.t = Math.min(1, s.t + dt / s.dur);
+    z.pos.set(s.x0 + (s.x1 - s.x0) * s.t, s.y0 + 0.8 * 4 * s.t * (1 - s.t), s.z0 + (s.z1 - s.z0) * s.t);
+    if (s.t >= 1) { z.state = 'chase'; z.scale = null; z.velY = 0; }
+  }
+}
+
 /** Desired walking direction for a chasing zombie (in _dir); false to stand still. */
 function chaseDir(z) {
   const t = z.target.pos;
   const dy = t.y - z.pos.y;
-  // On a route (stairs, bus): follow it point by point
-  if (z.route) {
-    const R = z.route, pts = R.r.vec, p = pts[R.idx];
-    if (!p) { z.route = null; return false; }
-    const d = steerTo(z, p.x, p.z);
-    if (d < 0.45) {
-      if (R.idx === R.stop) z.route = null;
-      else R.idx += R.dir;
-    }
-    if (z.pos.y < Math.min(p.y, pts[Math.max(0, Math.min(pts.length - 1, R.idx - R.dir))].y) - 1.3) z.route = null;   // fell off
-    return true;
-  }
+  if (z.route && z.route.exit && Math.abs(t.y - z.route.exit.y) > 1.3) z.route = null;   // they left that level
+  if (z.route) return followRoute(z);
   // Plain sight on the same level: run straight at them
   const flat = Math.hypot(t.x - z.pos.x, t.z - z.pos.z);
-  if (Math.abs(dy) < 0.9 && flat < 8) {
-    _a.set(z.pos.x, z.pos.y + 0.9, z.pos.z); _b.set(t.x, t.y + 0.9, t.z);
-    if (World.lineClear(_a, _b)) { steerTo(z, t.x, t.z); return true; }
-  }
-  // Player upstairs, zombie on the ground: walk to the route's foot, then up
-  if (t.y > 1.3 && z.pos.y < 0.8) {
-    const plan = routeFor(t);
-    if (plan && plan.ends.length) {
+  if (Math.abs(dy) < 0.9 && flat < 8 && sight(z.pos, t)) { steerTo(z, t.x, t.z); return true; }
+  const grounded = z.pos.y < 0.8;
+  // Player up somewhere, zombie on the ground: by a route if one serves the spot, else climb up beside them
+  if (t.y > 1.3 && grounded) {
+    const plan = routePlan(t);
+    if (plan) {
       const pts = plan.r.vec;
       const entry = plan.ends.reduce((a, b) => (pts[a].distanceTo(z.pos) < pts[b].distanceTo(z.pos) ? a : b));
       const foot = pts[entry];
       if (Math.hypot(foot.x - z.pos.x, foot.z - z.pos.z) < 1.0) {
-        const dir = plan.stop > entry ? 1 : -1;
-        z.route = { r: plan.r, idx: entry + dir, dir, stop: plan.stop };
-        return chaseDir(z);
+        const dir = entry <= plan.seg ? 1 : -1, stop = dir > 0 ? plan.seg : plan.seg + 1;
+        z.route = { r: plan.r, idx: entry === stop ? null : entry + dir, dir, stop, exit: plan.exit };
+        return followRoute(z);
       }
-      const step = World.flowStep(fieldTo(`R:${plan.r.name}:${entry}`, foot.x, foot.z), z.pos.x, z.pos.z, _step);
-      if (step) { steerTo(z, step.x, step.z); return true; }
-      steerTo(z, foot.x, foot.z); return true;
+      return flowTo(z, `R:${plan.r.name}:${entry}`, foot.x, foot.z);
     }
+    const spot = climbSpot(t);
+    if (spot) {
+      if (Math.hypot(spot.x - z.pos.x, spot.z - z.pos.z) < 0.5) { startScale(z, spot, t); return false; }
+      return flowTo(z, `C:${spot.x.toFixed(1)},${spot.z.toFixed(1)}`, spot.x, spot.z);
+    }
+    return flowTo(z, z.target.key, t.x, t.z);      // (nowhere to climb: wait below them)
   }
-  // Zombie upstairs, player below: back down the nearest route
-  if (z.pos.y > 0.8 && t.y < 0.8) {
-    let best = null, bd = 1e9;
-    World.routes.forEach((r) => r.vec.forEach((v, i) => { const d = v.distanceTo(z.pos); if (d < bd) { bd = d; best = { r, i }; } }));
+  if (!grounded) {
+    // Up here with them, or they are higher (a sloping wing): straight at them
+    if (dy > -0.9) { z.descend = null; steerTo(z, t.x, t.z); return true; }
+    // They are lower: back down the route we stand on, or off the edge where we climbed up
+    let best = null, bd = 1.6;
+    World.routes.forEach((r) => {
+      for (let i = 0; i + 1 < r.vec.length; i++) { const d = segDist(z.pos, r.vec[i], r.vec[i + 1]); if (d < bd) { bd = d; best = { r, i }; } }
+    });
     if (best) {
-      const pts = best.r.vec, ends = (best.r.deadEnd ? [0] : [0, pts.length - 1]).filter((i) => pts[i].y < 0.5);
+      // on segment i..i+1: on to the nearer ground end the way down is open to (not past closed debris)
+      const pts = best.r.vec, blocked = blockedSegments(best.r), i = best.i;
+      const ends = (best.r.deadEnd ? [0] : [0, pts.length - 1])
+        .filter((e) => pts[e].y < 0.5 && (e <= i ? !blocked.slice(e, i).some(Boolean) : !blocked.slice(i + 1, e).some(Boolean)));
       if (ends.length) {
-        const end = ends.reduce((a, b) => (Math.abs(a - best.i) < Math.abs(b - best.i) ? a : b));
-        const dir = end > best.i ? 1 : end < best.i ? -1 : 0;
-        if (dir) { z.route = { r: best.r, idx: best.i, dir, stop: end }; return chaseDir(z); }
+        const end = ends.reduce((a, b) => (Math.abs(a - i) < Math.abs(b - i) ? a : b));
+        const dir = end > i ? 1 : -1;
+        z.route = { r: best.r, idx: dir > 0 ? i + 1 : i, dir, stop: end, exit: null };
+        return followRoute(z);
       }
     }
+    const near = z.climbedAt && Math.hypot(z.climbedAt.x - z.pos.x, z.climbedAt.z - z.pos.z) < 8;
+    const spot = near ? z.climbedAt : climbSpot(z.pos);
+    if (spot) { z.descend = spot; steerTo(z, spot.x, spot.z); return true; }
+    steerTo(z, t.x, t.z); return true;
   }
   // Same level elsewhere: down the flow field toward the player
-  const step = World.flowStep(fieldTo(z.target.key, t.x, t.z), z.pos.x, z.pos.z, _step);
-  if (step) { steerTo(z, step.x, step.z); return true; }
-  if (flat > 0.5) { steerTo(z, t.x, t.z); return true; }
+  if (flowTo(z, z.target.key, t.x, t.z)) return true;
   return false;
 }
 
@@ -264,7 +464,7 @@ function updateDead(z, dt) {
 }
 
 function update(dt, ctx) {
-  fieldBudget = 3;
+  fieldBudget = 3; climbBudget = 2;
   for (let i = list.length - 1; i >= 0; i--) {
     const z = list[i], a = z.anim;
     a.flinch = Math.max(0, a.flinch - dt * 4);
@@ -275,9 +475,9 @@ function update(dt, ctx) {
       const c = z.climb;
       c.t = Math.min(1, c.t + dt / c.dur);
       z.pos.set(c.x0 + (c.x1 - c.x0) * c.t, c.top * 4 * c.t * (1 - c.t), c.z0 + (c.z1 - c.z0) * c.t);
-      a.climb = c.t < 0.75;
-      a.speed = 1;
-      a.phase += dt * 5;
+      a.climb = !c.walk && c.t < 0.75;
+      a.speed = c.walk ? 1.1 : 1;
+      a.phase += dt * (c.walk ? 3.4 : 5);
       if (c.t >= 1) { z.state = 'chase'; z.pos.y = 0; z.velY = 0; a.climb = false; }
       continue;
     }
@@ -289,6 +489,7 @@ function update(dt, ctx) {
       if (k >= 1) { z.state = 'chase'; a.yOff = 0; a.climb = false; }
       continue;
     }
+    if (z.state === 'scale') { updateScale(z, dt); continue; }
     // Pick (or keep) the nearest standing player
     if ((z.retargetT -= dt) <= 0 || !z.target || !z.target.standing) {
       z.retargetT = 0.8 + Math.random() * 0.6;
@@ -322,7 +523,14 @@ function update(dt, ctx) {
       // Stuck on something: sidestep for a moment
       z.stuckT += dt;
       if (z.stuckT > 1.2) {
-        if (speed > 0 && z.stuckPos.distanceTo(z.pos) < 0.25) {
+        if (speed > 0 && z.stuckPos.distanceTo(z.pos) < 0.25 && z.descend && z.pos.y > 0.8 && t.pos.y < z.pos.y - 0.9 && Math.hypot(z.descend.x - z.pos.x, z.descend.z - z.pos.z) < 3) {
+          // Stuck at the edge it wants to drop from (a parapet, a rail): hop over it
+          z.state = 'scale';
+          z.scale = { phase: 'vault', x0: z.pos.x, z0: z.pos.z, y0: z.pos.y, x1: z.descend.x, z1: z.descend.z, t: 0, dur: 0.7 };
+          z.descend = null; z.climbedAt = null;
+        } else if (speed > 0 && z.stuckPos.distanceTo(z.pos) < 0.25 && stepUp(z, t)) {
+          // (climbing onto the ledge in its way)
+        } else if (speed > 0 && z.stuckPos.distanceTo(z.pos) < 0.25) {
           const side = Math.random() < 0.5 ? 1 : -1;
           z.nudge = new THREE.Vector3(-_dir.z * side, 0, _dir.x * side).add(_a.copy(_dir).multiplyScalar(-0.3)).normalize();
           z.nudgeT = 0.6; z.route = null;
@@ -442,10 +650,11 @@ function updateMirror(dt, onGroan) {
 function adopt() {
   for (const z of list) {
     if (z.dead) continue;
-    z.state = 'chase'; z.climb = null; z.route = null; z.target = null; z.velY = 0;
+    z.state = 'chase'; z.climb = null; z.scale = null; z.route = null; z.target = null; z.velY = 0;
     z.anim.yOff = 0; z.anim.climb = false; z.anim.attack = -1;
-    if (Math.abs(z.pos.z) > HALF_Z - 1.5) {   // was still climbing the railing: put it down inside
-      const p = World.nearestFreePoint(z.pos.x, Math.sign(z.pos.z) * (HALF_Z - 3));
+    const b = World.bounds, m = 1.5;
+    if (z.pos.x < b.minX + m || z.pos.x > b.maxX - m || z.pos.z < b.minZ + m || z.pos.z > b.maxZ - m) {   // was still coming in: put it down inside
+      const p = World.nearestFreePoint(Math.max(b.minX + 3, Math.min(b.maxX - 3, z.pos.x)), Math.max(b.minZ + 3, Math.min(b.maxZ - 3, z.pos.z)));
       if (p) z.pos.copy(p);
     }
     z.pos.y = Math.max(0, z.pos.y);

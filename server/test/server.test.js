@@ -354,7 +354,7 @@ test('servers are opened with a spec, listed for logged-in players, joined by id
   assert.match(id, /^[A-Z2-9]{4}$/);
   assert.deepEqual(
     { ...welcome.server, owner: undefined },
-    { id, name: 'Lisbon night shift and a', mode: 'zm', map: 'ponte', players: 8, skill: 1.5, owner: undefined, count: 1, max: 3 }
+    { id, name: 'Lisbon night shift and a', mode: 'zm', map: 'aeroporto', players: 8, skill: 1.5, owner: undefined, count: 1, max: 3 }
   );
   assert.match(welcome.server.owner, /^owner\d+$/);
 
@@ -362,7 +362,7 @@ test('servers are opened with a spec, listed for logged-in players, joined by id
   send(b, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount('guest'), create: { mode: 'nope', map: 'aeroporto' } });
   const other = (await next(b, ofType('welcome'))).server;
   assert.equal(other.mode, 'ffa');
-  assert.equal(other.map, 'aeroporto', 'free-for-all servers keep their map (zombies is always on the bridge)');
+  assert.equal(other.map, 'aeroporto', 'servers keep their map');
   assert.match(other.name, /^guest\d+'s server$/, 'a server without a name is named after its owner');
 
   const servers = (await (await list(token)).json()).servers;

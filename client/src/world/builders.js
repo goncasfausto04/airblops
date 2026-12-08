@@ -17,7 +17,9 @@ export function collider(cx, cy, cz, sx, sy, sz, rotY = 0, o = {}) {
   const c = {
     cx, cy, cz, hx, hy, hz, cos, sin, rotY, minY: cy - hy, maxY: cy + hy,
     aabbMinX: cx - ex, aabbMaxX: cx + ex, aabbMinZ: cz - ez, aabbMaxZ: cz + ez,
-    move: o.move !== false, shot: o.shot !== false, surface: o.surface || 'concrete', map: o.map !== false
+    move: o.move !== false, shot: o.shot !== false, surface: o.surface || 'concrete', map: o.map !== false,
+    // (rails and guards: too thin to stand on, or players balance on them to climb where they shouldn't)
+    thin: Math.min(hx, hz) < 0.05
   };
   colliders.push(c);
   return c;

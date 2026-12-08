@@ -21,7 +21,7 @@ Nothing to install: open the link and go.
 
 ## 🎮 What you can play
 - 🎯 **Free-for-all** against bots and colleagues: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, and an A400M airstrike at 7 kills.
-- 🧟 **Zombies:** co-op rounds of glowing-eyed ground crew. Buy guns off the wall, roll the loot crate, grab perks and power-ups, and revive your mates.
+- 🧟 **Zombies**, on either map, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Buy guns off the wall, roll the loot crate, grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge or the A350, and revive your mates.
 - 🏆 **Records:** your best zombies run and your K/D, with leaderboards. Only real players count.
 - 🎵 An original menu tune made live in your browser, and windows you can shoot out.
 
@@ -40,7 +40,7 @@ Nothing to install: open the link and go.
 
 In zombies, **F** also buys and revives wherever a prompt shows.
 
-💻 **Older laptop?** Press Esc and look at **Graphics**. *Auto* picks a setting for your graphics card and lowers the resolution when a match runs slow. *Low* turns off shadows, clouds and the falling dust.
+💻 **Older laptop?** Press Esc and look at **Graphics**. *Auto* picks a setting for your graphics card and lowers the resolution when a match runs slow. *Low* turns off shadows, clouds, the falling dust and the zombies flashlight (the night is a little brighter instead).
 
 ## 🥷 Psst…
 Type **`ninja`** during a match: unlimited shurikens on key 4, and each one kills in one hit.

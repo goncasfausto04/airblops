@@ -19,12 +19,13 @@ import { World } from '../world/index.js';
 /**
  * ratio: the most device pixels drawn per CSS pixel (below 1, the browser scales the picture up);
  * shadows: shadow map size (0 = none), soft: soft filtering, every: shadow map redrawn every n frames;
- * sky: 'full' or 'lite' (no clouds or plumes); ash: falling dust; aa: multisampling (at boot).
+ * sky: 'full' or 'lite' (no clouds or plumes); ash: falling dust; aa: multisampling (at boot);
+ * flashlight: the spot light zombies' nights give the player (a light more in every lit material).
  */
 export const PRESETS = {
-  HIGH:   { ratio: 1.5,  shadows: 2048, soft: true,  every: 1, sky: 'full', ash: true,  aa: true },
-  MEDIUM: { ratio: 1,    shadows: 1024, soft: true,  every: 2, sky: 'full', ash: true,  aa: false },
-  LOW:    { ratio: 0.75, shadows: 0,    soft: false, every: 1, sky: 'lite', ash: false, aa: false }
+  HIGH:   { ratio: 1.5,  shadows: 2048, soft: true,  every: 1, sky: 'full', ash: true,  aa: true,  flashlight: true },
+  MEDIUM: { ratio: 1,    shadows: 1024, soft: true,  every: 2, sky: 'full', ash: true,  aa: false, flashlight: true },
+  LOW:    { ratio: 0.75, shadows: 0,    soft: false, every: 1, sky: 'lite', ash: false, aa: false, flashlight: false }
 };
 
 let detected = 'HIGH';
