@@ -25,7 +25,10 @@ import { starGeometry } from '../weapons/models/shuriken.js';
 import { World } from '../world/index.js';
 
 let scene = null, vmScene = null;
-const tracers = [], decals = [], scorches = [], puffs = [], fireballs = [], flashes = [], grenades = [], shells = [];
+const tracers = [], scorches = [], puffs = [], fireballs = [], flashes = [], grenades = [], shells = [];
+/** Bullet holes: one mesh of HOLES quads (one draw call however many are showing), reused in turn. */
+const HOLES = 90;
+let holes = null;
 let sparkSys = null, debrisSys = null;
 let flashLight = null, boomLight = null;
 let tIdx = 0, dIdx = 0, pIdx = 0, fIdx = 0, mIdx = 0, shIdx = 0, scIdx = 0;
@@ -59,11 +62,21 @@ function init(s) {
     tracers.push({ m, mat, from: new THREE.Vector3(), dir: new THREE.Vector3(), dist: 0, t: 0, speed: 380, len: 4, life: 0 });
   }
   const holeMat = new THREE.MeshStandardMaterial({ map: Assets.fx.hole, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
-  const decalGeo = new THREE.PlaneGeometry(1, 1);
-  for (let i = 0; i < 90; i++) {
-    const m = new THREE.Mesh(decalGeo, holeMat); m.visible = false; m.matrixAutoUpdate = false;
-    scene.add(m); decals.push(m);
+  {
+    const g = new THREE.BufferGeometry(), idx = [], uv = [];
+    for (let i = 0; i < HOLES; i++) {
+      idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
+      uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(HOLES * 12), 3));   // all collapsed: nothing shows
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(HOLES * 12), 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(idx);
+    const m = new THREE.Mesh(g, holeMat); m.frustumCulled = false; m.matrixAutoUpdate = false;
+    scene.add(m);
+    holes = { m, pos: g.attributes.position, nor: g.attributes.normal };
   }
+  const decalGeo = new THREE.PlaneGeometry(1, 1);
   const scorchMat = new THREE.MeshBasicMaterial({ map: Assets.fx.scorch, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 });
   for (let i = 0; i < 8; i++) {
     const m = new THREE.Mesh(decalGeo, scorchMat); m.visible = false; m.rotation.x = -Math.PI / 2;
@@ -141,15 +154,21 @@ function tracer(from, to, color = 0xffd27a, o = {}) {
   t.m.visible = true; t.life = 1;
 }
 
+const _t = new THREE.Vector3(), _b = new THREE.Vector3(), _q = new THREE.Vector3();
+/** A bullet hole at p on a surface facing n: the next quad of the holes mesh, turned at random. */
 function decal(p, n, size = 0.09) {
-  const m = decals[dIdx++ % decals.length];
-  m.position.copy(p).addScaledVector(n, 0.004);
-  _v.copy(p).add(n);
-  m.lookAt(_v);
-  m.rotateZ(Math.random() * Math.PI * 2);
-  m.scale.setScalar(size * (0.8 + Math.random() * 0.4));
-  m.updateMatrix();
-  m.visible = true;
+  const i = dIdx++ % HOLES, h = size * (0.8 + Math.random() * 0.4) / 2, a = Math.random() * Math.PI * 2;
+  _t.set(Math.abs(n.y) > 0.9 ? 1 : 0, Math.abs(n.y) > 0.9 ? 0 : 1, 0).cross(n).normalize();
+  _b.crossVectors(n, _t);
+  _q.copy(_t).multiplyScalar(Math.cos(a)).addScaledVector(_b, Math.sin(a));   // turned tangent
+  _b.crossVectors(n, _q);
+  _v.copy(p).addScaledVector(n, 0.004);
+  [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([u, w], k) => {
+    _v2.copy(_v).addScaledVector(_q, u * h).addScaledVector(_b, w * h);
+    holes.pos.setXYZ(i * 4 + k, _v2.x, _v2.y, _v2.z);
+    holes.nor.setXYZ(i * 4 + k, n.x, n.y, n.z);
+  });
+  holes.pos.needsUpdate = holes.nor.needsUpdate = true;
 }
 
 function impact(p, n, surface = 'concrete', o = {}) {
@@ -411,7 +430,7 @@ function update(dt, onExplode, onBounce) {
 
 function clear() {
   tracers.forEach(t => { t.m.visible = false; });
-  decals.forEach(d => { d.visible = false; });
+  holes.pos.array.fill(0); holes.pos.needsUpdate = true;
   scorches.forEach(d => { d.visible = false; });
   puffs.forEach(p => { p.sp.visible = false; p.life = 0; });
   fireballs.forEach(f => { f.sp.visible = false; });

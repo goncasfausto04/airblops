@@ -3,12 +3,12 @@
  * motion is computed in the vertex shader, so it costs one draw call and no
  * per-frame CPU work.
  *
- * API: createAsh(scene), updateAsh(dt, camera, viewportHeight)
+ * API: createAsh(scene), updateAsh(dt, camera, viewportHeight), setAsh(on)
  */
 import * as THREE from 'three';
 
 const COUNT = 500, BOX = 50;   // flakes, edge of the box around the camera (metres)
-let mat = null;
+let mat = null, points = null;
 
 export function createAsh(scene) {
   const pos = new Float32Array(COUNT * 3), seed = new Float32Array(COUNT);
@@ -47,10 +47,13 @@ export function createAsh(scene) {
       }`,
     transparent: true, depthWrite: false
   });
-  const points = new THREE.Points(geo, mat);
+  points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
   scene.add(points);
 }
+
+/** Show or hide the flakes (the low graphics setting leaves them out). */
+export function setAsh(on) { if (points) points.visible = on; }
 
 /** Advance the flakes and keep the box centred on the camera. */
 export function updateAsh(dt, camera, viewportHeight) {

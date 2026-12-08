@@ -44,7 +44,7 @@ import { adminAvailable, inMatch, setAdmin, setLoadoutPicker, setPause, syncAdmi
 import { serverWait } from './loading.js';
 import { showLogin } from './login.js';
 import { renderModeArt } from './menu-art.js';
-import { applyQuality } from './renderer.js';
+import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
 const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm'];
@@ -318,6 +318,16 @@ export function syncSettings() {
   U.$('set-fov').value = st.fov; U.$('out-fov').textContent = `${st.fov}°`;
   U.$('set-vol').value = st.volume; U.$('out-vol').textContent = `${Math.round(st.volume * 100)}%`;
   if (syncQuality) syncQuality(st.quality);
+  syncQualityNote();
+}
+
+/** Under the Graphics buttons: what Auto chose here, and when anti-aliasing will follow a change. */
+function syncQualityNote() {
+  const names = { HIGH: 'High', MEDIUM: 'Medium', LOW: 'Low' }, q = activeQuality();
+  const parts = [];
+  if (Config.settings.quality === 'AUTO') parts.push(`Auto chose ${names[q]} for this computer.`);
+  if (PRESETS[q].aa !== S.three.renderer.getContextAttributes().antialias) parts.push('Anti-aliasing changes after a reload.');
+  U.$('quality-note').textContent = parts.join(' ');
 }
 
 /** Top bar Music on/off button (Main starts and stops the theme from the setting). */
@@ -339,7 +349,7 @@ function wireSettings() {
   slider('set-sens', 'out-sens', (v) => { st.sensitivity = v; }, () => `${st.sensitivity.toFixed(2)}×`);
   slider('set-fov', 'out-fov', (v) => { st.fov = v; }, () => `${st.fov}°`);
   slider('set-vol', 'out-vol', (v) => { st.volume = v; Sfx.setVolume(v); }, () => `${Math.round(st.volume * 100)}%`);
-  syncQuality = segmented('set-quality', st.quality, (v) => { st.quality = v; applyQuality(); Config.saveSettings(); });
+  syncQuality = segmented('set-quality', st.quality, (v) => { st.quality = v; applyQuality(); Config.saveSettings(); syncQualityNote(); });
   syncSettings();
 }
 

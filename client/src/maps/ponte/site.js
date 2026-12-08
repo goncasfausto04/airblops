@@ -151,7 +151,8 @@ function ends(B, M) {
 /** 40-foot shipping container lying along Z (corrugated sides, end doors), its inner face toward the map. */
 function container(B, M, x, y, z, len, tint, s) {
   B.boxMM(x - 1.22, y, z - len / 2, x + 1.22, y + 2.59, z + len / 2, M.corr, { tint, surface: 'metal' });
-  [-1, 1].forEach((e) => B.vis(Assets.boxGeo(2.5, 2.65, 0.1), M.steel, x, y + 1.3, z + e * (len / 2 - 0.05), { tint: 0x2b2e31 }));
+  // (the end frames stand 1 cm proud of the box's ends: flush, the two faces flickered through each other)
+  [-1, 1].forEach((e) => B.vis(Assets.boxGeo(2.5, 2.65, 0.1), M.steel, x, y + 1.3, z + e * (len / 2 - 0.04), { tint: 0x2b2e31 }));
   B.vis(Assets.boxGeo(2.5, 0.12, len), M.steel, x, y + 2.6, z, { tint: 0x3a3d40 });
   B.vis(Assets.boxGeo(0.04, 0.4, len * 0.6), M.paint, x - s * 1.23, y + 2.15, z, { tint: 0xe9e4d8, cast: false });
 }

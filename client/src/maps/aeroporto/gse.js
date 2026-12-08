@@ -159,7 +159,10 @@ function uld(B, M, x, y, z, ry) {
   const k = Assets.hash(Math.round(x * 10), Math.round(z * 10), 2);
   B.vis(geo, M.alu, x, y, z, { ry, tint: k > 0.6 ? 0xd0d4d8 : 0xb9bec4, uv: 0.8 });
   B.collider(x, y + 0.82, z, 1.56, 1.63, 1.53, ry, metal);
-  B.vis(Assets.boxGeo(1.4, 1.3, 0.02), M.fabric, x + 0.05, y + 0.78, z + 0.775, { tint: k > 0.4 ? 0x1d4f91 : 0x6b7178, ry, cast: false });
+  // The curtain on its open face: the offset turns with the container (unturned, a turned container's
+  // curtain stood off its face and cut through it)
+  const ox = 0.05, oz = 0.785;
+  B.vis(Assets.boxGeo(1.4, 1.3, 0.02), M.fabric, x + ox * Math.cos(ry) + oz * Math.sin(ry), y + 0.78, z - ox * Math.sin(ry) + oz * Math.cos(ry), { tint: k > 0.4 ? 0x1d4f91 : 0x6b7178, ry, cast: false });
 }
 
 function dolly(B, M, x, z, ry) {

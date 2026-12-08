@@ -1,11 +1,13 @@
 /* ==========================================================================
  * Characters — operator models and procedural animation
  * --------------------------------------------------------------------------
- * Rig hierarchy (all Groups):
+ * Rig hierarchy (THREE.Bones):
  *   root (position = feet, rotation.y = yaw)
  *     hips (y 0.95)  -> thighs L/R -> knees L/R
- *       spine        -> torso, vest, arms, held gun, head
- * Static parts of each bone are merged per material (few draw calls).
+ *       spine        -> torso, vest, arms, held gun (its own bone), head
+ * Every part is rigid on one bone, and the whole character (gun included) is
+ * merged into one SkinnedMesh per material (each vertex wholly on its bone):
+ * about 7 draw calls a character instead of 23, in the main and shadow passes.
  * Invisible box hitboxes ride on the bones; each carries
  * userData.hitZone = 'head' | 'body' | 'limb'.
  *
@@ -23,7 +25,7 @@
  *   Characters.create(skinKey, weaponId, tone) -> THREE.Group
  *        group.userData.rig        bones + animation state
  *        group.userData.hitMeshes  hitboxes for raycasting
- *   Characters.dispose(group)      remove it and free its own (baked) geometry
+ *   Characters.dispose(group)      remove it and free its own (baked) geometry and skeleton
  *   Characters.animate(rig, dt, pose)
  *        pose: { speed, moveAng, crouch 0..1, lean -1..1, pitch, flinch, kick,
  *                dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
@@ -90,12 +92,37 @@ const shared = {
 };
 [shared.boot, shared.sole, shared.strap, shared.glove, shared.glovePalm, shared.pad, shared.bala, ...shared.tones].forEach((m) => { m.envMapIntensity = 0.4; });
 
-// The shared vertex-coloured materials body parts are merged into (see create's bake)
+// The shared vertex-coloured materials body and gun parts are merged into (see create's skinning).
+// (r128 draws a SkinnedMesh only with material.skinning set: these are only ever used skinned)
 const bodyMats = {
-  plain: std({ vertexColors: true, roughness: 0.82 }),
-  fabric: std({ vertexColors: true, roughness: 0.9, bumpMap: fabricBump, bumpScale: 0.004 })
+  plain: std({ vertexColors: true, roughness: 0.82, skinning: true }),
+  fabric: std({ vertexColors: true, roughness: 0.9, bumpMap: fabricBump, bumpScale: 0.004, skinning: true }),
+  metal: std({ vertexColors: true, roughness: 0.48, metalness: 0.75, skinning: true })   // gun steel, at third-person size
 };
 bodyMats.plain.envMapIntensity = bodyMats.fabric.envMapIntensity = 0.4;
+bodyMats.metal.envMapIntensity = 0.6;
+
+/**
+ * The material a part is merged into: glowing, transparent, textured, glossy and lightly metallic ones
+ * (helmet, visor, accents, lenses) keep their own; metal goes into bodyMats.metal, the rest into the
+ * plain or the fabric material, with its colour in the vertices.
+ */
+function bucketOf(m) {
+  if (!m.isMeshStandardMaterial || m.transparent || m.map || m.emissive.getHex() !== 0) return { mat: m, own: true };
+  if (m.metalness >= 0.3 && m.roughness >= 0.2) return { mat: bodyMats.metal, own: false };
+  if (m.metalness >= 0.1 || m.roughness < 0.6 || m.roughnessMap) return { mat: m, own: true };
+  return { mat: m.bumpMap ? bodyMats.fabric : bodyMats.plain, own: false };
+}
+/** A material's skinned twin (shared materials are used unskinned elsewhere: the viewmodel, the world). */
+const skinnedCache = new Map();
+function skinned(m) {
+  if (m.skinning) return m;
+  let c = skinnedCache.get(m);
+  if (!c) { c = m.clone(); c.skinning = true; skinnedCache.set(m, c); }
+  return c;
+}
+/** Bounds for culling: the bind pose plus room for any pose (lying down after a death, the gun). */
+const CULL_SPHERE = new THREE.Sphere(new THREE.Vector3(0, 0.9, 0), 2.0);
 
 const skinCache = {};
 function skinMaterials(key) {
@@ -152,29 +179,13 @@ function create(skinKey, weaponId, tone = 0) {
     m.position.set(x, y, z); m.visible = false; m.userData.hitZone = zone;
     bone.add(m); hitMeshes.push(m);
   };
-  // Each body part is merged into a few meshes: the plain and fabric materials into two shared
-  // vertex-coloured ones (their colours go into the vertices), the glossy, metal and glowing ones
-  // (helmet, visor, accents) on their own. Baked meshes own their geometry (dispose() frees it);
-  // the gun clone shares its geometry with every other copy.
-  const bake = (bone, tmp) => {
-    tmp.updateMatrixWorld(true);
-    const buckets = new Map();
-    tmp.traverse((o) => {
-      if (!o.isMesh) return;
-      const m = o.material, own = m.emissive.getHex() !== 0 || m.metalness >= 0.1 || m.roughness < 0.6;
-      const into = own ? m : m.bumpMap ? bodyMats.fabric : bodyMats.plain;
-      if (!buckets.has(into)) buckets.set(into, []);
-      buckets.get(into).push({ geo: o.geometry, matrix: o.matrixWorld.clone(), color: own ? null : m.color });
-    });
-    buckets.forEach((items, mat) => {
-      const mesh = new THREE.Mesh(Assets.mergeGeometries(items, !!mat.vertexColors), mat);
-      mesh.castShadow = true; mesh.userData.ownGeo = true;
-      bone.add(mesh);
-    });
-  };
+  // Each bone's parts are built in a loose group in the bone's space, then (once the rig stands in its
+  // rest pose) merged with every other bone's into one SkinnedMesh per material: see skin() below
+  const pending = [];
+  const bake = (bone, tmp) => pending.push({ bone, tmp });
 
   // ---- Hips & legs ----
-  const hips = new THREE.Group(); hips.position.y = HIP_Y; root.add(hips);
+  const hips = new THREE.Bone(); hips.position.y = HIP_Y; root.add(hips);
   let t = new THREE.Group();
   part(t, CB(0.34, 0.2, 0.24, 0.05), M.uniform);
   part(t, CB(0.37, 0.06, 0.27), shared.strap, 0, 0.08, 0);
@@ -184,14 +195,14 @@ function create(skinKey, weaponId, tone = 0) {
   hitbox(hips, 0.36, 0.26, 0.27, 0, 0, 0, 'body');
 
   const leg = (side) => {
-    const thigh = new THREE.Group(); thigh.position.set(side * 0.1, -0.06, 0); hips.add(thigh);
+    const thigh = new THREE.Bone(); thigh.position.set(side * 0.1, -0.06, 0); hips.add(thigh);
     let g = new THREE.Group();
     part(g, Assets.sphGeo(0.086, 10, 8), M.uniform);
     part(g, Assets.cylGeo(0.086, 0.066, 0.42, 10), M.uniform, 0, -0.21, 0);
     part(g, CB(0.05, 0.1, 0.09, 0.015), M.gear, side * 0.085, -0.2, 0);
     bake(thigh, g);
     hitbox(thigh, 0.17, 0.44, 0.18, 0, -0.21, 0, 'limb');
-    const knee = new THREE.Group(); knee.position.y = -THIGH; thigh.add(knee);
+    const knee = new THREE.Bone(); knee.position.y = -THIGH; thigh.add(knee);
     g = new THREE.Group();
     part(g, Assets.sphGeo(0.066, 10, 8), M.uniform);
     part(g, Assets.cylGeo(0.066, 0.054, 0.36, 10), M.uniform, 0, -0.18, 0);
@@ -205,7 +216,7 @@ function create(skinKey, weaponId, tone = 0) {
   const L = leg(-1), R = leg(1);
 
   // ---- Torso ----
-  const spine = new THREE.Group(); spine.position.y = 0.1; hips.add(spine);
+  const spine = new THREE.Bone(); spine.position.y = 0.1; hips.add(spine);
   t = new THREE.Group();
   part(t, CB(0.36, 0.5, 0.22, 0.06), M.uniform, 0, 0.25, 0);
   part(t, CB(0.33, 0.34, 0.07, 0.025), M.vest, 0, 0.28, -0.12);
@@ -226,10 +237,17 @@ function create(skinKey, weaponId, tone = 0) {
   const info = Weapons.info(weaponId);
   const hold = HOLDS[info.hold] || HOLDS.rifle;
   const grips = info.grips;
-  const gun = Weapons.build(weaponId, false);
+  // The gun is a bone of its own (it kicks back when firing): its meshes are skinned with the body's,
+  // its markers (the muzzle) ride on the bone
+  const model = Weapons.build(weaponId, false);
+  const gun = new THREE.Bone();
+  [...model.children].forEach((o) => { if (!o.isMesh) gun.add(o); });
+  const gunParts = new THREE.Group();
+  model.children.filter((o) => o.isMesh).forEach((o) => gunParts.add(o.clone()));
+  bake(gun, gunParts);
   const gunPos = hold.grip
     ? new THREE.Vector3().fromArray(hold.grip).sub(new THREE.Vector3().fromArray(grips.right))
-    : new THREE.Vector3(STOCK_POCKET.x, STOCK_POCKET.y, STOCK_POCKET.z - buttZ(weaponId, gun));
+    : new THREE.Vector3(STOCK_POCKET.x, STOCK_POCKET.y, STOCK_POCKET.z - buttZ(weaponId, model));
   gun.position.copy(gunPos);
   if (hold.tilt) {
     // tilt about the right grip so the hand stays where it is
@@ -279,7 +297,7 @@ function create(skinKey, weaponId, tone = 0) {
   hitbox(spine, 0.42, 0.54, 0.3, 0, 0.26, 0, 'body');
 
   // ---- Head (tilted onto the stock) ----
-  const head = new THREE.Group(); head.position.set(0, 0.54, -0.02); spine.add(head);
+  const head = new THREE.Bone(); head.position.set(0, 0.54, -0.02); spine.add(head);
   t = new THREE.Group();
   part(t, Assets.cylGeo(0.055, 0.06, 0.1, 10), shared.bala, 0, 0.02, 0);
   part(t, Assets.sphGeo(0.104, 14, 12), shared.tones[tone % 3], 0, 0.125, -0.005, 0, 0, 0, 0.92, 1.08, 1.0);
@@ -297,9 +315,41 @@ function create(skinKey, weaponId, tone = 0) {
   bake(head, t);
   hitbox(head, 0.25, 0.29, 0.27, 0, 0.13, -0.005, 'head');
 
+  skin(root, pending);
   root.userData.rig = { hips, spine, head, L, R, gun, gunZ: gun.position.z, headTilt: hold.headTilt, phase: Math.random() * 6, hipYaw: 0 };
   root.userData.hitMeshes = hitMeshes;
   return root;
+}
+
+/**
+ * Merge every bone's parts into one SkinnedMesh per material, each vertex wholly on its bone. The rig
+ * must be in its rest pose with the root at the origin (as create() leaves it): that pose is the bind pose.
+ */
+function skin(root, pending) {
+  root.updateMatrixWorld(true);
+  const bones = [...new Set(pending.map((p) => p.bone))];
+  const buckets = new Map();
+  pending.forEach(({ bone, tmp }) => {
+    tmp.updateMatrixWorld(true);
+    const b = bones.indexOf(bone);
+    tmp.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      const { mat, own } = bucketOf(o.material), into = skinned(mat);
+      if (!buckets.has(into)) buckets.set(into, []);
+      buckets.get(into).push({ geo: o.geometry, matrix: bone.matrixWorld.clone().multiply(o.matrixWorld), color: own ? null : o.material.color, bone: b });
+    });
+  });
+  const skeleton = new THREE.Skeleton(bones);   // (its inverses come from this rest pose)
+  const bind = new THREE.Matrix4();
+  buckets.forEach((items, mat) => {
+    const geo = Assets.mergeGeometries(items, !!mat.vertexColors);
+    geo.boundingSphere = CULL_SPHERE.clone();
+    const mesh = new THREE.SkinnedMesh(geo, mat);
+    mesh.castShadow = !mat.transparent; mesh.userData.ownGeo = true;
+    root.add(mesh);
+    mesh.bind(skeleton, bind);
+  });
+  root.userData.skeleton = skeleton;
 }
 
 function animate(rig, dt, pose) {
@@ -354,6 +404,7 @@ function animateDeath(rig, pose) {
 function dispose(group) {
   group.parent?.remove(group);
   group.traverse((o) => { if (o.isMesh && o.userData.ownGeo) o.geometry.dispose(); });
+  group.userData.skeleton?.dispose();
 }
 
 export const Characters = { create, animate, dispose };

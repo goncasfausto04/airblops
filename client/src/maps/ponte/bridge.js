@@ -66,7 +66,8 @@ export function bridge(B, M) {
   const hang = (x, len, a) => {
     const cx = x + (len / 2) * Math.cos(a), cy = (len / 2) * Math.sin(a), c = { rz: a, cast: false };
     B.vis(Assets.boxGeo(len, 0.3, DECK_EDGE * 2), M.asphalt, cx, cy, 0, c);
-    [-1, 1].forEach((s) => B.vis(Assets.boxGeo(len, DEPTH, 0.5), truss, cx + Math.sin(a) * (DEPTH / 2), cy - Math.cos(a) * (DEPTH / 2), s * DECK_EDGE, { ...c, tint: RED }));
+    // (a little inboard: turned about Z, its sides stay in the deck truss's planes and flickered where they cross)
+    [-1, 1].forEach((s) => B.vis(Assets.boxGeo(len, DEPTH, 0.5), truss, cx + Math.sin(a) * (DEPTH / 2), cy - Math.cos(a) * (DEPTH / 2), s * (DECK_EDGE - 0.06), { ...c, tint: RED }));
   };
   hang(GAP[0], 16, -1.18);
   hang(GAP[1], 12, Math.PI + 1.28);

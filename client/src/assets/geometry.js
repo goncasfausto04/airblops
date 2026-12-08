@@ -100,7 +100,8 @@ function sourceIndex(g) {
  * most: chosen per triangle, so a curved surface never mixes two projections inside one triangle
  * (that smeared the texture into streaks); a vertex shared by triangles projected differently is split.
  * ao darkens vertex colours near the ground. indexed: false keeps three vertices per triangle in item
- * order (the glass panes collapse their own vertex ranges).
+ * order (the glass panes collapse their own vertex ranges). it.bone (an index) adds skinIndex/skinWeight
+ * binding the item's vertices wholly to that bone (a rigid part of a SkinnedMesh).
  */
 const _v = new THREE.Vector3(), _n = new THREE.Vector3(), _nm = new THREE.Matrix3();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3();
@@ -110,6 +111,7 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
   for (const it of items) { const g = it.geo; cap += g.index ? g.index.count : g.attributes.position.count; }
   const pos = new Float32Array(cap * 3), nor = new Float32Array(cap * 3), uv = new Float32Array(cap * 2);
   const col = withColor ? new Float32Array(cap * 3) : null;
+  const skin = items.some((it) => it.bone !== undefined) ? new Uint16Array(cap * 4) : null;
   const index = indexed ? new Uint32Array(cap) : null;
   let o = 0, ic = 0;
   for (const it of items) {
@@ -166,6 +168,7 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
           }
           col[o * 3] = cr * f; col[o * 3 + 1] = cg * f; col[o * 3 + 2] = cb * f;
         }
+        if (skin) skin[o * 4] = it.bone || 0;
         o++;
       }
     }
@@ -177,6 +180,12 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
   out.setAttribute('normal', new THREE.BufferAttribute(used(nor, 3), 3));
   out.setAttribute('uv', new THREE.BufferAttribute(used(uv, 2), 2));
   if (col) out.setAttribute('color', new THREE.BufferAttribute(used(col, 3), 3));
+  if (skin) {
+    const w = new Float32Array(o * 4);
+    for (let i = 0; i < o; i++) w[i * 4] = 1;
+    out.setAttribute('skinIndex', new THREE.BufferAttribute(used(skin, 4), 4));
+    out.setAttribute('skinWeight', new THREE.BufferAttribute(w, 4));
+  }
   if (indexed) out.setIndex(new THREE.BufferAttribute(o > 65535 ? index.slice(0, ic) : Uint16Array.from(index.subarray(0, ic)), 1));
   out.computeBoundingSphere(); out.computeBoundingBox();
   return out;

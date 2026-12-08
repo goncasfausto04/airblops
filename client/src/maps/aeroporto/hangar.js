@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { latheX } from '../../world/aircraft.js';
+import { turbofan } from './a350.js';
 import { BOUNDS } from './layout.js';
 
 /** Facade line, the doors' opening, the bay's depth and ends, heights. */
@@ -27,15 +27,17 @@ export function hangar(B, M) {
   });
   B.box(x - t / 2, doorH + (h - doorH) / 2, 0, t, h - doorH, door * 2, M.corr, clad);
   B.vis(Assets.boxGeo(0.06, 2.6, 30), hangarSign(B), x + 0.04, doorH + 4, 0, { ...c, keepUV: true });
-  B.vis(Assets.boxGeo(0.3, 0.5, door * 2 + 0.4), M.steel, x + 0.1, doorH + 0.25, 0, { tint: 0x5f656c });
+  B.vis(Assets.boxGeo(0.3, 0.52, door * 2 + 0.4), M.steel, x + 0.1, doorH + 0.24, 0, { tint: 0x5f656c });   // (2 cm below the header's underside)
   B.vis(Assets.boxGeo(0.3, 0.03, door * 2), M.hazard, x + 0.02, 0.015, 0, { uv: 0.8, ...c });   // door track (flush: nothing to trip over)
 
-  // The bay: back wall (fire curtain), roof, lights; floor painted grey
+  // The bay: back wall (fire curtain), roof, lights; floor painted grey. The roof and its beams stop
+  // inside the facade (x - t): ending on its face, their end faces flickered against it (z-fighting)
   B.box(back - 0.3, doorH / 2, 0, 0.6, doorH, end * 2, M.corr, { tint: 0x8d949b, surface: 'metal' });
   B.vis(Assets.boxGeo(0.05, 1.2, 40), M.hazard, back + 0.03, 0.6, 0, { uv: 1.2, ...c });
-  B.vis(Assets.boxGeo(x - back + 1, 0.4, end * 2), M.steel, (x + back) / 2 - 0.5, doorH + 0.2, 0, { tint: 0x6b7178 });
+  const inner = x - t;
+  B.vis(Assets.boxGeo(inner - back + 1, 0.4, end * 2), M.steel, (inner + back - 1) / 2, doorH + 0.2, 0, { tint: 0x6b7178 });
   for (let z = -end + 2; z < end; z += 4) {
-    B.vis(Assets.boxGeo(x - back, 0.5, 0.25), M.steel, (x + back) / 2, doorH - 0.25, z, { tint: 0x7d848b });
+    B.vis(Assets.boxGeo(inner - back, 0.5, 0.25), M.steel, (inner + back) / 2, doorH - 0.25, z, { tint: 0x7d848b });
     B.vis(Assets.boxGeo(1.6, 0.06, 0.5), M.lightPanel, (x + back) / 2, doorH - 0.55, z + 2, c);
   }
   B.vis(B.plane(x - back, end * 2), M.concPlain, (x + back) / 2, 0.01, 0, { ...c, tint: 0x9da3a8, uv: 4 });
@@ -50,8 +52,10 @@ export function hangar(B, M) {
     B.vis(Assets.boxGeo(0.06, 0.12, Math.abs(z1 - z0)), M.steel, x + 0.05, ah - 0.4, (z0 + z1) / 2, { tint: 0x5f656c });
   });
 
-  // The rest of the hangar beyond the fire curtain (for the long views): a tall shed with a barrel roof
-  const depth = 64, hx = back - depth / 2;
+  // The rest of the hangar beyond the fire curtain (for the long views): a tall shed with a barrel roof.
+  // It starts behind the curtain: its front face used to lie on the curtain's (both at x = back) and the
+  // two flickered through each other in a diamond pattern
+  const depth = 64, hx = back - 0.6 - depth / 2;
   B.vis(Assets.boxGeo(depth, h, 62), M.corr, hx, h / 2, 0, { ...c, tint: 0xd2d4d6, uv: 3 });
   // (a half cylinder: its axis turned to X, flattened to a 9 m rise)
   B.vis(Assets.getGeo('hangarRoof', () => new THREE.CylinderGeometry(31, 31, 64, 24, 1, false, 0, Math.PI)), M.steel, hx, h, 0,
@@ -68,17 +72,15 @@ export function hangar(B, M) {
   B.props.cone(-38.2, -12.4); B.props.cone(-38.4, 12.6);
 }
 
-/** A big turbofan on its transport stand, its axis along Z. */
+/** A spare engine on its transport stand, its axis along Z (the A350's turbofan, a little smaller). */
 function engineOnStand(B, M, x, z) {
-  const nacelle = Assets.getGeo('spareEngine', () => latheX([[1.25, 0], [1.4, 0.2], [1.42, 2.4], [1.15, 3.8], [0.7, 4.6]], 24, 1));
-  B.vis(nacelle, M.paint, x, 2.0, z - 2.3, { ry: -Math.PI / 2, tint: 0xd5d8dc });
-  B.vis(Assets.cylGeo(1.22, 1.22, 0.06, 24), M.dark, x, 2.0, z - 2.1, { rx: Math.PI / 2 });
-  B.vis(Assets.cylGeo(0.55, 0.55, 0.3, 16), M.steel, x, 2.0, z - 2.0, { rx: Math.PI / 2, tint: 0x8d939a });
+  const k = 0.75;
+  turbofan(B, M, x, 2.0, z - 2.6, Math.PI / 2, k);   // intake toward -Z, the plug past the stand's +Z end
   // Stand: a yellow cradle on castors
   B.box(x, 0.35, z, 2.6, 0.3, 5.0, M.paint, { tint: 0xe9b422, surface: 'metal' });
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.16, 0.9, 0.16), M.paint, x + s * 1.0, 0.9, z - 1.6, { tint: 0xe9b422 }));
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.16, 0.9, 0.16), M.paint, x + s * 1.0, 0.9, z + 1.6, { tint: 0xe9b422 }));
-  B.collider(x, 2.05, z - 0.0, 2.1, 2.5, 4.6, 0, { surface: 'metal' });
+  B.collider(x, 2.0, z - 0.1, 2.3, 2.4, 5.0, 0, { surface: 'metal' });
 }
 
 /** A two-level work stand (scaffold with a grating deck and rails). */
@@ -100,7 +102,7 @@ function shelf(B, M, x, z) {
   for (let i = 0; i < 3; i++) {
     for (let k = 0; k < 3; k++) {
       const h = Assets.hash(i, k, Math.round(z));
-      B.vis(Assets.boxGeo(0.7, 0.6, 1.1), M.fabric, x + 0.1, 0.5 + i * 1.05, z - 1.4 + k * 1.4, { tint: h > 0.5 ? 0x8d7b5e : 0x6b7178, ...c });
+      B.vis(Assets.boxGeo(0.7, 0.6, 1.1), M.fabric, x + 0.05, 0.5 + i * 1.05, z - 1.4 + k * 1.4, { tint: h > 0.5 ? 0x8d7b5e : 0x6b7178, ...c });   // (set back from the shelf's face)
     }
   }
 }

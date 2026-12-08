@@ -35,7 +35,7 @@ function terminalWings(B, M) {
   const curtain = new THREE.MeshStandardMaterial({ color: 0x3c5466, roughness: 0.15, metalness: 0.6, emissive: 0x0b1116 });
   // East: the concourse with the next gates (their stands hold the parked A321s)
   B.vis(Assets.boxGeo(170, h, 40), M.concPlain, 46.5 + 85, h / 2, z - 20, { ...c, tint: 0xd8d4cb });
-  B.vis(Assets.boxGeo(170, h - 5, 0.2), curtain, 46.5 + 85, 4.4 + (h - 5) / 2, z + 0.05, c);
+  B.vis(Assets.boxGeo(170, h - 5.05, 0.2), curtain, 46.5 + 85, 4.45 + (h - 5.05) / 2, z + 0.05, c);   // (its foot inside the canopy)
   B.vis(Assets.boxGeo(170, 0.3, 1.6), M.white, 46.5 + 85, 4.55, z + 0.8, { ...c, tint: 0xd5d3cc });
   STANDS_X.forEach((x) => standBridge(B, M, x, z));
   // West, behind the hangar: older, lower buildings

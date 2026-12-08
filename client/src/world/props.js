@@ -44,7 +44,8 @@ export const props = {
   },
   /** Sandbag wall along local X: staggered rows of puffy bags, about 0.95 m high (crouch cover). */
   sandbags(x, z, ry, len, rows = 6) {
-    const f = frame(x, z, ry), n = Math.max(2, Math.round(len / 0.54)), bag = Assets.sphGeo(1, 10, 6);
+    // (a bag is a squashed 8 x 4 sphere, 48 triangles: walls of them were 80k triangles on the airport at 10 x 6)
+    const f = frame(x, z, ry), n = Math.max(2, Math.round(len / 0.54)), bag = Assets.sphGeo(1, 8, 4);
     for (let r = 0; r < rows; r++) {
       const off = (r % 2) * 0.27, y = 0.1 + r * 0.155;
       for (let i = 0; i < n - (r % 2); i++) {

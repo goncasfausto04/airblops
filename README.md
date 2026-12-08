@@ -40,6 +40,8 @@ Nothing to install: open the link and go.
 
 In zombies, **F** also buys and revives wherever a prompt shows.
 
+💻 **Older laptop?** Press Esc and look at **Graphics**. *Auto* picks a setting for your graphics card and lowers the resolution when a match runs slow. *Low* turns off shadows, clouds and the falling dust.
+
 ## 🥷 Psst…
 Type **`ninja`** during a match: unlimited shurikens on key 4, and each one kills in one hit.
 

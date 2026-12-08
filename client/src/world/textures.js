@@ -28,13 +28,13 @@ export function makeTextures() {
     const r = 88 + n * 26 + h * 14, g = 98 + n * 26 + h * 12, b = 62 + n * 16 + h * 10;
     return [r + (138 - r) * a * 0.5, g + (124 - g) * a * 0.5, b + (86 - b) * a * 0.5];
   });
-  // Corrugated cladding with rust runs from the top of each sheet
+  // Corrugated cladding with streaks of rust down a few ribs. Seamless both ways: it tiles every 3 m up
+  // tall walls (the hangar, containers), and darkening the top of each tile drew a band every 3 m
   T.corrugated = Assets.pixelTex(256, (u, v, x, y) => {
     const rib = Math.sin(u * Math.PI * 2 * 12);
     const n = fbm(u * 4, v * 4, 4, 5, 3);
-    let g = 186 + rib * 24 + (n - 0.5) * 26;
-    g -= Math.max(0, 0.25 - v) * 60 * (n + 0.5);
-    const col = Math.floor(x / 9), run = hash(col, 0, 11) > 0.8 ? Math.exp(-v * (5 + hash(col, 1, 11) * 8)) : 0;
+    const g = 186 + rib * 24 + (n - 0.5) * 26;
+    const col = Math.floor(x / 9) % 28, run = hash(col, 0, 11) > 0.8 ? Math.max(0, fbm(col * 0.37, v * 3, 3, 13, 2) - 0.42) * 2.2 : 0;
     const rust = Math.min(1, run * 0.3 + Math.max(0, fbm(u * 5, v * 5, 5, 45, 4) - 0.7) * 1.6);
     return [g * (1 - rust * 0.2) + rust * 24, g * (1 - rust * 0.38) + rust * 6, g * (1 - rust * 0.52)];
   });
@@ -70,8 +70,9 @@ export function makeTextures() {
     if (y % 32 < 2) r -= 60;
     return [r, r * 0.74, r * 0.48];
   });
+  // Canvas: a soft weave (a hard 2-pixel diagonal checker read as moiré on big canvas faces)
   T.fabric = Assets.pixelTex(128, (u, v, x, y) => {
-    const w = ((x + y) % 4 < 2 ? 205 : 175) + Assets.hash(x, y, 77) * 40;
+    const w = 194 + Math.sin(x * Math.PI / 2) * Math.sin(y * Math.PI / 2) * 6 + (Assets.fbm(u * 16, v * 16, 16, 77, 2) - 0.5) * 26;
     return [w, w, w];
   });
   T.net = Assets.canvasTex(128, (ctx, w) => {

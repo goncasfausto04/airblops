@@ -92,8 +92,11 @@ function floorAndCeiling(B, m) {
     if (xa >= AC.cabin.cockpit - 1e-3) return;   // (the flight deck has its own)
     const cx = (xa + xb) / 2, len = xb - xa, w = minHalf(xa, xb, F) - 0.06;
     const door = nearDoor(cx, DOOR_ZONE);
-    B.vis(Assets.boxGeo(len + 0.01, 0.06, w * 2), m.fabric, cx, F - 0.03, 0, { tint: door ? 0x6d7177 : 0x2c3442, ...inner });
-    if (door) B.vis(Assets.boxGeo(len + 0.01, 0.062, 1.1), m.fabric, cx, F - 0.03, 0, { tint: 0x2c3442, ...inner });   // the carpet runs on across
+    // (the grey door-zone carpet sits 4 mm low, so the blue runner over it and the neighbouring blue
+    // segments, which overlap it by 5 mm, never share its plane)
+    const g = door ? 0.004 : 0;
+    B.vis(Assets.boxGeo(len + 0.01, 0.06 - g, w * 2), m.fabric, cx, F - 0.03 - g / 2, 0, { tint: door ? 0x6d7177 : 0x2c3442, ...inner });
+    if (door) B.vis(Assets.boxGeo(len + 0.01, 0.06, 1.1), m.fabric, cx, F - 0.03, 0, { tint: 0x2c3442, ...inner });   // the carpet runs on across
     // Over the door zones and the galley behind the last door: a flat ceiling across, with a light
     // panel (over the galley, the fin's and the tailplane's roots run forward into the hull's crown)
     if (door || cx < AC.doors[3]) {

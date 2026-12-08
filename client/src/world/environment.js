@@ -5,8 +5,7 @@
  * lighting (PMREM) built from that sky, light haze and a little drifting dust.
  */
 import * as THREE from 'three';
-import { Config } from '../core/config.js';
-import { createAsh, updateAsh } from './ash.js';
+import { createAsh, setAsh, updateAsh } from './ash.js';
 import { SUN_DIR } from './state.js';
 
 let sunLight = null, skyMesh = null, skyMat = null, envTex = null, rendererRef = null;
@@ -48,6 +47,7 @@ function makeSky() {
         vec2 flat2 = normalize(d.xz + vec2(1e-5));
         // A few smoke plumes beyond the horizon, leaning with the wind. They are thin and low, so
         // most sky pixels skip them before the costly noise (a plume tops out below el 0.26)
+        #ifndef LITE
         for (int i = 0; i < 3; i++) {
           if (el < -0.005 || el > 0.27) break;
           float fi = float(i);
@@ -60,7 +60,9 @@ function makeSky() {
           float m = exp(-(dx / w) * (dx / w)) * smoothstep(top, top * 0.3, el) * smoothstep(-0.004, 0.006, el) * (0.45 + 0.75 * n);
           col = mix(col, mix(vec3(0.34, 0.33, 0.33), horizon, 0.3 + el), clamp(m, 0.0, 0.7));
         }
-        // Clouds
+        #endif
+        // Clouds (the lite sky, for the low graphics setting, has none: they are its costliest part)
+        #ifndef LITE
         if (d.y > 0.0) {
           vec2 uv = d.xz / (d.y + 0.12) * 1.1 + vec2(time * 0.01, time * 0.004);
           float c = fbm(uv);
@@ -71,11 +73,16 @@ function makeSky() {
             col = mix(col, cloud, c * 0.85);
           }
         }
+        #endif
         // Mushroom cloud: dark billowing stem and cap with a fiery core, lit on top
         float az = angleTo(bombDir, flat2);
         if (abs(az) < 0.45 && el > -0.02 && el < 0.45) {
+          #ifdef LITE
+          float n = 0.5 + 0.25 * sin(az * 60.0 + el * 40.0), n2 = 0.5;
+          #else
           float n = fbm(vec2(az * 34.0, el * 34.0 - time * 0.03));
           float n2 = fbm(vec2(az * 85.0 + 4.0, el * 85.0 + time * 0.05));
+          #endif
           const float capY = 0.28, capW = 0.15, capH = 0.075;
           float dCap = length(vec2(az / capW, (el - capY) / (el < capY ? capH * 0.7 : capH)));
           float cap = smoothstep(1.05, 0.8, dCap + (n - 0.5) * 0.55 + (n2 - 0.5) * 0.2);
@@ -109,7 +116,7 @@ function makeEnvironment(renderer) {
     s.material.uniforms.sunBoost.value = 0.25;
     envScene.add(s);
     // ground bounce
-    const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: 0x6e6c5c }));
+    const g = new THREE.Mesh(new THREE.CircleGeometry(48, 24), new THREE.MeshBasicMaterial({ color: 0x77756f }));
     g.rotation.x = -Math.PI / 2; g.position.y = -2; envScene.add(g);
     envTex = pm.fromScene(envScene, 0.02).texture;
     pm.dispose();
@@ -120,10 +127,12 @@ function makeEnvironment(renderer) {
 /** Add lights, sky, environment map and fog to the scene. */
 export function initEnvironment(scene, renderer) {
   rendererRef = renderer;
-  scene.add(new THREE.HemisphereLight(0xd4e4ff, 0x5c5446, 0.55));
+  // (the ground colours are a neutral grey: both maps stand on concrete or asphalt, and the old brown
+  // tinted every underside olive, the wings' above all)
+  scene.add(new THREE.HemisphereLight(0xd4e4ff, 0x6b6964, 0.55));
   sunLight = new THREE.DirectionalLight(0xfff0dc, 2.3);
   sunLight.position.copy(SUN_DIR).multiplyScalar(90);
-  sunLight.castShadow = Config.settings.quality === 'HIGH';
+  sunLight.castShadow = false;   // (the graphics preset switches them on: setGraphics)
   sunLight.shadow.mapSize.set(2048, 2048);
   Object.assign(sunLight.shadow.camera, { near: 20, far: 190, left: -48, right: 48, top: 44, bottom: -44 });
   sunLight.shadow.bias = -0.0004; sunLight.shadow.normalBias = 0.03;
@@ -134,7 +143,25 @@ export function initEnvironment(scene, renderer) {
   createAsh(scene);
 }
 
-export function setShadows(on) { if (sunLight) sunLight.castShadow = on; }
+/**
+ * Apply a graphics preset's world side: shadows (map size, 0 = off), the sky (lite: no clouds or
+ * smoke plumes, a smooth mushroom cloud) and the falling dust.
+ */
+export function setGraphics({ shadows, sky, ash }) {
+  if (sunLight) {
+    sunLight.castShadow = shadows > 0;
+    if (shadows > 0 && sunLight.shadow.mapSize.x !== shadows) {
+      sunLight.shadow.mapSize.set(shadows, shadows);
+      sunLight.shadow.normalBias = 0.03 * (2048 / shadows);   // (bigger texels need more: acne otherwise)
+      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+    }
+  }
+  if (skyMat && ('LITE' in skyMat.defines) !== (sky === 'lite')) {
+    if (sky === 'lite') skyMat.defines.LITE = ''; else delete skyMat.defines.LITE;
+    skyMat.needsUpdate = true;
+  }
+  setAsh(ash);
+}
 
 /** Size the sun's shadow camera to a map: half its width and depth in light space (metres). */
 export function setShadowBox(halfW = 48, halfH = 44) {

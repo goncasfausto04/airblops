@@ -47,6 +47,10 @@
  *   update(dt, camera)            animate the sky and the falling ash around the camera, and the
  *                                 active map's moving scenery (map.update)
  *
+ * Graphics
+ *   setGraphics({ shadows, sky, ash })   sun shadows (map size, 0 = off), 'full' or 'lite' sky, dust
+ *                                        on/off (app/renderer.js applyQuality passes a preset)
+ *
  * Queries
  *   resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
  *   raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface } | null
@@ -67,7 +71,7 @@ import { Assets } from '../assets/index.js';
 import { airfoilLoft, latheX } from './aircraft.js';
 import { addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
-import { getEnv, initEnvironment, setShadowBox, setShadows, update as updateEnvironment } from './environment.js';
+import { getEnv, initEnvironment, setGraphics, setShadowBox, update as updateEnvironment } from './environment.js';
 import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
 import { initMaterials, mats } from './materials.js';
 import { buildNav, findPath, flowField, flowStep, navFree, navState, nearestFreePoint, randomFreePoint, setBlocked, setNavState } from './navigation.js';
@@ -182,7 +186,7 @@ const B = {
 };
 
 export const World = {
-  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setShadows, B,
+  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics, B,
   resolveMovement, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,

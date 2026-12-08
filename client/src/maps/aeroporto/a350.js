@@ -38,6 +38,10 @@ function materials() {
     windscreen: new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.04, metalness: 0.8, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.FrontSide, envMapIntensity: 2.2 }),
     reveal: new THREE.MeshStandardMaterial({ color: 0xd9d8d3, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x2c2b29 }),
     nacelle: new THREE.MeshStandardMaterial({ color: 0xedeff2, roughness: 0.3, metalness: 0.15 }),
+    inlet: new THREE.MeshStandardMaterial({ color: 0xb4b9bf, roughness: 0.45, metalness: 0.35 }),
+    exhaust: new THREE.MeshStandardMaterial({ color: 0x77716b, roughness: 0.5, metalness: 0.5 }),
+    dark: new THREE.MeshStandardMaterial({ color: 0x1c1e21, roughness: 0.6, metalness: 0.3 }),
+    fan: new THREE.MeshStandardMaterial({ map: fanTex(), roughness: 0.45, metalness: 0.5 }),
     wing: new THREE.MeshStandardMaterial({ color: 0xd5d9de, roughness: 0.42, metalness: 0.3, side: THREE.DoubleSide })
   };
   return mats;
@@ -163,14 +167,6 @@ export function wingAt(z) {
 
 function engines(B, M, m) {
   const E = ENGINE;
-  const nacelle = Assets.getGeo('a350Nacelle', () => B.aircraft.latheX([[1.28, 0], [1.48, 0.15], [1.55, 0.9], [1.52, 3.4], [1.32, 5.0], [1.0, 6.0], [0.72, E.len]], 28, -1));
-  // The inside of the cowl: the intake duct back to the fan, and the bypass duct's last metre
-  // (the lathe's points run backwards, so its faces look inward; the outer cowl is single-sided
-  // and was see-through from the front)
-  const intake = Assets.getGeo('a350Intake', () => B.aircraft.latheX([[1.3, 1.05], [1.33, 0.6], [1.29, 0.12], [1.28, 0]], 28, -1));
-  const exhaust = Assets.getGeo('a350Exhaust', () => B.aircraft.latheX([[0.72, E.len], [0.9, E.len - 1.1]], 28, -1));
-  const plug = Assets.getGeo('a350Plug', () => new THREE.ConeGeometry(0.62, 1.4, 16).rotateZ(Math.PI / 2));
-  const spinner = Assets.getGeo('a350Spinner', () => new THREE.ConeGeometry(0.42, 0.75, 16).rotateZ(-Math.PI / 2));
   // Pylon: a blade from the top of the cowl up into the wing's underside, its nose ahead of
   // the leading edge but below it, and the aft fairing under the wing (side view, x / y)
   const pylon = Assets.getGeo('a350Pylon', () => {
@@ -180,13 +176,7 @@ function engines(B, M, m) {
   });
   [-1, 1].forEach((s) => {
     const z = s * E.z;
-    B.vis(nacelle, m.nacelle, E.intake, E.y, z, { keepUV: true });
-    B.vis(intake, M.steel, E.intake, E.y, z, { tint: 0x9ba1a8 });
-    B.vis(exhaust, M.dark, E.intake, E.y, z, { tint: 0x2a2d31 });
-    B.vis(Assets.getGeo('a350Lip', () => new THREE.TorusGeometry(1.38, 0.1, 8, 28).rotateY(Math.PI / 2)), M.chrome, E.intake + 0.02, E.y, z, { tint: 0xc9ced4 });
-    B.vis(Assets.cylGeo(1.3, 1.3, 0.05, 28), M.dark, E.intake - 1.0, E.y, z, { rz: Math.PI / 2 });
-    B.vis(spinner, M.dark, E.intake - 0.68, E.y, z, { tint: 0x2a2d31 });
-    B.vis(plug, M.steel, E.intake - E.len - 0.45, E.y, z, { tint: 0x6a6460 });
+    turbofan(B, M, E.intake, E.y, z);
     B.vis(pylon, m.nacelle, E.intake - 4.6, 0, z);
     // (two boxes follow the round nacelle: a full one round the middle, a narrower one under it)
     B.collider(E.intake + 0.12 - (E.len + 0.12) / 2, E.y + 0.25, z, E.len + 0.12, E.r * 2 - 0.5, E.r * 2, 0, metal);   // (to the intake lip)
@@ -194,6 +184,37 @@ function engines(B, M, m) {
     B.collider(E.intake - 4.6 + 2.4, 3.72, z, 3.0, 0.5, 0.44, 0, { ...metal, map: false });
     B.collider(E.intake - 4.6 - 1.7, 3.55, z, 5.2, 0.7, 0.44, 0, { ...metal, map: false });
   });
+}
+
+/**
+ * A Trent XWB-like turbofan with its intake lip at (x, y, z), running aft along local -X (ry turns it,
+ * k scales it; the hangar's spare engine uses it too). Visual only: callers add colliders.
+ * The cowl is a single-sided lathe, so the engine is closed inside: the intake duct back to the fan
+ * face (blades on a canvas), and the bypass duct's last metre ending on a dark core face (open, both
+ * ends looked straight through the cowl). The curved parts have plain materials: a world-projected
+ * texture changes its projection axis round a curve and left blotches and seams on them.
+ */
+export function turbofan(B, M, x, y, z, ry = 0, k = 1) {
+  const m = materials(), L = ENGINE.len, o = { ry, sx: k, sy: k, sz: k };
+  const at = (dx) => [x + Math.cos(ry) * dx * k, y, z - Math.sin(ry) * dx * k];
+  const put = (geo, mat, dx, extra = {}) => B.vis(geo, mat, ...at(dx), { ...o, ...extra });
+  const nacelle = Assets.getGeo('a350Nacelle', () => B.aircraft.latheX([[1.28, 0], [1.48, 0.15], [1.55, 0.9], [1.52, 3.4], [1.32, 5.0], [1.0, 6.0], [0.72, L]], 28, -1));
+  // (the ducts' lathe points run backwards, so their faces look inward)
+  const intake = Assets.getGeo('a350Intake', () => B.aircraft.latheX([[1.3, 1.05], [1.33, 0.6], [1.29, 0.12], [1.28, 0]], 28, -1));
+  const exhaust = Assets.getGeo('a350Exhaust', () => B.aircraft.latheX([[0.72, L], [0.9, L - 1.1]], 28, -1));
+  const fan = Assets.getGeo('a350Fan', () => new THREE.CircleGeometry(1.31, 28).rotateY(Math.PI / 2));        // faces forward
+  const core = Assets.getGeo('a350Core', () => new THREE.CircleGeometry(0.93, 20).rotateY(-Math.PI / 2));     // faces aft
+  const plug = Assets.getGeo('a350Plug', () => new THREE.ConeGeometry(0.62, 1.4, 16).rotateZ(Math.PI / 2));
+  const spinner = Assets.getGeo('a350Spinner', () => new THREE.ConeGeometry(0.42, 0.75, 16).rotateZ(-Math.PI / 2));
+  const lip = Assets.getGeo('a350Lip', () => new THREE.TorusGeometry(1.38, 0.1, 8, 28).rotateY(Math.PI / 2));
+  put(nacelle, m.nacelle, 0, { keepUV: true });
+  put(intake, m.inlet, 0);
+  put(lip, M.chrome, 0.02, { tint: 0xc9ced4 });
+  put(fan, m.fan, -1.0, { keepUV: true, cast: false });
+  put(spinner, m.dark, -0.68);
+  put(exhaust, m.dark, 0, { cast: false });
+  put(core, m.dark, -(L - 1.1) + 0.01, { cast: false });
+  put(plug, m.exhaust, -L - 0.45);
 }
 
 function gear(B, M) {
@@ -300,6 +321,28 @@ function liveryTex() {
       ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
     }
   }, { height: H });
+}
+
+/** The fan face: swept titanium blades round the hub, dark gaps between them. */
+function fanTex() {
+  return Assets.canvasTex(256, (ctx, w) => {
+    const c = w / 2, R = w / 2;
+    ctx.fillStyle = '#0a0b0d'; ctx.fillRect(0, 0, w, w);
+    const n = 22;
+    for (let i = 0; i < n; i++) {
+      const a0 = (i / n) * Math.PI * 2, a1 = a0 + (Math.PI * 2 / n) * 0.62, sweep = 0.38;
+      const p = (r, a) => [c + Math.cos(a) * r * R, c + Math.sin(a) * r * R];
+      ctx.beginPath();
+      ctx.moveTo(...p(0.3, a0)); ctx.quadraticCurveTo(...p(0.66, a0 + sweep * 0.4), ...p(0.97, a0 + sweep));
+      ctx.lineTo(...p(0.97, a1 + sweep)); ctx.quadraticCurveTo(...p(0.66, a1 + sweep * 0.4), ...p(0.3, a1));
+      ctx.closePath();
+      const g = ctx.createLinearGradient(...p(0.3, a0), ...p(0.97, a1 + sweep));
+      g.addColorStop(0, '#4a4e55'); g.addColorStop(1, '#7d838b');
+      ctx.fillStyle = g; ctx.fill();
+    }
+    ctx.fillStyle = '#2a2d31'; ctx.beginPath(); ctx.arc(c, c, 0.31 * R, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = '#15171a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(c, c, 0.985 * R, 0, Math.PI * 2); ctx.stroke();
+  }, { clamp: true });
 }
 
 /** Fin: deep blue with a lighter sweep and the type name. */

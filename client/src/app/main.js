@@ -36,7 +36,7 @@ import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { menuCamera, placeMenuOperators, syncBackdrop } from './backdrop.js';
 import { afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
-import { applyQuality, createRenderer, render, warmUp } from './renderer.js';
+import { adaptResolution, applyQuality, createRenderer, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
   syncBackdrop();
@@ -77,6 +77,7 @@ function frame(ms, last) {
   else if (S.game.phase === 'menu' || S.game.phase === 'results') { menuCamera(ms); Effects.update(dt, () => {}, null); }
   World.update(dt, S.three.camera);
   syncMusic();
+  adaptResolution(ms - last, isLive());
   render(inMatch() && Viewmodel.visible() && !S.player.dead);
 }
 
