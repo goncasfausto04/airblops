@@ -52,6 +52,48 @@ export function profileGeo(key, pts, thick, bevel = 0.002, holes = null) {
   });
 }
 
+/**
+ * Smooth a non-indexed geometry's normals across edges flatter than `angle` (degrees), keeping the
+ * sharper ones hard: a rounded edge shades round, a corner stays a corner. (r128's extrusions come
+ * out flat-shaded per triangle.)
+ */
+export function creaseNormals(g, angle = 50) {
+  const P = g.attributes.position, n = P.count, tris = n / 3;
+  const fn = new Float32Array(tris * 3), fu = new Float32Array(tris * 3);
+  const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+  for (let t = 0; t < tris; t++) {
+    a.fromBufferAttribute(P, t * 3); b.fromBufferAttribute(P, t * 3 + 1).sub(a); c.fromBufferAttribute(P, t * 3 + 2).sub(a);
+    b.cross(c);
+    fn[t * 3] = b.x; fn[t * 3 + 1] = b.y; fn[t * 3 + 2] = b.z;
+    const l = b.length() || 1;
+    fu[t * 3] = b.x / l; fu[t * 3 + 1] = b.y / l; fu[t * 3 + 2] = b.z / l;
+  }
+  const q = (v) => Math.round(v * 1e5);
+  const groups = new Map();
+  for (let i = 0; i < n; i++) {
+    const k = q(P.getX(i)) + ',' + q(P.getY(i)) + ',' + q(P.getZ(i));
+    let l = groups.get(k);
+    if (!l) groups.set(k, (l = []));
+    l.push(i);
+  }
+  const cos = Math.cos(angle * Math.PI / 180), N = new Float32Array(n * 3);
+  groups.forEach((list) => {
+    for (const i of list) {
+      const f = (i / 3) | 0;
+      let x = 0, y = 0, z = 0;
+      for (const j of list) {
+        const h = (j / 3) | 0;
+        if (fu[f * 3] * fu[h * 3] + fu[f * 3 + 1] * fu[h * 3 + 1] + fu[f * 3 + 2] * fu[h * 3 + 2] < cos) continue;
+        x += fn[h * 3]; y += fn[h * 3 + 1]; z += fn[h * 3 + 2];
+      }
+      const l = Math.hypot(x, y, z) || 1;
+      N[i * 3] = x / l; N[i * 3 + 1] = y / l; N[i * 3 + 2] = z / l;
+    }
+  });
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  return g;
+}
+
 /** Lathe profile [[radius, distance], ...] revolved around the Z axis; distance runs toward -Z. */
 export function latheGeo(key, pts, seg = 16) {
   return getGeo(`la_${key}_${seg}`, () => {

@@ -20,10 +20,11 @@
  *   Weapons.build(id, firstPerson)   firstPerson = full detail + hands + flash;
  *                                    otherwise a merged low-detail world model
  *   Weapons.info(id)                 the info object for a weapon
+ *   Weapons.prewarm()                mesh the usual first-person gloves while the page idles
  * ========================================================================== */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
-import { addHands } from './hands.js';
+import { addHands, prewarmHands } from './hands.js';
 import { makeKit } from './kit.js';
 import { buildAWP } from './models/awp.js';
 import { buildDeagle } from './models/deagle.js';
@@ -125,4 +126,4 @@ function info(id) {
   return infoCache.get(id);
 }
 
-export const Weapons = { build, info };
+export const Weapons = { build, info, prewarm: prewarmHands };

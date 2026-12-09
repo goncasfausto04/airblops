@@ -272,6 +272,43 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
      - Scripted runs to round 3 on both maps (points and rounds advance), and a flat geometry and texture count over six restarts (280/93).
      - Night screenshots on HIGH and LOW (the deck, the apron, the cabin, every debris pile).
      - `npm run check` (38 pass, 2 skipped) and `build:single` (1157 kB) pass. The bundle is 1045 kB (320 kB gzipped).
+26. **Round 25.** The user asked for more realistic hands and guns ("the way it is right now looks bad").
+   - **Gloves (`weapons/sdf.js`, new; `weapons/hands.js`):**
+     - Each glove is one signed-distance shape (`SDF`: cones, ellipsoids, rounded boxes and elliptical bands, smooth-unioned). Each finger is webbed to the palm by its first segment only, so fingers side by side stay apart.
+     - It is meshed with surface nets (`meshSDFSteps`, a generator that yields so the work can be time-sliced).
+     - Vertices are coloured by zone (coyote fabric back, leather palm and fingertips, black knuckle guard and finger pads, stitched seams), with occlusion baked into the creases.
+     - `surfMaterial` adds per-vertex roughness and bump scale through `onBeforeCompile`.
+     - A hand takes about 175 ms to mesh (about 24k triangles) and is cached per side and pose. `Weapons.prewarm()` (from `main.js`, after the menu shows) meshes the usual ones in `requestIdleCallback` slices.
+   - **Forearm:** the gauntlet cuff with its strap (and the watch, left) is part of the forearm (`makeArm(side, watch)`), not the hand, so a bent wrist never pushes it out of the sleeve. The sleeve is an oval camouflage tube with ripstop, folds and a hem. `poseArm(arm, hand, elbow)` takes the hand, so the arm rolls with it.
+   - **`underGrip`** now cups the handguard from below (defaults `dir` [-0.36, -0.93], `fwd` 0.6, `elbowDir` [-0.34, -0.64, 0.68], `reach` 0.32). Before, the wrist sat above the rail with the forearm coming from below.
+   - **Kit (`weapons/kit.js`):**
+     - `K.shape(p, key, pts, thick, mat, o)`: a side outline `[[z, y, fillet?]]` extruded across X. Its edges are rounded from inside the outline, so the part keeps its size. Options: `edge`, `seg`, `holes`, `x/y/z`, `rot`.
+     - `K.section(p, key, pts, length, mat, o)`: a cross-section `[[x, y, fillet?]]` extruded along Z.
+     - `K.rail` now has a dovetail and lugs. `K.prof` was removed.
+     - `Assets.creaseNormals(g, angle)` smooths the normals of r128's flat-shaded extrusions within a crease angle.
+   - **Guns, all rebuilt with real proportions:**
+     - M4 / M4A1-S: ejection port with an open dust cover, forward assist, M-LOK handguard, folded BUIS, birdcage or suppressor, curved magazine. The holo sight was redone.
+     - MP5K.
+     - USP-S.
+     - Desert Eagle: the barrel is fixed as on the real gun and only the slide recoils; `ironSights(..., frontZ = null)` skips the front post.
+     - M870: side saddle with lathed shells, a ribbed pump on two action bars.
+     - M249: a riveted receiver; the belt climbs from the pouch with its cartridges pointing forward (they lay across the gun before); heat shield, carry handle, folded bipod.
+     - AWP: a thumbhole stock whose lower bar runs from the grip to the toe, a cheek piece on posts, a flat-sided receiver, a swept bolt handle. Slimmer scope rings.
+     - Butterfly knife: flat and bevel grind, swedge, skeletonised channel handles, latch.
+   - **Gun materials:** less metalness on coated finishes, more environment light (`envMapIntensity` 0.95 on metal, 0.6 otherwise) and lighter colours; the guns read near-black before.
+   - **Fixed on the way:**
+     - The pistols' magazines leaned the wrong way and stuck out of the back of the grip.
+     - The M870's front sight floated 8 mm above the barrel.
+   - Measured:
+     - World models are 230–1,440 triangles in 3–7 meshes.
+     - The geometry count stays flat (224) over four rounds of switching through all nine weapons.
+     - Bundle 1076 kB (330 kB gzipped), single file 1188 kB.
+   - Checked (dev build, headless Firefox):
+     - Close-ups from both sides and hip and ADS views of every gun (every sight centred).
+     - The M4 reload, the M870 shell reload, the AWP bolt, the Deagle slide and the knife inspect.
+     - The class screen's operator (M249).
+     - 25 s 8-player bot matches on both maps (12 and 10 kills, no page errors).
+     - `npm run check` (38 pass, 2 skipped) and `build:single` pass.
 ## Status
 - **Live:** client https://airblops.vercel.app (Vercel), server https://airblops-server.onrender.com (Render, free), accounts in Supabase. The user commits and pushes themselves (no GitHub credentials on this machine); commit only when asked.
 - **Verified:**
@@ -303,7 +340,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
   - `maps/ponte/`: `layout.js` (numbers), `site.js` (deck, railings, end barricades), `command-post.js`, `bus.js`, `cover.js` (lanes and yards) with `vehicles.js` (cars, army truck, tank, wing trailer, ramp truck), `dressing.js` (signs, blast holes, scorch), `gameplay.js` (spawns, POIs, routes), and the scenery: `bridge.js`, `a380.js`, and the real-Lisbon backdrop: `geo-data.js` (generated), `geo.js`, `terrain.js`, `city.js`, `landmarks.js`, `cristo-rei.js`.
   - `maps/aeroporto/`: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles and holes), `a350.js` (its skin, colliders and outside), `cabin.js`, `cockpit.js`, `jetbridge.js`, `apron.js` (ground, markings, terminal facade, edges, floodlights), `gse.js` (ground equipment, trucks, sandbags), `hangar.js`, `a321.js` (A321neos in five liveries, parked and moving), `military.js` (helicopter, checkpoint, tents, containers, light towers, luggage), `scenery.js` (terminal wings, taxiway and runway, tower, city), `gameplay.js`, `index.js` (`MapAeroporto`).
 - `scripts/bake-lisbon.js`: regenerates `geo-data.js` from OpenStreetMap and SRTM.
-  - `weapons/models/`: one file per gun, plus `shuriken.js` (the cheat weapon).
+  - `weapons/models/`: one file per gun, plus `shuriken.js` (the cheat weapon). `weapons/kit.js` (`K.shape`, `K.section` and the other part helpers), `optics.js`, `hands.js` (gloves, forearms, `underGrip`) and `sdf.js` (the signed-distance modeller and mesher behind the gloves).
   - `net/`: `net.js` facade, `account.js`, `server-url.js`, `remote-players.js`, `transports/socket.js` (the only transport).
   - `audio/`: `sfx.js` (procedural sound effects, master bus), `music.js` (menu theme) and `ambience.js` (the zombies night).
   - `zombies/`: `rules.js` (numbers), `places/` (where everything goes on each map), `horde.js` (AI, climbing), `model.js`, `stations.js`, `powerups.js`, `index.js` (`Zombies`).
@@ -344,6 +381,8 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 - **Pause on a server doesn't stop the world:** `sharedPause()` keeps `Match.update` running whenever the player is on a server (even alone); anything gameplay-related that reads keys must go through `Input.down` (it reads nothing while paused) or check `isLive()`.
 - **Zombies host:** one client per zombies game simulates the horde (`Z.host === 'self'`); others mirror `zstate` and send hits with `zevent` `hit` + `to`. Kills are decided by the host (`die` with the killer's id). Lower peer id wins a host clash; the lowest remaining id takes over after `ZM.hostTimeout`. Points, perks and weapons are each player's own. Keep new shared state (doors, crate) as events, and sync it to newcomers in `syncNewcomers`.
 - **Hands:** a long gun's support hand comes from `underGrip(handguard centre, radius)` in its model file; a new gun should use it rather than hand-typed numbers. Keep the knife grip right-handed (palm +X, fingers up, index by the blade). Remote avatars are rebuilt when `state.weaponId` changes: anything that keeps a reference to a peer's group or hit meshes must read `p.group` / `p.hitMeshes` at use time.
+- **Gloves are SDF meshes:** a change to `gloveShape` or `cuffSteps` (`hands.js`) changes meshing time. Keep the grid step (`h` 0.0024) and time it (about 175 ms a hand). A pose a common gun uses belongs in `prewarmHands`' list. `surfMaterial` (`sdf.js`) replaces three r128's `roughnessmap_fragment` and `bumpmap_pars_fragment` chunks, so a three upgrade needs it redone. In r128 a bump map uses the colour map's `uvTransform` when there is one (the sleeve's camo `repeat` sets both).
+- **Gun parts:** shape anything with a silhouette with `K.shape` (side outline) or `K.section` (cross-section), not stacked boxes. Their geometry is cached by key: a different outline needs its own key (the holo body's key carries its height for that reason). Keep a pistol magazine leaning with its grip (the grip's bottom is further +Z, so the box rotates by a negative x).
 - **Viewmodel parts:** anything a viewmodel animates (or hides) must be in its `parts`, or under one: `bakeStatic` merges every other opaque visible mesh into per-material batches when the viewmodel is built.
 - **Character materials and bones:** characters are `SkinnedMesh`es (round 23). `bake` merges body parts into the shared `bodyMats` (`plain`, `fabric`, `metal`) with their colour as a vertex colour. A part that must keep its own material needs to be textured, transparent, emissive, glossy (roughness < 0.6) or slightly metallic (0.1 ≤ metalness < 0.3); it is drawn through a skinned clone (`skinned(m)`). Every part must hang under a bone (hips, thighs, knees, spine, head, gun), and anything animated must move a bone, not a mesh: meshes are merged per material. A material used on a character needs `skinning: true`, which only the clones and `bodyMats` have.
 - **No coplanar faces:** two faces in the same plane, facing the same way, with different materials or colours, flicker (the hangar walls, round 23). Keep them at least 2 mm apart, or end one inside the other. Faces of the same material and colour may touch.

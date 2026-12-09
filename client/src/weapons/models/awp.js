@@ -1,6 +1,12 @@
 /**
  * AWP bolt-action sniper rifle.
  *
+ * A green thumbhole stock (the grip joined to the butt by a lower bar, a wider forend over the
+ * bedding, an adjustable black cheek piece, spacer and rubber pad, sling studs, the bipod spigot), a
+ * flat-sided receiver with a round top and the ejection port on the right, the bolt (`bolt`: body,
+ * shroud, a swept handle with its black knob), the alloy trigger guard, a flush steel magazine with
+ * its release, the tapered heavy barrel and a ported muzzle brake, the rail and the scope.
+ *
  * Builder signature: (K, R, parts) -> info. K = kit (weapons/kit.js), R = root
  * group, parts = named animated sub-groups. See weapons/index.js for the
  * coordinate system and the info object.
@@ -11,41 +17,62 @@ import { M } from '../kit.js';
 import { scope } from '../optics.js';
 
 export function buildAWP(K, R, parts) {
-  K.prof(R, 'awp_stock', [
-    [0.405, 0.03], [0.205, 0.034], [0.155, 0.014], [0.075, 0.01], [0.075, -0.016], [-0.255, -0.016],
-    [-0.262, -0.03], [-0.255, -0.052], [-0.01, -0.056], [0.028, -0.056], [0.042, -0.062], [0.058, -0.13],
-    [0.098, -0.134], [0.096, -0.074], [0.165, -0.074], [0.405, -0.108]
-  ], 0.044, M.odGreen, 0, 0.004, [[[0.104, -0.022], [0.16, -0.022], [0.168, -0.06], [0.108, -0.064]]]);
-  K.box(R, 0.046, 0.118, 0.014, M.rubber, 0, -0.038, 0.412, 0.003);
-  K.box(R, 0.03, 0.012, 0.1, M.polymer, 0, 0.042, 0.27, 0.003);
-  K.cylZ(R, 0.0172, 0.0172, 0.235, M.steelDark, 0, 0.0, -0.045, 22);
-  K.cylZ(R, 0.0135, 0.0112, 0.5, M.steelDark, 0, 0, -0.413, 18);
-  K.lathe(R, 'awp_brake', [[0, 0], [0.0148, 0], [0.0148, 0.055], [0.0125, 0.06], [0, 0.06]], M.steelDark, 0, 0, -0.663, 18);
-  if (!K.lod) {
-    for (let i = 0; i < 3; i++) [-1, 1].forEach(s => K.box(R, 0.004, 0.012, 0.008, M.inset, s * 0.0135, 0, -0.675 - i * 0.014, 0.0008));
-    K.box(R, 0.01, 0.004, 0.064, M.steelDark, 0, -0.06, 0.01, 0.001);
-    K.box(R, 0.0045, 0.02, 0.006, M.steel, 0, -0.045, 0.02, 0.001, 0.3);
-    K.box(R, 0.01, 0.006, 0.18, M.steelDark, -0.022, -0.05, -0.27, 0.001);
-    K.box(R, 0.01, 0.006, 0.18, M.steelDark, 0.022, -0.05, -0.27, 0.001);
-    K.box(R, 0.02, 0.014, 0.024, M.steelDark, 0, -0.054, -0.235, 0.002);
+  const fine = !K.lod;
+  // ---- stock: thumbhole butt and grip, forend, cheek piece, pad ----
+  K.shape(R, 'awp_stock2', [
+    [0.398, 0.03, 0.005], [0.205, 0.034, 0.02], [0.132, -0.004, 0.02], [0.112, -0.0155, 0.006], [-0.25, -0.016, 0.004],
+    [-0.25, -0.054, 0.004], [-0.01, -0.056, 0.006], [0.028, -0.056, 0.004], [0.042, -0.064, 0.012], [0.056, -0.126, 0.008], [0.066, -0.134, 0.006],
+    [0.12, -0.13, 0.014], [0.385, -0.108, 0.006], [0.398, -0.106]
+  ], 0.042, M.odGreen, { edge: 0.0095, seg: 3, holes: [[[0.102, -0.03, 0.01], [0.16, -0.032, 0.03], [0.245, -0.07, 0.012], [0.25, -0.088, 0.008], [0.122, -0.112, 0.012], [0.1, -0.1, 0.01]]] });
+  K.shape(R, 'awp_fe', [[0.02, -0.0145], [-0.255, -0.0145, 0.004], [-0.266, -0.03, 0.012], [-0.256, -0.0555, 0.006], [0.02, -0.0575]], 0.05, M.odGreen, { edge: 0.012, seg: 3 });
+  K.shape(R, 'awp_cheek2', [[0.205, 0.036], [0.382, 0.032], [0.386, 0.046, 0.005], [0.226, 0.053, 0.01], [0.2, 0.044, 0.006]], 0.036, M.polymer, { edge: 0.007, seg: 2 });
+  K.shape(R, 'awp_spacer', [[0.397, 0.031], [0.405, 0.031], [0.405, -0.107], [0.397, -0.107]], 0.043, M.polymer, { edge: 0.003 });
+  K.shape(R, 'awp_pad', [[0.404, 0.031], [0.416, 0.031, 0.004], [0.419, -0.108, 0.004], [0.404, -0.108]], 0.044, M.rubber, { edge: 0.005 });
+  if (fine) {
+    [0.24, 0.35].forEach((z) => K.cylY(R, 0.003, 0.003, 0.012, M.steel, 0, 0.032, z, 8));             // cheek piece posts
+    [-1, 1].forEach((s) => K.box(R, 0.0012, 0.004, 0.25, M.inset, s * 0.025, -0.036, -0.12, 0));      // forend bedding seam
+    K.cylY(R, 0.0045, 0.0045, 0.008, M.steelDark, 0, -0.06, -0.2, 10);                               // sling studs
+    K.cylX(R, 0.0042, 0.0042, 0.044, M.steelDark, 0, -0.1, 0.34, 10);
   }
-  K.rail(R, 0.24, 0, 0.0255, -0.045);
+  K.section(R, 'awp_spig', [[-0.01, -0.06, 0.003], [0.01, -0.06, 0.003], [0.01, -0.05], [-0.01, -0.05]], 0.03, M.steelDark, { z: -0.232, edge: 0.001 });   // bipod spigot
+
+  // ---- receiver, bolt ----
+  K.section(R, 'awp_rec', [[-0.0165, -0.017], [0.0165, -0.017], [0.0165, 0.004], [0.0165, 0.0172, 0.0155], [-0.0165, 0.0172, 0.0155], [-0.0165, 0.004]], 0.235, M.steelDark, { z: -0.045, edge: 0.0015 });
+  if (fine) {
+    K.box(R, 0.002, 0.014, 0.062, M.inset, 0.0157, 0.004, -0.035, 0.0005);                            // ejection port
+    K.box(R, 0.0022, 0.0055, 0.012, M.steel, -0.0166, 0.0, 0.058, 0.0008);                           // safety
+  }
   const bolt = K.group(R, 'bolt', 0, 0, 0.04);
-  K.cylZ(bolt, 0.0135, 0.0135, 0.05, M.steelBright, 0, 0, 0.025, 16);
-  K.box(bolt, 0.034, 0.008, 0.01, M.steelBright, 0.019, 0, 0.01, 0.002, 0, 0, -0.25);
-  K.sph(bolt, 0.0095, M.polymer, 0.04, -0.008, 0.014, 12, 10);
+  K.cylZ(bolt, 0.0128, 0.0128, 0.05, M.steelBright, 0, 0.001, 0.02, 18);
+  K.lathe(bolt, 'awp_shroud', [[0, 0], [0.0118, 0], [0.0136, 0.003], [0.0138, 0.016], [0.0128, 0.02], [0, 0.02]], M.steelDark, 0, 0.001, 0.064, 18);
+  const arm = K.cylX(bolt, 0.0044, 0.0036, 0.036, M.steelBright, 0.031, -0.006, 0.026, 12);
+  arm.rotation.z = -Math.PI / 2 - 0.38;
+  K.sph(bolt, 0.0098, M.polymer, 0.049, -0.014, 0.027, 14, 12).scale.set(1, 1.05, 1.15);
   parts.bolt = bolt;
+
+  // ---- trigger guard, trigger, magazine ----
+  K.shape(R, 'awp_guard', [[-0.02, -0.054], [-0.026, -0.076, 0.006], [0.03, -0.08, 0.008], [0.044, -0.062, 0.004]], 0.013, M.alloy,
+    { edge: 0.002, holes: [[[-0.016, -0.057], [0.036, -0.057], [0.032, -0.0725, 0.005], [-0.02, -0.0725, 0.004]]] });
+  K.shape(R, 'awp_trig', [[-0.002, -0.052], [0.003, -0.052], [0.004, -0.064, 0.003], [0.0085, -0.0715, 0.002], [0.0055, -0.072], [-0.0012, -0.065, 0.003]], 0.006, M.steel, { z: 0.014, edge: 0.0008 });
+  if (fine) K.box(R, 0.012, 0.004, 0.01, M.alloy, 0, -0.059, -0.024, 0.0012, 0.3);                     // magazine release
   const mag = K.group(R, 'mag', 0, -0.05, -0.07);
-  K.box(mag, 0.032, 0.062, 0.088, M.steelDark, 0, -0.022, 0, 0.003);
-  K.box(mag, 0.036, 0.008, 0.092, M.polymer, 0, -0.054, 0, 0.002);
+  K.box(mag, 0.03, 0.062, 0.084, M.steelDark, 0, -0.022, 0, 0.003);
+  K.shape(mag, 'awp_mbase', [[0.044, -0.05], [-0.044, -0.05], [-0.046, -0.058, 0.003], [0.046, -0.058, 0.003]], 0.034, M.polymer, { edge: 0.002 });
   parts.mag = mag;
+
+  // ---- barrel and muzzle brake ----
+  K.cylZ(R, 0.0135, 0.0112, 0.5, M.steelDark, 0, 0, -0.413, 20);
+  K.lathe(R, 'awp_brake2', [[0, 0], [0.0145, 0], [0.0152, 0.004], [0.0152, 0.056], [0.0138, 0.06], [0.0062, 0.06], [0.0062, 0.057], [0, 0.057]], M.steelDark, 0, 0, -0.663, 20);
+  if (fine) for (let i = 0; i < 3; i++) [-1, 1].forEach((s) => K.box(R, 0.0036, 0.016, 0.0085, M.inset, s * 0.0138, 0, -0.677 - i * 0.0145, 0.0008));
+
+  K.rail(R, 0.24, 0, 0.0255, -0.045);
   scope(K, R, Config.WEAPONS.awp.sightY, -0.055, 0.0255);
   return {
     grips: { right: [0, -0.094, 0.076], left: [0, -0.062, -0.17] },
     muzzleZ: -0.725, ejector: [0.02, 0.012, 0.02], flashScale: 1.3,
     hands: {
       right: { pose: 'trigger', pos: [0.025, -0.06, 0.125], palm: [-1, 0, 0], fingers: [0, -0.12, -0.99], elbow: [0.11, -0.26, 0.43] },
-      left: underGrip([0, -0.03, -0.17], 0.03)
+      left: underGrip([0, -0.036, -0.17], 0.028)
     },
     magWell: [0, -0.05, -0.07]
   };

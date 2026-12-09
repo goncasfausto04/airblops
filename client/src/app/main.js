@@ -31,6 +31,7 @@ import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
+import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
@@ -133,6 +134,7 @@ function boot() {
   // The other maps: built on the menu, never in the middle of a match (half a second's work)
   const buildRest = () => { if (S.game.phase === 'menu') World.buildPending(); else setTimeout(buildRest, 1200); };
   setTimeout(buildRest, 1200);
+  Weapons.prewarm();          // the first-person gloves, in idle slices
 }
 
 export const Main = { boot, onMatchStart, onMatchEnd };

@@ -286,8 +286,8 @@ function animate(dt, pl, wep, speedH) {
     }
   }
   // arms follow hands
-  if (P.leftHand && P.leftArm) poseArm(P.leftArm, P.leftHand.position, lb.elbow);
-  if (P.rightHand && P.rightArm) poseArm(P.rightArm, P.rightHand.position, rb.elbow);
+  if (P.leftHand && P.leftArm) poseArm(P.leftArm, P.leftHand, lb.elbow);
+  if (P.rightHand && P.rightArm) poseArm(P.rightArm, P.rightHand, rb.elbow);
 
   // springs (recoil & landing)
   step(springs.kz, 22, dt); step(springs.kr, 20, dt); step(springs.kroll, 18, dt); step(springs.ky, 14, dt);

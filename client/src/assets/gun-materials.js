@@ -27,22 +27,22 @@ const fabric = pixelTex(64, (u, v, x, y) => {
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const gunMats = {
-  steel:      std({ color: 0x2c2f34, metalness: 0.88, roughness: 0.46, roughnessMap: gunNoise }),
-  steelDark:  std({ color: 0x17181b, metalness: 0.82, roughness: 0.55, roughnessMap: gunNoise }),
+  steel:      std({ color: 0x45484d, metalness: 0.8, roughness: 0.4, roughnessMap: gunNoise }),        // parkerised / nitrided steel
+  steelDark:  std({ color: 0x303236, metalness: 0.6, roughness: 0.46, roughnessMap: gunNoise }),
   steelBright:std({ color: 0x9aa1aa, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
-  alloy:      std({ color: 0x25282d, metalness: 0.55, roughness: 0.52, roughnessMap: gunNoise }),
-  cerakote:   std({ color: 0x1e2c47, metalness: 0.32, roughness: 0.58, roughnessMap: gunNoise }),
-  polymer:    std({ color: 0x1c1e21, metalness: 0.02, roughness: 0.86 }),
-  polymerTan: std({ color: 0x7d6848, metalness: 0.02, roughness: 0.88 }),
+  alloy:      std({ color: 0x313438, metalness: 0.32, roughness: 0.42, roughnessMap: gunNoise }),       // hard-anodised aluminium
+  cerakote:   std({ color: 0x2a3446, metalness: 0.32, roughness: 0.56, roughnessMap: gunNoise }),
+  polymer:    std({ color: 0x2f3033, metalness: 0.02, roughness: 0.66 }),
+  polymerTan: std({ color: 0x8d7856, metalness: 0.02, roughness: 0.8 }),                                 // flat dark earth
   odGreen:    std({ color: 0x46523a, metalness: 0.04, roughness: 0.82 }),
   odFabric:   std({ color: 0x4f5a3e, metalness: 0.0, roughness: 0.95, bumpMap: fabric, bumpScale: 0.004 }),
-  rubber:     std({ color: 0x18191b, metalness: 0.0, roughness: 0.92, bumpMap: stipple, bumpScale: 0.006 }),
-  stainless:  std({ color: 0xc7cbd1, metalness: 1.0, roughness: 0.26, roughnessMap: gunNoise }),
-  stainDark:  std({ color: 0x80868e, metalness: 1.0, roughness: 0.36, roughnessMap: gunNoise }),
+  rubber:     std({ color: 0x222326, metalness: 0.0, roughness: 0.88, bumpMap: stipple, bumpScale: 0.004 }),
+  stainless:  std({ color: 0xb9bec5, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
+  stainDark:  std({ color: 0x7a8088, metalness: 1.0, roughness: 0.38, roughnessMap: gunNoise }),
   brass:      std({ color: 0xd8a94a, metalness: 1.0, roughness: 0.26 }),
   copper:     std({ color: 0xb9683c, metalness: 1.0, roughness: 0.3 }),
   shellRed:   std({ color: 0x9e1f1a, metalness: 0.0, roughness: 0.5 }),
-  inset:      std({ color: 0x08090a, metalness: 0.2, roughness: 0.9 }),
+  inset:      std({ color: 0x0b0c0d, metalness: 0.2, roughness: 0.9 }),
   lens:       std({ color: 0x3a6a8c, metalness: 0.15, roughness: 0.03, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2.5 }),
   lensDark:   std({ color: 0x050b14, metalness: 0.6, roughness: 0.06, envMapIntensity: 1.0 }),
   reticle:    new THREE.MeshBasicMaterial({ color: 0xff2a1f, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
@@ -59,5 +59,5 @@ export const gunMats = {
 };
 Object.keys(gunMats).forEach(k => {
   const m = gunMats[k];
-  if (m.isMeshStandardMaterial && k !== 'lens' && k !== 'lensDark') m.envMapIntensity = m.metalness > 0.5 ? 0.6 : 0.42;
+  if (m.isMeshStandardMaterial && k !== 'lens' && k !== 'lensDark') m.envMapIntensity = m.metalness > 0.25 ? 0.95 : 0.6;
 });

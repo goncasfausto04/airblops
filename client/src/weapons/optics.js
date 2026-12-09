@@ -6,26 +6,37 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { M, innerDark } from './kit.js';
 
+/**
+ * Holographic sight: a battery body on a rail clamp (cross-bolt and lever), a rounded hood round the
+ * window, buttons at the back, windage and elevation turrets on the right, glass front and back.
+ */
 export function holoSight(K, p, sy, z, railTop) {
-  const bodyTop = sy - 0.0185;
-  const baseH = bodyTop - railTop;
-  K.box(p, 0.034, baseH, 0.082, M.polymer, 0, railTop + baseH / 2, z + 0.004, 0.003);
-  K.box(p, 0.042, 0.009, 0.032, M.steel, 0, railTop + 0.0045, z + 0.012, 0.0015);
-  const hz = z - 0.008, hl = 0.054;
-  K.box(p, 0.0048, 0.042, hl, M.polymer, -0.0168, sy + 0.0025, hz, 0.0016);
-  K.box(p, 0.0048, 0.042, hl, M.polymer, 0.0168, sy + 0.0025, hz, 0.0016);
-  K.box(p, 0.0384, 0.005, hl, M.polymer, 0, sy + 0.0222, hz, 0.0016);
+  const bodyTop = sy - 0.0185, hl = 0.05, hz = z - 0.01;
+  // clamp and body (its front stepped down over the battery compartment)
+  K.box(p, 0.03, 0.007, 0.07, M.alloy, 0, railTop + 0.0035, z + 0.006, 0.0015);
+  const H = +(bodyTop - railTop).toFixed(4);
+  K.shape(p, `holo_body_${H}`, [[0.046, 0.004], [-0.044, 0.004], [-0.046, H - 0.006, 0.004], [-0.036, H + 0.002, 0.003], [0.046, H + 0.002, 0.004]],
+    0.034, M.polymer, { edge: 0.003, y: railTop, z });
+  // hood: a rounded frame round the window
+  const top = sy + 0.0245;
+  const T = top - bodyTop;
+  K.section(p, 'holo_hood', [[-0.0205, -0.002], [0.0205, -0.002], [0.0205, T, 0.006], [-0.0205, T, 0.006]], hl, M.alloy,
+    { y: bodyTop, z: hz, edge: 0.0018, holes: [[[-0.0158, 0.0012], [0.0158, 0.0012], [0.0158, T - 0.0042, 0.003], [-0.0158, T - 0.0042, 0.003]]] });
   if (!K.lod) {
-    K.box(p, 0.007, 0.006, 0.004, M.rubber, -0.008, bodyTop - 0.006, z + 0.046, 0.001);
-    K.box(p, 0.007, 0.006, 0.004, M.rubber, 0.008, bodyTop - 0.006, z + 0.046, 0.001);
-    K.cylX(p, 0.0062, 0.0062, 0.008, M.steel, 0.0205, railTop + baseH * 0.55, z + 0.02);
-    const glass = Assets.getGeo('holo_glass', () => new THREE.PlaneGeometry(0.0292, 0.0375));
-    K.add(p, glass, M.lens, 0, sy + 0.002, hz - hl / 2 + 0.002);
-    K.add(p, glass, M.lens, 0, sy + 0.002, hz + hl / 2 - 0.002);
-    K.add(p, Assets.getGeo('holo_ring', () => new THREE.RingGeometry(0.0044, 0.0053, 40)), M.reticle, 0, sy, hz - hl / 2 + 0.0035);
-    K.add(p, Assets.getGeo('holo_dot', () => new THREE.CircleGeometry(0.00075, 12)), M.reticle, 0, sy, hz - hl / 2 + 0.0035);
+    // rear buttons, side turrets, the clamp's lever and cross-bolt
+    [-0.009, 0, 0.009].forEach((x, i) => K.box(p, 0.0065, 0.0055, 0.004, i === 1 ? M.polymer : M.rubber, x, bodyTop - 0.006, z + 0.047, 0.0012));
+    K.cylX(p, 0.0058, 0.0058, 0.006, M.alloy, 0.0195, bodyTop - 0.008, z + 0.012, 16);
+    K.cylY(p, 0.0052, 0.0052, 0.004, M.alloy, 0.006, bodyTop + 0.0035, z + 0.028, 16);
+    K.box(p, 0.004, 0.009, 0.026, M.steelDark, -0.0172, railTop + 0.004, z + 0.006, 0.0012);
+    K.cylX(p, 0.003, 0.003, 0.04, M.steel, 0, railTop + 0.002, z - 0.016, 10);
+    const glass = Assets.getGeo('holo_glass2', () => new THREE.PlaneGeometry(0.0316, top - bodyTop - 0.0054));
+    const gy = (bodyTop + 0.0012 + top - 0.0042) / 2;
+    K.add(p, glass, M.lens, 0, gy, hz - hl / 2 + 0.003);
+    K.add(p, glass, M.lens, 0, gy, hz + hl / 2 - 0.003);
+    K.add(p, Assets.getGeo('holo_ring', () => new THREE.RingGeometry(0.0044, 0.0053, 40)), M.reticle, 0, sy, hz - hl / 2 + 0.0045);
+    K.add(p, Assets.getGeo('holo_dot', () => new THREE.CircleGeometry(0.00075, 12)), M.reticle, 0, sy, hz - hl / 2 + 0.0045);
     [[0, 0.0062], [0, -0.0062], [0.0062, 0], [-0.0062, 0]].forEach(([dx, dy]) =>
-      K.add(p, Assets.getGeo('holo_tick', () => new THREE.PlaneGeometry(0.0006, 0.0006)), M.reticle, dx, sy + dy, hz - hl / 2 + 0.0035));
+      K.add(p, Assets.getGeo('holo_tick', () => new THREE.PlaneGeometry(0.0006, 0.0006)), M.reticle, dx, sy + dy, hz - hl / 2 + 0.0045));
   }
 }
 
@@ -60,9 +71,13 @@ export function scope(K, p, sy, z, railTop) {
     K.add(p, Assets.getGeo('sc_lens_f', () => new THREE.CircleGeometry(0.0215, 24)), M.lensDark, 0, sy, z - 0.085 - 0.1, 0, Math.PI, 0);
     K.add(p, Assets.getGeo('sc_lens_r', () => new THREE.CircleGeometry(0.0195, 24)), M.lensDark, 0, sy, z + 0.156);
   }
+  // rings: a clamp on the rail, a narrow neck, the ring round the tube and its cross bolt
   [z + 0.045, z - 0.06].forEach(zz => {
-    K.box(p, 0.03, sy - railTop - r + 0.004, 0.016, M.steelDark, 0, railTop + (sy - railTop - r + 0.004) / 2, zz, 0.0015);
+    const neck = sy - r - railTop;
+    K.box(p, 0.03, 0.008, 0.018, M.steelDark, 0, railTop + 0.004, zz, 0.0015);
+    K.box(p, 0.013, neck, 0.014, M.steelDark, 0, railTop + neck / 2, zz, 0.0015);
     K.cylZ(p, r + 0.003, r + 0.003, 0.016, M.steelDark, 0, sy, zz, 22);
+    if (!K.lod) K.cylX(p, 0.0032, 0.0032, 0.035, M.steel, 0, railTop + 0.004, zz, 8);
   });
 }
 
@@ -72,10 +87,10 @@ export function ironSights(K, p, sy, slideTop, rearZ, frontZ, fiber = false) {
   K.box(p, 0.0074, 0.0062, 0.009, M.steelDark, -0.0073, sy - 0.0009, rearZ, 0.0008);
   K.box(p, 0.0074, 0.0062, 0.009, M.steelDark, 0.0073, sy - 0.0009, rearZ, 0.0008);
   const fh = sy - slideTop;
-  K.box(p, 0.0034, fh, 0.009, M.steelDark, 0, slideTop + fh / 2, frontZ, 0.0006);
+  if (frontZ != null) K.box(p, 0.0034, fh, 0.009, M.steelDark, 0, slideTop + fh / 2, frontZ, 0.0006);
   if (!K.lod) {
     K.sph(p, 0.0011, M.tritium, -0.0073, sy - 0.0012, rearZ + 0.0046, 8, 6);
     K.sph(p, 0.0011, M.tritium, 0.0073, sy - 0.0012, rearZ + 0.0046, 8, 6);
-    K.sph(p, 0.0013, fiber ? M.fiber : M.tritium, 0, sy - 0.0013, frontZ + 0.0046, 8, 6);
+    if (frontZ != null) K.sph(p, 0.0013, fiber ? M.fiber : M.tritium, 0, sy - 0.0013, frontZ + 0.0046, 8, 6);
   }
 }
