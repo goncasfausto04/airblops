@@ -100,8 +100,8 @@ export function buildM249(K, R, parts) {
     grips: { right: [0, -0.088, 0.078], left: [-0.004, -0.05, -0.265] },
     muzzleZ: -0.664, muzzleY: 0.004, ejector: [0.028, 0.024, -0.05], flashScale: 1.15,
     hands: {
-      right: { pose: 'trigger', pos: [0.029, -0.06, 0.128], palm: [-1, 0, 0], fingers: [0, -0.27, -0.96], elbow: [0.12, -0.26, 0.43] },
-      left: underGrip([0, -0.028, -0.28], 0.026)
+      right: { pose: 'm249R', pos: [0.0201, -0.08, 0.136], palm: [-0.9553, 0, -0.2955], fingers: [0.2853, -0.2607, -0.9223], elbow: [0.0371, -0.1331, 0.4308] },
+      left: underGrip([0, -0.028, -0.28], 0.026, { pose: 'm249L', lift: 0.0025 })
     },
     magWell: [-0.012, -0.05, -0.065]
   };

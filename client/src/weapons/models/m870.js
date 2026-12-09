@@ -90,8 +90,8 @@ export function buildM870(K, R, parts) {
     grips: { right: [0, -0.08, 0.085], left: [0, -0.042, -0.27] },
     muzzleZ: -0.606, muzzleY: 0.007, ejector: [0.02, 0.005, -0.03], flashScale: 1.35,
     hands: {
-      right: { pose: 'trigger', pos: [0.025, -0.055, 0.13], palm: [-1, 0, 0], fingers: [0, -0.32, -0.95], elbow: [0.11, -0.26, 0.43] },
-      left: underGrip([0, -0.02, -0.255], 0.024)
+      right: { pose: 'm870R', pos: [0.0359, -0.062, 0.147], palm: [-0.9553, 0, -0.2955], fingers: [0.2853, -0.2607, -0.9223], elbow: [0.0529, -0.1151, 0.4418] },
+      left: underGrip([0, -0.02, -0.255], 0.024, { pose: 'm870L', lift: 0.0022 })
     },
     magWell: [0, -0.034, -0.065]
   };

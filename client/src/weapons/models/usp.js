@@ -69,8 +69,8 @@ export function buildUSP(K, R, parts) {
     grips: { right: [0, -0.072, 0.058], left: [-0.02, -0.082, 0.056] },
     muzzleZ: -0.298, muzzleY: 0.007, ejector: [0.016, 0.02, -0.026], flashScale: 0,
     hands: {
-      right: { pose: 'trigger', pos: [0.026, -0.058, 0.113], palm: [-1, 0, 0], fingers: [0, -0.06, -1], elbow: [0.075, -0.2, 0.37] },
-      left:  { pose: 'wrap', pos: [-0.04, -0.07, 0.093], palm: [0.97, 0.2, 0.12], fingers: [-0.12, -0.3, -0.95], elbow: [-0.1, -0.22, 0.35] }
+      right: { pose: 'uspR', pos: [0.0201, -0.048, 0.124], palm: [-0.9553, 0, -0.2955], fingers: [0.2898, -0.1961, -0.9368], elbow: [-0.0193, -0.0957, 0.4176] },
+      left: { pose: 'uspL', pos: [-0.0492, -0.0737, 0.0895], palm: [0.9193, 0.3785, 0.1081], fingers: [0.233, -0.3018, -0.9245], elbow: [-0.1677, -0.1094, 0.3628] }
     },
     magWell: [0, -0.12, 0.075]
   };

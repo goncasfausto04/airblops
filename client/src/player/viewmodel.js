@@ -142,7 +142,7 @@ function animate(dt, pl, wep, speedH) {
   let px = U.lerp(hip[0], 0, ap), py = U.lerp(hip[1], -wep.sightY, ap), pz = U.lerp(hip[2], wep.adsZ, ap);
   let rx = 0, ry = 0, rz = 0;
   const inv = 1 - ap * 0.88;
-  if (wep.isMelee) { rx += 0.25; ry += 0.5; rz += 0.75; }
+  if (wep.isMelee) { rx += 1.26; ry += 0.73; rz += 0.76; }
   if (wep.thrown) { rx += 0.1; ry -= 0.25; rz += 0.15; }
   // idle breathing
   px += Math.sin(now * 1.3) * 0.0011 * inv; py += Math.sin(now * 1.9) * 0.0014 * inv; rx += Math.sin(now * 1.6) * 0.004 * inv;
@@ -241,7 +241,7 @@ function animate(dt, pl, wep, speedH) {
   }
   if (wep.pistol && P.slide) P.slide.position.z += 0.027 * Math.max(pl.slideKick, pl.slideLocked ? 1 : 0);
   if (wep.isMelee && P.knifeRoot) {
-    P.knifeRoot.rotation.set(-0.12, 0.0, 0.0);
+    P.knifeRoot.rotation.set(0, 0, 0);
     if (pl.meleeTimer > 0) {
       const t = 1 - pl.meleeTimer / pl.meleeDur;
       if (!pl.meleeHeavy) {

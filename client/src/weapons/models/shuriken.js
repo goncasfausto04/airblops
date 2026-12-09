@@ -35,7 +35,7 @@ export function buildShuriken(K, R, parts) {
   mesh.rotation.set(0, 0, Math.PI / 4);
   star.add(mesh);
   if (!K.lod) {
-    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.0075, 0.0016, 6, 18), M.steelDark);
+    const ring = new THREE.Mesh(Assets.getGeo('shuriken_ring', () => new THREE.TorusGeometry(0.0075, 0.0016, 6, 18)), M.steelDark);
     star.add(ring);
   }
   star.rotation.set(0.35, -0.7, 0.2);

@@ -140,8 +140,8 @@ export function buildM4(K, R, parts, suppressed) {
     grips: { right: [0, -0.068, 0.066], left: [-0.004, -0.03, -0.235] },
     muzzleZ, ejector: [0.018, 0.012, -0.03], flashScale: suppressed ? 0 : 1,
     hands: {
-      right: { pose: 'trigger', pos: [0.027, -0.044, 0.121], palm: [-1, 0, 0], fingers: [0, -0.27, -0.96], elbow: [0.11, -0.25, 0.42] },
-      left: underGrip([0, 0.004, -0.205], 0.027)
+      right: { pose: 'm4R', pos: [0.0201, -0.05, 0.127], palm: [-0.9553, 0, -0.2955], fingers: [0.2853, -0.2607, -0.9223], elbow: [0.0191, -0.1055, 0.4218] },
+      left: underGrip([0, 0.004, -0.205], 0.027, { pose: 'm4L' })
     },
     magWell: [0, -0.06, -0.059]
   };

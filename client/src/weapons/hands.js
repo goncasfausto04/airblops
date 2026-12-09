@@ -21,8 +21,9 @@
  * hand, so a bent wrist never pushes it out of the sleeve. poseArm() puts the arm at the wrist, aims it
  * at the elbow and rolls it with the hand, so its oval follows the wrist.
  *
- * underGrip() computes a support hand's spec from the handguard it holds (centre,
- * radius, which side the palm presses on), for the long guns' model files.
+ * The poses themselves are in poses.js, most of them fitted to their gun. underGrip() computes a
+ * support hand's spec from the handguard it holds (centre, radius, which side the palm presses on),
+ * with the elbow placed from the wrist's bend, for the long guns' model files.
  *
  * Local frame of a hand: wrist at the origin, palm faces -X, fingers extend
  * along -Z and curl toward the palm (positive rotation about Y). side = +1 for
@@ -31,6 +32,7 @@
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { M } from './kit.js';
+import { POSES, PREWARM } from './poses.js';
 import { SDF, meshSDFSteps, surfMaterial } from './sdf.js';
 
 /** Fingers, index to little: root across the knuckles (y), segment lengths, radius. */
@@ -40,17 +42,8 @@ const FINGERS = [
   { y: -0.009, len: [0.043, 0.026, 0.021], r: 0.0091 },
   { y: -0.0255, len: [0.034, 0.021, 0.018], r: 0.0081 }
 ];
-/**
- * Curl of each finger's three joints (radians) and the thumb's two, plus how far the
- * thumb swings across the palm (thumbIn) and how much the fingers fan (spread).
- */
-const POSES = {
-  trigger: { f: [[0.12, 0.35, 0.25], [1.2, 1.25, 0.85], [1.25, 1.3, 0.85], [1.3, 1.25, 0.85]], thumb: [0.45, 0.35], thumbIn: 0.6, spread: 0.03 },
-  support: { f: [[0.95, 0.95, 0.6], [1.0, 1.0, 0.6], [1.05, 1.0, 0.6], [1.1, 1.0, 0.6]], thumb: [0.15, 0.1], thumbIn: 0.2, spread: 0.04 },
-  wrap:    { f: [[1.15, 1.2, 0.75], [1.2, 1.25, 0.75], [1.25, 1.25, 0.75], [1.3, 1.25, 0.75]], thumb: [0.55, 0.4], thumbIn: 0.7, spread: 0.0 },
-  fist:    { f: [[1.4, 1.5, 0.95], [1.45, 1.5, 0.95], [1.45, 1.5, 0.95], [1.45, 1.45, 0.95]], thumb: [0.7, 0.55], thumbIn: 1.0, spread: 0.0 }
-};
 const THUMB = [[0.036, 0.0112, 0.0104], [0.028, 0.0104, 0.0092]];   // [length, root radius, tip radius]
+const CMC = [-0.004, 0.02, -0.008];   // the thumb's base joint, by the wrist (where a moved thumb's metacarpal starts)
 
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const GLOVE = {
@@ -120,15 +113,18 @@ function skeleton(side, pose) {
   FINGERS.forEach((fd, i) => {
     const base = new THREE.Group();
     base.position.set(-0.002, side * fd.y, -0.088);
-    base.rotation.x = -side * (i - 1.5) * pose.spread;
+    base.rotation.x = side * (pose.fan ? pose.fan[i] : -(i - 1.5) * pose.spread);   // (positive: toward the thumb)
     root.add(base);
     const c = chain(base, fd.len, [0, 1, 2].map((s) => [fd.r * (1 - s * 0.07), fd.r * (1 - (s + 1) * 0.07)]));
     c.joints.forEach((j, s) => { j.rotation.y = pose.f[i][s]; });
     chains.push(c);
   });
   const tRoot = new THREE.Group();
-  tRoot.position.set(-0.01, side * 0.03, -0.024);
-  tRoot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(-0.3 - 0.3 * pose.thumbIn, side * (0.6 - 0.25 * pose.thumbIn), -0.75).normalize());
+  const tr = pose.thumbRoot || [-0.01, 0.03, -0.024];
+  tRoot.position.set(tr[0], side * tr[1], tr[2]);
+  const td = pose.thumbDir || [-0.3 - 0.3 * pose.thumbIn, 0.6 - 0.25 * pose.thumbIn, -0.75];
+  tRoot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(td[0], side * td[1], td[2]).normalize());
+  if (pose.thumbRoll) tRoot.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), side * pose.thumbRoll));
   root.add(tRoot);
   const t = chain(tRoot, [0.036, THUMB[1][0]], THUMB.map(([, r0, r1]) => [r0, r1]));
   t.joints.forEach((j, s) => { j.rotation.y = pose.thumb[s]; });
@@ -157,6 +153,8 @@ function gloveShape(side, pose) {
   s.ellipsoid(V(-0.0065, -side * 0.022, -0.04), V(0.0105, 0.012, 0.03), { k: 0.011, zone: 'palm' });             // heel, little-finger side
   s.ellipsoid(V(-0.0075, side * 0.019, -0.03), V(0.0118, 0.0148, 0.026), { k: 0.011, zone: 'palm' });            // heel, thumb side
   s.ellipsoid(V(0.001, 0, 0.004), V(0.0184, 0.0248, 0.027), { k: 0.012, zone: 'wrist' });   // (into the forearm's cuff)
+  // A pose that moves the thumb's root swings its metacarpal (the web and the ball of the thumb) out to it
+  if (pose.thumbRoot) s.cone(V(CMC[0], side * CMC[1], CMC[2]), V(pose.thumbRoot[0], side * pose.thumbRoot[1], pose.thumbRoot[2]), 0.0132, 0.0114, { k: 0.012, zone: 'palm' });
   // The knuckle guard
   s.box(V(0.0112, side * 0.0005, -0.0805), V(0.0036, 0.0365, 0.0085), 0.0032, { k: 0.004, zone: 'guard' });
   FINGERS.forEach((fd) => s.ellipsoid(V(0.0128, side * fd.y, -0.081), V(0.0042, 0.0074, 0.0074), { k: 0.0025, zone: 'guard' }));
@@ -339,7 +337,7 @@ function makeHand(side, poseName) {
  * a weapon equipped before they are done finishes its own at once.
  */
 export function prewarmHands() {
-  const todo = ['cuff|1|false', 'cuff|-1|true', 'hand|1|trigger', 'hand|-1|support', 'hand|-1|wrap', 'hand|1|fist'];
+  const todo = ['cuff|1|false', 'cuff|-1|true', ...PREWARM.map(([side, pose]) => `hand|${side}|${pose}`)];
   const idle = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 200 }) : (fn) => setTimeout(() => fn(null), 16);
   const slice = (deadline) => {
     const end = performance.now() + Math.min(8, deadline && deadline.timeRemaining ? Math.max(3, deadline.timeRemaining()) : 6);
@@ -454,12 +452,16 @@ export function poseArm(arm, hand, elbow) {
 }
 
 const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
+const DEG = Math.PI / 180;
 /**
  * Support hand cupping a round handguard from below: centre [x, y, z] (z where the palm sits), radius r
  * (out to the glove's palm). o.dir is where the palm presses in the x-y plane (default under the
  * handguard, a little to the left). The fingers leave the palm across the handguard and forward (o.fwd,
- * radians toward the muzzle) so their curl wraps up its far side, the thumb lies along the near side,
- * and the wrist sits low on the left with the forearm coming in from below (o.elbowDir, o.reach).
+ * radians toward the muzzle) so their curl wraps up its far side, and the thumb lies along the near side.
+ * o.pose names the fitted pose (poses.js), o.lift moves the hand along the palm's normal (the fit's
+ * contact). The elbow follows from the hand, so the wrist bends as a wrist can: o.ext degrees of
+ * extension (the back of the hand toward the forearm, default 40, so the forearm hangs below the gun)
+ * and o.dev of deviation (negative is toward the little finger, default -20), o.reach metres away.
  * Returns { pose, pos, palm, fingers, elbow }.
  */
 export function underGrip(centre, r, o = {}) {
@@ -471,13 +473,16 @@ export function underGrip(centre, r, o = {}) {
   const bz = new THREE.Vector3(-f[0], -f[1], -f[2]);
   // the palm's face is 0.017 inside the hand's mid-plane, its middle 0.047 ahead of the wrist
   const contact = new THREE.Vector3(centre[0] + d[0] * r, centre[1] + d[1] * r, centre[2]);
-  const wrist = contact.clone().addScaledVector(bx, 0.017).addScaledVector(bz, 0.047);
-  const e = norm(o.elbowDir || [-0.34, -0.64, 0.68]);
+  const wrist = contact.clone().addScaledVector(bx, 0.017 - (o.lift || 0)).addScaledVector(bz, 0.047);
+  // the forearm's line: fingers + tan(ext) palm - tan(dev) thumb (a left hand's thumb is -Y)
+  const by = new THREE.Vector3().crossVectors(bz, bx);
+  const fa = new THREE.Vector3(...f).addScaledVector(bx, -Math.tan((o.ext ?? 40) * DEG))
+    .addScaledVector(by, Math.tan((o.dev ?? -20) * DEG)).normalize();
   const reach = o.reach || 0.32;
   const r4 = (v) => +v.toFixed(4);
   return {
     pose: o.pose || 'support', pos: wrist.toArray().map(r4), palm: palm.map(r4), fingers: f.map(r4),
-    elbow: [wrist.x + e[0] * reach, wrist.y + e[1] * reach, wrist.z + e[2] * reach].map(r4)
+    elbow: wrist.clone().addScaledVector(fa, -reach).toArray().map(r4)
   };
 }
 
