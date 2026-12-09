@@ -53,6 +53,24 @@ export const AC = {
 /** Open doors: [door index, side (-1 left / terminal side, +1 right)]. */
 export const OPEN_DOORS = [[0, -1], [2, -1], [3, 1], [1, 1]];
 
+/** Monotone cubic interpolation through points [[x, y]] sorted by x (Fritsch–Carlson: no overshoot). */
+function monotone(pts, x) {
+  if (x <= pts[0][0]) return pts[0][1];
+  if (x >= pts[pts.length - 1][0]) return pts[pts.length - 1][1];
+  const n = pts.length, d = [], m = [];
+  for (let i = 0; i < n - 1; i++) d.push((pts[i + 1][1] - pts[i][1]) / (pts[i + 1][0] - pts[i][0]));
+  for (let i = 0; i < n; i++) m.push(i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2);
+  for (let i = 0; i < n - 1; i++) {
+    if (d[i] === 0) { m[i] = 0; m[i + 1] = 0; continue; }
+    const a = m[i] / d[i], b = m[i + 1] / d[i], h = Math.hypot(a, b);
+    if (h > 3) { m[i] = (3 * a / h) * d[i]; m[i + 1] = (3 * b / h) * d[i]; }
+  }
+  let i = 0; while (pts[i + 1][0] < x) i++;
+  const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], hh = x1 - x0, t = (x - x0) / hh;
+  const t2 = t * t, t3 = t2 * t;
+  return (2 * t3 - 3 * t2 + 1) * y0 + (t3 - 2 * t2 + t) * hh * m[i] + (-2 * t3 + 3 * t2) * y1 + (t3 - t2) * hh * m[i + 1];
+}
+
 /** Fuselage stations [x, half width, half height, centre height] from the tail cone to the nose. */
 export const STATIONS = (() => {
   const s = [
@@ -61,10 +79,23 @@ export const STATIONS = (() => {
   ];
   // Constant section, with stations every 0.5 m so door holes are cut cleanly
   for (let x = -14.5; x <= 21.5; x += 0.5) s.push([x, 3.0, 3.0, 5.2]);
-  // The nose: the crown drops over the flight deck to the windscreen, the radome's tip at floor height
-  s.push([22.5, 3, 3, 5.2], [23.5, 2.97, 2.955, 5.195], [24.5, 2.9, 2.845, 5.175], [25.3, 2.78, 2.665, 5.135],
-    [26, 2.6, 2.4, 5.05], [26.6, 2.38, 2.09, 4.95], [27.2, 2.08, 1.71, 4.81], [27.7, 1.75, 1.31, 4.67],
-    [28.2, 1.3, 0.88, 4.54], [28.6, 0.84, 0.51, 4.47], [28.9, 0.4, 0.25, 4.45], [29.05, 0.05, 0.02, 4.45]);
+  // The nose, after photographs of the real one: the crown runs on past door 1 and then falls in a
+  // long convex curve over the flight deck to the windscreen; the keel stays flat to under the
+  // instrument panel and rises only into the radome, whose blunt tip sits below the cabin floor.
+  // Side profile (crown and keel heights) and plan (half width), joined by monotone cubics.
+  const crown = [[21.5, 8.2], [22.4, 8.17], [23.4, 8.02], [24.5, 7.76], [25.2, 7.52], [25.9, 7.18], [26.6, 6.68],
+    [27.3, 5.95], [27.75, 5.42], [28.1, 5.06], [28.5, 4.72], [28.8, 4.43], [28.96, 4.18], [29.05, 3.84]];
+  const keel = [[21.5, 2.2], [24.6, 2.2], [25.6, 2.22], [26.5, 2.28], [27.3, 2.42], [28.0, 2.66], [28.5, 2.92],
+    [28.8, 3.2], [28.96, 3.46], [29.05, 3.8]];
+  const half = [[21.5, 3.0], [22.6, 2.995], [23.5, 2.975], [24.5, 2.92], [25.4, 2.8], [26.2, 2.59], [26.9, 2.32],
+    [27.5, 1.92], [28.05, 1.48], [28.5, 1.02], [28.78, 0.7], [28.92, 0.5], [28.99, 0.33], [29.05, 0.04]];
+  const xs = [];
+  for (let x = 22; x < 28.4; x += 0.25) xs.push(x);
+  xs.push(28.4, 28.55, 28.7, 28.8, 28.88, 28.94, 28.98, 29.01, 29.03, 29.05);
+  xs.forEach((x) => {
+    const top = monotone(crown, x), bot = monotone(keel, x);
+    s.push([x, monotone(half, x), (top - bot) / 2, (top + bot) / 2]);
+  });
   return s;
 })();
 
@@ -73,11 +104,19 @@ export const STATIONS = (() => {
  * Flight deck windows in loft coordinates (x range, angle from the crown on the +Z side; the
  * -Z side mirrors them): the windscreen, the sliding side window and the aft side window.
  */
+/**
+ * The flight deck's windows, three a side, in the skin's own metres: corners [x, height above the
+ * floor or { s } (metres along the skin from the crown), corner radius]. The rounded aft window,
+ * the sliding window (its front edge raked), the big windscreen reaching the centre post. They sit
+ * in a black mask (the livery), and are cut through the skin as real openings (hull.js).
+ */
 export const COCKPIT_WINDOWS = [
-  { x0: 27.08, x1: 27.94, t0: 0.07, t1: 0.6 },
-  { x0: 26.32, x1: 26.92, t0: 0.74, t1: 1.28 },
-  { x0: 25.62, x1: 26.18, t0: 0.82, t1: 1.28 }
+  [[25.0, 1.02, 0.24], [25.58, 0.99, 0.06], [25.58, 1.62, 0.06], [25.06, 1.6, 0.24]],
+  [[25.74, 0.99, 0.06], [26.5, 1.0, 0.1], [26.28, 1.66, 0.07], [25.74, 1.64, 0.06]],
+  [[26.66, 1.03, 0.07], [{ centre: 1.1 }, 0.09, 0.08], [{ centre: 1.68 }, 0.09, 0.08], [26.44, 1.7, 0.07]]
 ];
+/** The patch of skin round them (rebuilt with their shapes cut in): x0..x1, angles 0..t1 from the crown. */
+export const COCKPIT_PATCH = { x0: 24.85, x1: 28.05, t1: 1.62 };
 /** Cabin windows: centre heights above the floor, size, pitch (one per frame), kept off the doors. */
 export const WINDOWS = { y0: 0.88, y1: 1.32, w: 0.3, pitch: 0.635, from: -23.3, to: 20.0, doorGap: 1.0 };
 

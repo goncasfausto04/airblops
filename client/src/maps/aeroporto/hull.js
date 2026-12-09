@@ -4,17 +4,18 @@
  * and ends on one, the angles round each section (uniform, plus every hole's
  * edges), and the holes themselves in loft coordinates (x, angle t from the
  * crown, the +Z side for t < π): the open doors, the cabin windows (one per
- * frame, both sides) and the flight deck's six windows.
+ * frame, both sides) and the patch round the flight deck's six windows, whose
+ * rounded outlines (COCKPIT_OUTLINES) are cut into a finer rebuild of that patch.
  *
  * The skin and the linings are lofted on the same stations and angles, so a
  * hole goes through both and holeReveals() can join their edges.
  *
  * API: F, CEIL, INSET, sec(x), halfAt(x, y), cabinHalf(xa, xb), HULL (stations),
  *      TS (angles), XS (hole edges along x), HOLES, WINDOW_XS, inHole(x, t),
- *      inWindowHole(x, t), cabinSegments()
+ *      inWindowHole(x, t), cabinSegments(), COCKPIT_OUTLINES
  */
-import { halfWidthAt, mergeSorted, resampleStations, stationAt, uniformAngles } from '../../world/aircraft.js';
-import { AC, COCKPIT_WINDOWS, OPEN_DOORS, STATIONS, WINDOWS } from './layout.js';
+import { angleAtArc, arcAt, halfWidthAt, mergeSorted, resampleStations, roundedOutline, stationAt, uniformAngles } from '../../world/aircraft.js';
+import { AC, COCKPIT_PATCH, COCKPIT_WINDOWS, OPEN_DOORS, STATIONS, WINDOWS } from './layout.js';
 
 export const F = AC.floor, CEIL = AC.ceil;
 /** The linings' inset from the skin (the wall's thickness). */
@@ -41,7 +42,9 @@ const doorHoles = OPEN_DOORS.map(([i, side]) => {
   const h = { x0: AC.doors[i] - AC.doorW / 2, x1: AC.doors[i] + AC.doorW / 2, t0: tOf(F + AC.doorH), t1: tOf(F - 0.05), kind: 'door' };
   return side > 0 ? h : mirror(h);
 });
-const cockpitHoles = COCKPIT_WINDOWS.map((h) => ({ ...h, kind: 'cockpit' }));
+// The flight deck's windows are shaped (rounded), so the skin loses a rectangle round all three
+// (the patch) and it rebuilds it with the windows cut in (a350.js)
+const cockpitHoles = [{ x0: COCKPIT_PATCH.x0, x1: COCKPIT_PATCH.x1, t0: 0, t1: COCKPIT_PATCH.t1, kind: 'cockpit' }];
 
 /** Every hole through the skin (and the linings). */
 export const HOLES = [
@@ -57,10 +60,28 @@ export const HULL = resampleStations(STATIONS, XS);
 /** Angles round every section: 72 even steps plus every hole's edges. */
 export const TS = mergeSorted(uniformAngles(72), HOLES.flatMap((h) => [h.t0, h.t1]), 0.004);
 
+/** Arc length from the crown down to height y at x (the +Z side). */
+const arcToY = (x, y) => { const [, hh, cy] = sec(x); return arcAt(STATIONS, x, Math.acos(Math.max(-1, Math.min(1, (y - cy) / hh)))); };
+/** x where the point s metres off the centre line (along the skin) stands at height y (the windscreen's centre post). */
+const xAtCentre = (y, s) => {
+  let lo = 24, hi = AC.nose - 0.05;
+  for (let k = 0; k < 40; k++) {
+    const m = (lo + hi) / 2, [, hh, cy] = sec(m), t = angleAtArc(STATIONS, m, s);
+    if (cy + hh * Math.cos(t) > y) lo = m; else hi = m;
+  }
+  return (lo + hi) / 2;
+};
+/** The flight deck's window outlines as loft coordinates [x, t], the +Z side's then the -Z side's. */
+export const COCKPIT_OUTLINES = (() => {
+  const plus = COCKPIT_WINDOWS.map((w) => roundedOutline(STATIONS, w.map(([x, h, r]) => (typeof x === 'number'
+    ? [x, arcToY(x, F + h), r] : [xAtCentre(F + x.centre, h), h, r]))));
+  return [...plus, ...plus.map((o) => o.map(([x, t]) => [x, TWO_PI - t]).reverse())];
+})();
+
 const inside = (h, x, t) => x > h.x0 && x < h.x1 && t > h.t0 && t < h.t1;
 export const inHole = (x, t) => HOLES.some((h) => inside(h, x, t));
 /** Glass goes in the windows and the flight deck's windows, not the doors. */
-export const inWindowHole = (x, t) => HOLES.some((h) => h.kind !== 'door' && inside(h, x, t));
+export const inWindowHole = (x, t) => HOLES.some((h) => h.kind === 'window' && inside(h, x, t));
 
 /** The cabin cut into segments: every metre where the hull tapers, at the open doors' edges. */
 export function cabinSegments() {

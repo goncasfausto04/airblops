@@ -29,9 +29,12 @@ const NOSE = 22.05, TAIL = -22.5, LEN = NOSE - TAIL;
 /** Fuselage profile [x, crown, belly, half width] (wheels on y = 0): the upswept tail cone, the A320-family nose. */
 const PROFILE = [
   [-22.5, 4.55, 4.25, 0.12], [-21.6, 4.72, 3.9, 0.45], [-20, 4.95, 3.25, 0.95], [-18, 5.08, 2.45, 1.45], [-16, 5.13, 1.75, 1.8],
-  [-14, 5.14, 1.25, 1.94], [-12, 5.14, 1.02, 1.975], [13.5, 5.14, 1.02, 1.975], [14.5, 5.13, 1.03, 1.97], [15.8, 5.05, 1.08, 1.9],
-  [17.2, 4.88, 1.18, 1.75], [18.5, 4.6, 1.32, 1.5], [19.6, 4.25, 1.5, 1.2], [20.6, 3.85, 1.72, 0.85], [21.4, 3.45, 1.98, 0.48],
-  [21.9, 3.1, 2.3, 0.15], [22.05, 2.85, 2.6, 0.02]
+  [-14, 5.14, 1.25, 1.94], [-12, 5.14, 1.02, 1.975], [16.0, 5.14, 1.02, 1.975],
+  // The nose after photographs: the crown falls from about 6 m behind the tip, steepest at the
+  // windscreen; the keel stays flat to 3 m from the tip; the blunt radome's tip at about 30% height
+  [17.0, 5.11, 1.02, 1.965], [18.0, 5.0, 1.02, 1.93], [19.0, 4.78, 1.03, 1.81], [19.6, 4.56, 1.05, 1.69], [20.1, 4.32, 1.09, 1.54],
+  [20.6, 3.94, 1.16, 1.36], [21.05, 3.5, 1.3, 1.1], [21.4, 3.14, 1.45, 0.86], [21.65, 2.88, 1.6, 0.66], [21.85, 2.66, 1.76, 0.46],
+  [21.97, 2.48, 1.9, 0.28], [22.05, 2.25, 2.2, 0.03]
 ];
 const STATIONS = PROFILE.map(([x, top, bot, hw]) => [x, hw, (top - bot) / 2, (top + bot) / 2]);
 /** Wing (root at the fuselage, the kink, the tip), dihedral and sweep of an A321neo; LEAP-1A engines. */
@@ -40,7 +43,7 @@ const ENGINE = { z: 5.75, intake: 4.9, len: 4.6, y: 1.72, r: 1.18 };
 /** TAP's colours: the logo's yellowish green and red, their overlaps; the titles' grey. */
 export const TAP = { green: '#7ab929', lightGreen: '#c4e08a', red: '#e2231a', darkRed: '#9b1b1e', grey: '#6d7479' };
 /** Doors: door 1, the two over-wing exits, door 4 (x of each). */
-const DOORS = [15.2, -1.3, -2.25, -17.6];
+const DOORS = [16.5, -1.3, -2.25, -17.6];
 
 const mats = new Map();
 function materials(id) {
@@ -126,7 +129,6 @@ export function a321(livery = 'tap') {
   add(Assets.getGeo('a321Dorsal', () => airfoilLoft({ le: -11.2, te: -14.6, y: 4.98, z: 0, h: 0.4 }, { le: -13.4, te: -14.6, y: 5.9, z: 0, h: 0.3 }, 6, true)), m.white);
   [-0.2, 0.2].forEach((dz) => add(Assets.getGeo('a321NoseWheel', () => new THREE.CylinderGeometry(0.38, 0.38, 0.24, 12).rotateX(Math.PI / 2)), m.dark, 17.3, 0.38, dz));
   add(Assets.cylGeo(0.09, 0.09, 1.0, 8), m.metal, 17.3, 0.9, 0);
-  add(Assets.boxGeo(0.4, 0.06, 0.06), m.dark, NOSE + 0.02, 2.7, 0);   // pitot / radome seam (reads as the nose tip)
   return root;
 }
 
@@ -343,7 +345,7 @@ function liveryTex(L) {
       const shape = (pts) => { ctx.beginPath(); pts.forEach(([x, y], k) => (k ? ctx.lineTo(px(x), ty(tAt(x, y))) : ctx.moveTo(px(x), ty(tAt(x, y))))); ctx.closePath(); ctx.fill(); };
       // Windows: one per 0.53 m from behind door 1 to door 4, none at the exits
       ctx.fillStyle = '#20262d';
-      for (let x = -16.4; x < 14.2; x += 0.533) {
+      for (let x = -16.4; x < DOORS[0] - 0.9; x += 0.533) {
         if (DOORS.some((d) => Math.abs(x - d) < 0.55)) continue;
         const y = ty(tAt(x, 3.55));
         ctx.fillRect(px(x) - 4, y - 7, 8, 13);
@@ -354,12 +356,13 @@ function liveryTex(L) {
         const w = i === 1 || i === 2 ? 0.55 : 0.85, y0 = ty(tAt(x, i === 1 || i === 2 ? 3.95 : 4.45)), y1 = ty(tAt(x, i === 1 || i === 2 ? 3.0 : 2.4));
         ctx.strokeRect(px(x - w / 2), Math.min(y0, y1), px(x + w / 2) - px(x - w / 2), Math.abs(y1 - y0));
       });
-      // Cockpit windows: the windscreen and two side windows, their bottom edges one rising line
-      ctx.fillStyle = '#15191e';
-      shape([[20.2, 3.62], [20.62, 3.55], [20.66, 3.8], [20.25, 4.05]]);
-      shape([[20.6, 3.56], [21.0, 3.48], [20.98, 3.58], [20.66, 3.78]]);
-      shape([[19.55, 3.66], [20.12, 3.62], [20.16, 4.08], [19.6, 4.22]]);
-      shape([[18.9, 3.7], [19.45, 3.67], [19.5, 4.22], [19.0, 4.3]]);
+      // Cockpit windows: the windscreen (its front edge raked back along the centre post), the
+      // sliding window and the smaller aft one, bottoms on one line, each in a thin dark frame
+      ctx.fillStyle = '#1a2129'; ctx.strokeStyle = '#3a4048'; ctx.lineWidth = 2.5; ctx.lineJoin = 'round';
+      const pane = (pts) => { shape(pts); ctx.stroke(); };
+      pane([[19.74, 3.37], [20.7, 3.36], [20.5, 3.84], [19.78, 3.86]]);
+      pane([[19.1, 3.37], [19.62, 3.37], [19.66, 3.87], [19.12, 3.87]]);
+      pane([[18.47, 3.4], [18.98, 3.38], [18.98, 3.85], [18.52, 3.83]]);
       // Titles above the windows, reading forward on both sides (the canvas has about 46 px a metre
       // along the body and 40 round it: squeezed so letters keep their shape), the registration
       const title = (x, y, draw) => { ctx.save(); ctx.translate(px(x), ty(tAt(x, y))); if (side < 0) ctx.scale(-1, -1); ctx.scale(1, 0.86); draw(ctx); ctx.restore(); };

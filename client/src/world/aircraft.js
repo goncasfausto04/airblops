@@ -1,6 +1,9 @@
 /**
  * Aircraft geometry helpers: lofted airfoils, X-axis lathes, and fuselages
- * lofted through elliptical stations (with holes for open doors).
+ * lofted through elliptical stations (with holes for open doors), plus shaped
+ * openings: a rectangle cut out of a loft is filled again by loftPatch() with
+ * rounded windows in it (roundedOutline(), in the skin's own metres), their
+ * reveals (outlineReveal()) and frames (offsetOutline()).
  */
 import * as THREE from 'three';
 
@@ -140,6 +143,155 @@ export function holeReveals(stations, holes, inset, xs, ts) {
       quad(loftPoint(stations, xa, ta), loftPoint(stations, xb, tb), loftPoint(stations, xb, tb, inset), loftPoint(stations, xa, ta, inset), centre);
     }
   });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0.5), 2));
+  g.computeVertexNormals();
+  return g;
+}
+
+// ---------------------------------------------------------------------------
+// Shaped openings: patches of a loft's surface with real outlines (rounded windows)
+// ---------------------------------------------------------------------------
+/** The section's "radius" at x (for turning an angle into metres along the skin, roughly). */
+const radiusAt = (stations, x) => { const [hw, hh] = stationAt(stations, x); return Math.max(0.05, (hw + hh) / 2); };
+
+/** Arc length along the section at x from the crown to angle t (t in 0..π; the sides mirror). */
+export function arcAt(stations, x, t, inset = 0) {
+  const [hw, hh] = stationAt(stations, x), w = hw - inset, h = hh - inset, n = 48;
+  let s = 0;
+  for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n) * t; s += Math.hypot(h * Math.sin(a), w * Math.cos(a)) * (t / n); }
+  return s;
+}
+
+/** The angle at x whose arc length from the crown is s (the inverse of arcAt, by bisection). */
+export function angleAtArc(stations, x, s) {
+  let lo = 0, hi = Math.PI;
+  for (let k = 0; k < 30; k++) { const m = (lo + hi) / 2; if (arcAt(stations, x, m) < s) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+
+/**
+ * A rounded polygon in the skin's own metres: corners [x, s, r] (s the arc length from the crown,
+ * r the corner radius), returned as loft coordinates [x, t] on the +Z side (mirror with 2π − t).
+ */
+export function roundedOutline(stations, corners, step = 0.03) {
+  const n = corners.length, out = [];
+  corners.forEach(([x, s, r], i) => {
+    const [px, ps] = corners[(i + n - 1) % n], [nx, ns] = corners[(i + 1) % n];
+    const a = [px - x, ps - s], b = [nx - x, ns - s], la = Math.hypot(...a), lb = Math.hypot(...b);
+    const ua = [a[0] / la, a[1] / la], ub = [b[0] / lb, b[1] / lb];
+    const half = Math.acos(Math.max(-1, Math.min(1, ua[0] * ub[0] + ua[1] * ub[1]))) / 2;
+    const rr = Math.min(r || 0, Math.tan(half) * Math.min(la, lb) * 0.49);
+    if (rr < 1e-4) { out.push([x, s]); return; }
+    const d = rr / Math.tan(half), p0 = [x + ua[0] * d, s + ua[1] * d], p1 = [x + ub[0] * d, s + ub[1] * d];
+    const bis = [ua[0] + ub[0], ua[1] + ub[1]], lbis = Math.hypot(...bis), cd = rr / Math.sin(half);
+    const c = [x + (bis[0] / lbis) * cd, s + (bis[1] / lbis) * cd];
+    const a0 = Math.atan2(p0[1] - c[1], p0[0] - c[0]), a1 = Math.atan2(p1[1] - c[1], p1[0] - c[0]);
+    let da = a1 - a0; while (da > Math.PI) da -= Math.PI * 2; while (da < -Math.PI) da += Math.PI * 2;
+    const k = Math.max(2, Math.ceil(Math.abs(da) * rr / step));
+    for (let j = 0; j <= k; j++) { const ang = a0 + (da * j) / k; out.push([c[0] + Math.cos(ang) * rr, c[1] + Math.sin(ang) * rr]); }
+  });
+  // Straight edges sampled too, so they follow the skin's curve
+  const dense = [];
+  out.forEach((p, i) => {
+    const q = out[(i + 1) % out.length], k = Math.max(1, Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / (step * 2)));
+    for (let j = 0; j < k; j++) dense.push([p[0] + ((q[0] - p[0]) * j) / k, p[1] + ((q[1] - p[1]) * j) / k]);
+  });
+  return dense.map(([x, s]) => [x, angleAtArc(stations, x, s)]);
+}
+
+/** The outline moved outward by d metres along the skin (for frames round a window). */
+export function offsetOutline(stations, poly, d) {
+  const n = poly.length, m = poly.map(([x, t]) => [x, t * radiusAt(stations, x)]);
+  const area = m.reduce((a, p, i) => { const q = m[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+  const sign = area > 0 ? 1 : -1;
+  return m.map((p, i) => {
+    const a = m[(i + n - 1) % n], b = m[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
+    const x = p[0] + (sign * dy / l) * d, w = p[1] - (sign * dx / l) * d;
+    return [x, w / radiusAt(stations, x)];
+  });
+}
+
+/**
+ * A patch of the loft's surface: the outer outline [[x, t]] with holes (each [[x, t]]), triangulated,
+ * then split so no triangle spans more than o.max metres (it follows the curve), mapped onto the
+ * surface (inset o.inset), without cracks. Winding, UVs (o.x0, o.length) and outward normals as fuselageLoft's, so a
+ * patch can fill a hole cut in a skin seamlessly.
+ */
+export function loftPatch(stations, outer, holes = [], o = {}) {
+  const inset = o.inset || 0, max = o.max || 0.12;
+  const x0 = o.x0 ?? stations[0][0], len = o.length ?? (stations[stations.length - 1][0] - x0);
+  const v2 = (p) => new THREE.Vector2(p[0], p[1]);
+  const verts = [...outer, ...holes.flat()].map((p) => [p[0], p[1]]);
+  let tris = THREE.ShapeUtils.triangulateShape(outer.map(v2), holes.map((h) => h.map(v2)));
+  // fuselageLoft's quads run clockwise in (x, t)
+  tris = tris.map(([a, b, c]) => {
+    const A = verts[a], B = verts[b], C = verts[c];
+    return (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0 ? [a, c, b] : [a, b, c];
+  });
+  // Refined conformingly (every long edge is split at its midpoint in both of its triangles, so no
+  // cracks open between them), except the outer outline's edges, which meet the skin's own
+  const metric = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * radiusAt(stations, (a[0] + b[0]) / 2));
+  const key = (a, b) => (a < b ? a * 1e6 + b : b * 1e6 + a);
+  const fixed = new Set(outer.map((_, i) => key(i, (i + 1) % outer.length)));
+  for (let pass = 0; pass < 12; pass++) {
+    const mid = new Map();
+    tris.forEach((tri) => tri.forEach((a, k) => {
+      const b = tri[(k + 1) % 3], kk = key(a, b);
+      if (!mid.has(kk) && !fixed.has(kk) && metric(verts[a], verts[b]) > max) {
+        mid.set(kk, verts.length); verts.push([(verts[a][0] + verts[b][0]) / 2, (verts[a][1] + verts[b][1]) / 2]);
+      }
+    }));
+    if (!mid.size) break;
+    const next = [];
+    tris.forEach(([a, b, c]) => {
+      const ab = mid.get(key(a, b)), bc = mid.get(key(b, c)), ca = mid.get(key(c, a));
+      const n = (ab !== undefined) + (bc !== undefined) + (ca !== undefined);
+      if (n === 0) next.push([a, b, c]);
+      else if (n === 3) next.push([a, ab, ca], [ab, b, bc], [ca, bc, c], [ab, bc, ca]);
+      else {
+        // Rotate so the split edges come first, then fan
+        let [p, q, r, pq, qr] = [a, b, c, ab, bc];
+        if (ab === undefined && bc !== undefined && ca !== undefined) [p, q, r, pq, qr] = [b, c, a, bc, ca];
+        else if (ab === undefined && bc !== undefined) [p, q, r, pq, qr] = [b, c, a, bc, undefined];
+        else if (ab === undefined) [p, q, r, pq, qr] = [c, a, b, ca, undefined];
+        else if (bc === undefined && ca !== undefined) [p, q, r, pq, qr] = [c, a, b, ca, ab];
+        if (qr === undefined) next.push([p, pq, r], [pq, q, r]);
+        else next.push([p, pq, r], [pq, q, qr], [pq, qr, r]);
+      }
+    });
+    tris = next;
+  }
+  const P = (x, t) => loftPoint(stations, x, t, inset);
+  const pos = [], nor = [], uv = [];
+  verts.forEach(([x, t]) => {
+    const p = P(x, t), e = 1e-3;
+    const dx = P(x + e, t).sub(P(x - e, t)), dt = P(x, t + e).sub(P(x, t - e));
+    const n = new THREE.Vector3().crossVectors(dt, dx).normalize();
+    pos.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); uv.push((x - x0) / len, 1 - t / (Math.PI * 2));
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(tris.flat());
+  return g;
+}
+
+/** The reveal round a shaped opening: a strip from the skin (inset a) to a lining (inset b), facing into it. */
+export function outlineReveal(stations, poly, a, b) {
+  const pos = [], n = poly.length;
+  const cx = poly.reduce((s, p) => s + p[0], 0) / n, ct = poly.reduce((s, p) => s + p[1], 0) / n;
+  const centre = loftPoint(stations, cx, ct, (a + b) / 2);
+  for (let i = 0; i < n; i++) {
+    const p = poly[i], q = poly[(i + 1) % n];
+    const A = loftPoint(stations, p[0], p[1], a), B = loftPoint(stations, q[0], q[1], a), C = loftPoint(stations, q[0], q[1], b), D = loftPoint(stations, p[0], p[1], b);
+    const nrm = new THREE.Vector3().subVectors(B, A).cross(new THREE.Vector3().subVectors(D, A));
+    const mid = A.clone().add(B).add(C).add(D).multiplyScalar(0.25);
+    const tri = nrm.dot(centre.clone().sub(mid)) < 0 ? [A, D, C, A, C, B] : [A, B, C, A, C, D];
+    tri.forEach((v) => pos.push(v.x, v.y, v.z));
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0.5), 2));

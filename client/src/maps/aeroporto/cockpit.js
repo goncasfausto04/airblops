@@ -15,9 +15,9 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { fuselageLoft, loftPoint } from '../../world/aircraft.js';
-import { F, HULL, INSET, TS, inHole, liningHalf, minHalf, sec } from './hull.js';
-import { AC } from './layout.js';
+import { fuselageLoft, loftPatch, loftPoint } from '../../world/aircraft.js';
+import { COCKPIT_OUTLINES, F, HULL, INSET, TS, XS, inHole, liningHalf, minHalf, sec } from './hull.js';
+import { AC, COCKPIT_PATCH } from './layout.js';
 
 const inner = { groundY: F, cast: false, ao: false };
 const C = AC.cabin.cockpit, P = AC.cabin.fwd, ROOF = F + 2.47;
@@ -46,6 +46,14 @@ export function flightDeck(B, M) {
   // Lining from the cockpit door to the radome, with the window holes; a disc closes it in front
   const stations = HULL.filter(([x]) => x >= C - 1e-3 && x <= 28.2 + 1e-3);
   B.vis(fuselageLoft(stations, { ts: TS, inset: INSET, skip: inHole }), m.wall, 0, 0, 0, { ...inner, tint: 0x5e6268, keepUV: true });
+  // (round the windows the lining is rebuilt like the skin, with the same rounded openings)
+  [1, -1].forEach((side) => {
+    const { x0, x1, t1 } = COCKPIT_PATCH, flip = (t) => (side > 0 ? t : Math.PI * 2 - t);
+    const xs = XS.filter((x) => x > x0 + 1e-4 && x < x1 - 1e-4), ts = TS.filter((t) => t > 1e-4 && t < t1 - 1e-4);
+    const rect = [[x0, 0], ...xs.map((x) => [x, 0]), [x1, 0], ...ts.map((t) => [x1, t]), [x1, t1], ...[...xs].reverse().map((x) => [x, t1]), [x0, t1], ...[...ts].reverse().map((t) => [x0, t])];
+    const holes = COCKPIT_OUTLINES.slice(side > 0 ? 0 : 3, side > 0 ? 3 : 6);
+    B.vis(loftPatch(HULL, rect.map(([x, t]) => [x, flip(t)]), holes, { inset: INSET, max: 0.15 }), m.wall, 0, 0, 0, { ...inner, tint: 0x5e6268 });
+  });
   const [hw, hh, cy] = sec(28.2);
   B.vis(Assets.getGeo('a350NoseDisc', () => new THREE.CircleGeometry(1, 24)), m.panel, 28.2, cy, 0, { sx: hw - INSET + 0.02, sy: hh - INSET + 0.02, ry: -Math.PI / 2, tint: 0x2a2c30, ...inner });
 
@@ -70,7 +78,7 @@ export function flightDeck(B, M) {
 // ---------------------------------------------------------------------------
 /** The main instrument panel: a block to the nose with the displays on its face. */
 function instrumentPanel(B, m) {
-  const top = F + 1.2, w = 1.42;
+  const top = F + 0.92, w = 1.42;
   B.box(P + 0.25, (F + top) / 2, 0, 0.5, top - F, w * 2, m.panel, { tint: 0x3b3e43, ...inner, ...metal });
   // Displays, 15 in each: PFD outboard (turned in), ND inboard, the engine display in the middle, the system display below it
   const disp = (mat, z, y, ry = 0) => {
@@ -79,25 +87,26 @@ function instrumentPanel(B, m) {
     B.vis(Assets.boxGeo(0.008, 0.29, 0.39), mat, x - 0.01, y, z, { ry, cast: false });
   };
   [-1, 1].forEach((s) => {
-    B.box(P - 0.12, F + 0.62, s * 1.15, 0.24, 1.16, 0.5, m.panel, { ry: s * 0.35, tint: 0x3b3e43, ...inner, ...metal });
-    disp(m.pfd, s * 1.13, F + 0.88, s * 0.35);
-    disp(m.nd, s * 0.6, F + 0.88);
+    B.box(P - 0.12, F + 0.46, s * 1.15, 0.24, 0.92, 0.5, m.panel, { ry: s * 0.35, tint: 0x3b3e43, ...inner, ...metal });
+    disp(m.pfd, s * 1.13, F + 0.7, s * 0.35);
+    disp(m.nd, s * 0.6, F + 0.7);
   });
-  disp(m.ewd, 0, F + 0.88);
-  disp(m.sd, 0, F + 0.5);
+  disp(m.ewd, 0, F + 0.7);
+  disp(m.sd, 0, F + 0.34);
   // Rudder pedals under the panel
   [-0.58, 0.58].forEach((z) => [-0.12, 0.12].forEach((dz) => B.vis(Assets.boxGeo(0.06, 0.24, 0.1), m.dark, P - 0.25, F + 0.18, z + dz, { rz: -0.4, ...inner })));
 }
 
 function glareshield(B, m) {
-  const y = F + 1.2;
-  B.vis(Assets.boxGeo(0.62, 0.12, 2.6), m.dark, P + 0.22, y + 0.06, 0, inner);
-  B.vis(Assets.boxGeo(0.56, 0.1, 1.9), m.dark, P + 0.8, y + 0.05, 0, inner);
+  // (under the windscreen's lower edge, which is at F + 1.03 at its back)
+  const y = F + 0.9;
+  B.vis(Assets.boxGeo(0.62, 0.12, 2.3), m.dark, P + 0.22, y + 0.06, 0, inner);
+  B.vis(Assets.boxGeo(0.5, 0.1, 1.3), m.dark, P + 0.65, y + 0.05, 0, inner);
   // Its rear face: the FCU in the middle, the EFIS panels either side, master warning and caution lights
-  B.vis(Assets.boxGeo(0.012, 0.115, 2.5), m.fcu, P - 0.095, y + 0.06, 0, { ...inner, keepUV: true });
+  B.vis(Assets.boxGeo(0.012, 0.115, 2.2), m.fcu, P - 0.095, y + 0.06, 0, { ...inner, keepUV: true });
   [-1, 1].forEach((s) => {
-    B.vis(Assets.boxGeo(0.02, 0.035, 0.06), m.lamp, P - 0.1, y + 0.08, s * 1.05, { cast: false });
-    B.vis(Assets.boxGeo(0.02, 0.035, 0.06), m.caution, P - 0.1, y + 0.035, s * 1.05, { cast: false });
+    B.vis(Assets.boxGeo(0.02, 0.035, 0.06), m.lamp, P - 0.1, y + 0.08, s * 0.98, { cast: false });
+    B.vis(Assets.boxGeo(0.02, 0.035, 0.06), m.caution, P - 0.1, y + 0.035, s * 0.98, { cast: false });
   });
 }
 
@@ -150,7 +159,7 @@ function sideConsole(B, m, s) {
 
 function overheadPanel(B, m) {
   // Sloping from the flat ceiling down toward the windscreen, over the pilots' heads
-  const x0 = 25.3, x1 = 26.75, y0 = ROOF, y1 = F + 2.2, slope = Math.atan2(y0 - y1, x1 - x0), len = Math.hypot(x1 - x0, y0 - y1);
+  const x0 = 25.3, x1 = 26.6, y0 = ROOF, y1 = F + 2.12, slope = Math.atan2(y0 - y1, x1 - x0), len = Math.hypot(x1 - x0, y0 - y1);
   B.vis(Assets.boxGeo(len, 0.1, 1.3), m.panel, (x0 + x1) / 2, (y0 + y1) / 2 + 0.05, 0, { rz: -slope, tint: 0x55595e, ...inner });
   B.vis(Assets.boxGeo(len - 0.04, 0.012, 1.24), m.overhead, (x0 + x1) / 2, (y0 + y1) / 2 - 0.006, 0, { rz: -slope, ry: 0, ...inner, keepUV: true });
 }
@@ -163,11 +172,14 @@ function observer(B, m) {
   B.vis(Assets.boxGeo(0.04, 0.5, 0.12), m.dark, C + 0.04, F + 1.3, 1.0, inner);
 }
 
-/** Windscreen wipers parked along the bottom of each windscreen, outside. */
+/** Windscreen wipers parked along the bottom of each windscreen, outside, pivoting by the centre post. */
 function wipers(B, m) {
-  [-1, 1].forEach((s) => {
-    const t = (v) => (s > 0 ? v : Math.PI * 2 - v);
-    const a = loftPoint(HULL, 27.9, t(0.12), -0.03), b = loftPoint(HULL, 27.72, t(0.56), -0.03);
+  [2, 5].forEach((k) => {
+    const o = COCKPIT_OUTLINES[k];
+    // Along the pane's bottom edge (its outline's points within 6 cm of the lowest), from the centre post outboard
+    const pts = o.map(([x, t]) => loftPoint(HULL, x, t, -0.03)), lowest = Math.min(...pts.map((p) => p.y));
+    const edge = pts.filter((p) => p.y < lowest + 0.06).sort((p, q) => q.x - p.x);
+    const lift = new THREE.Vector3(0, 0.04, 0), a = edge[0].clone().add(lift), b = a.clone().lerp(edge[edge.length - 1].clone().add(lift), 0.7);
     const d = b.clone().sub(a), L = d.length(), c = a.clone().add(b).multiplyScalar(0.5);
     const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
     B.vis(Assets.boxGeo(0.025, 1, 0.025), m.dark, c.x, c.y, c.z, { rx: e.x, ry: e.y, rz: e.z, sy: L });

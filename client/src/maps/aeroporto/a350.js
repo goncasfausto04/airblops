@@ -16,11 +16,11 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { fuselageLoft, holeReveals } from '../../world/aircraft.js';
+import { fuselageLoft, holeReveals, loftPatch, offsetOutline, outlineReveal } from '../../world/aircraft.js';
 import { cabin } from './cabin.js';
 import { flightDeck } from './cockpit.js';
-import { CEIL, F, HOLES, HULL, INSET, TS, XS, cabinHalf, cabinSegments, halfAt, inHole, inWindowHole, liningHalf, minHalf, sec } from './hull.js';
-import { AC, ENGINE, OPEN_DOORS, WING } from './layout.js';
+import { CEIL, COCKPIT_OUTLINES, F, HOLES, HULL, INSET, TS, XS, cabinHalf, cabinSegments, halfAt, inHole, inWindowHole, liningHalf, minHalf, sec } from './hull.js';
+import { AC, COCKPIT_PATCH, ENGINE, OPEN_DOORS, WING } from './layout.js';
 
 export { cabinHalf };
 const DW = AC.doorW, DH = AC.doorH;
@@ -35,7 +35,10 @@ function materials() {
     skin: new THREE.MeshStandardMaterial({ map: liveryTex(), roughness: 0.36, metalness: 0.2 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x1d2a36, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.6 }),
     // (the flight deck's glass is darker and more reflective from outside, as on the real thing)
-    windscreen: new THREE.MeshStandardMaterial({ color: 0x0c1218, roughness: 0.04, metalness: 0.8, transparent: true, opacity: 0.5, depthWrite: false, side: THREE.FrontSide, envMapIntensity: 2.2 }),
+    windscreen: new THREE.MeshStandardMaterial({ color: 0x14202c, roughness: 0.03, metalness: 0.85, transparent: true, opacity: 0.45, depthWrite: false, side: THREE.FrontSide, envMapIntensity: 2.4 }),
+    frame: new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.3, metalness: 0.7, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
+    deckReveal: new THREE.MeshStandardMaterial({ color: 0x3b3f45, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x0e0f11 }),
+    mask: new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.25, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     reveal: new THREE.MeshStandardMaterial({ color: 0xd9d8d3, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x2c2b29 }),
     nacelle: new THREE.MeshStandardMaterial({ color: 0xedeff2, roughness: 0.3, metalness: 0.15 }),
     inlet: new THREE.MeshStandardMaterial({ color: 0xb4b9bf, roughness: 0.45, metalness: 0.35 }),
@@ -51,10 +54,9 @@ export function a350(B, M) {
   const m = materials();
   // Skin with every hole cut, the glass in the windows, and the reveals joining the skin to the linings
   B.vis(fuselageLoft(HULL, { ts: TS, x0: AC.tail, length: LENGTH, skip: inHole }), m.skin, 0, 0, 0, { keepUV: true });
-  const glazing = (from, to, mat) => B.vis(fuselageLoft(HULL.filter(([x]) => x >= from && x <= to), { ts: TS, inset: 0.03, skip: (x, t) => !inWindowHole(x, t) }), mat, 0, 0, 0, { cast: false });
-  glazing(AC.cabin.aft - 1, AC.cabin.cockpit, m.glass);
-  glazing(AC.cabin.cockpit, AC.nose - 0.9, m.windscreen);
-  B.vis(holeReveals(HULL, HOLES, INSET, XS, TS), m.reveal, 0, 0, 0, { cast: false });
+  B.vis(fuselageLoft(HULL.filter(([x]) => x >= AC.cabin.aft - 1 && x <= AC.cabin.cockpit), { ts: TS, inset: 0.03, skip: (x, t) => !inWindowHole(x, t) }), m.glass, 0, 0, 0, { cast: false });
+  B.vis(holeReveals(HULL, HOLES.filter((h) => h.kind !== 'cockpit'), INSET, XS, TS), m.reveal, 0, 0, 0, { cast: false });
+  flightDeckWindows(B, m);
   hullColliders(B);
   cabin(B, M);
   flightDeck(B, M);
@@ -64,6 +66,42 @@ export function a350(B, M) {
   gear(B, M);
   tail(B, M, m);
   slide(B, M);
+}
+
+// ---------------------------------------------------------------------------
+// The flight deck's windows
+// ---------------------------------------------------------------------------
+/**
+ * The skin round the flight deck's windows is a patch cut out of the loft (hull.js), rebuilt finer
+ * with the windows' rounded outlines as real openings: the patch itself (the livery's black mask is
+ * painted on it), dark glass, a reveal to the flight deck's lining, and a thin bright frame round
+ * each pane, as on the real one.
+ */
+function cockpitPatchOutline(side) {
+  const { x0, x1, t1 } = COCKPIT_PATCH, out = [];
+  // The rectangle's edges on the loft's own stations and angles, so it meets the skin without cracks
+  const xs = XS.filter((x) => x > x0 + 1e-4 && x < x1 - 1e-4), ts = TS.filter((t) => t > 1e-4 && t < t1 - 1e-4);
+  const edge = [[x0, 0], ...xs.map((x) => [x, 0]), [x1, 0], ...ts.map((t) => [x1, t]), [x1, t1], ...xs.reverse().map((x) => [x, t1]), [x0, t1], ...ts.reverse().map((t) => [x0, t])];
+  edge.forEach(([x, t]) => out.push([x, side > 0 ? t : Math.PI * 2 - t]));
+  return out;
+}
+
+function flightDeckWindows(B, m) {
+  [1, -1].forEach((side) => {
+    const outlines = COCKPIT_OUTLINES.slice(side > 0 ? 0 : 3, side > 0 ? 3 : 6);
+    B.vis(loftPatch(HULL, cockpitPatchOutline(side), outlines, { x0: AC.tail, length: LENGTH, max: 0.1 }), m.skin, 0, 0, 0, { keepUV: true });
+    // The black mask: a band round each window, 9 cm wide (the bands meet over the posts between
+    // them), 6 mm proud of the skin. Built on the +Z side's outlines and mirrored, so both sides match.
+    COCKPIT_OUTLINES.slice(0, 3).forEach((o) => {
+      const flip = (poly) => (side > 0 ? poly : poly.map(([x, t]) => [x, Math.PI * 2 - t]).reverse());
+      B.vis(loftPatch(HULL, flip(offsetOutline(HULL, o, 0.09)), [flip(o)], { inset: -0.006, max: 0.1 }), m.mask, 0, 0, 0, { cast: false });
+    });
+    outlines.forEach((o) => {
+      B.vis(loftPatch(HULL, o, [], { inset: 0.025, max: 0.12 }), m.windscreen, 0, 0, 0, { cast: false });
+      B.vis(outlineReveal(HULL, o, 0, INSET), m.deckReveal, 0, 0, 0, { cast: false });
+      B.vis(loftPatch(HULL, offsetOutline(HULL, o, 0.028), [o], { inset: -0.01, max: 0.1 }), m.frame, 0, 0, 0, { cast: false });
+    });
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -120,7 +158,7 @@ function hullColliders(B) {
   // that a jump over the panel reached, and from them the crown.
   const solid = (xa, xb) => {
     const [hwa, hha, cya] = sec(xa), [hwb, hhb, cyb] = sec(xb);
-    const hwMin = Math.min(hwa, hwb), hhMin = Math.min(hha, hhb), cy = (cya + cyb) / 2, cut = F + 1.32;
+    const hwMin = Math.min(hwa, hwb), hhMin = Math.min(hha, hhb), cy = (cya + cyb) / 2, cut = F + 0.98;
     const nose = xa >= AC.cabin.fwd - 1e-3, top = Math.max(cya + hha, cyb + hhb) + 0.02;
     [[0.88, 0.45], [0.45, 0.88]].forEach(([kw, kh]) => {
       const y0 = cy - hhMin * kh, y1 = nose ? Math.min(cut, cy + hhMin * kh) : cy + hhMin * kh, w = hwMin * kw * 2;
@@ -325,12 +363,10 @@ function liveryTex() {
         ctx.strokeRect(px(x - DW / 2 - 0.06), y0, px(x + DW / 2 + 0.06) - px(x - DW / 2 - 0.06), y1 - y0);
         if (!OPEN_DOORS.some(([k, s]) => k === i && s === side)) { ctx.fillStyle = '#7d848c'; ctx.fillRect(px(x) - 4, ty(tOf(F + 1.1)) - 2, 9, 4); }
       });
-      // The A350's black mask round the flight deck windows
-      ctx.fillStyle = '#111316';
-      ctx.beginPath();
-      [[26.95, 0], [28.1, 0], [28.1, 0.68], [27.02, 1.4], [25.55, 1.4], [25.05, 1.16], [25.4, 0.7], [26.9, 0.64], [26.95, 0.1]]
-        .forEach(([x, t], k) => (k ? ctx.lineTo(px(x), ty(t)) : ctx.moveTo(px(x), ty(t))));
-      ctx.closePath(); ctx.fill();
+      // (the black mask round the flight deck's windows is geometry: flightDeckWindows)
+      // The radome's joint and its lightning strips, the probes' doubler plates
+      ctx.strokeStyle = '#c3c8ce'; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(px(28.02), ty(0)); ctx.lineTo(px(28.02), ty(Math.PI)); ctx.stroke();
       ctx.save(); ctx.translate(px(9.5), ty(1.08)); if (side < 0) ctx.scale(-1, -1);
       ctx.fillStyle = '#00205b'; ctx.font = 'bold 44px "Arial Narrow", Arial, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText('AIRBUS', 0, 0);

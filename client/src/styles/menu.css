@@ -197,6 +197,7 @@
 .cd-extra { font-size: 12px; color: var(--faint); }
 
 /* Zombies briefing */
+.match-opts.zm-map { margin: 0 0 8px; }
 .briefing { list-style: none; margin: 0 0 6px; padding: 0; display: flex; flex-direction: column; gap: 3px; }
 .briefing li { display: grid; grid-template-columns: 92px 1fr; gap: 12px; padding: 10px 14px 10px 12px; background: rgba(6, 10, 6, 0.6); border-left: 3px solid rgba(var(--mode-rgb), 0.5); }
 .briefing b { font: 700 18px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.05em; color: var(--mode); }
