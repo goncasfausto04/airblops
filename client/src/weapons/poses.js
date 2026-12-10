@@ -17,10 +17,9 @@
  * idles, the default class's first.
  */
 export const POSES = {
-  // generic: support (underGrip's default), wrap (the fallback for an unknown name), fist (the shuriken)
+  // generic: support (underGrip's default) and wrap (the fallback for an unknown name)
   support: { f: [[0.95, 0.95, 0.6], [1.0, 1.0, 0.6], [1.05, 1.0, 0.6], [1.1, 1.0, 0.6]], thumb: [0.15, 0.1], thumbIn: 0.2, spread: 0.04 },
   wrap: { f: [[1.15, 1.2, 0.75], [1.2, 1.25, 0.75], [1.25, 1.25, 0.75], [1.3, 1.25, 0.75]], thumb: [0.55, 0.4], thumbIn: 0.7, spread: 0.0 },
-  fist: { f: [[1.4, 1.5, 0.95], [1.45, 1.5, 0.95], [1.45, 1.5, 0.95], [1.45, 1.45, 0.95]], thumb: [0.7, 0.55], thumbIn: 1.0, spread: 0.0 },
   // fitted
   uspR: { f: [[0.544, 1.211, 0], [1, 1.2, 1.16], [1.04, 1.246, 0.83], [0.98, 1.177, 0.785]], thumb: [0.69, 0.529], fan: [0.46, 0.015, -0.015, -0.045], thumbDir: [0, 0.5568, -0.8307], thumbRoll: 2.717, thumbRoot: [-0.0433, 0.0236, -0.0148] },
   uspL: { f: [[0.81, 0.981, 0.657], [0.85, 1.027, 0.687], [0.86, 1.039, 0.695], [0.8, 0.97, 0.65]], thumb: [0.15, 1.083], thumbDir: [-0.7426, 0.5646, -0.3601], thumbRoll: 2.346, thumbRoot: [-0.0263, 0.0356, -0.0373], spread: 0.02 },
@@ -36,6 +35,8 @@ export const POSES = {
   awpL: { f: [[0.52, 1.283, 0.815], [0.67, 1.456, 0.927], [0.77, 1.571, 1.002], [1.6, 1.9, 1.3]], thumb: [0.549, 1.1], thumbDir: [-0.9631, 0.1987, -0.1818], thumbRoll: -2.476, thumbRoot: [-0.0419, 0.0299, -0.0159], spread: 0.02 },
   m870L: { f: [[0.61, 1.387, 0.882], [0.76, 1.559, 0.995], [1.23, 1.9, 1.3], [1.6, 1.9, 1.3]], thumb: [0.533, 1.1], thumbDir: [-0.8574, 0.3429, -0.3837], thumbRoll: -2.504, thumbRoot: [-0.0415, 0.0261, -0.0205], spread: 0.02 },
   mp5L: { f: [[0.85, 1.663, 1.062], [0.88, 1.697, 1.085], [0.88, 1.697, 1.085], [0.9, 1.72, 1.1]], thumb: [0.856, 1.1], thumbDir: [-0.9954, 0, -0.0963], thumbRoll: 2.941, thumbRoot: [-0.0421, 0.0317, -0.0107], spread: 0.02 },
+  // a pinch: the star lies flat on the curled index finger with the thumb's pad pressed on it
+  starR: { f: [[1, 1.25, 0.7], [1.42, 1.55, 0.95], [1.48, 1.55, 0.95], [1.5, 1.5, 0.95]], thumb: [0.3025, 0.0984], thumbDir: [-0.1252, 0.3298, -0.9357], thumbRoll: 1.5235, thumbRoot: [-0.0214, 0.0356, -0.0526], spread: 0 },
   knifeR: { f: [[0.81, 1.617, 1.032], [1.21, 1.9, 1.3], [1.6, 1.9, 1.3], [1.6, 1.9, 1.3]], thumb: [0.69, 1.1], thumbDir: [-0.8624, 0.0924, -0.4976], thumbRoll: -2.308, thumbRoot: [-0.0402, 0.0082, -0.0201], spread: 0.02 }
 };
 
@@ -43,5 +44,5 @@ export const POSES = {
 export const PREWARM = [
   [1, 'm4R'], [-1, 'm4L'], [1, 'uspR'], [-1, 'uspL'], [1, 'knifeR'],
   [1, 'awpR'], [-1, 'awpL'], [1, 'deagleR'], [-1, 'deagleL'], [1, 'mp5R'], [-1, 'mp5L'],
-  [1, 'm249R'], [-1, 'm249L'], [1, 'm870R'], [-1, 'm870L'], [1, 'fist']
+  [1, 'm249R'], [-1, 'm249L'], [1, 'm870R'], [-1, 'm870L'], [1, 'starR']
 ];

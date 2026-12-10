@@ -1,7 +1,9 @@
 /**
  * Shuriken (cheat weapon: type "ninja" during a match). A flat four-point star
- * with a hole in the middle, pinched in the right fist. The same geometry is
- * used for the thrown stars (Effects.shuriken).
+ * with a hole in the middle, one point pinched between the right thumb and index
+ * finger (pose starR, fitted to the star: moving the star or the hand on their own
+ * puts it through the glove). The same geometry is used for the thrown stars
+ * (Effects.shuriken).
  *
  * Builder signature: (K, R, parts) -> info. K = kit (weapons/kit.js), R = root
  * group, parts = named animated sub-groups. See weapons/index.js for the
@@ -32,20 +34,19 @@ export function starGeometry(radius = 0.06) {
 export function buildShuriken(K, R, parts) {
   const star = K.group(R, 'star', 0, 0, 0);
   const mesh = new THREE.Mesh(starGeometry(0.045), M.blade);
-  mesh.rotation.set(0, 0, Math.PI / 4);
   star.add(mesh);
   if (!K.lod) {
     const ring = new THREE.Mesh(Assets.getGeo('shuriken_ring', () => new THREE.TorusGeometry(0.0075, 0.0016, 6, 18)), M.steelDark);
     star.add(ring);
   }
-  star.rotation.set(0.35, -0.7, 0.2);
+  star.rotation.set(-0.698, 0.2052, -2.3862);   // flat on the index, its lower point under the thumb
   parts.star = star;
   return {
     hold: 'knife',
     grips: { right: [0, -0.05, 0.05], left: null },
     muzzleZ: -0.05, ejector: [0, 0, 0], flashScale: 0,
     hands: {
-      right: { pose: 'fist', pos: [0.016, -0.075, 0.064], palm: [-1, 0, 0], fingers: [0, 0.34, -0.94], elbow: [0.08, -0.23, 0.32] }
+      right: { pose: 'starR', pos: [0.0728, -0.1238, 0.0336], palm: [-0.95, -0.05, 0.3], fingers: [-0.2, 0.78, -0.6], elbow: [0.1697, -0.3419, 0.2153] }
     }
   };
 }

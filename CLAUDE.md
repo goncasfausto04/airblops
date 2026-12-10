@@ -365,6 +365,11 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
    - **Visuals:** the shuriken is held (it floated above the fist); the A320 wing stencil is clear of the cradle posts; the hydrant truck's hose curves to a pit; the apron concrete is darker.
    - **Menus:** the zombies briefing no longer hides behind the map card, there is a compact layout at ≤700 px tall, the mode tiles' titles stay on one line, and stale copy is fixed.
    - Checked (dev build, headless Firefox): every menu screen, both maps, weapons, operators and death poses, zombies stations on both maps, a station line-of-sight test, solo zombies buying and game over, two browsers on a local server (free-for-all and co-op revive), repeated restarts (geometry and textures flat), `npm run check` (38 pass, 2 skipped) and `build:single` (1201 kB).
+30. **Round 29.** The user said the shuriken was still buggy in the hand (round 28 had only moved it).
+   - The generic `fist` pose held nothing: the star passed through the glove and the thumb pointed off sideways. It now has its own fitted pose, `starR` (`poses.js`; `fist` was removed): the star lies flat on the curled index finger with the thumb's pad pressed on it, fitted offline against the glove's distance shape (at most 0.7 mm into the surface). The hand and the star's rotation in `models/shuriken.js` go with that pose, so move them together.
+   - The throw's wind-up is smaller (`viewmodel.js`): the hand came right up to the camera.
+   - Checked (dev build, headless Firefox): close-ups from six angles, the throw frames, draw, sprint and six real throws; `npm run check` and `build:single` pass.
+
 ## Status
 - **Live:** client https://airblops.vercel.app (Vercel), server https://airblops-server.onrender.com (Render, free), accounts in Supabase. The user commits and pushes themselves (no GitHub credentials on this machine); commit only when asked.
 - **Verified:**

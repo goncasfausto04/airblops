@@ -280,8 +280,8 @@ function animate(dt, pl, wep, speedH) {
       const t = 1 - pl.starT / wep.fireRate;
       const back = U.smooth(U.seg(t, 0, 0.3)) * (1 - U.smooth(U.seg(t, 0.3, 0.45)));
       const flick = U.smooth(U.seg(t, 0.3, 0.45)) * (1 - U.smooth(U.seg(t, 0.55, 1)));
-      px += 0.03 * back - 0.05 * flick; py += 0.06 * back - 0.03 * flick; pz += 0.07 * back - 0.12 * flick;
-      rx -= 0.6 * back - 0.5 * flick; rz -= 0.3 * back;
+      px += 0.012 * back - 0.05 * flick; py += 0.045 * back - 0.03 * flick; pz += 0.02 * back - 0.12 * flick;
+      rx -= 0.35 * back - 0.5 * flick; rz -= 0.15 * back;
       P.star.visible = t < 0.38 || t > 0.8;
     }
   }
