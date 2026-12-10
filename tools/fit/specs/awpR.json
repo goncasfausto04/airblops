@@ -1,0 +1,2 @@
+{ "geo": "out/geo/awp.json", "keep": "right", "thumb": false,
+  "trigger": [0.002, -0.062, 0.004] }

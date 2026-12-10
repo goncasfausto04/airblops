@@ -12,7 +12,6 @@
  * coordinate system and the info object.
  */
 import { Config } from '../../core/config.js';
-import { underGrip } from '../hands.js';
 import { M } from '../kit.js';
 import { scope } from '../optics.js';
 
@@ -72,7 +71,7 @@ export function buildAWP(K, R, parts) {
     muzzleZ: -0.725, ejector: [0.02, 0.012, 0.02], flashScale: 1.3,
     hands: {
       right: { pose: 'awpR', pos: [0.0286, -0.086, 0.142], palm: [-0.9553, 0, -0.2955], fingers: [0.2934, -0.1191, -0.9485], elbow: [0.0345, -0.1425, 0.4366] },
-      left: underGrip([0, -0.036, -0.17], 0.028, { pose: 'awpL', lift: 0.0025 })
+      left: { pose: 'awpL', pos: [-0.0583, -0.0601, -0.1196], palm: [0.34, 0.94, 0], fingers: [0.72, -0.26, -0.643], elbow: [-0.2169, -0.1595, 0.1399] }
     },
     magWell: [0, -0.05, -0.07]
   };

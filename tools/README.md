@@ -33,8 +33,8 @@ reorganised, update the two markers it cuts between.
 
 ## Fitting a hand to a gun
 
-A gun's hands are a spec in its model file (`pos`, `palm`, `fingers`, `elbow`, or `underGrip(...)` for
-a long gun's support hand) and a pose in `client/src/weapons/poses.js`. After changing a grip,
+A gun's hands are a spec in its model file (`pos`, `palm`, `fingers`, `elbow`) and a pose in
+`client/src/weapons/poses.js`, both written by `fit/close-hand.mjs` from a spec in `fit/specs/`. After changing a grip,
 handguard, trigger or where a hand sits:
 
 1. `node viewmodel/dump.mjs <id>` with the game served.
@@ -51,6 +51,19 @@ To fix only a thumb, a `keep` spec names the hand and where the thumb's pad goes
 `{ "geo": "out/geo/usps.json", "keep": "left", "thumb": { "weapon": [-0.02, -0.02, -0.008], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }`
 (`surface` moves the point onto the gun along `facing`, `along` is the way the tip points). The solver is a
 random search: if it misses by more than a few mm, or goes into the gun, try a target a few mm away.
-Every gun's thumb specs are in `fit/specs/`.
+The specs are in `fit/specs/`, named after the pose (`m4L.json`, `uspR.json`, ...; the rifle shooting hands'
+and the MP5K's are `keep` specs). Besides where
+the hand sits (`palm`, `fingers`, `anchor` → `at`) and the thumb, a spec can take:
 
-Keep elbows derived from the wrist's bend (see `underGrip` in `hands.js`), not typed in.
+- `trigger: [x, y, z]`: the index's pad goes on that point (its curls and fan are searched), for a shooting hand;
+- `with: "right"`: the other hand, as the dump has it, is solid, so a pistol's support fingers close onto the
+  shooting hand's (fit and apply the shooting hand, dump again, then fit the support hand);
+- `thumb: false`: keep the pose's thumb (with `keep` and `trigger`, only the trigger finger is solved, as in `awpR.json`);
+- `ext`, `dev`, `reach`: the wrist's extension and deviation (degrees; negative deviation is toward the little
+  finger) and the forearm's length, which place the elbow.
+
+`close-hand.mjs` takes one to two minutes a hand. If the thumb settles on the wrong side of the gun, give it a
+`start` from a similar hand's pose (`deagleR.json` starts from the USP-S's).
+
+Keep elbows derived from the wrist's bend (`ext` and `dev` in the spec), not typed in: about 30° of extension
+and 25° of ulnar deviation is as far as a real wrist goes comfortably.

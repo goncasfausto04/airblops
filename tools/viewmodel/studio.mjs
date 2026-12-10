@@ -38,12 +38,15 @@ for (const s of spec) {
     if (s.local) from.transformDirection(model.matrixWorld).multiplyScalar(Math.hypot(...s.from));
     // the viewmodel resets the camera every frame: hold it
     const up = s.local ? cam.up.clone().set(0, 1, 0).transformDirection(model.matrixWorld) : cam.up.clone().set(0, 1, 0);
-    const put = () => { cam.up.copy(up); cam.position.copy(p).add(from); cam.lookAt(p); cam.fov = s.fov || 30; cam.updateProjectionMatrix(); };
+    // (the viewmodel sets its camera's fov every frame: hold this one until the shot is taken)
+    const fov = s.fov || 30;
+    Object.defineProperty(cam, 'fov', { configurable: true, get: () => fov, set: () => {} });
+    const put = () => { cam.up.copy(up); cam.position.copy(p).add(from); cam.lookAt(p); cam.updateProjectionMatrix(); };
     put(); window.__hold = setInterval(put, 5);
   }, s);
   await sleep(500);
   await page.screenshot({ path: `${out}/${s.name}.png` });
-  await page.evaluate(() => { clearInterval(window.__hold); const cam = window.airblops.S.three.vmCamera; cam.up.set(0, 1, 0); cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); });
+  await page.evaluate(() => { clearInterval(window.__hold); const cam = window.airblops.S.three.vmCamera; delete cam.fov; cam.fov = 58; cam.up.set(0, 1, 0); cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); });
 }
 console.log(`${spec.length} shots in ${out}`, errors.length ? { errors: errors.slice(0, 10) } : '');
 await browser.close();

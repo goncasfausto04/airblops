@@ -1,1 +1,5 @@
-{ "geo": "out/geo/awp.json", "keep": "left", "thumb": { "weapon": [-0.03, -0.03, -0.2], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }
+{ "geo": "out/geo/awp.json", "side": -1,
+  "palm": [0.34, 0.94, 0], "fingers": [0.72, -0.26, -0.643],
+  "anchor": [-0.017, 0, -0.055], "at": [-0.012, -0.056, -0.155],
+  "thumb": { "weapon": [-0.022, -0.017, -0.19], "facing": [0.5, -0.87, 0], "surface": true, "along": [0.1, 0, -1] },
+  "ext": 30, "dev": -26, "reach": 0.32 }

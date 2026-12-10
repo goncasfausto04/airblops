@@ -1,1 +1,1 @@
-{ "geo": "out/geo/m249.json", "keep": "left", "thumb": { "weapon": [-0.03, -0.024, -0.31], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }
+{ "geo": "out/geo/m249.json", "side": -1, "palm": [0.34, 0.94, 0], "fingers": [0.72, -0.26, -0.643], "anchor": [-0.017, 0, -0.055], "at": [-0.01, -0.046, -0.3], "thumb": {"weapon": [-0.022, -0.008, -0.335], "facing": [0.5, -0.87, 0], "surface": true, "along": [0.1, 0, -1]}, "ext": 30, "dev": -26, "reach": 0.32, "contact": 0.0022}

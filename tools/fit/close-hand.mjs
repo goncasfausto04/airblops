@@ -16,20 +16,23 @@
  *   contact    the palm's gap to the weapon (m, default 0.0008)
  *   coupling   how the three joints of a finger close together (default [1, 1.1, 0.75])
  *   spread     finger spread (default 0)
- *   thumb      { target: "index1" (the index's middle phalanx, on its back), [x, y, z] in the hand's
+ *   thumb      false: keep the pose's thumb; or { target: "index1" (the index's middle phalanx, on its back), [x, y, z] in the hand's
  *              frame, or weapon: [x, y, z] in the weapon's; facing: [x, y, z], the direction the pad
  *              should face (weapon coordinates, optional); surface: true moves the weapon point
  *              along the facing line onto the weapon's skin, and out (m) further away from it (to rest
  *              on the other hand's thumb); start: [9 numbers: root xyz, direction xyz, roll, two
  *              curls] (optional) }
  *              along: [x, y, z], the way the thumb's tip should point (weapon coordinates, optional)
+ *   trigger    [x, y, z]: the index finger's pad goes here (weapon coordinates) instead of closing on the gun
+ *   with       "right" | "left": the other hand, as the dump has it, counts as part of the weapon (the
+ *              support fingers of a pistol grip close over the shooting hand's)
  *   keep       "right" | "left": leave that hand where the gun's spec puts it, with its pose's fingers,
  *              and solve only the thumb (geo, thumb and the elbow keys are all it needs)
  *   reach      forearm length (m, default 0.3), ext / dev: the wrist's extension and deviation
  *              in degrees for the elbow (defaults 10 and -25)
  */
 import fs from 'fs';
-import { THREE, skeleton, glove, POSES } from './glove.mjs';
+import { THREE, skeleton, glove, POSES, handFrame } from './glove.mjs';
 import { gunField } from './gun-field.mjs';
 
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -38,6 +41,13 @@ const gun = gunField(spec.geo.startsWith('/') ? spec.geo : here + spec.geo);
 // keep: "right" | "left": the hand stays where the gun's hands spec puts it, with its pose's fingers,
 // and only the thumb is solved (the dump carries the spec)
 const kept = spec.keep ? gun.data.hands[spec.keep] : null;
+// with: "right" | "left": the other hand (where the dump's spec puts it, in its pose) counts as part of
+// the weapon, so this hand closes onto it (a pistol's support fingers over the shooting ones)
+if (spec.with) {
+  const o = gun.data.hands[spec.with], og = glove(spec.with === 'left' ? -1 : 1, POSES[o.pose]);
+  const inv = handFrame(o).invert(), q = new THREE.Vector3(), alone = gun.dist;
+  gun.dist = (x, y, z) => { q.set(x, y, z).applyMatrix4(inv); return Math.min(alone(x, y, z), og.dist(q.x, q.y, q.z)); };
+}
 if (kept) Object.assign(spec, { side: spec.keep === 'left' ? -1 : 1, palm: kept.palm, fingers: kept.fingers, at: kept.pos, anchor: [0, 0, 0] });
 const side = spec.side ?? 1, gap = spec.contact ?? 0.0008, coupling = spec.coupling || [1, 1.1, 0.75];
 const LIMIT = [1.75, 1.9, 1.45];
@@ -106,9 +116,42 @@ for (let f = 0; f < 4; f++) {
 }
 console.log('fingers', JSON.stringify(pose.f));
 }
+
+}
+// 2b. trigger: the index's pad on the trigger. Its curls and its fan (sideways, toward the thumb) are
+// searched so the pad's middle lands on the point without the finger entering the gun.
+if (spec.trigger) {
+  const M = frame(), goal = V(spec.trigger).applyMatrix4(new THREE.Matrix4().copy(M).invert());
+  const fan0 = pose.fan ? pose.fan.slice() : [0, 1, 2, 3].map((i) => -(i - 1.5) * (pose.spread || 0));
+  let tseed = 7;
+  const r = () => ((tseed = (tseed * 16807) % 2147483647) / 2147483647) - 0.5;
+  const tcost = (q, report) => {
+    pose.fan = [q[0], ...fan0.slice(1)]; pose.f[0] = q.slice(1, 4);
+    const d = skeleton(side, pose)[0];
+    const s = d[2], pad = s.a.clone().lerp(s.b, 0.5).addScaledVector(s.palm, s.r0 * 0.9);
+    const pen = Math.max(0, Math.max(...d.map((g) => depth([g], M))) + gap);
+    if (report) console.log('trigger pad', (pad.distanceTo(goal) * 1000).toFixed(1), 'mm from the trigger; into the weapon', (pen * 1000).toFixed(1), 'mm');
+    return pad.distanceToSquared(goal) * 4e4 + pen * pen * 6e5 + q.slice(1).reduce((a, v, i) => a + (Math.max(0, v - LIMIT[i]) * 8) ** 2 + (Math.max(0, -v) * 8) ** 2, 0);
+  };
+  let best = [0.1, 0.5, 0.9, 0.3], bc = tcost(best);
+  for (let run = 0; run < 6; run++) {
+    let cur = run ? best.map((v) => v + r() * 0.6) : best.slice(), cc = tcost(cur), step = 1;
+    for (let it = 0; it < 1500; it++) {
+      const n = cur.map((v) => v + r() * 0.3 * step);
+      const nc = tcost(n);
+      if (nc < cc) { cur = n; cc = nc; } else if (it % 60 === 59) step = Math.max(0.03, step * 0.9);
+    }
+    if (cc < bc) { best = cur; bc = cc; }
+  }
+  tcost(best, true);
+  pose.fan = [+best[0].toFixed(3), ...fan0.slice(1)]; pose.f[0] = best.slice(1).map((v) => +v.toFixed(3));
+  console.log('index on the trigger', JSON.stringify(pose.f[0]), 'fan', pose.fan[0]);
 }
 const M = frame();
 
+// (thumb: false leaves the pose's thumb as it is)
+let fitted = { ...pose };
+if (spec.thumb !== false) {
 // 3. the thumb: its pad at the target, facing it, outside the weapon and the fingers, a natural metacarpal
 // (thumbRoot is in the right hand's frame for either side, so the palm point it hangs from is too)
 const CMC = V([-0.004, 0.02, -0.008]);
@@ -178,12 +221,14 @@ for (let run = 0; run < 16; run++) {
 cost(best, true);
 const p = best.map((v) => +v.toFixed(4));
 p.splice(3, 3, ...V(p.slice(3, 6)).normalize().toArray().map((v) => +v.toFixed(4)));
-const fitted = tpose(p);
+fitted = tpose(p);
+}
 delete fitted.thumbIn;
 
 // the elbow from the wrist's bend: the forearm's line is fingers + tan(ext) palm - tan(dev) thumb
+// (the thumb is +Y of the frame on a right hand, -Y on a left one)
 const DEG = Math.PI / 180, fdir = V(spec.fingers).normalize();
-const fa = fdir.clone().addScaledVector(bx, -Math.tan((spec.ext ?? 10) * DEG)).addScaledVector(by, -Math.tan((spec.dev ?? -25) * DEG)).normalize();
+const fa = fdir.clone().addScaledVector(bx, -Math.tan((spec.ext ?? 10) * DEG)).addScaledVector(by, -side * Math.tan((spec.dev ?? -25) * DEG)).normalize();
 const elbow = pos.clone().addScaledVector(fa, -(spec.reach ?? 0.3));
 const r4 = (v) => v.map((x) => +x.toFixed(4));
 console.log('pose:', JSON.stringify(fitted));

@@ -12,7 +12,6 @@
  * coordinate system and the info object.
  */
 import { Config } from '../../core/config.js';
-import { underGrip } from '../hands.js';
 import { M } from '../kit.js';
 import { holoSight, redDot } from '../optics.js';
 
@@ -141,7 +140,7 @@ export function buildM4(K, R, parts, suppressed) {
     muzzleZ, ejector: [0.018, 0.012, -0.03], flashScale: suppressed ? 0 : 1,
     hands: {
       right: { pose: 'm4R', pos: [0.0201, -0.05, 0.127], palm: [-0.9553, 0, -0.2955], fingers: [0.2853, -0.2607, -0.9223], elbow: [0.0191, -0.1055, 0.4218] },
-      left: underGrip([0, 0.004, -0.205], 0.027, { pose: 'm4L' })
+      left: { pose: 'm4L', pos: [-0.0553, -0.0241, -0.2446], palm: [0.34, 0.94, 0], fingers: [0.72, -0.26, -0.643], elbow: [-0.214, -0.1235, 0.0149] }
     },
     magWell: [0, -0.06, -0.059]
   };

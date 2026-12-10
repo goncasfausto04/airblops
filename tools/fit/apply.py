@@ -17,7 +17,7 @@ if hm and len(sys.argv) > 3:
     model, key = sys.argv[2:4]
     p = root + 'models/' + model; s = open(p).read()
     spec = f"{key}: {{ pose: '{name}', pos: {hand['pos']}, palm: {hand['palm']}, fingers: {hand['fingers']}, elbow: {hand['elbow']} }}".replace(',', ', ').replace(',  ', ', ')
-    s, n = re.subn(r"^(\s*)" + key + r": \{ pose: '" + name + r"'.*\}$", lambda m: m.group(1) + spec, s, flags=re.M)
+    s, n = re.subn(r"^(\s*)" + key + r": \{ pose: '" + name + r"'.*\}(,?)$", lambda m: m.group(1) + spec + m.group(2), s, flags=re.M)
     assert n == 1, 'hand spec not found'
     open(p, 'w').write(s)
     print(spec)

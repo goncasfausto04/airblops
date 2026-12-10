@@ -1,2 +1,5 @@
-{ "geo": "out/geo/deagle.json", "keep": "left",
-  "thumb": { "weapon": [-0.02, -0.022, -0.008], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }
+{ "geo": "out/geo/deagle.json", "side": -1, "with": "right",
+  "palm": [0.81, 0.583, -0.064], "fingers": [0.235, -0.423, -0.875],
+  "anchor": [-0.017, 0, -0.05], "at": [-0.037, -0.083, 0.062],
+  "thumb": { "weapon": [-0.015, -0.028, -0.005], "facing": [1, 0.3, 0], "surface": true, "along": [0, 0.05, -1] },
+  "ext": 40, "dev": -27, "reach": 0.3 }

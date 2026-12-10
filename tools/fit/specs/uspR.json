@@ -1,2 +1,6 @@
-{ "geo": "out/geo/usps.json", "keep": "right",
-  "thumb": { "weapon": [-0.02, -0.012, 0.045], "facing": [1, 0, 0], "surface": true, "out": 0.002, "along": [0, 0.05, -1] } }
+{ "geo": "out/geo/usps.json", "side": 1,
+  "palm": [-0.985, 0, 0.174], "fingers": [-0.17, -0.196, -0.965],
+  "anchor": [-0.017, 0, -0.055], "at": [0.0145, -0.057, 0.078],
+  "trigger": [0.002, -0.036, -0.006],
+  "thumb": { "weapon": [-0.015, -0.006, 0.042], "facing": [1, 0, 0], "surface": true, "along": [0, 0.05, -1] },
+  "ext": 5, "dev": -22, "reach": 0.3 }

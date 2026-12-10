@@ -21,9 +21,8 @@
  * hand, so a bent wrist never pushes it out of the sleeve. poseArm() puts the arm at the wrist, aims it
  * at the elbow and rolls it with the hand, so its oval follows the wrist.
  *
- * The poses themselves are in poses.js, most of them fitted to their gun. underGrip() computes a
- * support hand's spec from the handguard it holds (centre, radius, which side the palm presses on),
- * with the elbow placed from the wrist's bend, for the long guns' model files.
+ * The poses themselves are in poses.js, each fitted to its gun with tools/fit/close-hand.mjs, which
+ * also prints the hand's spec for the model file (its elbow placed from the wrist's bend).
  *
  * Local frame of a hand: wrist at the origin, palm faces -X, fingers extend
  * along -Z and curl toward the palm (positive rotation about Y). side = +1 for
@@ -449,41 +448,6 @@ export function poseArm(arm, hand, elbow) {
   _m.makeBasis(_x, _d, _z);
   arm.quaternion.setFromRotationMatrix(_m);
   arm.position.copy(_a);
-}
-
-const norm = (v) => { const l = Math.hypot(...v) || 1; return v.map((c) => c / l); };
-const DEG = Math.PI / 180;
-/**
- * Support hand cupping a round handguard from below: centre [x, y, z] (z where the palm sits), radius r
- * (out to the glove's palm). o.dir is where the palm presses in the x-y plane (default under the
- * handguard, a little to the left). The fingers leave the palm across the handguard and forward (o.fwd,
- * radians toward the muzzle) so their curl wraps up its far side, and the thumb lies along the near side.
- * o.pose names the fitted pose (poses.js), o.lift moves the hand along the palm's normal (the fit's
- * contact). The elbow follows from the hand, so the wrist bends as a wrist can: o.ext degrees of
- * extension (the back of the hand toward the forearm, default 40, so the forearm hangs below the gun)
- * and o.dev of deviation (negative is toward the little finger, default -20), o.reach metres away.
- * Returns { pose, pos, palm, fingers, elbow }.
- */
-export function underGrip(centre, r, o = {}) {
-  const d = norm(o.dir || [-0.36, -0.93]);
-  const palm = [-d[0], -d[1], 0];
-  const fwd = o.fwd ?? 0.6;
-  const f = norm([-d[1] * Math.cos(fwd), d[0] * Math.cos(fwd), -Math.sin(fwd)]);
-  const bx = new THREE.Vector3(d[0], d[1], 0);
-  const bz = new THREE.Vector3(-f[0], -f[1], -f[2]);
-  // the palm's face is 0.017 inside the hand's mid-plane, its middle 0.047 ahead of the wrist
-  const contact = new THREE.Vector3(centre[0] + d[0] * r, centre[1] + d[1] * r, centre[2]);
-  const wrist = contact.clone().addScaledVector(bx, 0.017 - (o.lift || 0)).addScaledVector(bz, 0.047);
-  // the forearm's line: fingers + tan(ext) palm - tan(dev) thumb (a left hand's thumb is -Y)
-  const by = new THREE.Vector3().crossVectors(bz, bx);
-  const fa = new THREE.Vector3(...f).addScaledVector(bx, -Math.tan((o.ext ?? 40) * DEG))
-    .addScaledVector(by, Math.tan((o.dev ?? -20) * DEG)).normalize();
-  const reach = o.reach || 0.32;
-  const r4 = (v) => +v.toFixed(4);
-  return {
-    pose: o.pose || 'support', pos: wrist.toArray().map(r4), palm: palm.map(r4), fingers: f.map(r4),
-    elbow: wrist.clone().addScaledVector(fa, -reach).toArray().map(r4)
-  };
 }
 
 export function addHands(root, parts, spec) {

@@ -1,1 +1,5 @@
-{ "geo": "out/geo/m4a1.json", "keep": "left", "thumb": { "weapon": [-0.03, 0.008, -0.235], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }
+{ "geo": "out/geo/m4a1.json", "side": -1,
+  "palm": [0.34, 0.94, 0], "fingers": [0.72, -0.26, -0.643],
+  "anchor": [-0.017, 0, -0.055], "at": [-0.0085, -0.0185, -0.28],
+  "thumb": { "weapon": [-0.0217, 0.0175, -0.315], "facing": [0.87, -0.5, 0], "surface": true, "along": [0.1, 0, -1] },
+  "ext": 30, "dev": -26, "reach": 0.32 }
