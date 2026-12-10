@@ -8,6 +8,8 @@
  *   target  'rightHand' | 'leftHand' | 'gun' | [x, y, z] in the weapon root's coordinates
  *   from    camera offset from the target [dx, dy, dz] (viewmodel space: -Z ahead, +X right)
  *   fov     degrees (30); hide: true hides the hands and arms; offset: added to the target
+ *   local   true: `from` is in the weapon root's own axes (a side view stays a side view however the
+ *           viewmodel turns the weapon, e.g. the knife)
  */
 import fs from 'fs';
 import { openGame, equip, sleep, outDir } from '../lib/game.mjs';
@@ -33,13 +35,15 @@ for (const s of spec) {
     if (s.offset) p.add(cam.position.clone().fromArray(s.offset));
     ['rightHand', 'leftHand', 'rightArm', 'leftArm'].forEach((k) => { if (parts[k]) parts[k].visible = !s.hide; });
     const from = cam.position.clone().fromArray(s.from);
+    if (s.local) from.transformDirection(model.matrixWorld).multiplyScalar(Math.hypot(...s.from));
     // the viewmodel resets the camera every frame: hold it
-    const put = () => { cam.position.copy(p).add(from); cam.lookAt(p); cam.fov = s.fov || 30; cam.updateProjectionMatrix(); };
+    const up = s.local ? cam.up.clone().set(0, 1, 0).transformDirection(model.matrixWorld) : cam.up.clone().set(0, 1, 0);
+    const put = () => { cam.up.copy(up); cam.position.copy(p).add(from); cam.lookAt(p); cam.fov = s.fov || 30; cam.updateProjectionMatrix(); };
     put(); window.__hold = setInterval(put, 5);
   }, s);
   await sleep(500);
   await page.screenshot({ path: `${out}/${s.name}.png` });
-  await page.evaluate(() => { clearInterval(window.__hold); const cam = window.airblops.S.three.vmCamera; cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); });
+  await page.evaluate(() => { clearInterval(window.__hold); const cam = window.airblops.S.three.vmCamera; cam.up.set(0, 1, 0); cam.position.set(0, 0, 0); cam.rotation.set(0, 0, 0); });
 }
 console.log(`${spec.length} shots in ${out}`, errors.length ? { errors: errors.slice(0, 10) } : '');
 await browser.close();

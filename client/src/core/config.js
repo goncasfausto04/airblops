@@ -106,8 +106,8 @@ const WEAPONS = {
     adsTime: 0.13, adsFov: 68, moveMult: 1.06, sightY: 0.0360, hip: [0.088, -0.075, -0.35], adsZ: -0.33,
     stats: { damage: 54, rate: 56, range: 50, mobility: 92 }
   },
-  butterfly: {
-    id: 'butterfly', name: 'Butterfly knife', slot: 3, category: 'Melee', audio: 'knife', isMelee: true, suppressed: true,
+  m9: {
+    id: 'm9', name: 'M9 bayonet', slot: 3, category: 'Melee', audio: 'knife', isMelee: true, suppressed: true,
     damage: 55, heavyDamage: 100, backstabDamage: 200, fireRate: 0.42, heavyRate: 0.85, range: 2.6,
     magSize: 0, auto: false, moveMult: 1.1, spreadHip: 0, spreadAds: 0, spreadMove: 0, recoilKick: 0, recoilSide: 0,
     adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.125, -0.108, -0.33], adsZ: -0.3,

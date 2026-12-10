@@ -117,7 +117,7 @@ function loadout(classId) {
   P.maxHp = cls.hp; P.hp = cls.hp;
   P.slots[1] = { id: cls.primary, mag: Config.WEAPONS[cls.primary].magSize };
   P.slots[2] = { id: cls.secondary, mag: Config.WEAPONS[cls.secondary].magSize };
-  P.slots[3] = { id: 'butterfly', mag: 0 };
+  P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 2;
   P.maxGrenades = cls.grenades; P.grenades = cls.grenades;
   equipCurrent();
@@ -195,7 +195,7 @@ function setupZombies() {
   P.classId = 'zm'; P.nextClass = null;
   P.perks.clear(); P.down = false;
   P.maxHp = ZM.playerHp; P.hp = P.maxHp;
-  P.slots[1] = zombieSlot('usps'); P.slots[2] = null; P.slots[3] = { id: 'butterfly', mag: 0 };
+  P.slots[1] = zombieSlot('usps'); P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 3;
   P.maxGrenades = ZM.maxGrenades; P.grenades = ZM.grenades;
   equipCurrent();
@@ -261,7 +261,7 @@ function setAds(on) {
 }
 function setFiring(on) { P.firing = on; if (on) fire(); }
 function inspect() {
-  if (currentWeapon().isMelee && P.meleeTimer <= 0) { P.inspectTimer = 1.2; Sfx.play('knife_flip'); }
+  if (currentWeapon().isMelee && P.meleeTimer <= 0) { P.inspectTimer = 1.2; Sfx.play('knife_inspect'); }
 }
 /** F: a quick stab, then straight back to the gun (as in the genre). */
 function quickKnife() {
@@ -495,7 +495,7 @@ function ninja() {
 function startAction(kind, duration) { P.action = kind; P.actionT = 0; P.actionDur = duration; P.actionFlags = {}; }
 
 function melee(heavy) {
-  const wep = Config.WEAPONS.butterfly;
+  const wep = Config.WEAPONS.m9;
   if (P.dead || P.down || P.meleeTimer > 0 || P.fireCooldown > 0) return;
   P.meleeHeavy = heavy;
   P.meleeDur = heavy ? 0.7 : 0.42;
@@ -509,7 +509,7 @@ function melee(heavy) {
 
 /** Knife hit check: closest enemy inside a cone in front of the camera. Backstabs kill. */
 function resolveMelee() {
-  const wep = Config.WEAPONS.butterfly, cam = camera();
+  const wep = Config.WEAPONS.m9, cam = camera();
   _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
   if (zombies()) {
     const z = Zombies.meleeTarget(cam.position, _fwd, wep.range);

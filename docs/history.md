@@ -383,6 +383,11 @@ explains them). Add a round here after each piece of work.
 33. **Round 32.** The user asked for the git history's messages ("ugly and with random messages") to be made proper, and for Claude to always write commit messages from now on.
    - All 32 commits reworded with `git filter-branch --msg-filter` (each matched to its round): same content, authors and dates; the final tree is identical. The user force-pushed it to GitHub, and the old history's local backup branch was then deleted.
    - CLAUDE.md now says Claude commits each finished piece of work, with the message style to use.
+34. **Round 33.** The user asked to redo the knife as an M9 bayonet: simple, clean, with a good, realistic grip.
+   - The butterfly knife (two handles and a latch) is replaced by an M9 bayonet (`weapons/models/knife.js`, id `m9`, "M9 bayonet"): a clip-point blade with a ground edge, a sawback spine and the wire-cutter slot, a steel guard with the muzzle ring, a swelled black grip with a diamond checker (`gripChecker`, a bump map) and a steel pommel with the lug slot and release button. Everything hangs under `knifeRoot`.
+   - The inspect is now a slow roll to show the flat, then the edge turned up to the eye (`viewmodel.js`), with a steel scrape (`knife_inspect`, `sfx.js`) instead of the flip's clicks.
+   - The grip was fitted with a new tool, `tools/fit/close-hand.mjs`: from a spec (where the hand sits, which way the palm and fingers face, where the thumb goes) it slides the palm until it touches, closes each finger to contact, solves the thumb and derives the elbow from the wrist's bend. Its palm test samples the open glove's real surface, since a flat sheet missed the pads at the finger roots (the first fit had the palm 7 mm into the handle). `tools/fit/apply.py` writes the result into `poses.js` and the model file. `states.mjs` gained `attack` and `inspect`; `studio.mjs` a `local` option (views in the weapon's own axes).
+   - Checked: studio views from six sides and the eye; no glove vertex inside the knife (`pen.mjs`, and `check-hand.mjs` 0.0 mm); frames of the stab, the inspect and a sprint keep the hand on the handle; `npm run check` and `build:single` pass.
 
 ## Verified, by round
 

@@ -37,7 +37,7 @@ export const POSES = {
   mp5L: { f: [[0.85, 1.663, 1.062], [0.88, 1.697, 1.085], [0.88, 1.697, 1.085], [0.9, 1.72, 1.1]], thumb: [0.856, 1.1], thumbDir: [-0.9954, 0, -0.0963], thumbRoll: 2.941, thumbRoot: [-0.0421, 0.0317, -0.0107], spread: 0.02 },
   // a pinch: the star lies flat on the curled index finger with the thumb's pad pressed on it
   starR: { f: [[1, 1.25, 0.7], [1.42, 1.55, 0.95], [1.48, 1.55, 0.95], [1.5, 1.5, 0.95]], thumb: [0.3025, 0.0984], thumbDir: [-0.1252, 0.3298, -0.9357], thumbRoll: 1.5235, thumbRoot: [-0.0214, 0.0356, -0.0526], spread: 0 },
-  knifeR: { f: [[0.81, 1.617, 1.032], [1.21, 1.9, 1.3], [1.6, 1.9, 1.3], [1.6, 1.9, 1.3]], thumb: [0.69, 1.1], thumbDir: [-0.8624, 0.0924, -0.4976], thumbRoll: -2.308, thumbRoot: [-0.0402, 0.0082, -0.0201], spread: 0.02 }
+  knifeR: { f: [[1.18, 1.331, 0.907], [1.26, 1.386, 0.945], [1.23, 1.353, 0.922], [1.12, 1.232, 0.84]], thumb: [0.3782, 0.3701], spread: 0, thumbRoot: [-0.0461, 0.0319, -0.0222], thumbDir: [-0.6254, 0.1294, -0.7695], thumbRoll: 3.1479 },
 };
 
 /** [side, pose] to mesh ahead of use, most likely first: the default class (M4, USP, knife), then the rest. */

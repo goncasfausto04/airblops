@@ -17,11 +17,13 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `match/botmatch.mjs [map] [s] [players] [restarts]` | plays bot matches; kills, fps, draw calls, page errors, geometry and texture counts (must stay flat over restarts). `MODE=ZM` for zombies |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
 | `viewmodel/studio.mjs spec.json` | viewmodel close-ups from any angle (see the file's header for the spec) |
-| `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `ads` |
+| `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `ads`, or one `attack` or `inspect` |
 | `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
 | `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
 | `fit/check-hand.mjs out/geo/<id>.json` | the same check as `pen.mjs`, offline and per finger, for iterating on a pose |
+| `fit/close-hand.mjs fit/specs/<id>.json` | fits a hand from a spec: slides the palm to contact, closes the fingers, solves the thumb, derives the elbow (see the file's header) |
+| `fit/apply.py <pose> <model file> <hand>` | writes `close-hand.mjs`'s output (on stdin) into `poses.js` and the gun's hands spec |
 | `fit/star-pinch.mjs` | the shuriken pose's fit, a worked example of solving a thumb |
 
 `fit/glove.mjs` loads the glove's distance shape from `client/src/weapons/hands.js` itself (into
@@ -39,5 +41,9 @@ handguard, trigger or where a hand sits:
    until the palm touches (about 1 mm), each finger is closed to contact, and nothing goes deeper than about 2 mm.
 3. Look at it: `viewmodel/shots.mjs <id>` and a `studio.mjs` spec from the sides and the front.
 4. Confirm in the browser with `viewmodel/pen.mjs <id>`.
+
+For a new grip, `fit/close-hand.mjs` does step 2 from a spec (the M9's is `fit/specs/m9.json`):
+`node fit/close-hand.mjs fit/specs/m9.json > out/fit_m9.txt && python3 fit/apply.py knifeR knife.js right < out/fit_m9.txt`,
+then dump again before `check-hand.mjs` (it reads the hands spec from the dump).
 
 Keep elbows derived from the wrist's bend (see `underGrip` in `hands.js`), not typed in.

@@ -18,6 +18,13 @@ const stipple = pixelTex(64, (u, v, x, y) => {
   const g = d < 2.2 ? 255 : 60 + hash(x, y, 9) * 40;
   return [g, g, g];
 }, { srgb: false, repeat: [70, 70] });
+/** Diamond checkering (knife grips): raised pyramids about 3.5 mm across, grooves between. */
+const checker = pixelTex(32, (u, v, x, y) => {
+  const a = ((x + y) % 16 + 16) % 16, b = ((x - y) % 16 + 16) % 16;
+  const d = Math.min(a, 16 - a, b, 16 - b);   // distance to the nearest groove
+  const g = d < 1 ? 40 : 90 + d * 22;
+  return [g, g, g];
+}, { srgb: false, repeat: [140, 140] });
 
 const fabric = pixelTex(64, (u, v, x, y) => {
   const w = ((x + y) % 4 < 2 ? 150 : 100) + (Math.sin(x * 0.8) * 20) + hash(x, y, 5) * 50;
@@ -37,6 +44,7 @@ export const gunMats = {
   odGreen:    std({ color: 0x46523a, metalness: 0.04, roughness: 0.82 }),
   odFabric:   std({ color: 0x4f5a3e, metalness: 0.0, roughness: 0.95, bumpMap: fabric, bumpScale: 0.004 }),
   rubber:     std({ color: 0x222326, metalness: 0.0, roughness: 0.88, bumpMap: stipple, bumpScale: 0.004 }),
+  gripChecker:std({ color: 0x1d1e20, metalness: 0.0, roughness: 0.74, bumpMap: checker, bumpScale: 0.003 }),   // moulded nylon, checkered
   stainless:  std({ color: 0xb9bec5, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
   stainDark:  std({ color: 0x7a8088, metalness: 1.0, roughness: 0.38, roughnessMap: gunNoise }),
   brass:      std({ color: 0xd8a94a, metalness: 1.0, roughness: 0.26 }),

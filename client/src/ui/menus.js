@@ -30,7 +30,7 @@ export function renderClasses(onPick) {
     `<div><small>Frags</small><b>${c.grenades}</b></div></div>` +
     weapon('Primary', Config.WEAPONS[c.primary]) + weapon('Secondary', Config.WEAPONS[c.secondary]) +
     `<div class="cd-perk"><span class="eyebrow">Perk</span><b>${U.esc(c.perk)}</b><span>${U.esc(c.perkDesc)}</span></div>` +
-    '<div class="cd-extra">Also carries a butterfly knife</div>';
+    '<div class="cd-extra">Also carries an M9 bayonet</div>';
 }
 
 /** Table rows: the first column is the name, `cols` produce the rest. */

@@ -61,10 +61,10 @@ function equip(weaponId) {
     shell.add(body, base); shell.position.set(-0.02, 0.006, -0.085); shell.rotation.set(0.4, 0, 1.2);
     shell.visible = false; parts.leftHand.add(shell); parts.handShell = shell;
   }
-  // Butterfly knife: the right hand holds the safe handle, so remember where the hand sits relative to it
-  if (parts.safeHandle && parts.rightHand && parts.knifeRoot) {
-    parts.knifeRoot.updateMatrix(); parts.safeHandle.updateMatrix(); parts.rightHand.updateMatrix();
-    parts.handRel = new THREE.Matrix4().multiplyMatrices(parts.knifeRoot.matrix, parts.safeHandle.matrix).invert().multiply(parts.rightHand.matrix);
+  // Knife: the right hand holds the grip, so remember where the hand sits relative to the knife
+  if (parts.knifeRoot && parts.rightHand) {
+    parts.knifeRoot.updateMatrix(); parts.rightHand.updateMatrix();
+    parts.handRel = parts.knifeRoot.matrix.clone().invert().multiply(parts.rightHand.matrix);
   }
   root.add(model);
   VMS.inited = false;
@@ -186,7 +186,7 @@ function animate(dt, pl, wep, speedH) {
   // ---- part animation ----
   const P = parts;
   const resetPart = (o) => { if (o && o.userData.base) { o.position.copy(o.userData.base.pos); o.rotation.copy(o.userData.base.rot); } };
-  ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'safeHandle', 'biteHandle', 'star'].forEach(k => resetPart(P[k]));
+  ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => resetPart(P[k]));
   const lb = P.leftBase, rb = P.rightBase;
   if (P.leftHand) { P.leftHand.position.copy(lb.pos); P.leftHand.quaternion.copy(lb.quat); }
   if (P.rightHand) { P.rightHand.position.copy(rb.pos); P.rightHand.quaternion.copy(rb.quat); }
@@ -262,21 +262,19 @@ function animate(dt, pl, wep, speedH) {
         pz += 0.07 * w - 0.17 * s; py += 0.02 * w + 0.03 * s; px -= 0.04 * s; rx += 0.35 * w - 0.3 * s;
       }
     } else if (pl.inspectTimer > 0) {
-      // Inspect: bring the knife up, roll the wrist to show both sides of the blade, then flip the bite handle
-      // over the blade and back, the safe handle staying in the fist
+      // Inspect: bring the knife up, roll the wrist to show one flat, then the other, then tip the point
+      // up to look along the edge, and back down
       const t = 1 - pl.inspectTimer / 1.2;
       const act = U.smooth(U.seg(t, 0, 0.12)) * (1 - U.smooth(U.seg(t, 0.85, 1)));
       px -= 0.06 * act; py += 0.045 * act; rx += 0.3 * act; ry -= 0.3 * act;
-      P.knifeRoot.rotation.z = -0.95 * Math.sin(Math.PI * 2 * U.smooth(U.seg(t, 0.12, 0.48)));   // wrist roll: one side of the blade, then the other
-      const flip = U.smooth(U.seg(t, 0.5, 0.64)) - U.smooth(U.seg(t, 0.7, 0.84));
-      if (P.biteHandle) P.biteHandle.rotation.x = -Math.PI * flip;
-      const flick = Math.sin(Math.PI * U.seg(t, 0.48, 0.86));
-      rz -= 0.25 * flick; py += 0.01 * flick;
+      P.knifeRoot.rotation.z = -0.95 * Math.sin(Math.PI * 2 * U.smooth(U.seg(t, 0.12, 0.6)));   // wrist roll: one flat, then the other
+      const edge = Math.sin(Math.PI * U.smooth(U.seg(t, 0.6, 0.88)));
+      P.knifeRoot.rotation.x = 0.45 * edge; rz -= 0.2 * edge; py += 0.012 * edge;
     }
-    // The hand follows the safe handle through every swing, twirl and flip
+    // The hand follows the grip through every swing and turn of the wrist
     if (P.handRel && P.rightHand) {
-      P.knifeRoot.updateMatrix(); P.safeHandle.updateMatrix();
-      _m.multiplyMatrices(P.knifeRoot.matrix, P.safeHandle.matrix).multiply(P.handRel);
+      P.knifeRoot.updateMatrix();
+      _m.multiplyMatrices(P.knifeRoot.matrix, P.handRel);
       _m.decompose(P.rightHand.position, P.rightHand.quaternion, _v3);
     }
   }

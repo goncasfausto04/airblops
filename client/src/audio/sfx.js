@@ -278,9 +278,10 @@ function play(type, opts = {}) {
     }
     case 'knife_slash': { const out = chain(null, 0.35, 0.04); noise(out, t, 0.2, { type: 'bandpass', freq: 600, freqEnd: 3200, q: 1.6, vol: 0.8, attack: 0.04 }); break; }
     case 'knife_hit': { const out = chain(null, 0.45, 0.04); noise(out, t, 0.08, { type: 'lowpass', freq: 900, vol: 0.9 }); tone(out, t, 0.08, { type: 'sine', f0: 160, f1: 60, vol: 0.7 }); break; }
-    case 'knife_flip': {
-      const out = chain(null, 0.28, 0.05);
-      for (let i = 0; i < 4; i++) { click(out, t + i * 0.13, 3600 + Math.random() * 1200, 0.7, 0.02); tone(out, t + i * 0.13, 0.05, { type: 'triangle', f0: 5200 - i * 300, vol: 0.18 }); }
+    case 'knife_inspect': {   // the blade turning in the hand: a soft scrape and a faint ring
+      const out = chain(null, 0.22, 0.05);
+      noise(out, t + 0.12, 0.3, { type: 'bandpass', freq: 2600, freqEnd: 4200, q: 2.5, vol: 0.35, attack: 0.08 });
+      tone(out, t + 0.16, 0.5, { type: 'sine', f0: 3100, vol: 0.06 });
       break;
     }
     case 'nade_pin': { const out = chain(null, 0.3, 0.03); click(out, t, 4200, 0.8); tone(out, t + 0.02, 0.08, { type: 'triangle', f0: 5400, vol: 0.2 }); break; }

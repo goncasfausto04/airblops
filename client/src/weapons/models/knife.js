@@ -1,52 +1,67 @@
 /**
- * Butterfly knife.
+ * M9-style bayonet (the melee weapon; config id 'm9'): a clip-point blade with a sawback and the
+ * wire-cutter slot, a steel crossguard whose top is the muzzle ring, a black checkered grip with a
+ * gentle palm swell, and a steel pommel with its locking slot and release button. A generic design
+ * after the US M9, not a copy of a maker's knife.
  *
- * Builder signature: (K, R, parts) -> info. K = kit (weapons/kit.js), R = root
- * group, parts = named animated sub-groups. See weapons/index.js for the
- * coordinate system and the info object.
+ * Coordinates: the guard's face at z = 0, the blade along -Z (edge down, -Y; spine up), the grip
+ * along +Z, x across the blade. knifeRoot holds everything, so the hand follows it (Viewmodel).
+ *
+ * Builder signature: (K, R, parts) -> info. K = kit (weapons/kit.js), R = root group, parts = named
+ * animated sub-groups. See weapons/index.js for the info object.
  */
+import * as THREE from 'three';
+import { Assets } from '../../assets/index.js';
 import { M } from '../kit.js';
+
+/** The blade's spine, with the sawback's teeth between z -0.036 and -0.106 (pairs of [z, y]). */
+function spine() {
+  const pts = [[-0.006, 0.0085]];
+  for (let z = -0.036; z > -0.104; z -= 0.0052) pts.push([z, 0.0085], [z - 0.0022, 0.0101], [z - 0.0034, 0.0101]);
+  pts.push([-0.108, 0.0085], [-0.118, 0.0085]);
+  return pts;
+}
+// The edge, from the tip back to the ricasso (a long belly sweeping up to the point)
+const EDGE = [[-0.178, 0.0012], [-0.172, -0.0035, 0.004], [-0.158, -0.0105, 0.012], [-0.13, -0.0175, 0.02], [-0.09, -0.0205, 0.02], [-0.03, -0.0212], [-0.012, -0.0212]];
+const GRIND = -0.0075;   // where the flat meets the edge bevel
 
 export function buildKnife(K, R, parts) {
   const fine = !K.lod;
   const root = K.group(R, 'knifeRoot', 0, 0, 0);
-  // blade: the flat (spine to the grind line, with the tang and kicker) and a thinner, brighter bevel
-  K.shape(root, 'bf_flat', [[0.008, 0.008, 0.004], [-0.07, 0.0105], [-0.095, 0.0095, 0.004], [-0.142, -0.001], [-0.128, -0.0016], [-0.01, -0.0034], [-0.004, -0.0095, 0.002], [0.0, -0.0125, 0.003], [0.008, -0.009, 0.004]],
-    0.0042, M.blade, { edge: 0.0009, seg: 1 });
-  K.shape(root, 'bf_bevel', [[-0.128, -0.0011], [-0.1415, -0.001], [-0.125, -0.0075, 0.02], [-0.06, -0.0098], [-0.0125, -0.0095], [-0.0095, -0.0029]], 0.0024, M.steelBright, { edge: 0.0006, seg: 1 });
+  // Blade: the flat (spine to the grind line, the clip running down to the tip) and a thinner, brighter
+  // bevel from the grind line to the edge; the ricasso is full thickness down to the edge
+  const flat = [[-0.004, -0.0212, 0.001], ...(fine ? spine() : [[-0.006, 0.0085], [-0.118, 0.0085]]),
+    [-0.134, 0.0072, 0.01], [-0.16, 0.0042, 0.02], [-0.178, 0.0012], [-0.166, GRIND + 0.003, 0.01], [-0.13, GRIND, 0.02], [-0.016, GRIND], [-0.012, -0.0212]];
+  const slot = [[-0.116, 0.0005, 0.0022], [-0.132, 0.0005, 0.0022], [-0.132, 0.0042, 0.0022], [-0.116, 0.0042, 0.0022]];
+  K.shape(root, fine ? 'm9_flat' : 'm9_flat_l', flat, 0.0048, M.blade, { edge: 0.0008, seg: 1, holes: fine ? [slot] : null });
+  K.shape(root, 'm9_bevel', [[-0.177, 0.0006], ...EDGE.slice(1), [-0.0125, GRIND + 0.0015], [-0.13, GRIND + 0.0015, 0.02], [-0.165, GRIND + 0.004, 0.01]],
+    0.0026, M.stainless, { edge: 0.0011, seg: 1 });
+  // Crossguard: a steel plate (lower quillon under the edge), the muzzle ring on top over the spine
+  const plate = [[-0.0062, -0.034, 0.005], [0.0062, -0.034, 0.005], [0.0078, -0.018, 0.004], [0.0108, 0.008, 0.004], [0.0092, 0.0175, 0.003],
+    [-0.0092, 0.0175, 0.003], [-0.0108, 0.008, 0.004], [-0.0078, -0.018, 0.004]];
+  K.section(root, 'm9_guard', plate, 0.0055, M.steel, { z: 0.0028, edge: 0.0011 });
+  K.add(root, Assets.getGeo(`m9_ring${K.lod ? '_l' : ''}`, () => new THREE.TorusGeometry(0.0102, 0.0024, K.lod ? 5 : 10, K.lod ? 12 : 28)), M.steel, 0, 0.0255, 0.0028);
+  // Grip: moulded, oval in section (the side profile rounded across its width), swelling under the
+  // palm and narrowing to the pommel
+  const grip = [[0.0055, 0.0138], [0.03, 0.0148, 0.03], [0.07, 0.0158, 0.04], [0.108, 0.0146, 0.03], [0.124, 0.0134],
+    [0.124, -0.0134], [0.108, -0.0146, 0.03], [0.07, -0.0158, 0.04], [0.03, -0.0148, 0.03], [0.0055, -0.0138]];
+  K.shape(root, 'm9_grip', grip, 0.0232, M.gripChecker, { edge: 0.0085, seg: fine ? 5 : 1 });
+  // Pommel: a steel cap with the bayonet's locking slot underneath and the release button on its side
+  K.shape(root, 'm9_pommel', [[0.1225, 0.0136, 0.002], [0.137, 0.0136, 0.004], [0.1435, 0.009, 0.003], [0.1435, -0.0115, 0.003], [0.137, -0.0145, 0.003], [0.1225, -0.0145, 0.002]],
+    0.0222, M.steel, { edge: 0.004, seg: fine ? 3 : 1 });
   if (fine) {
-    K.shape(root, 'bf_swedge', [[-0.096, 0.0092], [-0.1405, -0.0006], [-0.13, -0.0002], [-0.094, 0.0072]], 0.0046, M.steelBright, { edge: 0.0011, seg: 1 });
-    [0.0058, -0.0058].forEach((y) => K.cylX(root, 0.0014, 0.0014, 0.012, M.steelBright, 0, y, 0.006, 8));   // tang pins
+    K.box(root, 0.0065, 0.004, 0.017, M.inset, 0, -0.0138, 0.133, 0.0006);          // the slot for the rifle's bayonet lug
+    K.cylX(root, 0.0034, 0.0034, 0.0234, M.steelDark, 0, 0.003, 0.133, 14);          // release button through the pommel
   }
-  // channel handles: skeletonised, pivot screws, the latch on the bite handle
-  const H = [[0.0, 0.0078, 0.004], [0.06, 0.0084, 0.03], [0.118, 0.0094, 0.006], [0.1265, 0.0, 0.006], [0.118, -0.0094, 0.006], [0.06, -0.0084, 0.03], [0.0, -0.0078, 0.004]];
-  const holes = fine ? [[[0.018, 0.0032, 0.003], [0.052, 0.0036, 0.003], [0.052, -0.0036, 0.003], [0.018, -0.0032, 0.003]], [[0.062, 0.0038, 0.003], [0.104, 0.0044, 0.003], [0.104, -0.0044, 0.003], [0.062, -0.0038, 0.003]]] : null;
-  const makeHandle = (side, name, latch) => {
-    const pivot = K.group(root, name, side * 0.0075, 0, 0.004);
-    K.shape(pivot, 'bf_handle2', H, 0.0105, M.cerakote, { edge: 0.0022, seg: 2, holes });
-    K.cylX(pivot, 0.0032, 0.0032, 0.0128, M.steelBright, 0, 0, 0, 12);
-    if (fine) [-1, 1].forEach((s) => K.cylX(pivot, 0.0024, 0.0024, 0.001, M.steelDark, s * 0.0064, 0, 0.0, 6));   // screw heads
-    if (latch && fine) {
-      K.shape(pivot, 'bf_latch', [[0.104, 0.002], [0.128, 0.003, 0.002], [0.136, 0.0, 0.003], [0.128, -0.003, 0.002], [0.104, -0.002]], 0.0112, M.steelBright, { edge: 0.0008 });
-      K.cylX(pivot, 0.0016, 0.0016, 0.0125, M.steelBright, 0, 0, 0.108, 8);
-    }
-    return pivot;
-  };
-  parts.safeHandle = makeHandle(1, 'safeHandle', false);
-  parts.biteHandle = makeHandle(-1, 'biteHandle', true);
   parts.knifeRoot = root;
   return {
     hold: 'knife',
     grips: { right: [0, 0, 0.06], left: null },
-    muzzleZ: -0.14, ejector: [0, 0, 0], flashScale: 0,
+    muzzleZ: -0.178, ejector: [0, 0, 0], flashScale: 0,
     hands: {
-      // Hammer grip round the closed handles, fitted (poses.js knifeR): the palm on the +X side, the
-      // fingers wrapping under the edge, the index by the blade, the thumb over the index on the far
-      // side; the wrist over the spine with the forearm leaving up and back from it (10 degrees of
-      // extension, 30 of ulnar deviation). The viewmodel turns the knife so that the back of the hand
-      // faces out and the forearm comes from the lower right. (The hand follows the safe handle
-      // through flips, see Viewmodel.)
-      right: { pose: 'knifeR', pos: [0.0296, 0.0457, 0.0616], palm: [-1, 0, 0], fingers: [0, -0.9119, -0.4104], elbow: [0.0749, 0.219, 0.3022] }
+      // a hammer grip fitted by tools/fit/close-hand.mjs (spec fit/specs/m9.json): the palm on the handle's
+      // +X side, fingers round it under the edge, the index behind the guard, the thumb over it
+      right: { pose: 'knifeR', pos: [0.0297, 0.0611, 0.0759], palm: [-1, 0, 0], fingers: [0, -0.9553, -0.2955], elbow: [0.077, 0.2806, 0.2749] }
     }
   };
 }

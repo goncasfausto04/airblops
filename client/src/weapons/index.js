@@ -53,7 +53,7 @@ function createModel(id, vm) {
     case 'm870': info = buildM870(K, R, parts); break;
     case 'deagle': info = buildDeagle(K, R, parts); break;
     case 'usps': info = buildUSP(K, R, parts); break;
-    case 'butterfly': info = buildKnife(K, R, parts); break;
+    case 'm9': info = buildKnife(K, R, parts); break;
     case 'shuriken': info = buildShuriken(K, R, parts); break;
     default: info = buildM4(K, R, parts, false);
   }
@@ -65,7 +65,7 @@ function createModel(id, vm) {
     if (info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale);
     bakeStatic(id, R, parts);
     // Store base transforms of animated parts
-    ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'safeHandle', 'biteHandle', 'star'].forEach(k => {
+    ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => {
       if (parts[k]) parts[k].userData.base = { pos: parts[k].position.clone(), rot: parts[k].rotation.clone() };
     });
   }
