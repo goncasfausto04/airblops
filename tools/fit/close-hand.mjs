@@ -22,7 +22,8 @@
  *              along the facing line onto the weapon's skin, and out (m) further away from it (to rest
  *              on the other hand's thumb); start: [9 numbers: root xyz, direction xyz, roll, two
  *              curls] (optional) }
- *              along: [x, y, z], the way the thumb's tip should point (weapon coordinates, optional)
+ *              along: [x, y, z], the way the thumb's tip should point (weapon coordinates, optional);
+ *              maxCurl: how far each thumb joint may bend (radians, default 1; lower keeps it straighter)
  *   trigger    [x, y, z]: the index finger's pad goes here (weapon coordinates) instead of closing on the gun
  *   with       "right" | "left": the other hand, as the dump has it, counts as part of the weapon (the
  *              support fingers of a pistol grip close over the shooting hand's)
@@ -177,6 +178,7 @@ if (spec.thumb && spec.thumb.weapon) {
   targetNormal = back;
 }
 const along = spec.thumb && spec.thumb.along ? V(spec.thumb.along).transformDirection(toHand) : null;
+const maxCurl = (spec.thumb && spec.thumb.maxCurl) ?? 1.0;   // how far each thumb joint may bend (radians)
 const tpose = (p) => ({ ...pose, thumbRoot: [p[0], p[1] * side, p[2]].map((v, i) => (i === 1 ? p[1] : v)), thumbDir: p.slice(3, 6), thumbRoll: p[6], thumb: p.slice(7, 9) });
 function cost(p, report) {
   const P = tpose(p), sk = skeleton(side, P), th = sk[4];
@@ -199,7 +201,7 @@ function cost(p, report) {
   const meta = V(P.thumbRoot).distanceTo(CMC);
   c += ((meta - 0.046) * 200) ** 2;
   c += Math.max(0, 0.7 - V(P.thumbRoot).sub(CMC).normalize().dot(V(p.slice(3, 6)).normalize())) * 8;
-  for (const jv of p.slice(7, 9)) c += (Math.max(0, jv - 1.0) * 8) ** 2 + (Math.max(0, -0.1 - jv) * 8) ** 2;
+  for (const jv of p.slice(7, 9)) c += (Math.max(0, jv - maxCurl) * 8) ** 2 + (Math.max(0, -0.1 - jv) * 8) ** 2;
   if (report) console.log('thumb pad', (pad.distanceTo(target) * 1000).toFixed(1), 'mm from its target; into the weapon',
     (Math.max(0, depth([th[0], th[1]], M)) * 1000).toFixed(1), 'mm');
   return c;

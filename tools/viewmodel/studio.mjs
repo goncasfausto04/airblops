@@ -3,11 +3,13 @@
  *
  *   node viewmodel/studio.mjs spec.json [outdir]
  *
- * spec.json: [{ id, name, target, from, fov?, hide?, offset? }]
+ * spec.json: [{ id, name, target, from | eye, fov?, hide?, offset? }]
  *   id      weapon id; name the PNG's name
  *   target  'rightHand' | 'leftHand' | 'gun' | [x, y, z] in the weapon root's coordinates
  *   from    camera offset from the target [dx, dy, dz] (viewmodel space: -Z ahead, +X right)
  *   fov     degrees (30); hide: true hides the hands and arms; offset: added to the target
+ *   eye     instead of from: the camera goes this fraction of the way from the player's eye to the target
+ *           (0.6: the player's own view of it, closer)
  *   local   true: `from` is in the weapon root's own axes (a side view stays a side view however the
  *           viewmodel turns the weapon, e.g. the knife)
  */
@@ -34,8 +36,10 @@ for (const s of spec) {
     else parts[s.target].getWorldPosition(p);
     if (s.offset) p.add(cam.position.clone().fromArray(s.offset));
     ['rightHand', 'leftHand', 'rightArm', 'leftArm'].forEach((k) => { if (parts[k]) parts[k].visible = !s.hide; });
-    const from = cam.position.clone().fromArray(s.from);
-    if (s.local) from.transformDirection(model.matrixWorld).multiplyScalar(Math.hypot(...s.from));
+    // eye: k puts the camera on the line from the player's eye (the camera's rest point) to the target,
+    // k of the way along, so the target is seen as the player sees it, only closer
+    const from = s.eye != null ? p.clone().multiplyScalar(s.eye - 1) : cam.position.clone().fromArray(s.from);
+    if (s.local && s.eye == null) from.transformDirection(model.matrixWorld).multiplyScalar(Math.hypot(...s.from));
     // the viewmodel resets the camera every frame: hold it
     const up = s.local ? cam.up.clone().set(0, 1, 0).transformDirection(model.matrixWorld) : cam.up.clone().set(0, 1, 0);
     // (the viewmodel sets its camera's fov every frame: hold this one until the shot is taken)

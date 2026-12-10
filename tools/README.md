@@ -40,7 +40,8 @@ handguard, trigger or where a hand sits:
 1. `node viewmodel/dump.mjs <id>` with the game served.
 2. Adjust the pose (finger curls, thumb) and the spec, and run `node fit/check-hand.mjs out/geo/<id>.json`
    until the palm touches (about 1 mm), each finger is closed to contact, and nothing goes deeper than about 2 mm.
-3. Look at it: `viewmodel/shots.mjs <id>` and a `studio.mjs` spec from the sides and the front.
+3. Look at it: `viewmodel/shots.mjs <id>` and a `studio.mjs` spec from the sides and the front, and from the
+   player's eye (`"eye": 0.55` instead of `from`: the player's own view of the part, closer).
 4. Confirm in the browser with `viewmodel/pen.mjs <id>`.
 
 For a new grip, `fit/close-hand.mjs` does step 2 from a spec (the M9's is `fit/specs/m9.json`):
@@ -58,6 +59,8 @@ the hand sits (`palm`, `fingers`, `anchor` → `at`) and the thumb, a spec can t
 - `trigger: [x, y, z]`: the index's pad goes on that point (its curls and fan are searched), for a shooting hand;
 - `with: "right"`: the other hand, as the dump has it, is solid, so a pistol's support fingers close onto the
   shooting hand's (fit and apply the shooting hand, dump again, then fit the support hand);
+- `thumb.maxCurl`: how far each thumb joint may bend (default 1 rad; the rifles' support thumbs use 0.45 so they
+  lie straight along the side instead of hooking into it);
 - `thumb: false`: keep the pose's thumb (with `keep` and `trigger`, only the trigger finger is solved, as in `awpR.json`);
 - `ext`, `dev`, `reach`: the wrist's extension and deviation (degrees; negative deviation is toward the little
   finger) and the forearm's length, which place the elbow.

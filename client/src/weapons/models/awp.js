@@ -71,7 +71,7 @@ export function buildAWP(K, R, parts) {
     muzzleZ: -0.725, ejector: [0.02, 0.012, 0.02], flashScale: 1.3,
     hands: {
       right: { pose: 'awpR', pos: [0.0286, -0.086, 0.142], palm: [-0.9553, 0, -0.2955], fingers: [0.2934, -0.1191, -0.9485], elbow: [0.0345, -0.1425, 0.4366] },
-      left: { pose: 'awpL', pos: [-0.0583, -0.0601, -0.1196], palm: [0.34, 0.94, 0], fingers: [0.72, -0.26, -0.643], elbow: [-0.2169, -0.1595, 0.1399] }
+      left: { pose: 'awpL', pos: [-0.06, -0.0483, -0.1196], palm: [0.574, 0.819, 0], fingers: [0.628, -0.439, -0.643], elbow: [-0.2389, -0.1132, 0.1376] }
     },
     magWell: [0, -0.05, -0.07]
   };
