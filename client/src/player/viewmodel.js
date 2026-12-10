@@ -36,6 +36,8 @@ const springs = { kz: { x: 0, v: 0 }, kr: { x: 0, v: 0 }, kroll: { x: 0, v: 0 },
 const VMS = { pos: new THREE.Vector3(), rot: new THREE.Vector3(), sprint: 0, slide: 0, inited: false };
 /** Recoil impulses per sound profile: [push back, muzzle rise]. */
 const KICK = { rifle: [0.5, 2.0], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6] };
+const _e = new THREE.Euler();
+const SWING = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };   // knife swing offsets, unsmoothed
 const _v = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
 let flashT = 0, sunT = 0, sunVis = 1, sunSmooth = 1;
@@ -191,10 +193,14 @@ function animate(dt, pl, wep, speedH) {
   if (P.leftHand) { P.leftHand.position.copy(lb.pos); P.leftHand.quaternion.copy(lb.quat); }
   if (P.rightHand) { P.rightHand.position.copy(rb.pos); P.rightHand.quaternion.copy(rb.quat); }
   if (P.mag) P.mag.visible = true;
+  let armDrop = 0;   // lowers the support elbow while a reload tilts the gun
 
   if (pl.reloading && !wep.shellReload && P.mag) {
     const p = 1 - pl.reloadTimer / pl.reloadDuration;
     const tilt = U.smooth(U.seg(p, 0, 0.16)) * (1 - U.smooth(U.seg(p, 0.82, 1)));
+    // the tilt turns the gun about the trigger and would lift the support arm flat across the bottom
+    // of the view (its open end showing at the edge): the elbow drops instead
+    armDrop = tilt;
     rz -= 0.3 * tilt * (wep.pistol ? 0.7 : 1); ry += 0.08 * tilt; rx += 0.26 * tilt; px -= 0.02 * tilt; py += 0.058 * tilt; pz -= 0.02 * tilt;
     const out = U.smooth(U.seg(p, 0.16, 0.32)), inn = U.smooth(U.seg(p, 0.4, 0.6));
     const my = p < 0.4 ? -0.22 * out : -0.22 * (1 - inn);   // magazine drop, then insert
@@ -204,7 +210,7 @@ function animate(dt, pl, wep, speedH) {
     if (P.leftHand && info.magWell) {
       const mw = info.magWell;
       _v1.set(mw[0] - 0.012, mw[1] - 0.11 + my, mw[2] + 0.015);
-      if (p < 0.1) { /* support hand stays on the grip */ } else if (p < 0.2) P.leftHand.position.lerpVectors(lb.pos, _v1, U.smooth(U.seg(p, 0.1, 0.2)));
+      if (p < 0.04) { /* support hand stays on the grip */ } else if (p < 0.2) P.leftHand.position.lerpVectors(lb.pos, _v1, U.smooth(U.seg(p, 0.04, 0.2)));
       else if (p < 0.66) { P.leftHand.position.copy(_v1); if (p > 0.3 && p < 0.42) P.leftHand.position.y -= 0.08; }
       else P.leftHand.position.lerpVectors(_v1, lb.pos, U.smooth(U.seg(p, 0.66, 0.8)));
     }
@@ -247,19 +253,33 @@ function animate(dt, pl, wep, speedH) {
     rx -= 0.05 * off; pz += 0.012 * off;
   }
   if (wep.pistol && P.slide) P.slide.position.z += 0.027 * Math.max(pl.slideKick, pl.slideLocked ? 1 : 0);
+  const sw = SWING; sw.x = sw.y = sw.z = sw.rx = sw.ry = sw.rz = 0;
   if (wep.isMelee && P.knifeRoot) {
     P.knifeRoot.rotation.set(0, 0, 0);
     if (pl.meleeTimer > 0) {
       const t = 1 - pl.meleeTimer / pl.meleeDur;
+      // Swings write sw: offsets added after the base pose's smoothing (which would blunt a 0.1 s cut),
+      // turning about the camera's axes at the fist (rz lays the blade over to the left, ry < 0 turns
+      // the point forward)
       if (!pl.meleeHeavy) {
-        const a = U.smooth(U.seg(t, 0, 0.22)), b = U.smooth(U.seg(t, 0.22, 0.5)), c = U.smooth(U.seg(t, 0.55, 1));
-        const w = a * (1 - b), s = b * (1 - c);
-        px += 0.06 * w - 0.14 * s; py += 0.05 * w - 0.07 * s; pz += 0.02 * w - 0.06 * s;
-        rz += -0.6 * w + 0.9 * s; ry += 0.45 * w - 0.7 * s; rx += 0.25 * w - 0.2 * s;
+        // Slash: cock out to one side, then cut across the crosshair, lunging forward through the
+        // middle of the sweep (the hit lands at t 0.31), and come back. Forehand right to left;
+        // the backhand (side -1) reaches across and cuts back to the right.
+        const fore = (pl.meleeSide || 1) > 0;
+        const a = U.smooth(U.seg(t, 0, 0.12)), b = U.smooth(U.seg(t, 0.12, 0.4)), c = U.smooth(U.seg(t, 0.52, 1));
+        const wind = a * (1 - b), cut = b * (1 - c), lunge = Math.sin(Math.PI * b) * (1 - c);
+        const W = fore ? [0.05, 0.06, -0.4, 0.15] : [-0.12, 0.05, 0.75, -0.1];    // x, y, rz, ry
+        const C = fore ? [-0.16, 0.0, 0.7, -0.2] : [0.08, 0.0, -1.3, 0.1];
+        sw.x = W[0] * wind + C[0] * cut; sw.y = W[1] * wind + C[1] * cut + 0.035 * lunge; sw.z = 0.03 * wind - 0.03 * cut - 0.12 * lunge;
+        sw.rz = W[2] * wind + C[2] * cut; sw.ry = W[3] * wind + C[3] * cut - 0.25 * lunge;
       } else {
-        const a = U.smooth(U.seg(t, 0, 0.3)), b = U.smooth(U.seg(t, 0.3, 0.48)), c = U.smooth(U.seg(t, 0.6, 1));
-        const w = a * (1 - b), s = b * (1 - c);
-        pz += 0.07 * w - 0.17 * s; py += 0.02 * w + 0.03 * s; px -= 0.04 * s; rx += 0.35 * w - 0.3 * s;
+        // Stab: draw the fist back, then drive it straight at the crosshair with the wrist cocked so
+        // the point leads (the hit lands at t 0.37), hold a moment and pull back
+        const a = U.smooth(U.seg(t, 0, 0.26)), b = U.smooth(U.seg(t, 0.26, 0.42)), c = U.smooth(U.seg(t, 0.58, 1));
+        const back = a * (1 - b), thrust = b * (1 - c);
+        sw.x = 0.015 * back - 0.07 * thrust; sw.y = 0.02 * back + 0.035 * thrust; sw.z = 0.05 * back - 0.22 * thrust;
+        sw.rx = 0.1 * back - 0.25 * thrust; sw.ry = -0.15 * thrust; sw.rz = -0.1 * back;
+        P.knifeRoot.rotation.x = 0.2 * back - 0.6 * thrust;   // ulnar deviation: the point drops forward
       }
     } else if (pl.inspectTimer > 0) {
       // Inspect: bring the knife up, roll the wrist to show one flat, then the other, then tip the point
@@ -290,9 +310,15 @@ function animate(dt, pl, wep, speedH) {
       P.star.visible = t < 0.38 || t > 0.8;
     }
   }
-  // arms follow hands
-  if (P.leftHand && P.leftArm) poseArm(P.leftArm, P.leftHand, lb.elbow);
-  if (P.rightHand && P.rightArm) poseArm(P.rightArm, P.rightHand, rb.elbow);
+  // arms follow hands: the elbow moves with its hand (a reload's hand dropping to the magazine takes
+  // the forearm down with it; a fixed elbow swung the forearm flat across the bottom of the view,
+  // its open end showing)
+  if (P.leftHand && P.leftArm) {
+    _v1.copy(lb.elbow).add(P.leftHand.position).sub(lb.pos);
+    _v1.y -= 0.16 * armDrop; _v1.x += 0.04 * armDrop;
+    poseArm(P.leftArm, P.leftHand, _v1);
+  }
+  if (P.rightHand && P.rightArm) poseArm(P.rightArm, P.rightHand, _v2.copy(rb.elbow).add(P.rightHand.position).sub(rb.pos));
 
   // springs (recoil & landing)
   step(springs.kz, 22, dt); step(springs.kr, 20, dt); step(springs.kroll, 18, dt); step(springs.ky, 14, dt);
@@ -301,8 +327,9 @@ function animate(dt, pl, wep, speedH) {
   const k = Math.min(1, dt * 18);
   VMS.pos.x = U.lerp(VMS.pos.x, px, k); VMS.pos.y = U.lerp(VMS.pos.y, py, k); VMS.pos.z = U.lerp(VMS.pos.z, pz, k);
   VMS.rot.x = U.lerp(VMS.rot.x, rx, k); VMS.rot.y = U.lerp(VMS.rot.y, ry, k); VMS.rot.z = U.lerp(VMS.rot.z, rz, k);
-  root.position.set(VMS.pos.x, VMS.pos.y + springs.ky.x * 0.03 - pl.landDip * 0.25, VMS.pos.z + springs.kz.x * 0.02);
+  root.position.set(VMS.pos.x + sw.x, VMS.pos.y + sw.y + springs.ky.x * 0.03 - pl.landDip * 0.25, VMS.pos.z + sw.z + springs.kz.x * 0.02);
   root.rotation.set(VMS.rot.x + springs.kr.x * 0.02, VMS.rot.y, VMS.rot.z + springs.kroll.x * 0.02);
+  if (sw.rx || sw.ry || sw.rz) root.quaternion.premultiply(_q.setFromEuler(_e.set(sw.rx, sw.ry, sw.rz)));
 }
 
 export const Viewmodel = { init, equip, update, fire, ejectShell, rack, land, handShell, muzzleWorld, setVisible, visible };

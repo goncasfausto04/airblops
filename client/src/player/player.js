@@ -498,6 +498,8 @@ function melee(heavy) {
   const wep = Config.WEAPONS.m9;
   if (P.dead || P.down || P.meleeTimer > 0 || P.fireCooldown > 0) return;
   P.meleeHeavy = heavy;
+  // quick slashes alternate forehand and backhand; after a pause the next one is a forehand again
+  if (!heavy) { const now = U.now(); P.meleeSide = now - (P.meleeLast || 0) < 0.9 && P.meleeSide === 1 ? -1 : 1; P.meleeLast = now; }
   P.meleeDur = heavy ? 0.7 : 0.42;
   P.meleeTimer = P.meleeDur;
   P.fireCooldown = heavy ? wep.heavyRate : wep.fireRate;

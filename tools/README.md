@@ -17,7 +17,8 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `match/botmatch.mjs [map] [s] [players] [restarts]` | plays bot matches; kills, fps, draw calls, page errors, geometry and texture counts (must stay flat over restarts). `MODE=ZM` for zombies |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
 | `viewmodel/studio.mjs spec.json` | viewmodel close-ups from any angle (see the file's header for the spec) |
-| `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `ads`, or one `attack` or `inspect` |
+| `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `ads`, or one `attack`, `attack2`, `stab`, `inspect` or `reload` |
+| `viewmodel/phases.mjs [moves] [phases]` | the knife's moves or a gun's reload (`reload:<id>`) frozen at set phases, to judge an animation frame by frame |
 | `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
 | `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |

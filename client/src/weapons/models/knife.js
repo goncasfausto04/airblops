@@ -16,7 +16,7 @@ import { M } from '../kit.js';
 
 /** The blade's spine, with the sawback's teeth between z -0.036 and -0.106 (pairs of [z, y]). */
 function spine() {
-  const pts = [[-0.006, 0.0085]];
+  const pts = [[0.002, 0.0085]];
   for (let z = -0.036; z > -0.104; z -= 0.0052) pts.push([z, 0.0085], [z - 0.0022, 0.0101], [z - 0.0034, 0.0101]);
   pts.push([-0.108, 0.0085], [-0.118, 0.0085]);
   return pts;
@@ -29,8 +29,9 @@ export function buildKnife(K, R, parts) {
   const fine = !K.lod;
   const root = K.group(R, 'knifeRoot', 0, 0, 0);
   // Blade: the flat (spine to the grind line, the clip running down to the tip) and a thinner, brighter
-  // bevel from the grind line to the edge; the ricasso is full thickness down to the edge
-  const flat = [[-0.004, -0.0212, 0.001], ...(fine ? spine() : [[-0.006, 0.0085], [-0.118, 0.0085]]),
+  // bevel from the grind line to the edge; the ricasso is full thickness down to the edge and runs
+  // into the guard (ending short of it left the blade floating)
+  const flat = [[0.002, -0.0212], ...(fine ? spine() : [[0.002, 0.0085], [-0.118, 0.0085]]),
     [-0.134, 0.0072, 0.01], [-0.16, 0.0042, 0.02], [-0.178, 0.0012], [-0.166, GRIND + 0.003, 0.01], [-0.13, GRIND, 0.02], [-0.016, GRIND], [-0.012, -0.0212]];
   const slot = [[-0.116, 0.0005, 0.0022], [-0.132, 0.0005, 0.0022], [-0.132, 0.0042, 0.0022], [-0.116, 0.0042, 0.0022]];
   K.shape(root, fine ? 'm9_flat' : 'm9_flat_l', flat, 0.0048, M.blade, { edge: 0.0008, seg: 1, holes: fine ? [slot] : null });
