@@ -20,8 +20,8 @@
  *              frame, or weapon: [x, y, z] in the weapon's; facing: [x, y, z], the direction the pad
  *              should face (weapon coordinates, optional); surface: true moves the weapon point
  *              along the facing line onto the weapon's skin, and out (m) further away from it (to rest
- *              on the other hand's thumb); start: [11 numbers: root xyz, direction xyz, roll, two
- *              curls, two side bends] (optional) }
+ *              on the other hand's thumb); start: [9 numbers: root xyz, direction xyz, roll, two
+ *              curls] (optional) }
  *              along: [x, y, z], the way the thumb's tip should point (weapon coordinates, optional);
  *              maxCurl: how far each thumb joint may bend (radians, default 1; lower keeps it straighter)
  *   trigger    [x, y, z]: the index finger's pad goes here (weapon coordinates) instead of closing on the gun
@@ -155,7 +155,7 @@ let fitted = { ...pose };
 if (spec.thumb !== false) {
 // 3. the thumb: its pad at the target, facing it, outside the weapon and the fingers, a natural metacarpal
 // (thumbRoot is in the right hand's frame for either side, so the palm point it hangs from is too)
-const CMC = V([-0.006, 0.02, -0.026]);
+const CMC = V([-0.004, 0.02, -0.008]);
 const sk0 = skeleton(side, pose);
 let target, targetNormal;
 const toHand = new THREE.Matrix4().copy(M).invert();
@@ -179,29 +179,16 @@ if (spec.thumb && spec.thumb.weapon) {
 }
 const along = spec.thumb && spec.thumb.along ? V(spec.thumb.along).transformDirection(toHand) : null;
 const maxCurl = (spec.thumb && spec.thumb.maxCurl) ?? 1.0;   // how far each thumb joint may bend (radians)
-const tpose = (p) => ({
-  ...pose,
-  thumbRoot: p.slice(0, 3),
-  thumbDir: p.slice(3, 6),
-  thumbRoll: p[6],
-  thumb: p.slice(7, 9),
-  thumbSide: p.slice(9, 11)
-});
+const tpose = (p) => ({ ...pose, thumbRoot: [p[0], p[1] * side, p[2]].map((v, i) => (i === 1 ? p[1] : v)), thumbDir: p.slice(3, 6), thumbRoll: p[6], thumb: p.slice(7, 9) });
 function cost(p, report) {
   const P = tpose(p), sk = skeleton(side, P), th = sk[4];
   const d = th[1], L = d.a.distanceTo(d.b), dir = d.b.clone().sub(d.a).normalize();
   const mid = d.a.clone().addScaledVector(dir, L * 0.6), r = d.r0 + (d.r1 - d.r0) * 0.6;
   const pad = mid.clone().addScaledVector(d.palm, r * 0.9);
-  const bridge = {
-    a: V([CMC.x, CMC.y * side, CMC.z]),
-    b: V([P.thumbRoot[0], P.thumbRoot[1] * side, P.thumbRoot[2]]),
-    r0: 0.0105,
-    r1: 0.0086
-  };
   let c = pad.distanceToSquared(target) * 4e4;
   if (targetNormal) c += (1 + d.palm.dot(targetNormal)) * 2;     // the pad faces the target
   if (along) c += (1 - dir.dot(along)) * 25;                        // the tip points this way
-  let pen = Math.max(0, depth([bridge, th[0], th[1]], M) + gap) ** 2;
+  let pen = Math.max(0, depth([th[0], th[1]], M) + gap) ** 2;
   for (const s of [th[0], th[1]]) for (let i = 0; i <= 8; i++) {
     const t = i / 8, q = s.a.clone().lerp(s.b, t), qr = (s.r0 + (s.r1 - s.r0) * t) * 0.9;
     for (let f = 0; f < 4; f++) for (const g of sk[f]) {
@@ -211,20 +198,18 @@ function cost(p, report) {
     }
   }
   c += pen * 6e5;   // going into the gun or the fingers costs far more than missing the target
-  const metaLength = V(P.thumbRoot).distanceTo(CMC);
-  c += ((metaLength - 0.034) * 200) ** 2;
+  const meta = V(P.thumbRoot).distanceTo(CMC);
+  c += ((meta - 0.046) * 200) ** 2;
   c += Math.max(0, 0.7 - V(P.thumbRoot).sub(CMC).normalize().dot(V(p.slice(3, 6)).normalize())) * 8;
   for (const jv of p.slice(7, 9)) c += (Math.max(0, jv - maxCurl) * 8) ** 2 + (Math.max(0, -0.1 - jv) * 8) ** 2;
-  for (const jv of p.slice(9, 11)) c += (Math.max(0, Math.abs(jv) - 0.65) * 8) ** 2;
   if (report) console.log('thumb pad', (pad.distanceTo(target) * 1000).toFixed(1), 'mm from its target; into the weapon',
-    (Math.max(0, depth([bridge, th[0], th[1]], M)) * 1000).toFixed(1), 'mm');
+    (Math.max(0, depth([th[0], th[1]], M)) * 1000).toFixed(1), 'mm');
   return c;
 }
 let seed = 11;
 const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647) - 0.5;
-const start = [...((spec.thumb && spec.thumb.start) || [-0.03, 0.035, -0.035, -0.5, 0.2, -0.85, 0, 0.4, 0.4])].slice(0, 11);
-while (start.length < 11) start.push(0);
-const scale = [0.012, 0.01, 0.012, 0.4, 0.4, 0.3, 1.6, 0.4, 0.4, 0.4, 0.4];
+const start = (spec.thumb && spec.thumb.start) || [-0.03, 0.035, -0.035, -0.5, 0.2, -0.85, 0, 0.4, 0.4];
+const scale = [0.012, 0.01, 0.012, 0.4, 0.4, 0.3, 1.6, 0.4, 0.4];
 let best = start, bc = cost(start);
 for (let run = 0; run < 16; run++) {
   let cur = run ? best.map((v, i) => v + rnd() * scale[i] * 2) : start.slice(), cc = cost(cur), step = 1;

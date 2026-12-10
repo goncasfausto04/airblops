@@ -2,8 +2,7 @@
  * First-person glove poses: how far each joint is curled, by name (a weapon's hands spec names one).
  *
  * A pose: f, the curl of each finger's three joints (index to little, radians, positive toward the
- * palm); thumb, the curl of the thumb's two joints, and optional thumbSide, their out-of-plane bend;
- * then either thumbIn (how far the thumb swings
+ * palm); thumb, the curl of the thumb's two joints; then either thumbIn (how far the thumb swings
  * across the palm, the generic poses) or thumbDir (the thumb's root direction in the right hand's
  * frame: palm -X, fingers -Z, thumb side +Y) with thumbRoll (its turn about its own axis, which sets
  * the plane it curls in) and thumbRoot (where the thumb's first joint sits: hands.js then models the
@@ -30,10 +29,10 @@ export const POSES = {
   m870R: { f: [[0.69, 0.66, 0.276], [0.75, 1.548, 0.987], [0.77, 1.571, 1.002], [1.6, 1.9, 1.3]], thumb: [0.39, 0.635], fan: [0.15, 0.015, -0.015, -0.045], thumbDir: [0, -0.0899, -0.996], thumbRoll: -0.341, thumbRoot: [-0.0194, 0.0388, -0.0397] },
   deagleR: { f: [[-0.015, 0.76, 1.448], [1, 1.309, 0.892], [1.05, 1.21, 0.825], [0.88, 0.968, 0.66]], thumb: [0.2817, 0.4567], spread: 0, fan: [0.363, 0, 0, 0], thumbRoot: [-0.0555, 0.0316, -0.0298], thumbDir: [-0.9039, 0.1896, -0.3833], thumbRoll: -2.8095 },
   deagleL: { f: [[0.64, 0.704, 0.48], [0.86, 0.946, 0.645], [0.84, 0.924, 0.63], [0.75, 0.825, 0.563]], thumb: [0.4881, -0.1556], spread: 0, thumbRoot: [-0.0436, 0.0373, -0.0424], thumbDir: [-0.5309, 0.4241, -0.7337], thumbRoll: 0.7176 },
-  m4L: { f: [[0.63, 0.693, 0.473], [0.84, 0.924, 0.63], [0.91, 1.001, 0.682], [0.98, 1.078, 0.735]], thumb: [-0.1717, 0.1148], spread: 0, thumbRoot: [-0.0303, 0.0039, -0.0204], thumbDir: [-0.8972, -0.1404, -0.4188], thumbRoll: 2.3887, thumbSide: [-0.6732, -0.1119] },
-  m249L: { f: [[0.65, 0.715, 0.488], [0.83, 0.913, 0.622], [0.9, 0.99, 0.675], [1.01, 1.111, 0.757]], thumb: [-0.1407, 0.1361], spread: 0, thumbRoot: [-0.0235, 0.0405, -0.0084], thumbDir: [-0.9483, 0.2519, 0.1931], thumbRoll: -3.7631, thumbSide: [0.1424, -0.6759] },
-  awpL: { f: [[0.65, 0.715, 0.488], [0.85, 0.935, 0.637], [0.92, 1.012, 0.69], [1.01, 1.111, 0.757]], thumb: [-0.1338, 0.1734], spread: 0, thumbRoot: [-0.0236, 0.0395, -0.0068], thumbDir: [-0.5148, 0.6292, 0.5824], thumbRoll: 0.5554, thumbSide: [0.0854, -0.6689] },
-  m870L: { f: [[0.7, 0.77, 0.525], [0.88, 0.968, 0.66], [0.94, 1.034, 0.705], [1.06, 1.166, 0.795]], thumb: [-0.1438, 0.136], spread: 0, thumbRoot: [-0.025, 0.039, -0.0092], thumbDir: [-0.8663, 0.4955, 0.063], thumbRoll: -3.9399, thumbSide: [0.1765, -0.6634] },
+  m4L: { f: [[0.62, 0.682, 1.005], [0.9, 0.99, 0.675], [0.96, 1.056, 0.72], [1, 1.1, 0.75]], thumb: [-0.2015, 0.0355], spread: 0, thumbRoot: [-0.0425, 0.0134, -0.0161], thumbDir: [-0.9102, 0.2739, -0.3107], thumbRoll: 1.9008 },
+  m249L: { f: [[0.65, 0.715, 0.93], [0.91, 1.001, 0.682], [0.97, 1.067, 0.727], [1.02, 1.122, 0.765]], thumb: [-0.1991, -0.0269], spread: 0, thumbRoot: [-0.0435, 0.0159, -0.0128], thumbDir: [-0.8029, 0.3888, -0.4518], thumbRoll: 1.9505 },
+  awpL: { f: [[0.64, 0.803, 0.855], [0.93, 1.023, 0.697], [0.99, 1.089, 0.742], [1.03, 1.133, 0.772]], thumb: [-0.1836, 0.0219], spread: 0, thumbRoot: [-0.0444, 0.0137, -0.0145], thumbDir: [-0.929, 0.261, -0.2623], thumbRoll: 2.2364 },
+  m870L: { f: [[0.7, 0.847, 0.847], [0.99, 1.089, 0.742], [1.01, 1.111, 0.757], [1.07, 1.177, 0.802]], thumb: [-0.1828, 0.0758], spread: 0, thumbRoot: [-0.043, 0.0102, -0.0181], thumbDir: [-0.824, 0.4237, -0.3761], thumbRoll: 2.0733 },
   mp5L: { f: [[0.85, 1.663, 1.062], [0.88, 1.697, 1.085], [0.88, 1.697, 1.085], [0.9, 1.72, 1.1]], thumb: [0.6138, -0.1222], thumbDir: [-1, -0.0001, -0.0033], thumbRoll: -0.0263, thumbRoot: [-0.0328, 0.0235, 0.0296], spread: 0.02 },
   // a pinch: the star lies flat on the curled index finger with the thumb's pad pressed on it
   starR: { f: [[1, 1.25, 0.7], [1.42, 1.55, 0.95], [1.48, 1.55, 0.95], [1.5, 1.5, 0.95]], thumb: [0.3025, 0.0984], thumbDir: [-0.1252, 0.3298, -0.9357], thumbRoll: 1.5235, thumbRoot: [-0.0214, 0.0356, -0.0526], spread: 0 },

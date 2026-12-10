@@ -42,7 +42,7 @@ const FINGERS = [
   { y: -0.0255, len: [0.034, 0.021, 0.018], r: 0.0081 }
 ];
 const THUMB = [[0.036, 0.0112, 0.0104], [0.028, 0.0104, 0.0092]];   // [length, root radius, tip radius]
-const CMC = [-0.006, 0.02, -0.026];   // the thumb's base joint, seated in the heel of the palm
+const CMC = [-0.004, 0.02, -0.008];   // the thumb's base joint, by the wrist (where a moved thumb's metacarpal starts)
 
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
 const GLOVE = {
@@ -126,9 +126,7 @@ function skeleton(side, pose) {
   if (pose.thumbRoll) tRoot.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), side * pose.thumbRoll));
   root.add(tRoot);
   const t = chain(tRoot, [0.036, THUMB[1][0]], THUMB.map(([, r0, r1]) => [r0, r1]));
-  t.joints.forEach((j, s) => {
-    j.rotation.set(pose.thumbSide ? pose.thumbSide[s] : 0, pose.thumb[s], 0);
-  });
+  t.joints.forEach((j, s) => { j.rotation.y = pose.thumb[s]; });
   chains.push(t);
   root.updateMatrixWorld(true);
   return chains.map((c) => c.joints.map((j, s) => {
@@ -155,7 +153,7 @@ function gloveShape(side, pose) {
   s.ellipsoid(V(-0.0075, side * 0.019, -0.03), V(0.0118, 0.0148, 0.026), { k: 0.011, zone: 'palm' });            // heel, thumb side
   s.ellipsoid(V(0.001, 0, 0.004), V(0.0184, 0.0248, 0.027), { k: 0.012, zone: 'wrist' });   // (into the forearm's cuff)
   // A pose that moves the thumb's root swings its metacarpal (the web and the ball of the thumb) out to it
-  if (pose.thumbRoot) s.cone(V(CMC[0], side * CMC[1], CMC[2]), V(pose.thumbRoot[0], side * pose.thumbRoot[1], pose.thumbRoot[2]), 0.0105, 0.0086, { k: 0.014, zone: 'palm' });
+  if (pose.thumbRoot) s.cone(V(CMC[0], side * CMC[1], CMC[2]), V(pose.thumbRoot[0], side * pose.thumbRoot[1], pose.thumbRoot[2]), 0.0132, 0.0114, { k: 0.012, zone: 'palm' });
   // The knuckle guard
   s.box(V(0.0112, side * 0.0005, -0.0805), V(0.0036, 0.0365, 0.0085), 0.0032, { k: 0.004, zone: 'guard' });
   FINGERS.forEach((fd) => s.ellipsoid(V(0.0128, side * fd.y, -0.081), V(0.0042, 0.0074, 0.0074), { k: 0.0025, zone: 'guard' }));

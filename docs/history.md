@@ -414,9 +414,6 @@ explains them). Add a round here after each piece of work.
    - `close-hand.mjs`: `maxCurl` caps how far the thumb's joints bend (0.45 rad here; the first try hooked the tip into the handguard). `studio.mjs`: `eye` puts the camera on the line from the player's eye to the target, for the player's own view of a part, closer. Thumbs were judged from there.
    - Kept: the pistols' support thumbs (from the left they match the manual's photo: forward along the frame under the slide, the shooting thumb above) and the MP5K's.
    - Checked: eye-line close-ups and side views of each support hand, the hip view of every weapon, reloads of the M4A1 and M870 frozen at six phases; support hands at most 1.1 mm into the gun (`pen.mjs`); `npm run check` and `build:single` pass.
-39. **Round 38.** The user clarified the remaining issue was the first-person support thumb on rifles and asked for an update and preview.
-   - The thumb base now grows from the heel of the palm, its bridge to the root is slimmer, and the two thumb joints can bend out of the palm plane. The M4, M249, AWP and M870 support thumbs were refitted while preserving each hand and finger placement; they lie along the handguard or pump with a slight inward angle.
-   - Checked: the four offline hand fits are within 1.5 mm; eye-line close-ups and side views captured in `tools/out/studio/`. The browser ray harness reports a localized 20.9 mm M4 ray depth, but sampling the hand and gun signed-distance fields around the flagged spot finds only about 1.2 mm overlap, so the ray depth is not a reliable measure of geometric penetration there.
 
 ## Verified, by round
 
