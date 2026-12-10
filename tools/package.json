@@ -1,0 +1,10 @@
+{
+  "name": "airblops-tools",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Test harnesses for Airblops: headless Firefox screenshots and checks, and offline fitting of the first-person gloves.",
+  "type": "module",
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

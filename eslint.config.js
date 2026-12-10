@@ -20,6 +20,11 @@ export default [
     languageOptions: { globals: globals.node }
   },
   {
+    // test harnesses: Node, with browser code inside page.evaluate
+    files: ['tools/**/*.mjs'],
+    languageOptions: { globals: { ...globals.node, ...globals.browser } }
+  },
+  {
     files: ['shared/**/*.js'],
     languageOptions: { globals: globals['shared-node-browser'] }
   },

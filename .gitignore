@@ -12,3 +12,7 @@ server/.data/
 
 # Raw downloads of scripts/bake-lisbon.js
 .geo-cache/
+
+# Test tools: installs, output, generated glove code
+tools/out/
+tools/fit/.gen/

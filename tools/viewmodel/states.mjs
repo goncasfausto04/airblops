@@ -1,0 +1,40 @@
+/**
+ * Frames of weapons while the player really moves (keys held, as a player would): sprinting,
+ * walking, crouch-walking or aiming while walking, to see an animation as it plays.
+ *
+ *   node viewmodel/states.mjs [ids] [state] [frames] [outdir]     e.g. node viewmodel/states.mjs usps,deagle sprint 6
+ *   state: sprint (default) | walk | crouch | ads | idle
+ *
+ * The player runs along the open lane (the yaw equip() sets); frames are spaced by `gap` ms (GAP env,
+ * default 90), about a quarter stride at a sprint. The player is put back between weapons.
+ */
+import fs from 'fs';
+import { openGame, equip, sleep, outDir } from '../lib/game.mjs';
+
+const ids = (process.argv[2] || 'usps,deagle').split(',');
+const state = process.argv[3] || 'sprint';
+const frames = +(process.argv[4] || 6);
+const gap = +(process.env.GAP || 90);
+const out = outDir('states', process.argv[5]);
+fs.mkdirSync(out, { recursive: true });
+const { browser, page, errors } = await openGame();
+const keys = { sprint: ['KeyW', 'ShiftLeft'], walk: ['KeyW'], crouch: ['KeyW', 'KeyC'], ads: ['KeyW'], idle: [] }[state];
+const start = await page.evaluate(() => window.airblops.S.player.pos.toArray());
+for (const id of ids) {
+  await equip(page, id);
+  await page.evaluate((p) => { const P = window.airblops.S.player; P.pos.fromArray(p); P.vel.set(0, 0, 0); }, start);
+  if (state === 'ads') await page.evaluate(() => window.airblops.Player.setAds(true));
+  for (const k of keys) await page.keyboard.down(k);
+  await sleep(800);   // up to speed, into the pose
+  for (let f = 0; f < frames; f++) {
+    await page.screenshot({ path: `${out}/${id}_${state}_${f}.png` });
+    await sleep(gap);
+  }
+  const st = await page.evaluate(() => { const P = window.airblops.S.player; return { sprinting: P.sprinting, speed: +Math.hypot(P.vel.x, P.vel.z).toFixed(1) }; });
+  for (const k of keys) await page.keyboard.up(k);
+  if (state === 'ads') await page.evaluate(() => window.airblops.Player.setAds(false));
+  console.log(id, state, st);
+  await sleep(300);
+}
+console.log(`frames in ${out}`, errors.length ? { errors: errors.slice(0, 10) } : '');
+await browser.close();

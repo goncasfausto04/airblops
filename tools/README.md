@@ -1,0 +1,43 @@
+# Test tools
+
+Harnesses for checking the game in a real browser and for fitting the first-person gloves. They are
+not part of the game or its build; they need their own install:
+
+```sh
+npm install --prefix tools      # puppeteer-core (drives the system Firefox, headless)
+```
+
+The browser tools open an already running game: `npm run dev` (http://localhost:5173), or for
+singleplayer only `npx vite` in `client/`. Set `AIRBLOPS_URL` for another address and `FIREFOX` for
+another Firefox. They open `?debug&server=` (offline, with `window.airblops`) and start a
+singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a folder.
+
+| Tool | What it does |
+|---|---|
+| `match/botmatch.mjs [map] [s] [players] [restarts]` | plays bot matches; kills, fps, draw calls, page errors, geometry and texture counts (must stay flat over restarts). `MODE=ZM` for zombies |
+| `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
+| `viewmodel/studio.mjs spec.json` | viewmodel close-ups from any angle (see the file's header for the spec) |
+| `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `ads` |
+| `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
+| `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |
+| `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
+| `fit/check-hand.mjs out/geo/<id>.json` | the same check as `pen.mjs`, offline and per finger, for iterating on a pose |
+| `fit/star-pinch.mjs` | the shuriken pose's fit, a worked example of solving a thumb |
+
+`fit/glove.mjs` loads the glove's distance shape from `client/src/weapons/hands.js` itself (into
+`fit/.gen/`, git-ignored), so the fit tools always use the game's current glove. If `hands.js` is
+reorganised, update the two markers it cuts between.
+
+## Fitting a hand to a gun
+
+A gun's hands are a spec in its model file (`pos`, `palm`, `fingers`, `elbow`, or `underGrip(...)` for
+a long gun's support hand) and a pose in `client/src/weapons/poses.js`. After changing a grip,
+handguard, trigger or where a hand sits:
+
+1. `node viewmodel/dump.mjs <id>` with the game served.
+2. Adjust the pose (finger curls, thumb) and the spec, and run `node fit/check-hand.mjs out/geo/<id>.json`
+   until the palm touches (about 1 mm), each finger is closed to contact, and nothing goes deeper than about 2 mm.
+3. Look at it: `viewmodel/shots.mjs <id>` and a `studio.mjs` spec from the sides and the front.
+4. Confirm in the browser with `viewmodel/pen.mjs <id>`.
+
+Keep elbows derived from the wrist's bend (see `underGrip` in `hands.js`), not typed in.

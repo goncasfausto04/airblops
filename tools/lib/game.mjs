@@ -1,0 +1,59 @@
+/**
+ * Open the game in headless Firefox (puppeteer-core with the system Firefox) and start a singleplayer match.
+ *
+ *   const { browser, page, errors, threeUrl } = await openGame({ map: 'aeroporto', players: 8 });
+ *   await equip(page, 'awp');
+ *
+ * The game must already be served: AIRBLOPS_URL (default http://localhost:5173, `npm run dev`, or
+ * `npx vite` in client/ for an offline build). The page is opened with ?debug (window.airblops) and
+ * ?server= (offline: singleplayer, no accounts). FIREFOX overrides the browser path.
+ * threeUrl is the dev server's own three.js module: import it inside page.evaluate to get the
+ * game's THREE instance (importing game modules by path may give a second instance).
+ */
+import puppeteer from 'puppeteer-core';
+
+export const GAME_URL = process.env.AIRBLOPS_URL || 'http://localhost:5173';
+export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+export async function openGame({ width = 1280, height = 720, map = 'ponte', mode = 'FFA', players = 1, quality = 'HIGH', start = true } = {}) {
+  const browser = await puppeteer.launch({ browser: 'firefox', executablePath: process.env.FIREFOX || '/usr/bin/firefox', headless: true });
+  const page = await browser.newPage();
+  await page.setViewport({ width, height });
+  const errors = [];
+  page.on('pageerror', (e) => errors.push(String(e)));
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  await page.goto(`${GAME_URL}/?debug&server=`, { waitUntil: 'load' });
+  await page.waitForFunction(() => window.airblops && window.airblops.World, { timeout: 30000 });
+  const threeUrl = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/deps/three.js')));
+  await sleep(2000);
+  if (start) {
+    await page.evaluate((o) => {
+      const A = window.airblops;
+      Object.assign(A.Config.profile, { players: o.players, mode: o.mode, map: o.map });
+      A.Config.settings.quality = o.quality;
+      A.Match.start();
+    }, { map, mode, players, quality });
+    await sleep(1500);
+  }
+  return { browser, page, errors, threeUrl };
+}
+
+/** Put weapon id in slot 2 and switch to it, god mode on, looking along the bridge. */
+export async function equip(page, id, wait = 900) {
+  await page.evaluate((id) => {
+    const A = window.airblops, P = A.S.player;
+    P.god = true;
+    P.slots[1] = { id, mag: A.Config.WEAPONS[id].magSize };
+    P.activeSlot = 2; A.Player.switchSlot(1); P.drawTimer = 0;
+    P.yaw = Math.PI / 2 + 0.6; P.pitch = 0.1;
+  }, id);
+  await sleep(wait);
+}
+
+/** Every weapon id the game has (Config.WEAPONS). */
+export const weaponIds = (page) => page.evaluate(() => Object.keys(window.airblops.Config.WEAPONS));
+
+/** Where a tool writes: its first argument, or tools/out/<name>. */
+export function outDir(name, arg) {
+  return arg || new URL(`../out/${name}`, import.meta.url).pathname;
+}

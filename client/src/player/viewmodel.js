@@ -160,7 +160,14 @@ function animate(dt, pl, wep, speedH) {
   const sp = VMS.sprint;
   if (sp > 0.001) {
     const w1 = Math.sin(pl.bobPhase * 2) * 0.03 * sp, w2 = Math.cos(pl.bobPhase) * 0.05 * sp;
-    if (wep.pistol) { px -= 0.02 * sp; py -= 0.035 * sp; rx -= 0.62 * sp; ry += 0.12 * sp; rx += w1; ry += w2 * 0.5; }
+    if (wep.pistol) {
+      // low ready: muzzle a little down and canted in, the gun lowered and away so the forearms stay
+      // below the view (the pose turns about the trigger, so a steep muzzle dip swings the arms up
+      // into the camera), pumping with each stride
+      const pump = Math.sin(pl.bobPhase) * sp, lift = Math.abs(Math.cos(pl.bobPhase)) * sp;
+      px -= 0.02 * sp - 0.012 * pump; py -= 0.07 * sp + 0.014 * lift; pz -= 0.04 * sp;
+      rx -= 0.28 * sp - 0.06 * pump; ry += 0.32 * sp + 0.05 * pump; rz -= 0.35 * sp + 0.05 * pump;
+    }
     else if (wep.isMelee || wep.thrown) { py += 0.015 * sp; rx += 0.2 * sp + w1; }
     else { px -= 0.065 * sp; py += 0.012 * sp; pz += 0.035 * sp; rx += 0.16 * sp + w1; ry += 0.62 * sp + w2; rz -= 0.34 * sp; }
   }
