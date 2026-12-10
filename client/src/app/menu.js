@@ -405,6 +405,7 @@ function wireButtons() {
   U.$('btn-loadout').onclick = () => setLoadoutPicker(true);
   U.$('btn-loadout-close').onclick = () => setLoadoutPicker(false);
   U.$('btn-leave').onclick = () => Match.leave();
+  U.$('btn-kill').onclick = () => { setPause(false); Match.suicide(); };
   // Admin panel (testing): the pause menu's Admin button appears once the code was typed
   U.$('btn-admin').onclick = () => setAdmin(true);
   U.$('btn-admin-close').onclick = () => setAdmin(false);

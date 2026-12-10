@@ -23,8 +23,8 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
 | `fit/check-hand.mjs out/geo/<id>.json` | the same check as `pen.mjs`, offline and per finger, for iterating on a pose |
-| `fit/close-hand.mjs fit/specs/<id>.json` | fits a hand from a spec: slides the palm to contact, closes the fingers, solves the thumb, derives the elbow (see the file's header) |
-| `fit/apply.py <pose> <model file> <hand>` | writes `close-hand.mjs`'s output (on stdin) into `poses.js` and the gun's hands spec |
+| `fit/close-hand.mjs fit/specs/<id>.json` | fits a hand from a spec: slides the palm to contact, closes the fingers, solves the thumb, derives the elbow (see the file's header); with `keep` it solves only the thumb of a hand already in place |
+| `fit/apply.py <pose> [<model file> <hand>]` | writes `close-hand.mjs`'s output (on stdin) into `poses.js`, and the hand spec into the model file when the fit printed one |
 | `fit/star-pinch.mjs` | the shuriken pose's fit, a worked example of solving a thumb |
 
 `fit/glove.mjs` loads the glove's distance shape from `client/src/weapons/hands.js` itself (into
@@ -46,5 +46,11 @@ handguard, trigger or where a hand sits:
 For a new grip, `fit/close-hand.mjs` does step 2 from a spec (the M9's is `fit/specs/m9.json`):
 `node fit/close-hand.mjs fit/specs/m9.json > out/fit_m9.txt && python3 fit/apply.py knifeR knife.js right < out/fit_m9.txt`,
 then dump again before `check-hand.mjs` (it reads the hands spec from the dump).
+
+To fix only a thumb, a `keep` spec names the hand and where the thumb's pad goes, e.g. `fit/specs/uspL.json`:
+`{ "geo": "out/geo/usps.json", "keep": "left", "thumb": { "weapon": [-0.02, -0.02, -0.008], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }`
+(`surface` moves the point onto the gun along `facing`, `along` is the way the tip points). The solver is a
+random search: if it misses by more than a few mm, or goes into the gun, try a target a few mm away.
+Every gun's thumb specs are in `fit/specs/`.
 
 Keep elbows derived from the wrist's bend (see `underGrip` in `hands.js`), not typed in.

@@ -1,0 +1,2 @@
+{ "geo": "out/geo/deagle.json", "keep": "right",
+  "thumb": { "weapon": [-0.02, -0.02, 0.05], "facing": [1, 0, 0], "surface": true, "out": 0.002, "along": [0, 0.05, -1] } }

@@ -71,6 +71,8 @@ export function setPause(open) {
   UI.overlay('pause', open);
   // On a server the match doesn't stop (Main keeps it running): say so
   document.getElementById('pause-live').hidden = !Net.inServer();
+  // the kill button: free-for-all only (in zombies a death is a down, and a solo run would end)
+  document.getElementById('btn-kill').hidden = S.game.mode === 'ZM' || S.player.dead;
   if (open) { syncSettings(); releaseLock(); } else requestLock();
 }
 

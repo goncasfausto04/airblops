@@ -293,6 +293,15 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   checkEnd();
 }
 
+/** The pause menu's kill button (free-for-all): die now and respawn as after any death, even in god mode. */
+function suicide() {
+  if (G.mode === 'ZM' || P.dead || G.phase !== 'playing') return;
+  const god = P.god;
+  P.god = false;
+  damagePlayer(P.hp + 1, P, 'Suicide');
+  P.god = god;
+}
+
 // ------------------------------------------------------------------
 // Explosions & airstrike
 // ------------------------------------------------------------------
@@ -507,5 +516,5 @@ function scoreboard() {
 }
 
 export const Match = {
-  start, leave, update, finish, onPlayerKill, onPeerKill, damagePlayer, peerHit, launchGrenade, onNade, callAirstrike, pickSpawn, scoreboard
+  start, leave, update, finish, onPlayerKill, onPeerKill, damagePlayer, suicide, peerHit, launchGrenade, onNade, callAirstrike, pickSpawn, scoreboard
 };

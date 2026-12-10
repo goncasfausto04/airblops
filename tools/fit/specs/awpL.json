@@ -1,0 +1,1 @@
+{ "geo": "out/geo/awp.json", "keep": "left", "thumb": { "weapon": [-0.03, -0.03, -0.2], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }

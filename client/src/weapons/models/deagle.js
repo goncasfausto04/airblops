@@ -79,7 +79,7 @@ export function buildDeagle(K, R, parts) {
     grips: { right: [0, -0.075, 0.062], left: [-0.022, -0.085, 0.06] },
     muzzleZ: -0.178, muzzleY: 0.0085, ejector: [0.018, 0.024, -0.034], flashScale: 1.0,
     hands: {
-      right: { pose: 'deagleR', pos: [0.0208, -0.05, 0.13], palm: [-0.9553, 0, -0.2955], fingers: [0.2898, -0.1961, -0.9368], elbow: [-0.0186, -0.0977, 0.4236] },
+      right: { pose: 'deagleR', pos: [0.0208, -0.055, 0.13], palm: [-0.9553, 0, -0.2955], fingers: [0.2898, -0.1961, -0.9368], elbow: [-0.0186, -0.1027, 0.4236] },
       left: { pose: 'deagleL', pos: [-0.0513, -0.0755, 0.0948], palm: [0.9193, 0.3785, 0.1081], fingers: [0.233, -0.3018, -0.9245], elbow: [-0.1698, -0.1112, 0.3681] }
     },
     magWell: [0, -0.13, 0.08]

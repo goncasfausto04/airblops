@@ -17,14 +17,16 @@ const root = new URL('../../client/', import.meta.url).pathname;
 const gen = new URL('./.gen/', import.meta.url).pathname;
 const three = `${root}node_modules/three/build/three.module.js`;
 fs.mkdirSync(gen, { recursive: true });
+// written to a temporary file and renamed, so fits running side by side never import a half-written module
+const put = (name, text) => { const tmp = `${gen}${name}.${process.pid}`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, gen + name); };
 const hands = fs.readFileSync(`${root}src/weapons/hands.js`, 'utf8');
 const cut = (a, b) => {
   const i = hands.indexOf(a), j = hands.indexOf(b, i);
   if (i < 0 || j < 0) throw new Error(`fit/glove.mjs: "${a}" or "${b}" not found in hands.js; update the markers`);
   return hands.slice(i, j);
 };
-fs.writeFileSync(`${gen}sdf.mjs`, fs.readFileSync(`${root}src/weapons/sdf.js`, 'utf8').replace("from 'three'", `from '${three}'`));
-fs.writeFileSync(`${gen}glove.mjs`, `import * as THREE from '${three}';
+put('sdf.mjs', fs.readFileSync(`${root}src/weapons/sdf.js`, 'utf8').replace("from 'three'", `from '${three}'`));
+put('glove.mjs', `import * as THREE from '${three}';
 import { SDF } from './sdf.mjs';
 ${cut('/** Fingers, index to little', 'const lin =')}
 ${cut('/** Joint chains of a pose', '/** Vertex colour, roughness')}
