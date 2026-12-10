@@ -346,7 +346,6 @@ function fireAt(b, ctx, now, dist) {
   if (wep.pellets) p = Math.min(0.9, p * (dist < 9 ? 1.8 : 0.9));
   p = Math.min(0.82, p);
   const hit = Math.random() < p;
-  b.lastFireT = now;
   const head = hit && Math.random() < (wep.isSniper ? 0.22 : 0.1) * b.skill;
   muzzleOf(b, _mz);
   const tp = tgt.pos;
@@ -385,7 +384,10 @@ function shotEffects(b, from, end) {
   const wep = Config.WEAPONS[b.weaponId];
   Effects.shatterAlong(from, end);
   Effects.tracer(from, end, 0xffb070, { opacity: 0.85 });
-  if (!wep.suppressed) Effects.muzzle(from, wep.pellets ? 1.3 : 0.9, true);
+  if (!wep.suppressed) {
+    Effects.muzzle(from, wep.pellets ? 1.3 : 0.9, true);
+    b.lastFireT = performance.now() / 1000;   // shows on the minimap (ui/map.js)
+  }
   Sfx.play('shot', { kind: wep.audio, suppressed: wep.suppressed, pos: from, volume: 0.9 });
 }
 

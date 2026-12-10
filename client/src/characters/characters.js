@@ -240,6 +240,8 @@ function create(skinKey, weaponId, tone = 0) {
   // The gun is a bone of its own (it kicks back when firing): its meshes are skinned with the body's,
   // its markers (the muzzle) ride on the bone
   const model = Weapons.build(weaponId, false);
+  // The arms and the gun hang from a bone at shoulder height: they swing down (or over the head) in a death
+  const armsBone = new THREE.Bone(); armsBone.position.y = SHOULDER_R.y; spine.add(armsBone);
   const gun = new THREE.Bone();
   [...model.children].forEach((o) => { if (!o.isMesh) gun.add(o); });
   const gunParts = new THREE.Group();
@@ -255,9 +257,13 @@ function create(skinKey, weaponId, tone = 0) {
     gun.rotation.x = hold.tilt;
     gun.position.sub(pivot).applyAxisAngle(new THREE.Vector3(1, 0, 0), hold.tilt).add(pivot);
   }
-  spine.add(gun);
   gun.updateMatrix();
-  const onGun = (p) => new THREE.Vector3().fromArray(p).applyMatrix4(gun.matrix);
+  const gunMatrix = gun.matrix.clone();   // in spine space, for the hands
+  const onGun = (p) => new THREE.Vector3().fromArray(p).applyMatrix4(gunMatrix);
+  gun.position.y -= armsBone.position.y;
+  armsBone.add(gun);
+  const armParts = new THREE.Group();   // built in spine space
+  armParts.position.y = -armsBone.position.y;
 
   // ---- Arms: gloves on the grips, IK to wrists just behind the gloves ----
   const upperGeo = new THREE.CylinderGeometry(0.05, 0.062, 1, 10);   // top = elbow end
@@ -271,14 +277,14 @@ function create(skinKey, weaponId, tone = 0) {
     const gripPos = a.gripPos;
     const target = gripPos.clone().add(new THREE.Vector3().fromArray(a.wristOffset));
     const { elbow, wrist } = solveArm(a.shoulder, target, new THREE.Vector3().fromArray(a.pole));
-    const upper = new THREE.Mesh(upperGeo, M.uniform); Assets.placeLimb(upper, a.shoulder, elbow); t.add(upper);
+    const upper = new THREE.Mesh(upperGeo, M.uniform); Assets.placeLimb(upper, a.shoulder, elbow); armParts.add(upper);
     const band = new THREE.Mesh(bandGeo, M.accent);
-    Assets.placeLimb(band, a.shoulder.clone().lerp(elbow, 0.22), a.shoulder.clone().lerp(elbow, 0.36)); t.add(band);
-    const fore = new THREE.Mesh(foreGeo, M.uniform); Assets.placeLimb(fore, elbow, wrist); t.add(fore);
-    part(t, Assets.sphGeo(0.052, 8, 6), M.uniform, elbow.x, elbow.y, elbow.z);
+    Assets.placeLimb(band, a.shoulder.clone().lerp(elbow, 0.22), a.shoulder.clone().lerp(elbow, 0.36)); armParts.add(band);
+    const fore = new THREE.Mesh(foreGeo, M.uniform); Assets.placeLimb(fore, elbow, wrist); armParts.add(fore);
+    part(armParts, Assets.sphGeo(0.052, 8, 6), M.uniform, elbow.x, elbow.y, elbow.z);
     // wrist cuff bridging forearm and glove
     const cuff = new THREE.Mesh(Assets.cylGeo(0.045, 0.045, 1, 10), shared.glove);
-    Assets.placeLimb(cuff, wrist, wrist.clone().lerp(gripPos, 0.55)); t.add(cuff);
+    Assets.placeLimb(cuff, wrist, wrist.clone().lerp(gripPos, 0.55)); armParts.add(cuff);
     // glove: the back of the hand, and the curled fingers (darker leather) on the side g.fingers names
     const g = a.glove;
     const at = gripPos.clone().add(new THREE.Vector3().fromArray(g.offset));
@@ -288,12 +294,13 @@ function create(skinKey, weaponId, tone = 0) {
     const hs = g.size.map((v, i) => (fd[i] ? v * 0.66 : v * 0.88));
     const off = (k) => new THREE.Vector3(fd[0], fd[1], fd[2]).multiply(new THREE.Vector3().fromArray(g.size)).multiplyScalar(k).applyEuler(rot).add(at);
     let q = off(-0.17);
-    part(t, CB(hs[0], hs[1], hs[2], 0.02), shared.glove, q.x, q.y, q.z, g.rot[0], g.rot[1], g.rot[2]);
+    part(armParts, CB(hs[0], hs[1], hs[2], 0.02), shared.glove, q.x, q.y, q.z, g.rot[0], g.rot[1], g.rot[2]);
     q = off(0.29);
-    part(t, CB(fs[0], fs[1], fs[2], 0.014), shared.glovePalm, q.x, q.y, q.z, g.rot[0], g.rot[1], g.rot[2]);
+    part(armParts, CB(fs[0], fs[1], fs[2], 0.014), shared.glovePalm, q.x, q.y, q.z, g.rot[0], g.rot[1], g.rot[2]);
     hitbox(spine, 0.13, 0.13, 0.13, (a.shoulder.x + elbow.x) / 2, (a.shoulder.y + elbow.y) / 2, (a.shoulder.z + elbow.z) / 2, 'limb');
   });
   bake(spine, t);
+  bake(armsBone, armParts);
   hitbox(spine, 0.42, 0.54, 0.3, 0, 0.26, 0, 'body');
 
   // ---- Head (tilted onto the stock) ----
@@ -316,7 +323,7 @@ function create(skinKey, weaponId, tone = 0) {
   hitbox(head, 0.25, 0.29, 0.27, 0, 0.13, -0.005, 'head');
 
   skin(root, pending);
-  root.userData.rig = { hips, spine, head, L, R, gun, gunZ: gun.position.z, headTilt: hold.headTilt, phase: Math.random() * 6, hipYaw: 0 };
+  root.userData.rig = { hips, spine, head, arms: armsBone, L, R, gun, gunZ: gun.position.z, headTilt: hold.headTilt, phase: Math.random() * 6, hipYaw: 0 };
   root.userData.hitMeshes = hitMeshes;
   return root;
 }
@@ -382,6 +389,7 @@ function animate(rig, dt, pose) {
   // Lean (pose.lean -1 left .. 1 right): the upper body tips sideways about the waist, as the player's camera does
   rig.spine.rotation.set(pitch * 0.65 + crouch * 0.1 + run * 0.06 - flinch * 0.5, -rig.hipYaw, flinch * 0.18 - (pose.lean || 0) * LEAN_ANGLE);
   rig.head.rotation.set(pitch * 0.35 + rig.headTilt, 0, 0);
+  rig.arms.rotation.x = 0;
   rig.gun.position.z = rig.gunZ + (pose.kick || 0) * 0.05;
 }
 
@@ -398,6 +406,8 @@ function animateDeath(rig, pose) {
   rig.R.thigh.rotation.x = 0.55 * buckle + 0.1 * k;
   rig.L.knee.rotation.x = -0.9 * buckle * (1 - k) - 0.25 * k;
   rig.R.knee.rotation.x = -1.1 * buckle * (1 - k) - 0.5 * k;
+  // On their back the arms drop onto the body, on their face they end up over the head
+  rig.arms.rotation.x = style === 0 ? -1.1 * k : style === 1 ? 1.45 * k : 0;
 }
 
 /** Remove a character from its scene and free the geometry only it uses (bots at match end, remote players leaving). */

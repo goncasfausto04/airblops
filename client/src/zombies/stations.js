@@ -178,14 +178,14 @@ function benchSpot(set) {
   set.benchUse = new THREE.Vector3(s.x + fx * 0.55, s.y + 1.0, s.z + fz * 0.55);
 }
 
-/** A pile as { box, y0, h, use } (a bare [minX, maxX, minZ, maxZ] is a 2.3 m pile on the ground, used from its centre). */
-const pileOf = (p) => (Array.isArray(p) ? { box: p, y0: 0, h: 2.3, use: null } : { y0: 0, h: 2.3, use: null, ...p });
+/** A pile's defaults: 2.3 m high, on the ground, used from its centre. */
+const pileOf = (p) => ({ y0: 0, h: 2.3, use: null, face: 1, ...p });
 
 function buildDoor(scene, set, d) {
   const g = new THREE.Group();
   const wood = std({ color: 0x6b4a2b, roughness: 0.9 }), plate = std({ color: 0x6b7280, metalness: 0.45, roughness: 0.55 }), dark = std({ color: 0x3b3229, roughness: 0.95 });
   const solids = [], uses = [];
-  d.piles.map(pileOf).forEach(({ box: [x0, x1, z0, z1], y0, h, use }, k) => {
+  d.piles.map(pileOf).forEach(({ box: [x0, x1, z0, z1], y0, h, use, face }, k) => {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, sx = x1 - x0, sz = z1 - z0;
     const along = sx > sz;          // planks span the pile's long side (the stair's width, the doorway)
     const L = along ? sx : sz;
@@ -195,10 +195,10 @@ function buildDoor(scene, set, d) {
       add(g, Assets.boxGeo(along ? L + 0.1 : 0.06, 0.22, along ? 0.06 : L + 0.1), i % 2 ? plate : wood, cx, y, cz, { rx: along ? 0 : tilt, rz: along ? tilt : 0 });
     }
     add(g, Assets.boxGeo(along ? 0.5 : 0.36, 0.5, along ? 0.36 : 0.5), wood, cx + (along ? -L * 0.25 : 0), y0 + 0.25, cz + (along ? 0 : L * 0.25));
-    // The price board, in front of the planks on the side it is bought from (both sides of a bare pile)
+    // The price board, in front of the planks on the side it is bought from
     const board = sign([{ text: `CLEAR DEBRIS · ${d.price}`, y: 0.55, size: 0.58 }], { w: 512, h: 72, bg: '#2a1a0c', fg: '#ffcf70' });
-    const sides = use ? [Math.sign(along ? use[1] - cz : use[0] - cx) || 1] : [-1, 1];
-    sides.forEach((sd) => add(g, Assets.boxGeo(along ? L * 0.9 : 0.02, 0.2, along ? 0.02 : L * 0.9), board, cx + (along ? 0 : sd * 0.08), y0 + 1.15, cz + (along ? sd * 0.08 : 0), { cast: false }));
+    const sd = use ? Math.sign(along ? use[1] - cz : use[0] - cx) || 1 : face;
+    add(g, Assets.boxGeo(along ? L * 0.9 : 0.02, 0.2, along ? 0.02 : L * 0.9), board, cx + (along ? 0 : sd * 0.08), y0 + 1.15, cz + (along ? sd * 0.08 : 0), { cast: false });
     solids.push(solid(cx, y0 + h / 2, cz, sx, h, sz, 0, 'wood'));
     uses.push(new THREE.Vector3(use ? use[0] : cx, y0 + 1.0, use ? use[1] : cz));
   });
@@ -426,23 +426,31 @@ export function updateStations(dt) {
   return event;
 }
 
+const _eye = new THREE.Vector3(), _to = new THREE.Vector3();
+
 /** The station the player can use from `pos` looking along `fwd` (both world space), or null. */
 export function nearestStation(pos, fwd) {
   if (!active) return null;
   let best = null, bd = 1e9;
-  const consider = (use, reach, item) => {
+  // `own`: the station's solids, which the line of sight may end on; anything else in the way (a wall) rules it out
+  const consider = (use, reach, item, own = []) => {
     if (!use) return;
     const dx = use.x - pos.x, dz = use.z - pos.z, dy = use.y - (pos.y - 0.6);
     const d = Math.hypot(dx, dz);
     if (d > reach || Math.abs(dy) > 1.3) return;
     if (d > 0.5 && (dx * fwd.x + dz * fwd.z) / d < 0.15) return;   // roughly facing it
-    if (d < bd) { bd = d; best = item; }
+    if (d >= bd) return;
+    if (d > 0.1) {   // no buying through walls
+      const hit = World.raycast(_eye.set(pos.x, pos.y - 0.45, pos.z), _to.set(dx / d, 0, dz / d), d, 'move');
+      if (hit && !own.some((s) => s && s.c === hit.collider)) return;
+    }
+    bd = d; best = item;
   };
   cur.racks.forEach((r) => consider(r.use, 1.5, { kind: 'rack', rack: r }));
   cur.machines.forEach((m) => consider(m.use, 1.4, { kind: 'perk', machine: m }));
-  if (crate.state !== 'away' && crate.state !== 'leaving') consider(crate.use, 1.9, { kind: 'crate' });
-  consider(bench.use, 1.4, { kind: 'bench' });
-  cur.doors.forEach((d) => { if (!d.open) d.uses.forEach((u) => consider(u, 1.6, { kind: 'door', door: d })); });
+  if (crate.state !== 'away' && crate.state !== 'leaving') consider(crate.use, 1.9, { kind: 'crate' }, [cur.crateSolids[crate.spot]]);
+  consider(bench.use, 1.4, { kind: 'bench' }, [cur.benchSolid]);
+  cur.doors.forEach((d) => { if (!d.open) d.uses.forEach((u) => consider(u, 1.6, { kind: 'door', door: d }, d.solids)); });
   return best;
 }
 

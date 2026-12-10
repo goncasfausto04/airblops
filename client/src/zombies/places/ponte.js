@@ -58,8 +58,9 @@ const bench = { x: 0.62, y: BUS.upper, z: -BUS.halfLen + 0.85, ry: Math.PI / 2 }
 
 /**
  * Debris that keeps players off the upper floors and the bus's upper deck until someone pays. Each
- * door is one purchase. piles: [minX, maxX, minZ, maxZ] at the foot of the stairs, 2.3 m high
- * (pay there); lids: { box: [minX, maxX, minZ, maxZ], y0, y1 }, debris filling the stairwell from
+ * door is one purchase. piles: { box: [minX, maxX, minZ, maxZ], face } at the foot of the stairs,
+ * 2.3 m high (pay there; face is the side the price board is on, away from the stairs);
+ * lids: { box: [minX, maxX, minZ, maxZ], y0, y1 }, debris filling the stairwell from
  * under the upper floor to above its railing.
  */
 const ST = BUS.stair, I = BUS.inner, busFoot = ST.foot, busStair = [I - ST.width + 0.02, I - 0.02], len = ST.steps * ST.run;
@@ -68,11 +69,14 @@ const postLid = (s) => {
   return { box: [x0, x1, -OPS.halfZ + 0.3, -OPS.halfZ + 1.8], y0: OPS.floor - 0.2, y1: OPS.floor + 1.1 };
 };
 const doors = [
-  { id: 'alpha', name: 'Alpha upper floor', price: 750, piles: [[X(-1, 3.02), X(-1, 2.62), -OPS.halfZ + 0.28, -OPS.halfZ + 1.72]], lids: [postLid(-1)] },
-  { id: 'bravo', name: 'Bravo upper floor', price: 750, piles: [[X(1, 2.62), X(1, 3.02), -OPS.halfZ + 0.28, -OPS.halfZ + 1.72]], lids: [postLid(1)] },
+  { id: 'alpha', name: 'Alpha upper floor', price: 750, piles: [{ box: [X(-1, 3.02), X(-1, 2.62), -OPS.halfZ + 0.28, -OPS.halfZ + 1.72], face: 1 }], lids: [postLid(-1)] },
+  { id: 'bravo', name: 'Bravo upper floor', price: 750, piles: [{ box: [X(1, 2.62), X(1, 3.02), -OPS.halfZ + 0.28, -OPS.halfZ + 1.72], face: -1 }], lids: [postLid(1)] },
   {
     id: 'bus', name: 'the upper deck', price: 1000,
-    piles: [[-busStair[1], -busStair[0], -busFoot - 0.44, -busFoot - 0.02], [busStair[0], busStair[1], busFoot + 0.02, busFoot + 0.44]],
+    piles: [
+      { box: [-busStair[1], -busStair[0], -busFoot - 0.44, -busFoot - 0.02], face: -1 },
+      { box: [busStair[0], busStair[1], busFoot + 0.02, busFoot + 0.44], face: 1 }
+    ],
     lids: [
       { box: [-I, -I + ST.width, -busFoot - 0.75, -busFoot + len], y0: BUS.slab, y1: BUS.upper + 1.0 },
       { box: [I - ST.width, I, busFoot - len, busFoot + 0.75], y0: BUS.slab, y1: BUS.upper + 1.0 }
@@ -80,4 +84,6 @@ const doors = [
   }
 ];
 
-export const PONTE = { start, entries, wallBuys, crateSpots, perkSpots, bench, doors };
+const intro = 'They are climbing over the railings';   // the round 1 banner
+
+export const PONTE = { intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };

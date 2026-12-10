@@ -157,13 +157,13 @@ function onMenuKey(e) {
 const MODE_COPY = {
   sp: {
     eyebrow: 'Singleplayer',
-    ffa: ['Against bots', 'Everyone for themselves on the bridge, against bots. First to 25 kills wins.'],
-    zm: ['Solo', 'Hold the deck alone against the horde, round after round. Earn points, buy guns, perks and a better gun.']
+    ffa: ['Against bots', 'Everyone for themselves, against bots, on the bridge or at the airport. First to 25 kills wins.'],
+    zm: ['Solo', 'Hold out alone against the horde, round after round. Earn points, buy guns, perks and a better gun.']
   },
   mp: {
     eyebrow: 'Multiplayer',
     ffa: ['Online', 'Everyone for themselves with your colleagues. First to 25 kills wins; bots fill the empty slots.'],
-    zm: ['Online co-op', 'Hold the deck together against the horde. Revive each other; the run ends when everyone is down.']
+    zm: ['Online co-op', 'Hold out together against the horde. Revive each other; the run ends when everyone is down.']
   }
 };
 

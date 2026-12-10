@@ -7,9 +7,8 @@
  * can't be picked. While the server is still waking up, the note under the list
  * says so (loading.js serverWait) and the list waits for it.
  *
- * Opening a server takes a name (default "<username>'s server") and, for
- * free-for-all, the map, how many players the bots fill up to and how good they
- * are (zombies is always on the bridge).
+ * Opening a server takes a name (default "<username>'s server"), the map and,
+ * for free-for-all, how many players the bots fill up to and how good they are.
  * Whoever is on a server plays its settings; it closes when its last player leaves.
  *
  * API
@@ -38,7 +37,7 @@ const skillName = (v) => SKILL[v] || (v < 0.9 ? 'Easy' : v > 1.15 ? 'Hard' : 'No
 
 function row(s) {
   const full = s.count >= s.max;
-  const match = s.mode === 'ffa' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · ${s.players} slots · ${skillName(s.skill)} bots</span>`
+  const match = s.mode === 'ffa' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · bots fill to ${s.players} · ${skillName(s.skill)}</span>`
     : `<span class="sr-match zm-only"><b>${U.esc(mapFor(s.map).SHORT)}</b></span>`;
   return `<button class="srv-row${full ? ' full' : ''}" data-id="${U.esc(s.id)}" role="listitem"${full ? ' disabled' : ''}>` +
     `<span class="sr-name"><b>${U.esc(s.name)}</b><small>${full ? 'Full' : `ID ${U.esc(s.id)}`}</small></span>` +

@@ -12,16 +12,17 @@
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
+import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 
 /** Floating callsign above the avatar. */
-function makeNameSprite(text) {
+function makeNameSprite(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const ctx = c.getContext('2d');
   ctx.fillStyle = 'rgba(12, 14, 17, 0.78)'; ctx.fillRect(16, 12, 224, 40);
-  ctx.strokeStyle = '#3fb27f'; ctx.lineWidth = 3; ctx.strokeRect(16, 12, 224, 40);
+  ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(16, 12, 224, 40);
   ctx.fillStyle = '#eceef0'; ctx.font = '600 24px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(text, 128, 40);
+  ctx.fillText(text, 128, 40, 212);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   spr.scale.set(1.55, 0.39, 1); spr.position.y = 2.15;
@@ -56,7 +57,7 @@ export function createRemotePlayer(scene, id, state) {
   const weaponId = avatarWeapon(state.weaponId);
   const pos = new THREE.Vector3(state.x, state.y, state.z);
   const p = {
-    id, name: state.name, team: state.team, weaponId, group: null, rig: null, hitMeshes: [], sprite: makeNameSprite(state.name),
+    id, name: state.name, team: state.team, weaponId, group: null, rig: null, hitMeshes: [], sprite: makeNameSprite(state.name, state.mode === 'zm' ? '#3fb27f' : '#f26464'),   // team-mate or opponent, as on the minimap
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
     yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: 0, lean: 0, targetLean: 0,
     dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
@@ -96,6 +97,11 @@ export function animateRemotePlayer(p, dt) {
   p.group.position.copy(p.pos); p.group.rotation.y = p.yaw;
   const fallen = p.dead || p.down;
   if (fallen) p.deathT += dt;
+  p.sprite.position.y = fallen ? 0.8 : 2.15;   // over the body when down
+  p.sprite.visible = !p.dead;                  // no tag on a corpse
+  // up close the tag would fill the screen: within 5 m it keeps the same size on screen
+  const near = U.clamp(S.three.camera.position.distanceTo(p.pos) / 5, 0.3, 1);
+  p.sprite.scale.set(1.55 * near, 0.39 * near, 1);
   const speed = Math.hypot(p.vel.x, p.vel.z);
   const moveAng = speed > 0.3 ? U.angDiff(Math.atan2(-p.vel.x, -p.vel.z), p.yaw) : 0;
   Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, lean: p.lean, pitch: p.pitch, dead: fallen, deathT: p.deathT, deathStyle: p.down ? 2 : 0 });

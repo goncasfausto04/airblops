@@ -65,8 +65,8 @@ export function createSocketTransport(baseUrl, handlers) {
         attempt = 0;
         room = msg.room;
         if (msg.server) {
-          const { name, mode, players, skill } = msg.server;
-          spec = { name, mode, players, skill };
+          const { name, mode, map, players, skill } = msg.server;
+          spec = { name, mode, map, players, skill };
           handlers.onServer(msg.server);
         }
         handlers.onStatus('online');

@@ -32,7 +32,7 @@ Nothing to install: open the link and go.
 |---|---|
 | **WASD** · Shift · Space | move · sprint · jump |
 | **C** / Ctrl | crouch (slide while sprinting) |
-| **Mouse** | aim and fire |
+| **Mouse** | aim and fire · wheel switches weapon |
 | **Q · E** | lean |
 | **R · Z · 1–3** | reload · last weapon · pick a weapon |
 | **F · G · X** | quick melee · grenade · airstrike |
@@ -74,7 +74,7 @@ The game runs in each player's browser: the server only checks accounts and rela
 <summary><b>Deploying</b></summary>
 
 1. **Supabase:** create a project in Frankfurt (database password: letters and digits only; untick **Enable Data API**). Under **Connect → Direct → Session pooler**, copy the URI and put your password in it. The server creates its tables itself.
-2. **Render:** **New → Blueprint**, pick this repo ([`render.yaml`](render.yaml)), and set `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the URI). `<server URL>/status` should then show `"protocol":7` and `"accounts":"ok"`.
+2. **Render:** **New → Blueprint**, pick this repo ([`render.yaml`](render.yaml)), and set `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the URI). `<server URL>/status` should then show `"protocol":8` and `"accounts":"ok"`.
 3. **Vercel:** import the repo with the preset **Other**, and set `VITE_SERVER_URL` to the Render URL (a build without it fails on purpose).
 
 After that, every push redeploys by itself. For the single file: `VITE_SERVER_URL=https://<service>.onrender.com npm run build:single --prefix client`.

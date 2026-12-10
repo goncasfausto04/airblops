@@ -70,4 +70,6 @@ const doors = [
   { id: 'a350', name: 'the A350', price: 1250, piles: [door(0, -1, 3.75), door(2, -1, 3.75), door(3, 1, 3.6), door(1, 1, 3.75)] }
 ];
 
-export const AEROPORTO = { start, entries, wallBuys, crateSpots, perkSpots, bench, doors };
+const intro = 'They are coming over the barriers';   // the round 1 banner
+
+export const AEROPORTO = { intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };

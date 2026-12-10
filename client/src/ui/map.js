@@ -40,7 +40,7 @@ export function drawMapPreview(id = World.mapId()) {
 }
 
 /**
- * Rotating minimap: the player is at the centre facing up. Enemies show while firing or under AWACS.
+ * Rotating minimap: the player is at the centre facing up. Enemies show while firing (unless suppressed) or under AWACS.
  * `extra` adds dots [{ x, z, color, r }] (zombies mode: the horde, power-ups, the crate).
  */
 export function minimap(player, game, bots, peers, uav, extra = null) {
@@ -65,7 +65,12 @@ export function minimap(player, game, bots, peers, uav, extra = null) {
     if (bot.dead) return;
     if (uav || now - (bot.lastFireT || -9) < 1.2) dot(bot.pos.x, bot.pos.z, '#f26464');
   });
-  peers.forEach((p) => { if (!p.dead && p.group.visible) dot(p.pos.x, p.pos.z, '#3fb27f', 3.4); });
+  // Other players: teammates in zombies; enemies in free-for-all, so they show like the bots do
+  peers.forEach((p) => {
+    if (p.dead || !p.group.visible) return;
+    if (game.mode === 'ZM') dot(p.pos.x, p.pos.z, '#3fb27f', 3.4);
+    else if (uav || now - (p.lastFireT || -9) < 1.2) dot(p.pos.x, p.pos.z, '#f26464', 3.4);
+  });
   if (extra) extra.forEach((e) => dot(e.x, e.z, e.color, e.r));
   Effects.grenades.forEach((g) => dot(g.mesh.position.x, g.mesh.position.z, '#f0a020', 2.2));
   ctx.fillStyle = 'rgba(255,255,255,0.08)';

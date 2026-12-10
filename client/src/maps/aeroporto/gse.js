@@ -237,7 +237,11 @@ function hydrantTruck(B, M, x, z) {
   const f = B.props.vehicle(x, z, Math.PI / 2, 6.0, 2.4, 1.4, 0xe0e2e4, { cab: 1.6, wheel: 0.42 });
   f.box(0.3, 2.35, 1.2, 1.8, 0.2, 2.6, M.grating, { tint: 0x8d939a, surface: 'metal' });
   f.vis(Assets.boxGeo(2.42, 0.18, 4.0), M.paint, 0, 1.3, 0.8, { tint: 0xd04a2a });
-  f.vis(Assets.cylGeo(0.07, 0.07, 3.0, 6), M.rubber, 1.2, 0.08, 4.2, { rx: Math.PI / 2 });
+  // The hose: out of the truck's side, down onto the apron and along it to the hydrant pit
+  const hose = new THREE.CatmullRomCurve3([[1.2, 1.0, 1.9], [1.5, 0.75, 1.95], [1.62, 0.12, 2.3], [1.85, 0.06, 3.2], [1.45, 0.06, 4.1], [1.6, 0.06, 4.75], [1.6, 0.16, 5.0]].map((p) => new THREE.Vector3(...p)));
+  f.vis(Assets.getGeo('hydrantHose', () => new THREE.TubeGeometry(hose, 48, 0.055, 8)), M.rubber, 0, 0, 0);
+  f.vis(Assets.cylGeo(0.36, 0.36, 0.03, 18), M.steel, 1.6, 0.015, 5.0, { tint: 0x7c828a, cast: false });   // pit lid
+  f.vis(Assets.cylGeo(0.09, 0.11, 0.18, 10), M.chrome, 1.6, 0.11, 5.0);                                    // coupling
 }
 
 /** Airport fire tender: a long red six-wheeler with a roof monitor. */

@@ -58,6 +58,7 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
+import { World } from '../world/index.js';
 import * as Account from './account.js';
 import { animateRemotePlayer, applyState, createRemotePlayer, removeRemotePlayer } from './remote-players.js';
 import { httpUrl, serverUrl } from './server-url.js';
@@ -116,7 +117,9 @@ const handlers = {
         const p = peers.get(from);
         if (p && p.inMatch && sameMode(p)) callbacks.onPeerShot?.(p, a, msg.sup);
         if (msg.kind === 'knife') { remoteStar(a, b); break; }   // a shuriken (the "ninja" cheat)
+        if (p && !msg.sup) p.lastFireT = U.now();   // shows on the minimap (ui/map.js)
         Effects.shatterAlong(a, b);
+        remoteImpact(a, b);
         Effects.tracer(a, b, 0x86efac);
         if (!msg.sup) Effects.muzzle(a, 0.9, true);
         Sfx.play('shot', { kind: msg.kind, suppressed: msg.sup, pos: a, volume: 0.9 });
@@ -149,6 +152,15 @@ const handlers = {
 
 /** Is this avatar's owner playing the same mode as we are (multiplayer or zombies)? */
 const sameMode = (p) => (p.mode === 'zm') === (S.game.mode === 'ZM');
+
+const _dir = new THREE.Vector3();
+/** Another player's bullet: mark the wall it ended on (a hit on someone ends short of any wall). */
+function remoteImpact(a, b) {
+  const d = _dir.subVectors(b, a).length();
+  if (d < 0.1) return;
+  const hit = World.raycast(a, _dir.multiplyScalar(1 / d), d + 0.1, true);
+  if (hit && hit.dist > d - 0.15) Effects.impact(hit.point, hit.normal, hit.surface);
+}
 
 /** Another player's shuriken: fly it from a to b (its aim point), breaking glass on the way. */
 function remoteStar(a, b) {

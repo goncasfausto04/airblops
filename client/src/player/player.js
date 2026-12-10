@@ -39,6 +39,7 @@ import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
+import { placesFor } from '../zombies/places/index.js';
 import { OVERHAUL, ZM, maxReserve } from '../zombies/rules.js';
 import { Viewmodel } from './viewmodel.js';
 
@@ -68,7 +69,7 @@ function createState() {
     shellPhase: null, shellTimer: 0, shellDur: 0.5, shellWasEmpty: false,
     action: null, actionT: 0, actionDur: 1, actionFlags: {},
     drawTimer: 0, drawDur: 0.38, inspectTimer: 0, meleeTimer: 0, meleeDur: 0.42, meleeHeavy: false, meleePending: -1,
-    knifeBack: null,   // quick knife (F): { slot, swung } — back to that gun once the swing is over
+    knifeBack: null,   // quick knife (F): { slot, swung, wait } — swing, then back to that gun
     throwT: 0, nadeSpawned: false, starT: 0, slideKick: 0, slideLocked: false, breath: 4, breathOut: 0,
     // camera feel
     recoilPitch: 0, recoilYaw: 0, punchPitch: 0, punchYaw: 0, roll: 0, bobPhase: 0, stepCount: 0, landDip: 0, swayX: 0, swayY: 0,
@@ -89,7 +90,7 @@ S.player = P;
 const currentClass = () => Config.classById(P.classId);
 const currentSlot = () => P.slots[P.activeSlot];
 const currentWeapon = () => { const s = currentSlot(); return s ? Config.WEAPONS[s.id] : Config.WEAPONS.m4a1; };
-const overdrive = () => U.now() < P.overdriveUntil;
+const overdrive = () => S.game.clock < P.overdriveUntil;
 /** Magazine size of a slot (an overhauled gun holds more). */
 const slotSize = (slot) => slot.size || Config.WEAPONS[slot.id].magSize;
 const zombies = () => S.game.mode === 'ZM' && Zombies.active();
@@ -264,15 +265,14 @@ function inspect() {
 }
 /** F: a quick stab, then straight back to the gun (as in the genre). */
 function quickKnife() {
-  if (P.down || P.dead) return;
+  if (P.down || P.dead || P.throwT > 0) return;
   if (currentWeapon().isMelee) { melee(false); return; }
   const prev = P.activeSlot;
   switchSlot(3);
   if (P.activeSlot !== 3) return;
   P.lastSlot = prev;
   P.fireCooldown = 0;   // the gun's cooldown (an AWP bolt, a shotgun pump) must not swallow the stab
-  P.knifeBack = { slot: prev, swung: false };
-  setTimeout(() => melee(false), 60);
+  P.knifeBack = { slot: prev, swung: false, wait: 0.06 };   // updateWeapon swings once the knife is up
 }
 
 function startReload() {
@@ -696,6 +696,7 @@ function updateWeapon(dt, cls, wep, slot, shiftKey) {
   P.slideKick = Math.max(0, P.slideKick - dt * 22);
   if (P.meleeTimer > 0) P.meleeTimer = Math.max(0, P.meleeTimer - dt);
   if (P.meleePending >= 0) { P.meleePending -= dt; if (P.meleePending < 0) resolveMelee(); }
+  if (P.knifeBack && !P.knifeBack.swung && (P.knifeBack.wait -= dt) <= 0) melee(false);
   if (P.knifeBack?.swung && P.meleeTimer <= 0 && P.meleePending < 0) {
     const back = P.knifeBack.slot;
     P.knifeBack = null;
@@ -766,7 +767,9 @@ function updateAction(dt) {
     if (t > 0.08 && !F.sound) { F.sound = true; Sfx.play('pump'); }
     if (t > 0.36 && !F.eject && !F.noEject) { F.eject = true; Viewmodel.ejectShell('shell'); }
   }
-  if (t >= 1) P.action = null;
+  if (t < 1) return;
+  P.action = null;
+  if (currentSlot().mag === 0) startReload();   // emptied: the others reload by themselves too (fire)
 }
 
 function updateCamera(dt, cls, wep, move, aim) {
@@ -833,7 +836,8 @@ function updateFeedback(dt, wep, slot, move, aim) {
   else UI.progress(null);
   const lowAmmo = !wep.isMelee && !wep.thrown && !P.reloading && slot.mag < size && slot.mag <= Math.ceil(size * 0.25);
   const empty = slot.reserve === 0 && slot.mag === 0;
-  UI.hint(empty ? 'No ammo: buy more at a wall rack' : lowAmmo ? (slot.mag === 0 ? 'Press R to reload' : slot.reserve === 0 ? 'Last magazine' : 'Low ammo') : null);
+  const racked = empty && placesFor(World.mapId()).wallBuys.some((w) => w.id === slot.id);
+  UI.hint(empty ? (racked ? 'No ammo: buy more at its wall rack' : 'No ammo: grab a Max Ammo or buy another gun') : lowAmmo ? (slot.mag === 0 ? 'Press R to reload' : slot.reserve === 0 ? 'Last magazine' : 'Low ammo') : null);
   Viewmodel.update(dt, P, wep, move.speed, cam);
 }
 
@@ -854,7 +858,7 @@ function updateDeathCam(dt) {
 function update(dt) {
   if (P.dead) { updateDeathCam(dt); return; }
   if (P.god) P.hp = P.maxHp;
-  if (!P.down && P.hp < P.maxHp && U.now() - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
+  if (!P.down && P.hp < P.maxHp && S.game.clock - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
   const cls = currentClass(), slot = currentSlot(), wep = currentWeapon();
   const move = updateMovement(dt, cls, wep);
   const aim = updateWeapon(dt, cls, wep, slot, move.shiftKey);

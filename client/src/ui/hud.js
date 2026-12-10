@@ -45,7 +45,7 @@ export function hud(player, game, cls, wep, slot) {
   else text('hud-score', `${player.kills} / ${game.scoreLimit}`);
   if (!zm) text('hud-time', U.fmtTime(game.timeLeft));
 
-  const now = U.now(), tags = [];
+  const now = game.clock, tags = [];
   if (now < player.uavUntil) tags.push(`AWACS ${Math.ceil(player.uavUntil - now)}s`);
   if (now < player.overdriveUntil) tags.push(`Afterburner ${Math.ceil(player.overdriveUntil - now)}s`);
   if (player.airstrikeReady) tags.push('Airstrike ready · X');

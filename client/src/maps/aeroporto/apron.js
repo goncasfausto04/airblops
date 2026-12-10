@@ -135,9 +135,9 @@ function slabTex() {
   return Assets.pixelTex(256, (u, v, x, y) => {
     const n = Assets.fbm(u * 8, v * 8, 8, 11, 4), fine = Assets.vnoise(u * 64, v * 64, 64, 3);
     const slabId = Assets.hash(Math.floor(u * 2), Math.floor(v * 2), 4);
-    let g = 156 + slabId * 16 + (n - 0.5) * 30 + (fine - 0.5) * 12;
+    let g = 134 + slabId * 16 + (n - 0.5) * 30 + (fine - 0.5) * 12;
     const jx = Math.min(x % 128, 128 - (x % 128)), jy = Math.min(y % 128, 128 - (y % 128));
-    if (jx < 1.5 || jy < 1.5) g = 84;
+    if (jx < 1.5 || jy < 1.5) g = 76;
     else if (jx < 3 || jy < 3) g -= 22;
     return [g, g - 2, g - 6];
   });

@@ -89,7 +89,8 @@ const peerName = (id) => Net.peers.get(id)?.name || 'A teammate';
 const solo = () => zmPeers().length === 0;
 const send = (ev, o = {}) => Net.send({ type: MSG.ZEVENT, ev, ...o });
 const standing = () => Z.on && !P.dead && !P.down && !Z.out && Z.phase !== 'over';
-const instakill = () => now() < Z.instakillUntil;
+const clock = () => S.game.clock;   // match time (stops with a singleplayer pause); now() is for the network
+const instakill = () => clock() < Z.instakillUntil;
 const wname = (id) => Config.WEAPONS[id]?.name || id;
 
 function init(s) {
@@ -179,7 +180,7 @@ function endRound() {
 
 function roundStarted(n) {
   Sfx.play('round_start');
-  UI.banner(`Round ${n}`, n === 1 ? 'They are climbing over the railings' : n % 5 === 0 ? 'They are getting faster' : '');
+  UI.banner(`Round ${n}`, n === 1 ? places().intro : n % 5 === 0 ? 'They are getting faster' : '');
   if (n > 1 && standing()) P.grenades = Math.min(P.maxGrenades, P.grenades + 2);
   if (Z.out) respawn();
 }
@@ -360,7 +361,7 @@ function updateLocal(dt, players) {
 function hurt(amount, from) {
   if (!standing() || S.game.phase !== 'playing' || P.god) return;
   P.hp = Math.max(0, P.hp - amount);
-  P.lastDamageAt = now();
+  P.lastDamageAt = clock();
   P.punchPitch += 0.03; P.punchYaw += (Math.random() - 0.5) * 0.05;
   let rel = 0;
   if (from) {
@@ -388,7 +389,7 @@ function goDown() {
 function standUp(byName) {
   Z.down = null;
   Player.setDowned(false);
-  P.hp = P.maxHp; P.lastDamageAt = now();
+  P.hp = P.maxHp; P.lastDamageAt = clock();
   Sfx.play('revive');
   UI.banner(byName ? 'Revived' : 'Back on your feet', byName ? `${byName} got you up` : 'Second Wind is used up');
 }
@@ -477,7 +478,7 @@ function credit(zone) {
 
 /** Earn points (doubled under Double Points); returns what was added. */
 function gain(n) {
-  const k = now() < Z.doubleUntil ? 2 : 1;
+  const k = clock() < Z.doubleUntil ? 2 : 1;
   Z.points += n * k; Z.earned += n * k;
   UI.zombiesPoints(n * k);
   return n * k;
@@ -514,7 +515,7 @@ function pick(id, kindHint, who) {
   const kind = d ? d.kind : kindHint;
   if (!POWERUPS[kind]) return;
   if (!who) send('pick', { id, kind });
-  const t = now();
+  const t = clock();
   Sfx.play(`pu_${kind}`);
   Announcer.say(POWERUPS[kind].say, { delay: kind === 'kaboom' ? 0.6 : 0.25 });
   UI.banner(POWERUPS[kind].label, who ? `Picked up by ${who}` : '');
@@ -566,10 +567,11 @@ function stationText(st) {
   }
 }
 
-/** F pressed: use the station in front of us. True when F is a use key here (a station
- * with a prompt, or a downed teammate to revive), so it doesn't also stab. */
+/** F pressed: use the station in front of us. True when F is a use key here (a prompt that
+ * asks for F: a purchase, or a downed teammate to revive), so it doesn't also stab. Prompts that
+ * only inform ("ammo full", "you have it") leave F as the knife. */
 function interact() {
-  if (!standing() || S.game.phase !== 'playing' || !Z.prompt) return false;
+  if (!standing() || S.game.phase !== 'playing' || !/^(F ·|Hold F)/.test(Z.prompt?.text || '')) return false;
   const st = Z.station;
   if (!st) return true;   // the revive prompt: holding F is read in updateLocal
   if (st.kind === 'rack') buyRack(st.rack);
@@ -634,8 +636,8 @@ function useBench() {
 
 function openDoor(id, mine) {
   if (!St.openDoor(id)) return;
-  const d = places().doors.find((x) => x.id === id), p = d.piles[0], [x0, x1, z0, z1] = Array.isArray(p) ? p : p.box;
-  Sfx.play('door', { pos: _v.set((x0 + x1) / 2, (Array.isArray(p) ? 0 : p.y0) + 1, (z0 + z1) / 2) });
+  const d = places().doors.find((x) => x.id === id), { box: [x0, x1, z0, z1], y0 = 0 } = d.piles[0];
+  Sfx.play('door', { pos: _v.set((x0 + x1) / 2, y0 + 1, (z0 + z1) / 2) });
   if (mine) send('door', { kind: id });
   else UI.toast(`The way to ${d.name} is open`);
 }
@@ -710,7 +712,7 @@ function onState(from, msg) {
 // HUD, scoreboard, results, minimap
 // ---------------------------------------------------------------------------
 function hud(players) {
-  const t = now();
+  const t = clock();
   const powers = [];
   if (t < Z.instakillUntil) powers.push({ label: POWERUPS.instakill.label, t: Z.instakillUntil - t });
   if (t < Z.doubleUntil) powers.push({ label: POWERUPS.double.label, t: Z.doubleUntil - t });

@@ -45,7 +45,7 @@ export function buildShuriken(K, R, parts) {
     grips: { right: [0, -0.05, 0.05], left: null },
     muzzleZ: -0.05, ejector: [0, 0, 0], flashScale: 0,
     hands: {
-      right: { pose: 'fist', pos: [0.004, -0.05, 0.075], palm: [-0.98, 0, 0.2], fingers: [0, -1, 0.05], elbow: [0.1, -0.36, 0.26] }
+      right: { pose: 'fist', pos: [0.016, -0.075, 0.064], palm: [-1, 0, 0], fingers: [0, 0.34, -0.94], elbow: [0.08, -0.23, 0.32] }
     }
   };
 }

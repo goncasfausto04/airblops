@@ -173,7 +173,8 @@ export function bindInput(target) {
   canvas = target;
   addEventListener('keydown', onKeyDown);
   addEventListener('keyup', onKeyUp);
-  addEventListener('blur', dropInput);
+  // (Alt+Tab with Tab held: the key's release never arrives, so close the scoreboard too)
+  addEventListener('blur', () => { dropInput(); UI.scoreboard(false); });
 
   canvas.addEventListener('mousedown', (e) => {
     if (!canPlay()) return;

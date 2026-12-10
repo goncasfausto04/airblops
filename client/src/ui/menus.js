@@ -64,7 +64,7 @@ export function scoreboard(visible, data) {
 export function results(d) {
   const zm = d.mode === 'ZM';
   el['res-title'].textContent = d.title;
-  el['res-title'].className = d.win ? 'win' : 'loss';
+  el['res-title'].className = d.win ? 'win' : d.draw ? '' : 'loss';
   el['res-sub'].textContent = d.sub;
   el['res-mode'].textContent = d.modeLabel;
   el['res-stats'].innerHTML = d.stats.map(([k, v]) => `<div><small>${U.esc(k)}</small><b>${U.esc(v)}</b></div>`).join('');

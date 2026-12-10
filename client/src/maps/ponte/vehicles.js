@@ -146,12 +146,12 @@ export function wingTrailer(B, M, x, z) {
   w.rotation.z = Math.PI / 2;
   root.add(w);
   B.group(root, { cast: true });
-  // Stencil on both faces near the root
+  // Stencil on both faces near the root, in the gap between the first two cradle frames (clear of their posts)
   const stencil = B.decalMat(B.decalTex((ctx, w, h) => {
     ctx.fillStyle = 'rgba(30,40,60,0.8)'; ctx.font = 'bold 44px "Arial Narrow", Arial, sans-serif'; ctx.textBaseline = 'middle';
     ctx.fillText('AIRBUS A320 · LH WING', 8, h * 0.35, w - 16); ctx.font = '30px "Arial Narrow", Arial, sans-serif'; ctx.fillText('MSN 54 · ST-NAZAIRE → LISBOA', 8, h * 0.75, w - 16);
   }, 512, 128));
-  [-1, 1].forEach((s) => B.vis(Assets.boxGeo(3.2, 0.8, 0.005), stencil, x - 3.9, deck + 1.7, z + s * 0.225, { keepUV: true, cast: false }));
+  [-1, 1].forEach((s) => B.vis(Assets.boxGeo(3.2, 0.8, 0.005), stencil, x - 3.25, deck + 1.7, z + s * 0.225, { keepUV: true, cast: false }));
   // Colliders: the wing in two steps (tall root half, lower tip half)
   B.collider(x - 3.05, deck + 1.6, z, 6.1, 3.0, 0.5, 0, { surface: 'metal' });
   B.collider(x + 3.05, 2.45, z, 6.1, 1.9, 0.4, 0, { surface: 'metal' });   // 1.5 to 3.4 m: the leading edge rises toward the tip

@@ -1,10 +1,11 @@
 /**
  * Where zombies mode puts things on each map: placesFor(mapId) ->
- *   { start: [{ x, z }],                       the players' start spots
+ *   { intro,                                   the round 1 banner's line
+ *     start: [{ x, z }],                       the players' start spots
  *     entries: [{ kind: 'climb', x0, z0, x1, z1, top } | { kind: 'walk', x0, z0, x1, z1 } | { kind: 'rise', x, z }],
  *     wallBuys: [{ id, price, x, z, nx, nz }], crateSpots: [{ x, z, ry }],
  *     perkSpots: [{ id, x, y, z, ry }], bench: { x, y, z, ry },
- *     doors: [{ id, name, price, piles: [[minX, maxX, minZ, maxZ] | { box, y0, h, use }], lids?: [{ box, y0, y1 }] }] }
+ *     doors: [{ id, name, price, piles: [{ box: [minX, maxX, minZ, maxZ], y0?, h?, use?, face? }], lids?: [{ box, y0, y1 }] }] }
  */
 import { AEROPORTO } from './aeroporto.js';
 import { PONTE } from './ponte.js';
