@@ -381,7 +381,7 @@ explains them). Add a round here after each piece of work.
    - New tool `tools/viewmodel/states.mjs`: frames of weapons while the player really moves (keys held). Setting `P.sprinting` from a script doesn't work, because the movement code sets it from the keys every frame.
    - Checked: sprint frames of the USP-S and Desert Eagle before and after, and the M4 unchanged; `npm run check` passes.
 33. **Round 32.** The user asked for the git history's messages ("ugly and with random messages") to be made proper, and for Claude to always write commit messages from now on.
-   - All 32 commits reworded with `git filter-branch --msg-filter` (each matched to its round): same content, authors and dates; the final tree is identical. The old history is kept on the local branch `backup/original-history`. The rewrite needs a force push (`git push --force-with-lease origin main`), done by the user.
+   - All 32 commits reworded with `git filter-branch --msg-filter` (each matched to its round): same content, authors and dates; the final tree is identical. The user force-pushed it to GitHub, and the old history's local backup branch was then deleted.
    - CLAUDE.md now says Claude commits each finished piece of work, with the message style to use.
 
 ## Verified, by round
