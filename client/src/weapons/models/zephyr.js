@@ -1,8 +1,10 @@
 /**
- * Zephyr ion pistol: the zombies loot crate's wonder weapon (zombies only, never on a wall).
+ * Zephyr ion pistol: the zombies loot crate's wonder weapon (never on a wall or in a class; only the
+ * admin panel's gun spawner hands it out in free-for-all).
  *
- * A pulp-sci-fi ray gun of the 1950s kind (round 41), our own design in Airbus blue and chrome: a
- * bulbous enamelled body (the frame under it enamelled to match) with a glowing band, two swept fins canted up from its sides, a chrome
+ * A pulp-sci-fi ray gun of the 1950s kind (round 41), our own design in candy-apple red enamel and
+ * chrome (round 42): a bulbous enamelled body (the frame under it enamelled to match) with a glowing
+ * band, two swept fins canted up from its sides, a chrome
  * neck through three cooling rings that shrink toward the front, and a flared emitter bell with a
  * glowing core. Under it, the USP's frame, trigger guard, trigger and grip (the same outlines and
  * geometry keys, so the USP's fitted hands, uspR and uspL, hold it as they hold the USP); a pylon
@@ -17,7 +19,7 @@ import { ironSights } from '../optics.js';
 
 /** Bore axis height; the body's rounded back and the emitter bell's mouth. */
 const YA = 0.032, BACK = 0.078, BELL = -0.188;
-const enamel = new THREE.MeshStandardMaterial({ color: 0x1f4f8f, metalness: 0.35, roughness: 0.3, envMapIntensity: 0.8 });
+const enamel = new THREE.MeshStandardMaterial({ color: 0xb0141c, metalness: 0.3, roughness: 0.26, envMapIntensity: 0.9 });   // candy-apple red
 const glow = new THREE.MeshBasicMaterial({ color: 0x74ff7c, side: THREE.DoubleSide });
 const core = new THREE.MeshBasicMaterial({ color: 0xe4ffe6 });
 
