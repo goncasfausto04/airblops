@@ -4,7 +4,7 @@
   "installCommand": "npm ci --prefix client",
   "buildCommand": "npm run build --prefix client",
   "outputDirectory": "client/dist",
-  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- client shared vercel.json",
+  "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- client shared vercel.json 2>/dev/null || exit 1",
   "headers": [
     {
       "source": "/assets/(.*)",
