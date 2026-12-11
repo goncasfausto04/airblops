@@ -121,7 +121,7 @@ const handlers = {
         Effects.shatterAlong(a, b);
         if (msg.kind === 'ion') {                 // a Zephyr bolt (zombies): no brass, no bullet hole
           Effects.ionBolt(a, b);
-          Effects.lightFlash(a, 2, 0x62e6ff);
+          Effects.lightFlash(a, 2, 0x74ff7c);
           Sfx.play('shot', { kind: 'ion', pos: a, volume: 0.9 });
           break;
         }

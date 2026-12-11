@@ -71,7 +71,7 @@ export function speedTier(round, r = Math.random()) {
 }
 
 /** Reserve magazines per gun (the reserve doubles once overhauled). */
-const RESERVE_MAGS = { usps: 4, deagle: 5, mp5k: 6, m4a1: 6, m4a1s: 7, m249: 3, awp: 6, m870: 6, zephyr: 6 };
+const RESERVE_MAGS = { usps: 4, deagle: 5, mp5k: 6, m4a1: 6, m4a1s: 7, m249: 3, awp: 6, m870: 6, zephyr: 8 };
 export const maxReserve = (wep, up = false) => Math.round(wep.magSize * (up ? 1.5 : 1) * (RESERVE_MAGS[wep.id] ?? 5) * (up ? 1.4 : 1));
 export const OVERHAUL = { damage: 2, mag: 1.5, suffix: ' Mk II' };
 
@@ -85,7 +85,7 @@ export const ZOMBIE_DAMAGE = {
   deagle: { body: 1.15, head: 4 },    // 224: to round 4
   awp: { body: 3, head: 7.5 },        // 345 / 862: a body shot kills to round 6, a headshot to round 17
   m870: { body: 1.25, head: 1.7 },    // per pellet: a close blast kills to round 3
-  zephyr: { head: 1.5 }               // 650 / 975, and the burst round the hit: to round 12 / 19
+  zephyr: { head: 1.5 }               // 800 / 1200, and the burst round the hit: to round 15 / 22
 };
 export function zombieDamage(wep, zone) {
   const d = ZOMBIE_DAMAGE[wep.id], body = d?.body ?? 1;

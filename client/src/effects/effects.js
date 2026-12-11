@@ -8,7 +8,8 @@
  *   bodyHit(point, dir, head)             hit puff on characters
  *   muzzle(pos, scale, light)             world muzzle flash (bots, other players)
  *   lightFlash(pos, intensity, color)     brief point-light flash (warm unless a colour is given)
- *   ionBolt(from, to, o)                  the Zephyr's bolt: a fat glowing streak, then ionBurst where it lands (o.up: Mk II)
+ *   ionBolt(from, to, o)                  the Zephyr's bolt: a slow glowing streak, then ionBurst where it lands
+ *                                         (o.up: Mk II, o.speed m/s, o.onLand(point) when it gets there)
  *   ionBurst(pos, color)                  a burst of ion light and sparks
  *   explosion(pos, radius)                fireball, smoke, debris, scorch, light, shake
  *   spawnGrenade(pos, vel, owner, fuse, id)   physical grenade; explodes via update()'s callback
@@ -209,23 +210,26 @@ function lightFlash(p, intensity = 2.0, color = WARM) {
   flashLight.position.copy(p); flashLight.intensity = Math.max(flashLight.intensity, intensity); flashLight.color.setHex(color);
 }
 
-/** The Zephyr's bolt: a fat glowing streak with a white core; it bursts where it lands (update()). */
-const BOLT_SPEED = 150;
+/**
+ * The Zephyr's bolt: a short fat glowing streak with a pale core, slow enough to follow with the eye;
+ * it bursts where it lands (update()), and o.onLand(point) runs then (the shooter's damage).
+ */
+const ION = 0x74ff7c, ION_UP = 0xc59bff;
 function ionBolt(from, to, o = {}) {
-  const color = o.up ? 0xc59bff : 0x62e6ff;
-  tracer(from, to, color, { speed: BOLT_SPEED, len: 1.8, opacity: 0.95, width: 3.4 });
-  tracer(from, to, 0xeafdff, { speed: BOLT_SPEED, len: 1.2, opacity: 1, width: 1.3 });
-  bursts.push({ t: from.distanceTo(to) / BOLT_SPEED, p: to.clone(), color });
+  const color = o.up ? ION_UP : ION, speed = o.speed || 60;
+  tracer(from, to, color, { speed, len: 0.9, opacity: 0.95, width: 5 });
+  tracer(from, to, 0xf0fff0, { speed, len: 0.6, opacity: 1, width: 2 });
+  bursts.push({ t: from.distanceTo(to) / speed, p: to.clone(), color, onLand: o.onLand || null });
 }
 
 /** Where an ion bolt lands: a short flare of tinted fireball sprites, sparks and light. */
-function ionBurst(p, color = 0x62e6ff) {
+function ionBurst(p, color = ION) {
   for (let i = 0; i < 4; i++) {
     const F = fireballs[mIdx++ % fireballs.length];
     F.sp.position.copy(p).add(_v.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4));
     F.vel.set((Math.random() - 0.5) * 2, Math.random() * 1.2, (Math.random() - 0.5) * 2);
     F.life = F.max = 0.26 + Math.random() * 0.12; F.base = 0.9 + Math.random() * 0.6;
-    F.mat.rotation = Math.random() * 6.28; F.mat.color.setHex(i ? color : 0xeafdff);
+    F.mat.rotation = Math.random() * 6.28; F.mat.color.setHex(i ? color : 0xf0fff0);
     F.sp.visible = true;
   }
   particles(sparkSys, p, 22, 6.5, color, 0.55, 1.0, 0.8);
@@ -387,8 +391,9 @@ function update(dt, onExplode, onBounce) {
   for (let i = bursts.length - 1; i >= 0; i--) {
     const b = bursts[i];
     if ((b.t -= dt) > 0) continue;
-    ionBurst(b.p, b.color);
     bursts.splice(i, 1);
+    ionBurst(b.p, b.color);
+    b.onLand?.(b.p);
   }
   for (const t of tracers) {
     if (!t.m.visible) continue;

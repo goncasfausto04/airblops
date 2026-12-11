@@ -339,7 +339,7 @@ function fire(carry = 0) {
 
   // Sound, alerting bots, flash and recoil
   Sfx.play('shot', { kind: wep.audio, suppressed: !!wep.suppressed, important: true });
-  if (wep.energy) Effects.lightFlash(muzzle, 2.4, slot.up ? 0xc59bff : 0x62e6ff);
+  if (wep.energy) Effects.lightFlash(muzzle, 2.4, slot.up ? 0xc59bff : 0x74ff7c);
   else if (!wep.suppressed) {
     Effects.lightFlash(muzzle, wep.pellets ? 3 : 2.2);
     Bots.hearNoise(P.pos, wep.isSniper || wep.pellets ? 55 : 42);
@@ -381,7 +381,8 @@ function traceShots(wep, cam, muzzle, slot) {
     const hit = targets.length ? raycaster.intersectObjects(targets, false)[0] : null;
     const zh = zm ? Zombies.raycast(cam.position, _dir, hit ? hit.distance : wallDist) : null;
     let end;
-    if (zh) {
+    if (zh && wep.energy) end = zh.point;   // a bolt hurts when it gets there (boltLands)
+    else if (zh) {
       const e = hits.get(zh.zombie) || { dmg: 0, head: false, zombie: true, zone: zh.zone };
       e.dmg += Config.damageAt(wep, zh.dist) * zombieDamage(wep, zh.zone) * dmgMult;
       if (zh.zone === 'head') { e.head = true; e.zone = 'head'; }
@@ -400,23 +401,39 @@ function traceShots(wep, cam, muzzle, slot) {
       Effects.bodyHit(hit.point, _dir, zone === 'head');
     } else if (wallPoint) {
       end = wallPoint;
-      if (!wep.energy) Effects.impact(wallPoint, wallNormal, surface);
-      if (i === 0) Sfx.play('impact', { pos: wallPoint, surface, volume: 0.16, ricochet: surface === 'metal' });
+      if (!wep.energy) {
+        Effects.impact(wallPoint, wallNormal, surface);
+        if (i === 0) Sfx.play('impact', { pos: wallPoint, surface, volume: 0.16, ricochet: surface === 'metal' });
+      }
     } else end = _v3.copy(cam.position).addScaledVector(_dir, 120);
     Effects.shatterAlong(cam.position, end);
     if (wep.energy) {
-      Effects.ionBolt(muzzle, end, { up: slot.up });
-      if (wep.splash && zm && (zh || wallPoint)) {
-        // the burst a hand's breadth back along the shot, off the wall or out of the zombie
-        _v3.copy(end).addScaledVector(_dir, -0.15);
-        Zombies.blast(_v3, wep.splash.radius, wep.splash.damage * dmgMult, zh ? zh.zombie : null);
-      }
+      // the burst a hand's breadth back along the shot, off the wall or out of the zombie
+      const bolt = zm && (zh || wallPoint) ? {
+        zombie: zh ? zh.zombie : null, zone: zh ? zh.zone : null, at: end.clone().addScaledVector(_dir, -0.15),
+        dmg: zh ? Config.damageAt(wep, zh.dist) * zombieDamage(wep, zh.zone) * dmgMult : 0, mult: dmgMult
+      } : null;
+      Effects.ionBolt(muzzle, end, { up: slot.up, speed: wep.boltSpeed, onLand: bolt ? () => boltLands(wep, bolt) : null });
     } else if (i === 0 || (pellets > 1 && i % 3 === 0)) {
       Effects.tracer(muzzle, end, slot.up ? 0xc59bff : wep.suppressed ? 0xc8d6e5 : 0xffd27a, { opacity: wep.suppressed && !slot.up ? 0.35 : 0.85, offset: 1.2 });
     }
     if (i === 0) Net.send({ type: 'shoot', fx: muzzle.x, fy: muzzle.y, fz: muzzle.z, tx: end.x, ty: end.y, tz: end.z, kind: wep.audio, sup: !!wep.suppressed });
   }
   return hits;
+}
+
+/**
+ * A Zephyr bolt gets there: it hurts the zombie it was fired at (if that one's still standing), then
+ * bursts, hurting the zombies round it, and the shooter too if they fired it too close.
+ */
+function boltLands(wep, b) {
+  if (!zombies()) return;
+  if (b.zombie && !b.zombie.dead) Zombies.damage(b.zombie, Math.round(b.dmg), b.zone);
+  const s = wep.splash;
+  if (!s) return;
+  Zombies.blast(b.at, s.radius, s.damage * b.mult, b.zombie);
+  const d = b.at.distanceTo(_v1.set(P.pos.x, P.pos.y + 1, P.pos.z));
+  if (s.selfDamage && d < s.selfRadius && !P.dead) Zombies.hurt(Math.round(s.selfDamage * (1 - d / s.selfRadius)), b.at);
 }
 
 function applyHits(wep, hits) {
