@@ -7,7 +7,9 @@
  *   impact(point, normal, surface)        sparks / dust / splinters + bullet hole
  *   bodyHit(point, dir, head)             hit puff on characters
  *   muzzle(pos, scale, light)             world muzzle flash (bots, other players)
- *   lightFlash(pos, intensity)            brief point-light flash
+ *   lightFlash(pos, intensity, color)     brief point-light flash (warm unless a colour is given)
+ *   ionBolt(from, to, o)                  the Zephyr's bolt: a fat glowing streak, then ionBurst where it lands (o.up: Mk II)
+ *   ionBurst(pos, color)                  a burst of ion light and sparks
  *   explosion(pos, radius)                fireball, smoke, debris, scorch, light, shake
  *   spawnGrenade(pos, vel, owner, fuse, id)   physical grenade; explodes via update()'s callback
  *                                         (owner 'remote': another player's, which never explodes
@@ -25,7 +27,7 @@ import { starGeometry } from '../weapons/models/shuriken.js';
 import { World } from '../world/index.js';
 
 let scene = null, vmScene = null;
-const tracers = [], scorches = [], puffs = [], fireballs = [], flashes = [], grenades = [], shells = [];
+const tracers = [], bursts = [], scorches = [], puffs = [], fireballs = [], flashes = [], grenades = [], shells = [];
 /** Bullet holes: one mesh of HOLES quads (one draw call however many are showing), reused in turn. */
 const HOLES = 90;
 let holes = null;
@@ -59,7 +61,7 @@ function init(s) {
     const mat = new THREE.MeshBasicMaterial({ color: 0xffd27a, transparent: true, opacity: 0.9, depthWrite: false, fog: false, toneMapped: false });
     const m = new THREE.Mesh(tracerGeo, mat); m.visible = false; m.frustumCulled = false;
     scene.add(m);
-    tracers.push({ m, mat, from: new THREE.Vector3(), dir: new THREE.Vector3(), dist: 0, t: 0, speed: 380, len: 4, life: 0 });
+    tracers.push({ m, mat, from: new THREE.Vector3(), dir: new THREE.Vector3(), dist: 0, t: 0, speed: 380, len: 4, w: 1, life: 0 });
   }
   const holeMat = new THREE.MeshStandardMaterial({ map: Assets.fx.hole, transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 });
   {
@@ -148,7 +150,7 @@ function tracer(from, to, color = 0xffd27a, o = {}) {
   t.from.copy(from); t.dir.subVectors(to, from); t.dist = t.dir.length();
   if (t.dist < 0.5) return;
   t.dir.multiplyScalar(1 / t.dist);
-  t.t = o.offset || 0; t.speed = o.speed || 420; t.len = Math.min(o.len || 5.5, t.dist * 0.6);
+  t.t = o.offset || 0; t.speed = o.speed || 420; t.len = Math.min(o.len || 5.5, t.dist * 0.6); t.w = o.width || 1;
   t.mat.color.setHex(color); t.mat.opacity = o.opacity || 0.9;
   t.m.quaternion.setFromUnitVectors(_up, t.dir);
   t.m.visible = true; t.life = 1;
@@ -199,10 +201,36 @@ function muzzle(p, scale = 1, lightIt = true) {
   const f = flashes[fIdx++ % flashes.length];
   f.sp.position.copy(p); f.sp.scale.setScalar(0.45 * scale * (0.8 + Math.random() * 0.4));
   f.mat.rotation = Math.random() * Math.PI; f.mat.opacity = 1; f.sp.visible = true; f.life = 0.05;
-  if (lightIt) { flashLight.position.copy(p); flashLight.intensity = 2.2 * scale; }
+  if (lightIt) { flashLight.position.copy(p); flashLight.intensity = 2.2 * scale; flashLight.color.setHex(WARM); }
 }
 
-function lightFlash(p, intensity = 2.0) { flashLight.position.copy(p); flashLight.intensity = Math.max(flashLight.intensity, intensity); }
+const WARM = 0xffc27a;
+function lightFlash(p, intensity = 2.0, color = WARM) {
+  flashLight.position.copy(p); flashLight.intensity = Math.max(flashLight.intensity, intensity); flashLight.color.setHex(color);
+}
+
+/** The Zephyr's bolt: a fat glowing streak with a white core; it bursts where it lands (update()). */
+const BOLT_SPEED = 150;
+function ionBolt(from, to, o = {}) {
+  const color = o.up ? 0xc59bff : 0x62e6ff;
+  tracer(from, to, color, { speed: BOLT_SPEED, len: 1.8, opacity: 0.95, width: 3.4 });
+  tracer(from, to, 0xeafdff, { speed: BOLT_SPEED, len: 1.2, opacity: 1, width: 1.3 });
+  bursts.push({ t: from.distanceTo(to) / BOLT_SPEED, p: to.clone(), color });
+}
+
+/** Where an ion bolt lands: a short flare of tinted fireball sprites, sparks and light. */
+function ionBurst(p, color = 0x62e6ff) {
+  for (let i = 0; i < 4; i++) {
+    const F = fireballs[mIdx++ % fireballs.length];
+    F.sp.position.copy(p).add(_v.set((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4));
+    F.vel.set((Math.random() - 0.5) * 2, Math.random() * 1.2, (Math.random() - 0.5) * 2);
+    F.life = F.max = 0.26 + Math.random() * 0.12; F.base = 0.9 + Math.random() * 0.6;
+    F.mat.rotation = Math.random() * 6.28; F.mat.color.setHex(i ? color : 0xeafdff);
+    F.sp.visible = true;
+  }
+  particles(sparkSys, p, 22, 6.5, color, 0.55, 1.0, 0.8);
+  lightFlash(p, 4, color);
+}
 
 function explosion(p, radius = 7) {
   for (let i = 0; i < 9; i++) {
@@ -356,6 +384,12 @@ function updateParticles(sys, dt, fade) {
 }
 
 function update(dt, onExplode, onBounce) {
+  for (let i = bursts.length - 1; i >= 0; i--) {
+    const b = bursts[i];
+    if ((b.t -= dt) > 0) continue;
+    ionBurst(b.p, b.color);
+    bursts.splice(i, 1);
+  }
   for (const t of tracers) {
     if (!t.m.visible) continue;
     t.t += t.speed * dt;
@@ -363,7 +397,7 @@ function update(dt, onExplode, onBounce) {
     const tail = Math.max(0, t.t - t.len);
     if (tail >= t.dist) { t.m.visible = false; continue; }
     t.m.position.copy(t.from).addScaledVector(t.dir, head);
-    t.m.scale.set(1, 1, Math.max(0.05, head - tail));
+    t.m.scale.set(t.w, t.w, Math.max(0.05, head - tail));
   }
   updateParticles(sparkSys, dt, true);
   updateParticles(debrisSys, dt, false);
@@ -430,6 +464,7 @@ function update(dt, onExplode, onBounce) {
 
 function clear() {
   tracers.forEach(t => { t.m.visible = false; });
+  bursts.length = 0;
   holes.pos.array.fill(0); holes.pos.needsUpdate = true;
   scorches.forEach(d => { d.visible = false; });
   puffs.forEach(p => { p.sp.visible = false; p.life = 0; });
@@ -441,7 +476,7 @@ function clear() {
 }
 
 export const Effects = {
-  init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, explosion, spawnGrenade, removeGrenade, ejectShell, update, clear,
+  init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, ionBolt, ionBurst, explosion, spawnGrenade, removeGrenade, ejectShell, update, clear,
   shatterAlong, shatterNear, shuriken,
   grenades, shake: () => shake, addShake: (v) => { shake = Math.max(shake, v); }
 };

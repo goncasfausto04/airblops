@@ -87,8 +87,8 @@
  * friendly matches between colleagues but not cheat-proof.
  */
 
-/** v8: zombies servers keep their map (the airport too); the zombies doors and places are per map. */
-export const PROTOCOL_VERSION = 8;
+/** v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
+export const PROTOCOL_VERSION = 9;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -165,7 +165,7 @@ export const ERROR = Object.freeze({
 });
 
 /** Sound profiles a `shoot` message may ask for (Config.WEAPONS[*].audio). */
-const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife']);
+const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife', 'ion']);
 
 // ---------------------------------------------------------------------------
 // Room codes and names

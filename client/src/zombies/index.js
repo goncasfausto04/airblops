@@ -34,7 +34,7 @@
  *   raycast(origin, dir, maxDist) -> { zombie, dist, zone, point } | null    gunfire
  *   damage(zombie, dmg, zone)     a hit by the local player ('head' | 'body' | 'limb' | 'knife' | 'blast')
  *   meleeTarget(origin, fwd, range) -> zombie | null
- *   blast(pos, radius, damage)    the local player's explosion
+ *   blast(pos, radius, damage, skip)   the local player's explosion (skip: a zombie it leaves alone)
  *   hurt(amount, fromPos)         damage to the local player (downs instead of killing)
  *   interact()                    F: buy, open, take; true when F was a use (no melee)
  *   onNet(from, msg)              zstate / zevent from Net
@@ -453,13 +453,13 @@ function meleeTarget(origin, fwd, range) {
   return best;
 }
 
-/** The local player's explosion (grenade, airstrike). */
-function blast(pos, radius, dmg) {
+/** The local player's explosion (grenade, airstrike, a Zephyr bolt's burst: skip is the zombie it hit). */
+function blast(pos, radius, dmg, skip = null) {
   if (!Z.on) return;
   const r = radius + 0.4;
   _a.copy(pos); _a.y += 0.35;
   zombiesNear(Horde.list, pos, r).forEach(({ zombie, dist }) => {
-    if (World.lineClear(_a, zombie.hb.body[1])) damage(zombie, dmg * Math.pow(Math.max(0, 1 - dist / r), 0.6), 'blast');
+    if (zombie !== skip && World.lineClear(_a, zombie.hb.body[1])) damage(zombie, dmg * Math.pow(Math.max(0, 1 - dist / r), 0.6), 'blast');
   });
 }
 

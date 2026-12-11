@@ -54,19 +54,57 @@ await page.evaluate(() => {
   A.Zombies.damage = (z, dmg, zone) => { window.__hits.push({ dmg, zone }); return orig(z, dmg, zone); };
 });
 let bad = 0;
+// ---- the Zephyr's burst: a second zombie a metre beside the one hit takes splash damage ----
+if (await page.evaluate(() => !!window.airblops.Config.WEAPONS.zephyr)) {
+  await page.evaluate(() => window.airblops.Player.giveWeapon('zephyr'));
+  await sleep(1300);
+  let res = null;
+  for (let tries = 0; tries < 400 && !res; tries++) {
+    const pair = await page.evaluate(() => {
+      const A = window.airblops, P = A.S.player, cam = A.S.three.camera;
+      const ok = (z) => !z.dead && ['chase', 'attack'].includes(z.state) && z.hb;
+      const z1 = A.Horde.list.find((z) => ok(z) && z.pos.distanceTo(P.pos) > 3 && z.pos.distanceTo(P.pos) < 14 && A.World.lineClear(cam.position, z.hb.body[1]));
+      const z2 = z1 && A.Horde.list.find((z) => z !== z1 && ok(z));
+      if (!z2) return null;
+      // beside the first, square to the line of fire, so the bolt can't hit it directly
+      const dx = z1.pos.x - P.pos.x, dz = z1.pos.z - P.pos.z, d = Math.hypot(dx, dz);
+      z2.pos.set(z1.pos.x - dz / d * 1.1, z1.pos.y, z1.pos.z + dx / d * 1.1);
+      return [z1.id, z2.id];
+    });
+    if (!pair) { await sleep(250); continue; }
+    await sleep(60);   // a frame or two: the moved zombie's hit spheres follow it
+    res = await page.evaluate(([id1, id2], hp) => {
+      const A = window.airblops, P = A.S.player, cam = A.S.three.camera, THREE = cam.position.constructor;
+      const z1 = A.Horde.byId(id1), z2 = A.Horde.byId(id2);
+      if (!z1 || !z2 || z1.dead || z2.dead) return null;
+      z1.hp = z1.maxHp = 1e5; z2.hp = z2.maxHp = hp;   // the first survives, to see the burst left it out
+      const aim = z1.hb.body[1];
+      cam.lookAt(new THREE(aim.x, aim.y, aim.z)); cam.updateMatrixWorld();
+      Object.assign(P, { ads: true, adsProgress: 1, fireCooldown: 0, sprinting: false });
+      A.Player.currentSlot().mag = 16;
+      A.Player.setFiring(true); A.Player.setFiring(false);
+      return { gap: +z1.pos.distanceTo(z2.pos).toFixed(2), took1: Math.round(1e5 - z1.hp), took2: Math.round(hp - z2.hp), dead2: z2.dead };
+    }, pair, zombieHealth(5));
+  }
+  if (!res) { console.log('zephyr burst: no pair of zombies'); bad++; } else {
+    const ok = res.took1 >= 520 && res.took1 <= 650 && res.took2 > 0;   // the body, or an arm in the way (80%)
+    if (!ok) bad++;
+    console.log(`${ok ? 'ok  ' : 'FAIL'} zephyr burst: the zombie hit took ${res.took1} (the bolt only), one ${res.gap} m beside it took ${res.took2}${res.dead2 ? ' and died' : ''} (want 520-650, and more than 0)`);
+  }
+}
 for (const c of CASES) {
   const have = await page.evaluate((gun) => window.airblops.Config.WEAPONS[gun] != null, c.gun);
   if (!have) { console.log(`skip ${c.gun}: no such weapon`); continue; }
   await page.evaluate((gun) => { const A = window.airblops; A.Player.giveWeapon(gun); }, c.gun);
   await sleep(1300);   // the draw
   let res = null;
-  for (let tries = 0; tries < 180 && !res; tries++) {
+  for (let tries = 0; tries < 400 && !res; tries++) {
     res = await page.evaluate((c) => {
       const A = window.airblops, P = A.S.player, cam = A.S.three.camera, THREE = cam.position.constructor;
       const z = A.Horde.list.find((z) => {
         if (z.dead || !['chase', 'attack'].includes(z.state) || !z.hb) return false;
         const d = z.pos.distanceTo(P.pos);
-        return d > 1.5 && d < 14 && A.World.lineClear(cam.position, z.hb.head) && A.World.lineClear(cam.position, z.hb.body[1]);
+        return d > 1.5 && d < 20 && A.World.lineClear(cam.position, z.hb.head) && A.World.lineClear(cam.position, z.hb.body[1]);
       });
       if (!z) return null;
       z.hp = z.maxHp = c.hp;
@@ -87,6 +125,7 @@ for (const c of CASES) {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${c.gun.padEnd(6)} round ${String(c.round).padStart(2)} (${zombieHealth(c.round)} hp) ${c.zone}: hit ${zoneHit} for ${res.hits.map((h) => h.dmg).join('+') || 0} at ${res.dist} m, ${res.dead ? 'killed' : `left ${res.hp} hp`} (want ${c.kill ? 'a kill' : 'it alive'})`);
   await sleep(400);
 }
+
 console.log(errors.length ? `page errors:\n${errors.join('\n')}` : 'no page errors');
 await browser.close();
 process.exit(bad || errors.length ? 1 : 0);

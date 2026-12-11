@@ -35,6 +35,7 @@ import { buildM870 } from './models/m870.js';
 import { buildMP5 } from './models/mp5.js';
 import { buildShuriken } from './models/shuriken.js';
 import { buildUSP } from './models/usp.js';
+import { buildZephyr } from './models/zephyr.js';
 import { addFlash } from './muzzle-flash.js';
 
 const worldCache = new Map();
@@ -53,6 +54,7 @@ function createModel(id, vm) {
     case 'm870': info = buildM870(K, R, parts); break;
     case 'deagle': info = buildDeagle(K, R, parts); break;
     case 'usps': info = buildUSP(K, R, parts); break;
+    case 'zephyr': info = buildZephyr(K, R, parts); break;
     case 'm9': info = buildKnife(K, R, parts); break;
     case 'shuriken': info = buildShuriken(K, R, parts); break;
     default: info = buildM4(K, R, parts, false);

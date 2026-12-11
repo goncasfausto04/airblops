@@ -172,6 +172,15 @@ function play(type, opts = {}) {
 
   switch (type) {
     case 'shot': {
+      if (opts.kind === 'ion') {   // the Zephyr: a falling zap and a crackle, a thump, the fan winding back up
+        const out = chain(pos, (opts.volume ?? 1) * 0.5, pos ? 0.3 : 0.25), j = 0.94 + Math.random() * 0.12;
+        tone(out, t, 0.24, { type: 'sawtooth', f0: 1500 * j, f1: 170, vol: 0.32 });
+        tone(out, t, 0.13, { type: 'sine', f0: 2400 * j, f1: 640, vol: 0.34 });
+        noise(out, t, 0.16, { type: 'bandpass', freq: 3200, freqEnd: 900, q: 2.2, vol: 0.55 });
+        tone(out, t, 0.16, { type: 'sine', f0: 130, f1: 46, vol: 0.85 });
+        tone(out, t + 0.09, 0.2, { type: 'triangle', f0: 520, f1: 1750, vol: 0.07, attack: 0.08 });
+        break;
+      }
       const p = SHOT[opts.kind] || SHOT.rifle;
       const sup = !!opts.suppressed;
       const vol = (opts.volume ?? 1) * p.vol * (sup ? 0.42 : 1);

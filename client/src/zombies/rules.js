@@ -15,7 +15,8 @@
  * starting pistol's headshot kills in the first two rounds, the Desert
  * Eagle's to round 4, the AWP kills with a body shot to round 6 and a
  * headshot to round 17. The loot crate is a gamble: mostly pistols and
- * mid-range guns, the big guns rarer.
+ * mid-range guns, the big guns rarer, the Zephyr (an ion pistol whose bolts
+ * burst round what they hit) rarest of all.
  */
 export const ZM = {
   startPoints: 500,
@@ -69,7 +70,7 @@ export function speedTier(round, r = Math.random()) {
 }
 
 /** Reserve magazines per gun (the reserve doubles once overhauled). */
-const RESERVE_MAGS = { usps: 4, deagle: 5, mp5k: 6, m4a1: 6, m4a1s: 7, m249: 3, awp: 6, m870: 6 };
+const RESERVE_MAGS = { usps: 4, deagle: 5, mp5k: 6, m4a1: 6, m4a1s: 7, m249: 3, awp: 6, m870: 6, zephyr: 6 };
 export const maxReserve = (wep, up = false) => Math.round(wep.magSize * (up ? 1.5 : 1) * (RESERVE_MAGS[wep.id] ?? 5) * (up ? 1.4 : 1));
 export const OVERHAUL = { damage: 2, mag: 1.5, suffix: ' Mk II' };
 
@@ -82,7 +83,8 @@ export const ZOMBIE_DAMAGE = {
   usps: { head: 4 },                  // 136: a headshot kills in rounds 1 and 2
   deagle: { body: 1.15, head: 4 },    // 224: to round 4
   awp: { body: 3, head: 7.5 },        // 345 / 862: a body shot kills to round 6, a headshot to round 17
-  m870: { body: 1.25, head: 1.7 }     // per pellet: a close blast kills to round 3
+  m870: { body: 1.25, head: 1.7 },    // per pellet: a close blast kills to round 3
+  zephyr: { head: 1.5 }               // 650 / 975, and the burst round the hit: to round 12 / 19
 };
 export function zombieDamage(wep, zone) {
   const d = ZOMBIE_DAMAGE[wep.id], body = d?.body ?? 1;
@@ -92,9 +94,10 @@ export function zombieDamage(wep, zone) {
 
 /**
  * What the loot crate can give (weights). Mostly pistols, the SMG and the shotgun; rifles less
- * often, the M249 and the AWP rarely.
+ * often, the M249 and the AWP rarely, and the Zephyr (the crate's own, never on a wall) about one
+ * roll in thirty.
  */
-export const CRATE_POOL = [['usps', 3], ['deagle', 3], ['mp5k', 3], ['m870', 3], ['m4a1', 2], ['m4a1s', 2], ['m249', 1.5], ['awp', 1.5]];
+export const CRATE_POOL = [['usps', 3], ['deagle', 3], ['mp5k', 3], ['m870', 3], ['m4a1', 2], ['m4a1s', 2], ['m249', 1.5], ['awp', 1.5], ['zephyr', 0.6]];
 
 export const PERKS = {
   armour: { name: 'Armour Plating', price: 2500, color: '#d6453d', desc: 'Health 250' },

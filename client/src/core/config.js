@@ -106,6 +106,16 @@ const WEAPONS = {
     adsTime: 0.13, adsFov: 68, moveMult: 1.06, sightY: 0.0360, hip: [0.088, -0.075, -0.35], adsZ: -0.33,
     stats: { damage: 54, rate: 56, range: 50, mobility: 92 }
   },
+  // Zombies only: the loot crate's wonder weapon. Ion bolts that burst round what they hit (splash);
+  // the damage is meant for zombies (no fall-off), never seen in free-for-all
+  zephyr: {
+    id: 'zephyr', name: 'Zephyr', slot: 2, category: 'Ion pistol', audio: 'ion', pistol: true, energy: true,
+    damage: 650, headMult: 1.5, splash: { radius: 3.2, damage: 420 }, fireRate: 0.24, auto: false,
+    magSize: 16, reloadTime: 2.3, reloadEmptyTime: 2.6,
+    spreadHip: 0.02, spreadAds: 0.0025, spreadMove: 0.016, recoilKick: 0.026, recoilSide: 0.007,
+    adsTime: 0.15, adsFov: 66, moveMult: 1.02, sightY: 0.064, hip: [0.088, -0.082, -0.35], adsZ: -0.33,
+    stats: { damage: 100, rate: 46, range: 80, mobility: 88 }
+  },
   m9: {
     id: 'm9', name: 'M9 bayonet', slot: 3, category: 'Melee', audio: 'knife', isMelee: true, suppressed: true,
     damage: 55, heavyDamage: 100, backstabDamage: 200, fireRate: 0.42, heavyRate: 0.85, range: 2.6,

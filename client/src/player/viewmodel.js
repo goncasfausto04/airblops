@@ -35,7 +35,7 @@ let model = null, parts = {}, info = {};
 const springs = { kz: { x: 0, v: 0 }, kr: { x: 0, v: 0 }, kroll: { x: 0, v: 0 }, ky: { x: 0, v: 0 } };
 const VMS = { pos: new THREE.Vector3(), rot: new THREE.Vector3(), sprint: 0, slide: 0, inited: false };
 /** Recoil impulses per sound profile: [push back, muzzle rise]. */
-const KICK = { rifle: [0.5, 2.0], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6] };
+const KICK = { rifle: [0.5, 2.0], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6], ion: [0.8, 4.6] };
 const _e = new THREE.Euler();
 const SWING = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };   // knife swing offsets, unsmoothed
 const _v = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
@@ -84,7 +84,7 @@ function fire(wep) {
     parts.flash.scale.setScalar(0.8 + Math.random() * 0.5);
     flashT = 0.045;
   }
-  if (!wep.boltAction && !wep.pumpAction && !wep.isMelee) {
+  if (!wep.boltAction && !wep.pumpAction && !wep.isMelee && !wep.energy) {
     ejectShell(wep.pistol ? 'pistol' : 'rifle');
     if (Math.random() < 0.35) Sfx.play('shell_drop', { delay: 0.35 });
   }

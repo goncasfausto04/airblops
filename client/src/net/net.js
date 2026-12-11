@@ -119,6 +119,12 @@ const handlers = {
         if (msg.kind === 'knife') { remoteStar(a, b); break; }   // a shuriken (the "ninja" cheat)
         if (p && !msg.sup) p.lastFireT = U.now();   // shows on the minimap (ui/map.js)
         Effects.shatterAlong(a, b);
+        if (msg.kind === 'ion') {                 // a Zephyr bolt (zombies): no brass, no bullet hole
+          Effects.ionBolt(a, b);
+          Effects.lightFlash(a, 2, 0x62e6ff);
+          Sfx.play('shot', { kind: 'ion', pos: a, volume: 0.9 });
+          break;
+        }
         remoteImpact(a, b);
         Effects.tracer(a, b, 0x86efac);
         if (!msg.sup) Effects.muzzle(a, 0.9, true);

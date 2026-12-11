@@ -339,10 +339,12 @@ function fire(carry = 0) {
 
   // Sound, alerting bots, flash and recoil
   Sfx.play('shot', { kind: wep.audio, suppressed: !!wep.suppressed, important: true });
-  if (!wep.suppressed) {
+  if (wep.energy) Effects.lightFlash(muzzle, 2.4, slot.up ? 0xc59bff : 0x62e6ff);
+  else if (!wep.suppressed) {
     Effects.lightFlash(muzzle, wep.pellets ? 3 : 2.2);
     Bots.hearNoise(P.pos, wep.isSniper || wep.pellets ? 55 : 42);
-  } else Bots.hearNoise(P.pos, 9);
+  }
+  if (wep.suppressed) Bots.hearNoise(P.pos, 9);
   const kick = wep.recoilKick * (1 - P.adsProgress * 0.28) * (P.crouching ? 0.85 : 1);
   P.recoilPitch += kick * 0.7;                                 // recovers by itself
   P.pitch = U.clamp(P.pitch + kick * 0.38, -1.45, 1.45);       // permanent climb the player pulls down
@@ -358,7 +360,11 @@ function fire(carry = 0) {
   }
 }
 
-/** Ray-trace every pellet. Returns Map(owner -> { dmg, head, peer, zombie, zone }) of characters hit. */
+/**
+ * Ray-trace every pellet. Returns Map(owner -> { dmg, head, peer, zombie, zone }) of characters hit.
+ * An energy weapon (the Zephyr) draws an ion bolt instead of a tracer, and its burst where the bolt
+ * lands hurts the zombies round it (Zombies.blast, not the one hit directly).
+ */
 function traceShots(wep, cam, muzzle, slot) {
   const targets = hitTargets();
   const hits = new Map();
@@ -394,11 +400,18 @@ function traceShots(wep, cam, muzzle, slot) {
       Effects.bodyHit(hit.point, _dir, zone === 'head');
     } else if (wallPoint) {
       end = wallPoint;
-      Effects.impact(wallPoint, wallNormal, surface);
+      if (!wep.energy) Effects.impact(wallPoint, wallNormal, surface);
       if (i === 0) Sfx.play('impact', { pos: wallPoint, surface, volume: 0.16, ricochet: surface === 'metal' });
     } else end = _v3.copy(cam.position).addScaledVector(_dir, 120);
     Effects.shatterAlong(cam.position, end);
-    if (i === 0 || (pellets > 1 && i % 3 === 0)) {
+    if (wep.energy) {
+      Effects.ionBolt(muzzle, end, { up: slot.up });
+      if (wep.splash && zm && (zh || wallPoint)) {
+        // the burst a hand's breadth back along the shot, off the wall or out of the zombie
+        _v3.copy(end).addScaledVector(_dir, -0.15);
+        Zombies.blast(_v3, wep.splash.radius, wep.splash.damage * dmgMult, zh ? zh.zombie : null);
+      }
+    } else if (i === 0 || (pellets > 1 && i % 3 === 0)) {
       Effects.tracer(muzzle, end, slot.up ? 0xc59bff : wep.suppressed ? 0xc8d6e5 : 0xffd27a, { opacity: wep.suppressed && !slot.up ? 0.35 : 0.85, offset: 1.2 });
     }
     if (i === 0) Net.send({ type: 'shoot', fx: muzzle.x, fy: muzzle.y, fz: muzzle.z, tx: end.x, ty: end.y, tz: end.z, kind: wep.audio, sup: !!wep.suppressed });
