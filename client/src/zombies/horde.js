@@ -61,12 +61,15 @@ function seeded(seed) {
   return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+/** Seconds to a zombie's next moan (a sprinter's next scream: more often). */
+const groanGap = (z) => (z.tier === 2 ? 3 + Math.random() * 3.5 : 2.5 + Math.random() * 5);
+
 function create(id, tier) {
   const z = {
     id, tier, speed: SPEEDS[tier] * (0.92 + Math.random() * 0.16), hp: 100, maxHp: 100,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), velY: 0, yaw: 0, dead: false, deathT: 0, state: 'chase',
     climb: null, scale: null, climbedAt: null, descend: null, riseT: 0, target: null, retargetT: 0, route: null, attackT: 0, hitDone: false,
-    stuckT: 0, stuckPos: new THREE.Vector3(), nudge: null, nudgeT: 0, groanT: 1 + Math.random() * 4,
+    stuckT: 0, stuckPos: new THREE.Vector3(), nudge: null, nudgeT: 0, groanT: tier === 2 ? 0.6 + Math.random() * 1.2 : 1 + Math.random() * 4,
     anim: { phase: Math.random() * 6, speed: 0, tier, attack: -1, climb: false, yOff: 0, fall: 0, flinch: 0 },
     look: newLook(seeded(id)), hb: null,
     net: null, seen: 0
@@ -475,7 +478,7 @@ function update(dt, ctx) {
     const z = list[i], a = z.anim;
     a.flinch = Math.max(0, a.flinch - dt * 4);
     if (z.dead) { if (!updateDead(z, dt)) remove(z); continue; }
-    if ((z.groanT -= dt) <= 0) { z.groanT = 2.5 + Math.random() * 5; ctx.onGroan?.(z); }
+    if ((z.groanT -= dt) <= 0) { z.groanT = groanGap(z); ctx.onGroan?.(z); }
     let speed = 0;
     if (z.state === 'climb') {
       const c = z.climb;
@@ -648,7 +651,7 @@ function updateMirror(dt, onGroan) {
     a.climb = !!(n.flags & (4 | 16));
     if (n.flags & 8) { if (a.attack < 0) a.attack = 0; a.attack = Math.min(1, a.attack + dt / ZM.attackTime); } else a.attack = -1;
     a.phase += dt * (a.speed * 2.7 + 0.4);
-    if ((z.groanT -= dt) <= 0) { z.groanT = 2.5 + Math.random() * 5; onGroan?.(z); }
+    if ((z.groanT -= dt) <= 0) { z.groanT = groanGap(z); onGroan?.(z); }
   }
 }
 

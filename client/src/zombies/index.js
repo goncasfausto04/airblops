@@ -74,7 +74,7 @@ const Z = {
   instakillUntil: 0, doubleUntil: 0,
   points: 0, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
   down: null, out: false, revive: null, station: null, prompt: null,
-  crateRefunded: false, groanAt: 0, reported: false, best: null
+  crateRefunded: false, groanAt: 0, screamAt: 0, reported: false, best: null
 };
 const team = new Map();     // key ('self' | peer id) -> { key, pos, standing, name, peer }
 const _fwd = new THREE.Vector3(), _a = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -111,7 +111,7 @@ function start() {
     dropSeq: Math.floor(Math.random() * 9e6), dropsThisRound: 0, instakillUntil: 0, doubleUntil: 0,
     points: ZM.startPoints, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
     down: null, out: false, revive: null, station: null, prompt: null,
-    crateRefunded: false, groanAt: 0, reported: false, best: null
+    crateRefunded: false, groanAt: 0, screamAt: 0, reported: false, best: null
   });
   Z.synced.clear(); Z.picked.clear(); team.clear();
   Horde.reset(); clearDrops();
@@ -308,9 +308,18 @@ function onAttack(z, t) {
 }
 function onSwing(z) { if (Math.random() < 0.6) Sfx.play('z_snarl', { pos: z.pos }); }
 
-/** Zombie moans, a few a second at most, only from zombies within earshot. */
+/**
+ * Zombie moans, a few a second at most, only from zombies within earshot. Sprinters scream instead
+ * (one scream a second at most, heard much further off): they're the ones to look out for.
+ */
 function groan(z) {
   const t = now();
+  if (z.tier === 2) {
+    if (t < Z.screamAt || S.three.camera.position.distanceTo(z.pos) > 60) return;
+    Z.screamAt = t + 1;
+    Sfx.play('z_scream', { pos: _v.set(z.pos.x, z.pos.y + 1.6, z.pos.z) });
+    return;
+  }
   if (t < Z.groanAt || S.three.camera.position.distanceTo(z.pos) > 30) return;
   Z.groanAt = t + 0.35;
   Sfx.play('z_groan', { pos: _v.set(z.pos.x, z.pos.y + 1.5, z.pos.z) });

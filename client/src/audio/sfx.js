@@ -158,6 +158,29 @@ function growl(dest, t, dur, o) {
   noise(dest, t, dur * 0.9, { type: 'bandpass', freq: o.formant * 1.6, q: 1.2, vol: (o.vol ?? 0.8) * 0.35, attack: dur * 0.3 });
 }
 
+/** A wave shaper that clips into `dest` (a scream's rasp); amount 0..1. */
+function rasp(dest, amount = 0.6) {
+  const k = 4 + amount * 60, n = 1024, curve = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1; curve[i] = ((1 + k) * x) / (1 + k * Math.abs(x)); }
+  const ws = ctx.createWaveShaper(); ws.curve = curve; ws.oversample = '2x';
+  const g = ctx.createGain(); g.gain.value = 0.55;
+  ws.connect(g); g.connect(dest);
+  return ws;
+}
+
+/**
+ * A horror stinger (the power-ups): a low impact, a dissonant cluster of strings swelling in, a
+ * high wail sliding down and a breathy choir moan. `root` is in semitones from A4.
+ */
+function dread(dest, t, o = {}) {
+  const root = o.root ?? -21, hz = (semi) => 440 * Math.pow(2, semi / 12);
+  tone(dest, t, 1.8, { type: 'sine', f0: 66, f1: 24, vol: 1.1 });
+  noise(dest, t, 0.4, { type: 'lowpass', freq: 800, freqEnd: 110, vol: 0.6 });
+  [0, 1, 6, 11, 13].forEach((s, i) => tone(dest, t + 0.03 * i, 2.2, { type: 'sawtooth', f0: hz(root + s) * (1 + (Math.random() - 0.5) * 0.006), vol: 0.04, attack: 0.45 }));
+  tone(dest, t + 0.15, 1.5, { type: 'sine', f0: hz(root + 43), f1: hz(root + 30), vol: 0.07, attack: 0.25 });
+  growl(dest, t + 0.08, 1.7, { f0: hz(root + 24), f1: hz(root + 22), formant: 1100, formant2: 650, wobble: 4.5, vol: 0.2 });
+}
+
 /** A short melodic line: [[semitones from A4, start beat, length beats], ...]. */
 function melody(dest, t, notes, beat, o = {}) {
   notes.forEach(([semi, at, len]) => tone(dest, t + at * beat, len * beat, { type: o.type || 'triangle', f0: 440 * Math.pow(2, semi / 12), vol: o.vol ?? 0.5, attack: o.attack || 0.004 }));
@@ -343,6 +366,15 @@ function play(type, opts = {}) {
       growl(out, t, 0.42, { f0: f, f1: f * 0.6, formant: 900 + Math.random() * 400, formant2: 520, wobble: 14, vol: 0.9 });
       break;
     }
+    case 'z_scream': {   // a sprinter: a raw shriek that rises, cracks and tails off into a rasp
+      const out = chain(pos, opts.volume ?? 0.95, 0.4), shriek = rasp(out, 0.75);
+      const f = 300 + Math.random() * 90, d = 0.85 + Math.random() * 0.35;
+      growl(shriek, t, 0.22, { f0: f * 0.8, f1: f * 1.35, formant: 1500, formant2: 2300, wobble: 24, vol: 0.9 });
+      growl(shriek, t + 0.18, d, { f0: f * 1.35, f1: f * 0.7, formant: 2300, formant2: 1300, wobble: 19, vol: 1.0 });
+      growl(shriek, t + 0.2, d * 0.9, { f0: f * 1.43, f1: f * 0.74, formant: 3100, formant2: 1900, wobble: 27, vol: 0.45 });
+      noise(out, t + 0.05, d + 0.1, { type: 'bandpass', freq: 2600, freqEnd: 1200, q: 1.3, vol: 0.55, attack: 0.08 });
+      break;
+    }
     case 'z_swipe': {
       const out = chain(pos, opts.volume ?? 0.45, 0.05);
       noise(out, t, 0.18, { type: 'bandpass', freq: 500, freqEnd: 2600, q: 1.4, vol: 0.9, attack: 0.05 });
@@ -456,31 +488,32 @@ function play(type, opts = {}) {
       for (let i = 0; i < 6; i++) tone(out, t + i * 0.06, 0.4, { type: 'sine', f0: 1760 + i * 220, vol: 0.12 });
       break;
     }
-    case 'pu_maxammo': {
-      const out = chain(null, 0.5, 0.3);
-      melody(out, t, [[0, 0, 1], [4, 1, 1], [7, 2, 1], [12, 3, 2.5]], 0.09, { vol: 0.5 });
-      [0.1, 0.25, 0.4].forEach((at) => click(out, t + at, 2600, 0.7));
+    case 'pu_maxammo': {   // dread, and the clank of magazines dropped in a heap
+      const out = chain(null, 0.62, 0.7);
+      dread(out, t, { root: -21 });
+      [0.12, 0.24, 0.33, 0.47].forEach((at) => { click(out, t + at, 2200 + Math.random() * 900, 0.7); tone(out, t + at, 0.18, { type: 'triangle', f0: 900 + Math.random() * 300, f1: 600, vol: 0.12 }); });
       break;
     }
-    case 'pu_instakill': {
-      const out = chain(null, 0.6, 0.5);
-      tone(out, t, 0.9, { type: 'sine', f0: 70, f1: 30, vol: 1.1 });
-      noise(out, t, 0.3, { type: 'lowpass', freq: 900, vol: 0.6 });
-      tone(out, t + 0.05, 1.4, { type: 'triangle', f0: 1046, f1: 1000, vol: 0.25 });
-      tone(out, t + 0.05, 1.4, { type: 'triangle', f0: 1480, f1: 1420, vol: 0.18 });
+    case 'pu_instakill': {   // dread, and a bone-dry rattle under a shriek that falls away
+      const out = chain(null, 0.66, 0.75);
+      dread(out, t, { root: -23 });
+      for (let i = 0; i < 9; i++) click(out, t + 0.1 + i * 0.045 + Math.random() * 0.02, 1100 + Math.random() * 700, 0.45, 0.025);
+      tone(out, t + 0.05, 1.1, { type: 'sawtooth', f0: 1900, f1: 380, vol: 0.06 });
       break;
     }
     case 'pu_kaboom': {
       const out = chain(null, 1.0, 0.8);
+      dread(out, t + 0.05, { root: -24 });
       noise(out, t, 2.6, { type: 'lowpass', freq: 1800, freqEnd: 70, vol: 1.0 });
       tone(out, t, 1.6, { type: 'sine', f0: 60, f1: 18, vol: 1.4 });
       noise(out, t + 0.1, 0.6, { type: 'highpass', freq: 2500, vol: 0.4 });
       for (let i = 0; i < 9; i++) click(out, t + 0.2 + Math.random() * 1.5, 1200 + Math.random() * 3000, 0.25, 0.05);
       break;
     }
-    case 'pu_double': {
-      const out = chain(null, 0.45, 0.25);
-      [0, 0.16].forEach((at) => { tone(out, t + at, 0.5, { type: 'triangle', f0: 1975, vol: 0.4 }); tone(out, t + at, 0.5, { type: 'sine', f0: 2637, vol: 0.2 }); });
+    case 'pu_double': {   // dread, and two cracked bells a semitone apart
+      const out = chain(null, 0.6, 0.75);
+      dread(out, t, { root: -19 });
+      [[0.05, 1661], [0.3, 1760]].forEach(([at, f]) => { tone(out, t + at, 1.3, { type: 'triangle', f0: f, vol: 0.22 }); tone(out, t + at, 1.1, { type: 'sine', f0: f * 2.76, vol: 0.06 }); });
       break;
     }
     case 'down': {
