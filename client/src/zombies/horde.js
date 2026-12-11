@@ -61,8 +61,8 @@ function seeded(seed) {
   return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-/** Seconds to a zombie's next moan (a sprinter's next scream: more often). */
-const groanGap = (z) => (z.tier === 2 ? 3 + Math.random() * 3.5 : 2.5 + Math.random() * 5);
+/** Seconds to a zombie's next moan; a running sprinter's next scream follows the last (about 1 s each). */
+const groanGap = (z) => (z.tier === 2 && z.anim.speed > 2.5 ? 0.95 + Math.random() * 0.35 : 2.5 + Math.random() * 5);
 
 function create(id, tier) {
   const z = {
