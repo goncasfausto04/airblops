@@ -2,12 +2,14 @@
  * Render the game's procedural sounds to files, to listen to them or look at them: a WAV each, and a
  * spectrogram PNG (time across, 0-8 kHz up, louder brighter) with its peak and loudness printed.
  *
- *   node audio/render.mjs [names] [outdir]      e.g. node audio/render.mjs z_scream,pu_instakill
+ *   node audio/render.mjs [names] [outdir]      e.g. node audio/render.mjs scream,pu_instakill
  *                                               names: sfx.js play() types; shot:<kind> for a shot
- *                                               (shot:ion is the Zephyr). Default: the zombies set.
+ *                                               (shot:ion is the Zephyr); scream is a sprinter's held
+ *                                               scream (Sfx.scream, 5 s of frames, 6 s long).
+ *                                               Default: the zombies set.
  *
  * Each sound plays through a fresh copy of audio/sfx.js whose AudioContext is an OfflineAudioContext
- * (3 s, 44.1 kHz), so the whole chain renders as the game would play it: master gain, compressor,
+ * (3 s, 44.1 kHz; 6 s for the scream), so the whole chain renders as the game would play it: master gain, compressor,
  * reverb. Positional sounds are rendered 6 m in front of the listener. The spectrograms need Python
  * with numpy and Pillow (tools/audio/spectrogram.py); without them only the WAVs are written.
  */
@@ -15,7 +17,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openGame, outDir } from '../lib/game.mjs';
 
-const DEFAULT = ['z_scream', 'z_groan', 'pu_maxammo', 'pu_instakill', 'pu_kaboom', 'pu_double', 'pu_spawn', 'shot:ion', 'shot:pistol'];
+const DEFAULT = ['scream', 'z_groan', 'pu_maxammo', 'pu_instakill', 'pu_kaboom', 'pu_double', 'pu_spawn', 'shot:ion', 'shot:pistol'];
 const names = process.argv[2] ? process.argv[2].split(',') : DEFAULT;
 const dir = outDir('audio', process.argv[3]);
 fs.mkdirSync(dir, { recursive: true });
@@ -26,13 +28,16 @@ for (const name of names) {
   const out = await page.evaluate(async (name, n) => {
     const made = [];
     const Real = window.AudioContext;
-    window.AudioContext = function OfflineStandIn() { const c = new OfflineAudioContext(2, 44100 * 3, 44100); made.push(c); return c; };
+    window.AudioContext = function OfflineStandIn() { const c = new OfflineAudioContext(2, 44100 * (name === 'scream' ? 6 : 3), 44100); made.push(c); return c; };
     try {
       const { Sfx } = await import(`/src/audio/sfx.js?render=${n}`);
       Sfx.setListener({ x: 0, y: 1.6, z: 0 }, 0);
       const [type, kind] = name.split(':');
       const positional = /^(z_|shot)/.test(type);
-      Sfx.play(type, { kind, pos: positional ? { x: 0, y: 1.6, z: -6 } : null, important: true });
+      if (type === 'scream') {   // the held scream: frames every 1/60 s for 5 s, then the frames stop and it fades by itself
+        const h = Sfx.scream();
+        for (let s = 0; s < 5; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, 1, s);
+      } else Sfx.play(type, { kind, pos: positional ? { x: 0, y: 1.6, z: -6 } : null, important: true });
       if (!made.length) return { error: 'no context made' };
       Sfx.setVolume(1);
       const buf = await made[0].startRendering();

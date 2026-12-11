@@ -39,6 +39,7 @@
  *   interact()                    F: buy, open, take; true when F was a use (no melee)
  *   onNet(from, msg)              zstate / zevent from Net
  *   scoreboard(), results(), minimapDots()
+ *   screaming()                   how many sprinters are screaming now (tests)
  *   showcase(poses | null)        menu art: draw posed zombies ([{ x, z, yaw, phase, speed, tier, attack }]),
  *                                 or hide them; does nothing while a game runs
  * ========================================================================== */
@@ -74,7 +75,7 @@ const Z = {
   instakillUntil: 0, doubleUntil: 0,
   points: 0, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
   down: null, out: false, revive: null, station: null, prompt: null,
-  crateRefunded: false, groanAt: 0, screams: [], reported: false, best: null
+  crateRefunded: false, groanAt: 0, reported: false, best: null
 };
 const team = new Map();     // key ('self' | peer id) -> { key, pos, standing, name, peer }
 const _fwd = new THREE.Vector3(), _a = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -111,7 +112,7 @@ function start() {
     dropSeq: Math.floor(Math.random() * 9e6), dropsThisRound: 0, instakillUntil: 0, doubleUntil: 0,
     points: ZM.startPoints, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
     down: null, out: false, revive: null, station: null, prompt: null,
-    crateRefunded: false, groanAt: 0, screams: [], reported: false, best: null
+    crateRefunded: false, groanAt: 0, reported: false, best: null
   });
   Z.synced.clear(); Z.picked.clear(); team.clear();
   Horde.reset(); clearDrops();
@@ -134,6 +135,7 @@ function leave() {
   St.setActive(false);
   Announcer.stop();
   Ambience.stop();
+  updateScreams(true);
 }
 
 /** Take over the horde: a new game (fresh), or the game in progress when the host left. */
@@ -250,6 +252,7 @@ function update(dt) {
     }
   }
   draw(Horde.list);
+  updateScreams(Z.phase === 'over');
   Ambience.update(dt, P.down || P.dead ? 1 : 1 - P.hp / Math.max(1, P.maxHp));
   if (Z.phase === 'over') return;
   updateLocal(dt, players);
@@ -288,8 +291,32 @@ function hostUpdate(dt, players) {
   }
 }
 
-/** A sprinter running faster than this (m/s) screams. */
-const SCREAM_SPEED = 2.5;
+/** A sprinter running faster than this (m/s) screams, the nearest three of them within 60 m. */
+const SCREAM_SPEED = 2.5, SCREAMERS = 3, SCREAM_RANGE = 60;
+const screamers = new Map();   // zombie -> its held scream (Sfx.scream)
+
+/**
+ * Every frame: the nearest running sprinters scream, one long scream each for as long as they run
+ * (it fades out by itself if the frames stop, as in a pause). `silence` stops them all.
+ */
+function updateScreams(silence = false) {
+  const cam = S.three.camera.position, near = [];
+  if (!silence) {
+    for (const z of Horde.list) {
+      if (z.dead || z.tier !== 2 || z.anim.speed <= SCREAM_SPEED) continue;
+      const d = cam.distanceTo(z.pos);
+      if (d < SCREAM_RANGE) near.push([d, z]);
+    }
+    near.sort((a, b) => a[0] - b[0]).length = Math.min(near.length, SCREAMERS);
+  }
+  const keep = new Set(near.map(([, z]) => z));
+  screamers.forEach((h, z) => { if (!keep.has(z)) { h.stop(); screamers.delete(z); } });
+  keep.forEach((z) => {
+    let h = screamers.get(z);
+    if (!h) { h = Sfx.scream(); if (!h) return; screamers.set(z, h); }
+    h.set(_v.set(z.pos.x, z.pos.y + 1.6, z.pos.z), 1);
+  });
+}
 
 /** Host: bring players who just joined the game up to date. */
 function syncNewcomers(players) {
@@ -312,20 +339,12 @@ function onAttack(z, t) {
 function onSwing(z) { if (Math.random() < 0.6) Sfx.play('z_snarl', { pos: z.pos }); }
 
 /**
- * Zombie moans, a few a second at most, only from zombies within earshot. A sprinter screams the
- * whole time it runs, one scream straight after another (Horde's groanGap), heard much further off:
- * they're the ones to look out for. No more than three screams at once, so a pack stays a pack.
+ * Zombie moans, a few a second at most, only from zombies within earshot. A running sprinter doesn't
+ * moan: it screams the whole time (updateScreams).
  */
 function groan(z) {
   const t = now();
-  if (z.tier === 2 && z.anim.speed > SCREAM_SPEED) {
-    if (S.three.camera.position.distanceTo(z.pos) > 60) return;
-    Z.screams = Z.screams.filter((end) => end > t);
-    if (Z.screams.length >= 3) return;
-    Z.screams.push(t + 1.1);
-    Sfx.play('z_scream', { pos: _v.set(z.pos.x, z.pos.y + 1.6, z.pos.z) });
-    return;
-  }
+  if (z.tier === 2 && z.anim.speed > SCREAM_SPEED) return;   // it's screaming (updateScreams)
   if (t < Z.groanAt || S.three.camera.position.distanceTo(z.pos) > 30) return;
   Z.groanAt = t + 0.35;
   Sfx.play('z_groan', { pos: _v.set(z.pos.x, z.pos.y + 1.5, z.pos.z) });
@@ -803,5 +822,5 @@ function seeded(seed) {
 
 export const Zombies = {
   init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
-  scoreboard, results, minimapDots, showcase
+  scoreboard, results, minimapDots, showcase, screaming: () => screamers.size
 };
