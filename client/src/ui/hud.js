@@ -52,6 +52,15 @@ export function hud(player, game, cls, wep, slot) {
   html('hud-tags', tags.map((t) => `<span>${U.esc(t)}</span>`).join(''));
 }
 
+let fpsFrames = 0, fpsSince = 0;
+/** The FPS counter under the minimap (a setting): call every frame; it counts frames and shows twice a second. */
+export function fps(ms, on) {
+  show('hud-fps', on);
+  if (!on || ms - fpsSince > 2000) { fpsFrames = 0; fpsSince = ms; return; }
+  fpsFrames++;
+  if (ms - fpsSince >= 500) { text('hud-fps', `${Math.round((fpsFrames * 1000) / (ms - fpsSince))} FPS`); fpsFrames = 0; fpsSince = ms; }
+}
+
 export function banner(title, sub = '') {
   el.banner.querySelector('strong').textContent = title;
   el.banner.querySelector('span').textContent = sub;

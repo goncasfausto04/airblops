@@ -69,6 +69,7 @@ export function setPause(open) {
   S.game.paused = open;
   dropInput();
   UI.overlay('pause', open);
+  if (!open) document.getElementById('keys-help').hidden = true;
   // On a server the match doesn't stop (Main keeps it running): say so
   document.getElementById('pause-live').hidden = !Net.inServer();
   // the kill button: free-for-all only (in zombies a death is a down, and a solo run would end)
@@ -131,7 +132,9 @@ function onKeyDown(e) {
   }
   if (e.code === 'Escape') {
     if (performance.now() - lastUnlock < 450) return;   // this Esc just released pointer lock (already paused)
-    if (UI.isOpen('loadout')) setLoadoutPicker(false);
+    const keys = document.getElementById('keys-help');
+    if (!keys.hidden) keys.hidden = true;   // the controls card, opened from the pause menu
+    else if (UI.isOpen('loadout')) setLoadoutPicker(false);
     else if (UI.isOpen('admin')) setAdmin(false);
     else setPause(!UI.isOpen('pause'));
     return;

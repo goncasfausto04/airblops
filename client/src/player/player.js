@@ -249,7 +249,7 @@ function look(dx, dy) {
   const fovK = camera().fov / Math.max(40, Config.settings.fov);   // slower when zoomed in
   const sens = 0.0021 * Config.settings.sensitivity * fovK;
   P.yaw -= dx * sens;
-  P.pitch = U.clamp(P.pitch - dy * sens, -1.45, 1.45);
+  P.pitch = U.clamp(P.pitch - dy * sens * (Config.settings.invertY ? -1 : 1), -1.45, 1.45);
   P.swayX = U.clamp(P.swayX - dx * 0.00028, -0.035, 0.035);
   P.swayY = U.clamp(P.swayY + dy * 0.00028, -0.035, 0.035);
 }

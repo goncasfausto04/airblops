@@ -80,6 +80,7 @@ function frame(ms, last) {
   syncMusic();
   adaptResolution(ms - last, isLive());
   render(inMatch() && Viewmodel.visible() && !S.player.dead);
+  UI.fps(ms, Config.settings.showFps);
 }
 
 function boot() {

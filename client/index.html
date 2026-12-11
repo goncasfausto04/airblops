@@ -56,6 +56,7 @@
   <!-- In-match HUD -->
   <div id="hud" class="layer" hidden>
     <canvas id="minimap" width="168" height="168"></canvas>
+    <div id="hud-fps" class="hud-fps" hidden></div>
     <div class="hud-top">
       <div id="hud-score" class="hud-score">0 / 25</div>
       <div id="hud-time" class="hud-time">6:00</div>
@@ -135,13 +136,21 @@
       <h2>Paused</h2>
       <p id="pause-live" class="small muted" hidden>You are on a server, so the match keeps going while this menu is open.</p>
       <div class="stack">
-        <label class="field"><span class="range-head">Mouse sensitivity <output id="out-sens"></output></span><input id="set-sens" type="range" min="0.2" max="3" step="0.05" /></label>
-        <label class="field"><span class="range-head">Field of view <output id="out-fov"></output></span><input id="set-fov" type="range" min="65" max="105" step="1" /></label>
-        <label class="field"><span class="range-head">Volume <output id="out-vol"></output></span><input id="set-vol" type="range" min="0" max="1" step="0.05" /></label>
-        <div class="field"><span class="label">Graphics</span><div id="set-quality" class="seg"><button data-v="AUTO">Auto</button><button data-v="HIGH">High</button><button data-v="MEDIUM">Medium</button><button data-v="LOW">Low</button></div><span id="quality-note" class="small muted"></span></div>
+        <!-- The settings: shown here, and moved into the Settings panel when the menu opens it (menu.js) -->
+        <div id="settings-fields" class="stack">
+          <label class="field"><span class="range-head">Mouse sensitivity <output id="out-sens"></output></span><input id="set-sens" type="range" min="0.2" max="3" step="0.05" /></label>
+          <label class="field"><span class="range-head">Field of view <output id="out-fov"></output></span><input id="set-fov" type="range" min="65" max="105" step="1" /></label>
+          <label class="field"><span class="range-head">Volume <output id="out-vol"></output></span><input id="set-vol" type="range" min="0" max="1" step="0.05" /></label>
+          <div class="field"><span class="label">Graphics</span><div id="set-quality" class="seg"><button data-v="AUTO">Auto</button><button data-v="HIGH">High</button><button data-v="MEDIUM">Medium</button><button data-v="LOW">Low</button></div><span id="quality-note" class="small muted"></span></div>
+          <div class="field-row">
+            <div class="field"><span class="label">Invert mouse</span><div id="set-invert" class="seg"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+            <div class="field"><span class="label">FPS counter</span><div id="set-fps" class="seg"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
+          </div>
+        </div>
         <div class="actions">
           <button id="btn-resume" class="btn primary">Resume</button>
           <button id="btn-loadout" class="btn">Change class</button>
+          <button id="btn-pause-keys" class="btn">Controls</button>
           <button id="btn-kill" class="btn" title="Die now and respawn (counts as a death)">Kill and respawn</button>
           <button id="btn-admin" class="btn" hidden>Admin</button>
           <button id="btn-leave" class="btn danger">Leave match</button>
@@ -196,6 +205,7 @@
         <label class="callsign"><span id="callsign-label">Callsign</span><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /></label>
         <button id="btn-login" class="tb-btn" hidden>Log in</button>
         <button id="btn-logout" class="tb-btn" hidden>Log out</button>
+        <button id="btn-settings" class="tb-btn">Settings</button>
         <button id="btn-keys" class="tb-btn">Controls</button>
         <button id="btn-music" class="tb-btn" aria-pressed="true">Music on</button>
       </div>
@@ -340,7 +350,15 @@
     </footer>
   </div>
 
-  <!-- Controls (opened from the menu's top bar) -->
+  <!-- Settings (opened from the menu's top bar; the fields live in the pause menu until then) -->
+  <div id="settings" class="layer center modal" hidden>
+    <div class="panel narrow">
+      <div class="result-head"><h2>Settings</h2><button id="btn-settings-close" class="btn">Close</button></div>
+      <div id="settings-home"></div>
+    </div>
+  </div>
+
+  <!-- Controls (opened from the menu's top bar or the pause menu) -->
   <div id="keys-help" class="layer center modal" hidden>
     <div class="panel">
       <div class="result-head"><h2>Controls</h2><button id="btn-keys-close" class="btn">Close</button></div>

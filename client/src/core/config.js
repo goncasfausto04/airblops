@@ -10,7 +10,7 @@ const OLD_SETTINGS_KEY = 'airblops_settings_v2';
 const QUALITIES = ['AUTO', 'HIGH', 'MEDIUM', 'LOW'];
 
 /** User settings (persisted). */
-const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true };
+const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true, invertY: false, showFps: false };
 /** Profile and last menu choices (persisted). mode: 'FFA' (multiplayer) | 'ZM' (zombies). */
 const profile = { name: 'Airbus_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
 
@@ -157,6 +157,8 @@ const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(va
     if (typeof s.volume === 'number') settings.volume = U.clamp(s.volume, 0, 1);
     if (QUALITIES.includes(s.quality)) settings.quality = s.quality;
     if (typeof s.music === 'boolean') settings.music = s.music;
+    if (typeof s.invertY === 'boolean') settings.invertY = s.invertY;
+    if (typeof s.showFps === 'boolean') settings.showFps = s.showFps;
   }
 })();
 

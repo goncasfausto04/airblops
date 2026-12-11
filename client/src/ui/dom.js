@@ -11,7 +11,7 @@ export const el = {};
 export const shown = {};          // dirty-check cache for text / visibility
 
 const IDS = [
-  'hud', 'minimap', 'hud-score', 'hud-time', 'hud-tags', 'killfeed', 'banner', 'hud-hp', 'hud-hp-bar', 'hud-class',
+  'hud', 'minimap', 'hud-fps', 'hud-score', 'hud-time', 'hud-tags', 'killfeed', 'banner', 'hud-hp', 'hud-hp-bar', 'hud-class',
   'hud-ammo', 'hud-mag', 'hud-mag-size', 'hud-weapon', 'hud-slots', 'hud-nades', 'crosshair', 'hitmarker', 'kill-pop',
   'progress', 'progress-label', 'progress-bar', 'hint', 'dmg-arcs', 'scope', 'scope-breath', 'death', 'death-killer',
   'death-detail', 'death-timer', 'death-next', 'pointer-hint', 'scoreboard', 'sb-title', 'sb-time', 'sb-body', 'pause', 'loadout',

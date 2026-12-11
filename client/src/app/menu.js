@@ -1,6 +1,6 @@
 /**
- * Main menu: the screens over the live map, and the settings controls of the
- * pause menu.
+ * Main menu: the screens over the live map, and the settings controls (in the
+ * pause menu, and in the Settings panel the top bar opens, which borrows them).
  *
  *   start    Singleplayer or Multiplayer, plus the account (guest card or records)
  *   modes    Free-for-all or Zombies (tile pictures from menu-art.js)
@@ -19,8 +19,9 @@
  * After a match: singleplayer returns to the mode's screen; multiplayer leaves
  * the server and returns to the server list.
  *
- * Keys: 1 / 2 pick on the start and mode screens, Esc / Backspace go back,
- * Enter deploys. The 3D backdrop behind each screen lives in backdrop.js.
+ * Keys: 1 / 2 pick on the start and mode screens, Esc / Backspace go back (or
+ * close the Settings or Controls panel), Enter deploys. The 3D backdrop behind
+ * each screen lives in backdrop.js.
  *
  * API
  *   wireMenus()        once after UI.init() and Net.init(), before placeMenuOperators
@@ -132,8 +133,8 @@ const menuOpen = () => S.game.phase === 'menu' && !U.$('lobby').hidden;
 
 function onMenuKey(e) {
   if (!menuOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (!U.$('keys-help').hidden) {
-    if (e.code === 'Escape') { e.preventDefault(); U.$('keys-help').hidden = true; }
+  if (!U.$('keys-help').hidden || !U.$('settings').hidden) {
+    if (e.code === 'Escape') { e.preventDefault(); U.$('keys-help').hidden = true; if (!U.$('settings').hidden) setSettings(false); }
     return;
   }
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
@@ -299,7 +300,7 @@ export function startMenu() {
 // ---------------------------------------------------------------------------
 // Settings (pause menu)
 // ---------------------------------------------------------------------------
-let syncQuality = null;
+let syncQuality = null, syncInvert = null, syncFps = null;
 
 /** Wire a segmented control; returns a function that syncs the highlighted option. */
 export function segmented(id, value, onPick) {
@@ -317,7 +318,7 @@ export function syncSettings() {
   U.$('set-sens').value = st.sensitivity; U.$('out-sens').textContent = `${st.sensitivity.toFixed(2)}×`;
   U.$('set-fov').value = st.fov; U.$('out-fov').textContent = `${st.fov}°`;
   U.$('set-vol').value = st.volume; U.$('out-vol').textContent = `${Math.round(st.volume * 100)}%`;
-  if (syncQuality) syncQuality(st.quality);
+  if (syncQuality) { syncQuality(st.quality); syncInvert(String(st.invertY)); syncFps(String(st.showFps)); }
   syncQualityNote();
 }
 
@@ -350,7 +351,19 @@ function wireSettings() {
   slider('set-fov', 'out-fov', (v) => { st.fov = v; }, () => `${st.fov}°`);
   slider('set-vol', 'out-vol', (v) => { st.volume = v; Sfx.setVolume(v); }, () => `${Math.round(st.volume * 100)}%`);
   syncQuality = segmented('set-quality', st.quality, (v) => { st.quality = v; applyQuality(); Config.saveSettings(); syncQualityNote(); });
+  syncInvert = segmented('set-invert', String(st.invertY), (v) => { st.invertY = v === 'true'; Config.saveSettings(); });
+  syncFps = segmented('set-fps', String(st.showFps), (v) => { st.showFps = v === 'true'; Config.saveSettings(); });
   syncSettings();
+}
+
+/**
+ * The Settings panel, opened from the menu's top bar: the pause menu's fields are moved into it while
+ * it is open (one set of controls, so the two never disagree), and back when it closes.
+ */
+function setSettings(open) {
+  const fields = U.$('settings-fields');
+  if (open) { U.$('settings-home').append(fields); syncSettings(); } else U.$('pause').querySelector('.panel > .stack').prepend(fields);
+  U.$('settings').hidden = !open;
 }
 
 // ---------------------------------------------------------------------------
@@ -397,6 +410,9 @@ function wireButtons() {
   U.$('btn-logout').onclick = logout;
   U.$('btn-keys').onclick = () => { U.$('keys-help').hidden = false; };
   U.$('btn-keys-close').onclick = () => { U.$('keys-help').hidden = true; };
+  U.$('btn-pause-keys').onclick = () => { U.$('keys-help').hidden = false; };
+  U.$('btn-settings').onclick = () => setSettings(true);
+  U.$('btn-settings-close').onclick = () => setSettings(false);
   U.$('btn-play').onclick = deploy;
   // Play again stays on the server; if the server was lost meanwhile, leave instead
   U.$('btn-again').onclick = () => (play === 'mp' && !Net.inServer() ? Match.leave() : Match.start());
