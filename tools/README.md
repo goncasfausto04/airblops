@@ -17,6 +17,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `match/botmatch.mjs [map] [s] [players] [restarts]` | plays bot matches; kills, fps, draw calls, page errors, geometry and texture counts (must stay flat over restarts). `MODE=ZM` for zombies |
 | `match/profile.mjs [map] [s] [players] [quality]` | times a match: the update, the world and each render pass (average, p95, max), frame gaps and hitches over 25 ms, draw calls and triangles per frame. `MODE=ZM` for zombies |
 | `match/melee.mjs [map]` | the knife hits a bot in the open and misses one behind a wall, and zombies still hit a player in the open; exits 1 on a failure |
+| `match/zbalance.mjs [map] [--table]` | zombies balance: the round table from `zombies/rules.js` (health, horde size, speed mix, crate odds, the last round each gun kills in one shot), then real single shots at live zombies that check those kills (the USP headshot in round 2 but not 3, the AWP body shot in round 6 but not 7…); exits 1 on a failure |
 | `ui/tour.mjs [outdir] [w] [h]` | a screenshot of every menu screen, panel and in-match state (HUD, aiming, scores, pause, death, results, zombies) |
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |

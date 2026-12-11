@@ -29,12 +29,12 @@ const entries = [
 
 /** Weapons on wall racks: on a wall face at (x, z) facing direction (nx, nz). */
 const wallBuys = [
-  { id: 'm870', price: 500, x: -22.5, z: -33.66, nx: 0, nz: 1 },     // terminal facade, between the shutters
-  { id: 'deagle', price: 750, x: -39.96, z: -23.4, nx: 1, nz: 0 },   // hangar facade, outside, north of the doors
+  { id: 'm870', price: 600, x: -22.5, z: -33.66, nx: 0, nz: 1 },     // terminal facade, between the shutters
+  { id: 'deagle', price: 800, x: -39.96, z: -23.4, nx: 1, nz: 0 },   // hangar facade, outside, north of the doors
   { id: 'mp5k', price: 1000, x: 13.5, z: -33.66, nx: 0, nz: 1 },     // terminal facade, by the jet bridge
-  { id: 'm4a1', price: 1200, x: -39.96, z: 23.4, nx: 1, nz: 0 },     // hangar facade, outside, south of the doors
-  { id: 'm4a1s', price: 1400, x: -47.92, z: 2.0, nx: 1, nz: 0 },     // hangar, the back wall
-  { id: 'awp', price: 1500, x: -40.64, z: -21, nx: -1, nz: 0 }       // hangar, inside the facade
+  { id: 'm4a1', price: 1300, x: -39.96, z: 23.4, nx: 1, nz: 0 },     // hangar facade, outside, south of the doors
+  { id: 'm4a1s', price: 1500, x: -47.92, z: 2.0, nx: 1, nz: 0 },     // hangar, the back wall
+  { id: 'awp', price: 1750, x: -40.64, z: -21, nx: -1, nz: 0 }       // hangar, inside the facade
 ];
 
 /** Loot crate spots (one is used at a time). */

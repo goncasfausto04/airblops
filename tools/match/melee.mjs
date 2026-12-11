@@ -8,7 +8,7 @@
  * The wall case is found by sampling: two free points 1.3 to 1.9 m apart on the same floor with no
  * clear line between them at chest, head or shin height. Prints each case and exits 1 if one fails.
  */
-import { openGame, sleep } from '../lib/game.mjs';
+import { openGame } from '../lib/game.mjs';
 
 const map = process.argv[2] || 'ponte';
 let failed = 0;

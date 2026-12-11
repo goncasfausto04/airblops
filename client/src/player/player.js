@@ -40,7 +40,7 @@ import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { placesFor } from '../zombies/places/index.js';
-import { OVERHAUL, ZM, maxReserve } from '../zombies/rules.js';
+import { OVERHAUL, ZM, maxReserve, zombieDamage } from '../zombies/rules.js';
 import { Viewmodel } from './viewmodel.js';
 
 const PH = Config.PHYS;
@@ -376,9 +376,8 @@ function traceShots(wep, cam, muzzle, slot) {
     const zh = zm ? Zombies.raycast(cam.position, _dir, hit ? hit.distance : wallDist) : null;
     let end;
     if (zh) {
-      const mult = zh.zone === 'head' ? wep.headMult : zh.zone === 'limb' ? 0.8 : 1;
       const e = hits.get(zh.zombie) || { dmg: 0, head: false, zombie: true, zone: zh.zone };
-      e.dmg += Config.damageAt(wep, zh.dist) * mult * dmgMult;
+      e.dmg += Config.damageAt(wep, zh.dist) * zombieDamage(wep, zh.zone) * dmgMult;
       if (zh.zone === 'head') { e.head = true; e.zone = 'head'; }
       hits.set(zh.zombie, e);
       end = zh.point;

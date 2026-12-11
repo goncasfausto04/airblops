@@ -29,12 +29,12 @@ const entries = [
 
 /** Weapons on wall racks: on a wall face at (x, z) facing direction (nx, nz). */
 const wallBuys = [
-  { id: 'm870', price: 500, x: -25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Alpha post, north wall (convoy lane side)
+  { id: 'm870', price: 600, x: -25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Alpha post, north wall (convoy lane side)
   { id: 'mp5k', price: 1000, x: 25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Bravo post, north wall
-  { id: 'm4a1', price: 1200, x: 6, z: -HALF_Z - 0.17, nx: 0, nz: 1 },          // north railing (steel plate)
-  { id: 'deagle', price: 750, x: -6.4, z: HALF_Z + 0.17, nx: 0, nz: -1 },      // south railing (steel plate)
-  { id: 'm4a1s', price: 1400, x: -HALF_X + 0.15, z: -5, nx: 1, nz: 0 },        // Lisbon end, container wall
-  { id: 'awp', price: 1500, x: HALF_X - 0.15, z: -5, nx: -1, nz: 0 }           // Almada end, container barricade
+  { id: 'm4a1', price: 1300, x: 6, z: -HALF_Z - 0.17, nx: 0, nz: 1 },          // north railing (steel plate)
+  { id: 'deagle', price: 800, x: -6.4, z: HALF_Z + 0.17, nx: 0, nz: -1 },      // south railing (steel plate)
+  { id: 'm4a1s', price: 1500, x: -HALF_X + 0.15, z: -5, nx: 1, nz: 0 },        // Lisbon end, container wall
+  { id: 'awp', price: 1750, x: HALF_X - 0.15, z: -5, nx: -1, nz: 0 }           // Almada end, container barricade
 ];
 
 /** Loot crate spots (one is used at a time; the crate moves after a few rolls). */
