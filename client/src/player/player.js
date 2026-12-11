@@ -600,7 +600,7 @@ function updateMovement(dt, cls, wep) {
     P.sliding = true;
     P.slideTimer = cls.id === 'scout' ? 0.95 : 0.75;
     P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs);
-    P.slideSpeed = Math.max(hs, 7) * 1.35;
+    P.slideSpeed = Math.max(hs, 7 * (zombies() ? ZM.playerSpeed : 1)) * 1.35;
     Sfx.play('slide');
   }
   P.crouchHeld = crouchKey;
@@ -619,7 +619,7 @@ function updateMovement(dt, cls, wep) {
   P.crouchAmt = U.lerp(P.crouchAmt, P.crouching ? 1 : 0, Math.min(1, dt * 11));
 
   // Target speed and acceleration
-  const base = PH.walkSpeed * cls.speed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1);
+  const base = PH.walkSpeed * cls.speed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1) * (zombies() ? ZM.playerSpeed : 1);
   let target = base;
   if (P.sprinting) target = base * (cls.id === 'scout' ? 1.5 : PH.sprintMult);
   else if (P.crouching) target = base * (P.down ? 0.2 : PH.crouchMult);

@@ -29,6 +29,7 @@ export const ZM = {
   attackRange: 1.15, attackReach: 1.7, attackDamage: 50, attackWindup: 0.42, attackTime: 0.95,
   bleedOut: 30, reviveTime: 3, reviveTimeFast: 1.5, reviveRange: 1.9, selfRevive: 4,
   playerHp: 100, armourHp: 250,
+  playerSpeed: 0.8,             // of free-for-all's speed: walk 4.8 m/s (6 there), sprint 6.8 (8.5); a sprinter zombie runs 4.6
   grenades: 2, maxGrenades: 4,
   knifeDamage: 150,
   boxPrice: 950, boxRoll: 4.2, boxOffer: 12, boxMoveAfter: [3, 6],
