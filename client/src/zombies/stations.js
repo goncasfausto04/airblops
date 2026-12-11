@@ -207,9 +207,29 @@ function buildDoor(scene, set, d) {
     const [x0, x1, z0, z1] = lid.box;
     solids.push(solid((x0 + x1) / 2, (lid.y0 + lid.y1) / 2, (z0 + z1) / 2, x1 - x0, lid.y1 - lid.y0, z1 - z0, 0, 'wood'));
   });
+  bakeDoor(g);
   scene.add(g);
   g.visible = false;
   set.doors.push({ ...d, group: g, solids, open: false, use: uses[0], uses });
+}
+
+/**
+ * Merge a door's planks, blocks and boards per material: it only ever shows or hides whole, and its
+ * 40-odd loose boxes were a draw call each, in the main pass and again in the shadow pass.
+ */
+function bakeDoor(g) {
+  g.updateMatrixWorld(true);
+  const buckets = new Map();
+  g.children.forEach((m) => {
+    if (!buckets.has(m.material)) buckets.set(m.material, { items: [], cast: m.castShadow });
+    buckets.get(m.material).items.push({ geo: m.geometry, matrix: m.matrix.clone() });
+  });
+  g.remove(...g.children);
+  buckets.forEach(({ items, cast }, mat) => {
+    const mesh = new THREE.Mesh(Assets.mergeGeometries(items), mat);
+    mesh.castShadow = cast; mesh.receiveShadow = true;
+    g.add(mesh);
+  });
 }
 
 /**
