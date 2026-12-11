@@ -832,8 +832,8 @@ function updateFeedback(dt, wep, slot, move, aim) {
   Viewmodel.setVisible(!scoped);
   const showCrosshair = !scoped && !wep.isMelee && P.adsProgress < 0.55 && P.throwT <= 0;
   if (showCrosshair) {
-    const spread = U.lerp(wep.spreadHip, wep.spreadAds, P.adsProgress) + wep.spreadMove * Math.min(1, move.speed / 6.5) + (P.grounded ? 0 : 0.035);
-    const px = (spread / Math.tan((cam.fov * Math.PI / 180) / 2)) * (window.innerHeight / 2);   // spread angle -> pixels
+    // the shots' own spread (crouching tightens it, as aiming does the moving part)
+    const px = (currentSpread(wep) / Math.tan((cam.fov * Math.PI / 180) / 2)) * (window.innerHeight / 2);   // spread angle -> pixels
     UI.crosshair(true, U.clamp(px + P.recoilPitch * 200, 4, 120));
   } else UI.crosshair(false);
   const size = wep.isMelee || wep.thrown ? 1 : slotSize(slot);
