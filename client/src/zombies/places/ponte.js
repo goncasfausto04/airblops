@@ -86,4 +86,7 @@ const doors = [
 
 const intro = 'They are climbing over the railings';   // the round 1 banner
 
-export const PONTE = { intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };
+/** The briefing's lines for this map (menu): where the overhaul bench is, what zombies climb. */
+const brief = { bench: "on the bus's top deck", climb: 'Trucks, containers, the bus' };
+
+export const PONTE = { brief, intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };

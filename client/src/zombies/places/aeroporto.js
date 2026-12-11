@@ -72,4 +72,7 @@ const doors = [
 
 const intro = 'They are coming over the barriers';   // the round 1 banner
 
-export const AEROPORTO = { intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };
+/** The briefing's lines for this map (menu): where the overhaul bench is, what zombies climb. */
+const brief = { bench: "in the A350's cabin", climb: 'Wings, trucks, containers, the jet bridge' };
+
+export const AEROPORTO = { brief, intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };

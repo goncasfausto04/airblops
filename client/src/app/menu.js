@@ -36,6 +36,7 @@ import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { MAP_IDS, mapFor } from '../maps/index.js';
+import { placesFor } from '../zombies/places/index.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -193,6 +194,9 @@ function syncMapCard() {
   U.$('map-name').textContent = map.NAME;
   U.$('map-desc').textContent = map.DESC;
   U.$('map-credit').textContent = map.CREDIT || '';
+  const brief = placesFor(id).brief;   // the zombies briefing's lines that depend on the map
+  U.$('zm-bench').textContent = brief.bench;
+  U.$('zm-climb').textContent = brief.climb;
 }
 
 /** The deploy bar's line: who you play with. */

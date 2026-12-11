@@ -8,17 +8,20 @@
  *           close with a narrow lens, on the map the match will be played on
  *           (setBackdropMap; on the bridge in the wreck lane, or the map's MENU_SPOT)
  *   'zm'    the zombies briefing: a few zombies swaying in the dark (the
- *           exposure dims)
+ *           exposure dims), on the map the game will be played on (in front
+ *           of the bridge's Bravo post, or the map's ZM_MENU)
  *
  * In a match none of it shows, and the match's own field of view and exposure
  * apply at once (syncBackdrop, called by Main when a match starts or ends).
- * Every screen but the class screen stands on the menu map (MENU_MAP): the
- * operators, the zombies and the mode tiles' pictures are placed for it.
+ * The start, mode and server screens stand on the menu map (MENU_MAP): the
+ * operators and the mode tiles' pictures are placed for it. The class screen
+ * and the zombies briefing stand on the chosen map (round 40: the briefing
+ * stayed on the bridge whatever the map, and so did the map name beside the logo).
  *
  * API
  *   placeMenuOperators(scene)   once at boot, after the mode tiles were rendered
  *   setBackdrop(kind)           'home' | 'mp' | 'zm'
- *   setBackdropMap(id)          the map the class screen shows (the chosen map)
+ *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)
  *   syncBackdrop()              show what the current backdrop needs (nothing in a match)
  *   menuCamera(ms)              per frame outside matches: move the camera, animate the subjects
  */
@@ -41,9 +44,12 @@ const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new TH
 const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
 /** Where the class screen's operator stands on the active map. */
 const spot = () => World.map()?.MENU_SPOT || MODEL_SPOT;
-/** The zombies screen: a loose group in front of the Bravo post, swaying where they stand (right of the briefing). */
-const ZM_SPOT = { cam: [6.4, 1.5, 21.6], look: [10.9, 1.25, 14.7] };
-const ZM_POSES = [[11.2, 17.4, 0], [12.8, 16.9, 1], [13.1, 14.6, 0], [14.6, 16.0, 0], [10.6, 15.2, 2], [15.6, 14.2, 0]];
+/**
+ * The zombies screen on the bridge: a loose group in front of the Bravo post, swaying where they stand
+ * (right of the briefing). Poses are [x, z, tier]. A map can set its own ZM_MENU { cam, look, poses }.
+ */
+const ZM_SPOT = { cam: [6.4, 1.5, 21.6], look: [10.9, 1.25, 14.7], poses: [[11.2, 17.4, 0], [12.8, 16.9, 1], [13.1, 14.6, 0], [14.6, 16.0, 0], [10.6, 15.2, 2], [15.6, 14.2, 0]] };
+const zmSpot = () => World.map()?.ZM_MENU || ZM_SPOT;
 const ZM_EXPOSURE = 0.55;
 /** Default orbit over a map: radii along X and Z, height (a map can set its own ORBIT). */
 const ORBIT = { rx: 31, rz: 23, h: 17 };
@@ -74,7 +80,7 @@ export function setBackdrop(next) {
   syncBackdrop();
 }
 
-/** The map the class screen shows. */
+/** The map the class screen and the zombies briefing show. */
 export function setBackdropMap(id) {
   if (id === backdropMap) return;
   backdropMap = id;
@@ -85,7 +91,7 @@ export function setBackdropMap(id) {
 export function syncBackdrop() {
   const menu = S.game.phase === 'menu';
   if (menu) {
-    World.useMap(kind === 'mp' ? backdropMap : MENU_MAP);
+    World.useMap(kind === 'mp' || kind === 'zm' ? backdropMap : MENU_MAP);
     const sub = document.getElementById('brand-map');
     if (sub) sub.textContent = World.map().NAME;
   }
@@ -115,8 +121,9 @@ function cameraTarget(t) {
     _look.set(p.x - 0.1, 0.95, p.z - 0.4);
     wantFov = 38;
   } else if (menu && kind === 'zm') {
-    _pos.set(ZM_SPOT.cam[0] + Math.sin(t * 0.2) * 0.3, ZM_SPOT.cam[1], ZM_SPOT.cam[2] + Math.sin(t * 0.2) * 0.3);
-    _look.set(...ZM_SPOT.look);
+    const z = zmSpot();
+    _pos.set(z.cam[0] + Math.sin(t * 0.2) * 0.3, z.cam[1], z.cam[2] + Math.sin(t * 0.2) * 0.3);
+    _look.set(...z.look);
     wantFov = 42;
   } else {
     // Slow orbit high above the map (the results screen orbits the map just played)
@@ -158,7 +165,7 @@ export function menuCamera(ms) {
     model.rotation.y = spot().yaw + Math.sin(t * 0.21) * 0.06;
   }
   if (zm) {
-    Zombies.showcase(ZM_POSES.map(([x, z, tier], i) => ({
+    Zombies.showcase(zmSpot().poses.map(([x, z, tier], i) => ({
       x, z, tier, speed: 0.15, phase: t * (1.3 + i * 0.17) + i * 1.7,
       yaw: Math.atan2(-(camPos.x - x), -(camPos.z - z)) + Math.sin(t * 0.3 + i) * 0.3
     })));

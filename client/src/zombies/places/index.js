@@ -1,6 +1,7 @@
 /**
  * Where zombies mode puts things on each map: placesFor(mapId) ->
- *   { intro,                                   the round 1 banner's line
+ *   { brief: { bench, climb },                 the menu briefing's lines for this map
+ *     intro,                                   the round 1 banner's line
  *     start: [{ x, z }],                       the players' start spots
  *     entries: [{ kind: 'climb', x0, z0, x1, z1, top } | { kind: 'walk', x0, z0, x1, z1 } | { kind: 'rise', x, z }],
  *     wallBuys: [{ id, price, x, z, nx, nz }], crateSpots: [{ x, z, ry }],

@@ -1,6 +1,6 @@
 /**
  * A screenshot of every menu screen and in-match state, to review the interface in one go:
- * start, modes, the class screen, the zombies briefing, the controls and settings panels, the HUD (hip,
+ * start, modes, the class screen, the zombies briefing (on both maps), the controls and settings panels, the HUD (hip,
  * aiming, scoreboard, pause, the controls from the pause menu, the FPS counter), the death card, the
  * results, and zombies' HUD.
  *
@@ -27,6 +27,9 @@ await shot('start');
 await click('#play-sp'); await shot('modes');
 await click('#mode-mp', 1500); await shot('class');
 await key('Escape'); await click('#mode-zm', 1500); await shot('zombies_briefing');
+// the briefing on the airport (its own backdrop, map name and lines), then back to the bridge
+await click('#opt-zmap button[data-v="aeroporto"]', 2500); await shot('zombies_briefing_airport');
+await click('#opt-zmap button[data-v="ponte"]', 1500);
 await key('Escape'); await key('Escape');
 await click('#btn-keys'); await shot('controls');
 await click('#btn-keys-close');

@@ -1,8 +1,9 @@
 /**
  * The maps. Free-for-all and zombies can be played on either (zombies' places
  * on each map are in zombies/places/). The menu shows the bridge behind it,
- * except the class screen, which shows the chosen map (a map's MENU_SPOT places
- * the operator there; app/backdrop.js).
+ * except the class screen and the zombies briefing, which show the chosen map
+ * (a map's MENU_SPOT places the operator there, its ZM_MENU the zombies;
+ * app/backdrop.js).
  *
  * API
  *   MAPS            id -> map module ({ ID, NAME, SHORT, DESC, CREDIT?, LABELS, build, ... };
