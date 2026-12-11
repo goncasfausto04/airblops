@@ -5,7 +5,8 @@
  *   node viewmodel/states.mjs [ids] [state] [frames] [outdir]     e.g. node viewmodel/states.mjs usps,deagle sprint 6
  *   state: sprint (default) | walk | crouch | ads | idle, or a one-shot action standing still:
  *          attack (one left click: a shot, or the knife's slash) | attack2 (two quick slashes) |
- *          stab (a right click: the knife's heavy stab) | inspect (V) | reload (a shot, then R)
+ *          stab (a right click: the knife's heavy stab) | inspect (V) | reload (a shot, then R),
+ *          or switch: sprinting, then a press of 2 (from the gun to the class's secondary, mid-run)
  *
  * The player runs along the open lane (the yaw equip() sets); frames are spaced by `gap` ms (GAP env,
  * default 90), about a quarter stride at a sprint. The player is put back between weapons.
@@ -20,7 +21,7 @@ const gap = +(process.env.GAP || 90);
 const out = outDir('states', process.argv[5]);
 fs.mkdirSync(out, { recursive: true });
 const { browser, page, errors } = await openGame();
-const keys = { sprint: ['KeyW', 'ShiftLeft'], walk: ['KeyW'], crouch: ['KeyW', 'KeyC'], ads: ['KeyW'], idle: [], attack: [], attack2: [], stab: [], inspect: [], reload: [] }[state];
+const keys = { sprint: ['KeyW', 'ShiftLeft'], switch: ['KeyW', 'ShiftLeft'], walk: ['KeyW'], crouch: ['KeyW', 'KeyC'], ads: ['KeyW'], idle: [], attack: [], attack2: [], stab: [], inspect: [], reload: [] }[state];
 const start = await page.evaluate(() => window.airblops.S.player.pos.toArray());
 for (const id of ids) {
   await equip(page, id);
@@ -32,6 +33,7 @@ for (const id of ids) {
   if (state === 'attack2') { await page.mouse.down(); await sleep(40); await page.mouse.up(); await sleep(520); await page.mouse.down(); await sleep(40); await page.mouse.up(); }
   if (state === 'stab') { await page.mouse.down({ button: 'right' }); await sleep(40); await page.mouse.up({ button: 'right' }); }
   if (state === 'inspect') await page.keyboard.press('KeyV');
+  if (state === 'switch') await page.keyboard.press('Digit2');
   if (state === 'reload') { await page.mouse.down(); await sleep(60); await page.mouse.up(); await sleep(300); await page.keyboard.press('KeyR'); }
   for (let f = 0; f < frames; f++) {
     await page.screenshot({ path: `${out}/${id}_${state}_${f}.png` });

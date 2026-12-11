@@ -35,6 +35,8 @@ let model = null, parts = {}, info = {};
 const springs = { kz: { x: 0, v: 0 }, kr: { x: 0, v: 0 }, kroll: { x: 0, v: 0 }, ky: { x: 0, v: 0 } };
 const VMS = { pos: new THREE.Vector3(), rot: new THREE.Vector3(), sprint: 0, slide: 0, inited: false };
 /** Recoil impulses per sound profile: [push back, muzzle rise]. */
+/** The steepest muzzle-down pitch a pose may reach (radians; see the end of animate()). */
+const MAX_DIP = 0.45;
 const KICK = { rifle: [0.5, 2.0], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6], ion: [0.8, 4.6] };
 const _e = new THREE.Euler();
 const SWING = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };   // knife swing offsets, unsmoothed
@@ -319,6 +321,12 @@ function animate(dt, pl, wep, speedH) {
     poseArm(P.leftArm, P.leftHand, _v1);
   }
   if (P.rightHand && P.rightArm) poseArm(P.rightArm, P.rightHand, _v2.copy(rb.elbow).add(P.rightHand.position).sub(rb.pos));
+
+  // Never tip the muzzle down past about 26 degrees: the pose turns about the trigger, so a steeper dip
+  // swings the forearms up into the camera. A draw (0.85) or a grenade throw (0.7) on top of the
+  // pistol's sprint pose filled the view with a sleeve for a few frames (round 41). The rest of the
+  // dip becomes a drop.
+  if (rx < -MAX_DIP) { py -= (-MAX_DIP - rx) * 0.3; rx = -MAX_DIP; }
 
   // springs (recoil & landing)
   step(springs.kz, 22, dt); step(springs.kr, 20, dt); step(springs.kroll, 18, dt); step(springs.ky, 14, dt);
