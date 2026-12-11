@@ -18,7 +18,7 @@
  *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
  *   switchSlot(n), cycleSlot(dir), spawnAt(spawn), update(dt)
  *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
- *   setGod(on), setNoclip(on)   admin panel (testing); either marks the match P.cheated
+ *   setGod(on), setNoclip(on), adminGive(id, up)   admin panel (testing); each marks the match P.cheated
  *   Lean: Q / E held (read here through Input); P.leanAmt is what the walls allowed
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   currentWeapon(), currentSlot(), currentClass(), slotSize(slot)
@@ -708,6 +708,24 @@ function flyNoclip(dt, fwdIn, sideIn, downKey, fast) {
   return { sideIn, shiftKey: false, speed: 0 };
 }
 
+/**
+ * Admin panel (testing): any gun, in either mode, in hand at once. In zombies it comes as if bought
+ * (`up`: overhauled), with its reserve; in free-for-all it takes its own slot (rifles 1, pistols 2)
+ * with a full magazine and reloads forever, and stays until the next class change.
+ */
+function adminGive(id, up = false) {
+  const wep = Config.WEAPONS[id];
+  if (!wep || wep.isMelee || wep.thrown || P.dead || P.down) return;
+  P.cheated = true;
+  if (zombies()) { giveWeapon(id, up); return; }
+  const n = wep.slot === 1 ? 1 : 2;
+  P.slots[n] = { id, mag: wep.magSize };
+  if (P.activeSlot !== n) P.lastSlot = P.activeSlot;
+  P.activeSlot = n;
+  Sfx.play('switch');
+  equipCurrent();
+}
+
 /** Admin panel switches (testing). Either one marks the match as cheated (no zombies record). */
 function setGod(on) { P.god = !!on; if (on) { P.cheated = true; P.hp = P.maxHp; } }
 function setNoclip(on) {
@@ -905,5 +923,5 @@ export const Player = {
   reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
   setupZombies, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
-  setGod, setNoclip
+  setGod, setNoclip, adminGive
 };

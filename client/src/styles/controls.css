@@ -45,3 +45,6 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 /* Admin panel switches */
 .adm-toggle { width: 100%; justify-content: center; }
 .adm-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.adm-head { margin-top: 6px; }
+.adm-guns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.adm-guns .btn { justify-content: center; padding-left: 6px; padding-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

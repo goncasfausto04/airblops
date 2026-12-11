@@ -437,6 +437,19 @@ function wireButtons() {
       syncAdmin();
     };
   });
+  // the gun spawner: every gun (the Zephyr too, in either mode), into your hands, back to the game
+  const guns = U.$('adm-guns'), mk2 = U.$('adm-mk2');
+  Object.values(Config.WEAPONS).filter((w) => !w.isMelee && !w.thrown).forEach((w) => {
+    const b = document.createElement('button');
+    b.className = 'btn'; b.textContent = w.name; b.title = w.category;
+    b.onclick = () => { Player.adminGive(w.id, mk2.classList.contains('on')); setAdmin(false); };
+    guns.appendChild(b);
+  });
+  mk2.onclick = () => {
+    const on = !mk2.classList.contains('on');
+    mk2.classList.toggle('on', on); mk2.textContent = `${mk2.dataset.label}: ${on ? 'on' : 'off'}`;
+    Sfx.play('ui');
+  };
   addEventListener('keydown', onMenuKey);
 }
 

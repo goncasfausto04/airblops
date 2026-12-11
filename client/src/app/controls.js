@@ -9,7 +9,7 @@
  * reloading the page mid-match (Ctrl+W can't be blocked) asks for confirmation.
  *
  * Cheats typed during a match: "ninja" gives the shuriken (Player.ninja);
- * "metallica1999" opens the admin panel (god mode, noclip; for testing).
+ * "metallica1999" opens the admin panel (god mode, noclip, a gun spawner; for testing).
  * Once opened, the pause menu also has an Admin button for the rest of the session.
  *
  * F is the quick melee (a stab, then back to the gun; Player.quickKnife), and V
@@ -86,7 +86,7 @@ export function setLoadoutPicker(open) {
   if (open) releaseLock(); else requestLock();
 }
 
-/** Admin panel (testing): god mode and noclip switches. Pauses input like the pause menu. */
+/** Admin panel (testing): god mode and noclip switches, the gun spawner. Pauses input like the pause menu. */
 export function setAdmin(open) {
   if (!inMatch()) return;
   dropInput();
@@ -105,6 +105,8 @@ export function syncAdmin() {
     b.textContent = `${b.dataset.label}: ${on ? 'on' : 'off'}`;
   });
   UI.adminTag(S.player.god, S.player.noclip);
+  const mk2 = document.getElementById('adm-mk2');
+  if (mk2) mk2.hidden = !Zombies.active();   // overhauling is a zombies thing
 }
 
 /** Keys that trigger an action once when pressed (held keys are read by Player through Input). */
