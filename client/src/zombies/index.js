@@ -445,7 +445,10 @@ function meleeTarget(origin, fwd, range) {
     if (z.dead || !z.hb) continue;
     _v.copy(z.hb.body[1]).sub(origin);
     const d = _v.length();
-    if (d < bd && fwd.dot(_v.multiplyScalar(1 / d)) > 0.5) { bd = d; best = z; }
+    if (d >= bd || fwd.dot(_v.multiplyScalar(1 / d)) <= 0.5) continue;
+    // the blade doesn't reach through a wall or a closed debris pile (its chest or its head must be clear)
+    if (!World.lineClear(origin, z.hb.body[1]) && !World.lineClear(origin, z.hb.head)) continue;
+    bd = d; best = z;
   }
   return best;
 }

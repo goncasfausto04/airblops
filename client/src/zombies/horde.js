@@ -48,6 +48,12 @@ const plans = new Map(), climbs = new Map(), routeBlocks = new Map();   // route
 const _dir = new THREE.Vector3(), _step = new THREE.Vector3(), _a = new THREE.Vector3(), _ab = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _ray = new THREE.Vector3();
 const RADIUS = 0.32, HEIGHT = 1.75, DOWN = new THREE.Vector3(0, -1, 0);
 const now = () => performance.now() / 1000;
+const _za = new THREE.Vector3(), _zb = new THREE.Vector3();
+/**
+ * Nothing solid between a zombie and its target at chest height: a zombie pressed against the other
+ * side of a wall or a closed debris pile (0.9 m away through a 20 cm wall) mustn't swipe through it.
+ */
+const inReach = (z, t) => World.lineClear(_za.set(z.pos.x, z.pos.y + 1.2, z.pos.z), _zb.set(t.pos.x, t.pos.y + 1.1, t.pos.z));
 
 /** Small seeded random generator, so every screen gives zombie #id the same look. */
 function seeded(seed) {
@@ -504,14 +510,14 @@ function update(dt, ctx) {
       if (t) turnTo(z, Math.atan2(-(t.pos.x - z.pos.x), -(t.pos.z - z.pos.z)), dt, 8);
       if (!z.hitDone && z.attackT >= ZM.attackWindup) {
         z.hitDone = true;
-        if (t && t.standing && Math.hypot(t.pos.x - z.pos.x, t.pos.z - z.pos.z) < ZM.attackReach && Math.abs(t.pos.y - z.pos.y) < 1.2) ctx.onAttack(z, t);
+        if (t && t.standing && Math.hypot(t.pos.x - z.pos.x, t.pos.z - z.pos.z) < ZM.attackReach && Math.abs(t.pos.y - z.pos.y) < 1.2 && inReach(z, t)) ctx.onAttack(z, t);
       }
       if (z.attackT >= ZM.attackTime) { z.state = 'chase'; a.attack = -1; }
       move(z, dt, 0);
     } else if (z.target) {
       const t = z.target;
       const flat = Math.hypot(t.pos.x - z.pos.x, t.pos.z - z.pos.z);
-      if (flat < ZM.attackRange && Math.abs(t.pos.y - z.pos.y) < 1.0) {
+      if (flat < ZM.attackRange && Math.abs(t.pos.y - z.pos.y) < 1.0 && inReach(z, t)) {
         z.state = 'attack'; z.attackT = 0; z.hitDone = false; z.vel.multiplyScalar(0.3);
         ctx.onSwing?.(z);
         continue;

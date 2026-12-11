@@ -525,7 +525,11 @@ function resolveMelee() {
   const consider = (o) => {
     _v1.set(o.pos.x, o.pos.y + 1.1, o.pos.z).sub(cam.position);
     const d = _v1.length();
-    if (d < bestD && _fwd.dot(_v1.multiplyScalar(1 / d)) > 0.6) { bestD = d; best = o; }
+    if (d >= bestD || _fwd.dot(_v1.multiplyScalar(1 / d)) <= 0.6) return;
+    // the 2.6 m reach would otherwise go through a thin wall: the chest or the head must be in the clear
+    if (!World.lineClear(cam.position, _v3.set(o.pos.x, o.pos.y + 1.1, o.pos.z)) &&
+        !World.lineClear(cam.position, _v3.set(o.pos.x, o.pos.y + 1.5, o.pos.z))) return;
+    bestD = d; best = o;
   };
   Bots.list.forEach((b) => { if (!b.dead) consider(b); });
   Net.matchPeers().forEach((p) => { if (!p.dead) consider(p); });   // the other players in the match
