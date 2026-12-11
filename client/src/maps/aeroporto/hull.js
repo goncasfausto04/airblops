@@ -10,7 +10,7 @@
  * The skin and the linings are lofted on the same stations and angles, so a
  * hole goes through both and holeReveals() can join their edges.
  *
- * API: F, CEIL, INSET, sec(x), halfAt(x, y), cabinHalf(xa, xb), HULL (stations),
+ * API: F, CEIL, INSET, sec(x), halfAt(x, y), cabinHalf(xa, xb), HULL (stations), HULL_XS (their x),
  *      TS (angles), XS (hole edges along x), HOLES, WINDOW_XS, inHole(x, t),
  *      inWindowHole(x, t), cabinSegments(), COCKPIT_OUTLINES
  */
@@ -53,10 +53,16 @@ export const HOLES = [
   ...cockpitHoles, ...cockpitHoles.map(mirror)
 ];
 
-/** Stations along x: the layout's, every 0.5 m along the constant section, every hole's edges, the aft bulkhead
- * (the cabin lining starts there: without it a ring of open skin showed round the bulkhead), the cockpit door. */
+/** Extra stations along x, merged into the layout's (HULL): every hole's edges, the aft bulkhead (the
+ * cabin lining starts there: without it a ring of open skin showed round the bulkhead), the cockpit door. */
 export const XS = mergeSorted([AC.cabin.aft, AC.cabin.cockpit, 28.2], HOLES.flatMap((h) => [h.x0, h.x1]), 0.004);
 export const HULL = resampleStations(STATIONS, XS);
+/**
+ * Every station of the hull (the layout's and XS): the edges of anything that meets the skin or a
+ * lining (a patch's outline, a reveal) take these, so they share the skin's vertices. (With XS alone,
+ * the flight deck patch's edges ran straight from end to end, 28 cm under the nose's crown.)
+ */
+export const HULL_XS = HULL.map(([x]) => x);
 /** Angles round every section: 72 even steps plus every hole's edges. */
 export const TS = mergeSorted(uniformAngles(72), HOLES.flatMap((h) => [h.t0, h.t1]), 0.004);
 

@@ -19,7 +19,7 @@ import { Assets } from '../../assets/index.js';
 import { fuselageLoft, holeReveals, loftPatch, offsetOutline, outlineReveal } from '../../world/aircraft.js';
 import { cabin } from './cabin.js';
 import { flightDeck } from './cockpit.js';
-import { CEIL, COCKPIT_OUTLINES, F, HOLES, HULL, INSET, TS, XS, cabinHalf, cabinSegments, halfAt, inHole, inWindowHole, liningHalf, minHalf, sec } from './hull.js';
+import { CEIL, COCKPIT_OUTLINES, F, HOLES, HULL, HULL_XS, INSET, TS, cabinHalf, cabinSegments, halfAt, inHole, inWindowHole, liningHalf, minHalf, sec } from './hull.js';
 import { AC, COCKPIT_PATCH, ENGINE, OPEN_DOORS, WING } from './layout.js';
 
 export { cabinHalf };
@@ -55,7 +55,7 @@ export function a350(B, M) {
   // Skin with every hole cut, the glass in the windows, and the reveals joining the skin to the linings
   B.vis(fuselageLoft(HULL, { ts: TS, x0: AC.tail, length: LENGTH, skip: inHole }), m.skin, 0, 0, 0, { keepUV: true });
   B.vis(fuselageLoft(HULL.filter(([x]) => x >= AC.cabin.aft - 1 && x <= AC.cabin.cockpit), { ts: TS, inset: 0.03, skip: (x, t) => !inWindowHole(x, t) }), m.glass, 0, 0, 0, { cast: false });
-  B.vis(holeReveals(HULL, HOLES.filter((h) => h.kind !== 'cockpit'), INSET, XS, TS), m.reveal, 0, 0, 0, { cast: false });
+  B.vis(holeReveals(HULL, HOLES.filter((h) => h.kind !== 'cockpit'), INSET, HULL_XS, TS), m.reveal, 0, 0, 0, { cast: false });
   flightDeckWindows(B, m);
   hullColliders(B);
   cabin(B, M);
@@ -80,7 +80,7 @@ export function a350(B, M) {
 function cockpitPatchOutline(side) {
   const { x0, x1, t1 } = COCKPIT_PATCH, out = [];
   // The rectangle's edges on the loft's own stations and angles, so it meets the skin without cracks
-  const xs = XS.filter((x) => x > x0 + 1e-4 && x < x1 - 1e-4), ts = TS.filter((t) => t > 1e-4 && t < t1 - 1e-4);
+  const xs = HULL_XS.filter((x) => x > x0 + 1e-4 && x < x1 - 1e-4), ts = TS.filter((t) => t > 1e-4 && t < t1 - 1e-4);
   const edge = [[x0, 0], ...xs.map((x) => [x, 0]), [x1, 0], ...ts.map((t) => [x1, t]), [x1, t1], ...xs.reverse().map((x) => [x, t1]), [x0, t1], ...ts.reverse().map((t) => [x0, t])];
   edge.forEach(([x, t]) => out.push([x, side > 0 ? t : Math.PI * 2 - t]));
   return out;

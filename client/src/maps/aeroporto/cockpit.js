@@ -16,7 +16,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { fuselageLoft, loftPatch, loftPoint } from '../../world/aircraft.js';
-import { COCKPIT_OUTLINES, F, HULL, INSET, TS, XS, inHole, liningHalf, minHalf, sec } from './hull.js';
+import { COCKPIT_OUTLINES, F, HULL, HULL_XS, INSET, TS, inHole, liningHalf, minHalf, sec } from './hull.js';
 import { AC, COCKPIT_PATCH } from './layout.js';
 
 const inner = { groundY: F, cast: false, ao: false };
@@ -49,7 +49,7 @@ export function flightDeck(B, M) {
   // (round the windows the lining is rebuilt like the skin, with the same rounded openings)
   [1, -1].forEach((side) => {
     const { x0, x1, t1 } = COCKPIT_PATCH, flip = (t) => (side > 0 ? t : Math.PI * 2 - t);
-    const xs = XS.filter((x) => x > x0 + 1e-4 && x < x1 - 1e-4), ts = TS.filter((t) => t > 1e-4 && t < t1 - 1e-4);
+    const xs = HULL_XS.filter((x) => x > x0 + 1e-4 && x < x1 - 1e-4), ts = TS.filter((t) => t > 1e-4 && t < t1 - 1e-4);
     const rect = [[x0, 0], ...xs.map((x) => [x, 0]), [x1, 0], ...ts.map((t) => [x1, t]), [x1, t1], ...[...xs].reverse().map((x) => [x, t1]), [x0, t1], ...[...ts].reverse().map((t) => [x0, t])];
     const holes = COCKPIT_OUTLINES.slice(side > 0 ? 0 : 3, side > 0 ? 3 : 6);
     B.vis(loftPatch(HULL, rect.map(([x, t]) => [x, flip(t)]), holes, { inset: INSET, max: 0.15 }), m.wall, 0, 0, 0, { ...inner, tint: 0x5e6268 });

@@ -201,47 +201,193 @@ export function roundedOutline(stations, corners, step = 0.03) {
   return dense.map(([x, s]) => [x, angleAtArc(stations, x, s)]);
 }
 
-/** The outline moved outward by d metres along the skin (for frames round a window). */
+/**
+ * The outline moved outward by d metres along the skin (for frames round a window): each point steps d
+ * across the outline in the skin's own tangent plane, turned back into (x, t) through the loft's
+ * derivatives there. (Unrolled as t × radius from the crown, the step was sheared wherever the hull
+ * tapers: a 2.8 cm frame came out 15 to 155 mm wide on the -Z side of the nose.)
+ */
 export function offsetOutline(stations, poly, d) {
-  const n = poly.length, m = poly.map(([x, t]) => [x, t * radiusAt(stations, x)]);
-  const area = m.reduce((a, p, i) => { const q = m[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
+  const n = poly.length, e = 1e-4, P = (x, t) => loftPoint(stations, x, t);
+  const area = poly.reduce((a, p, i) => { const q = poly[(i + 1) % n]; return a + p[0] * q[1] - q[0] * p[1]; }, 0);
   const sign = area > 0 ? 1 : -1;
-  return m.map((p, i) => {
-    const a = m[(i + n - 1) % n], b = m[(i + 1) % n], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1;
-    const x = p[0] + (sign * dy / l) * d, w = p[1] - (sign * dx / l) * d;
-    return [x, w / radiusAt(stations, x)];
+  return poly.map(([x, t], i) => {
+    const a = poly[(i + n - 1) % n], b = poly[(i + 1) % n];
+    const Sx = P(x + e, t).sub(P(x - e, t)), St = P(x, t + e).sub(P(x, t - e));
+    const along = Sx.clone().multiplyScalar(b[0] - a[0]).add(St.clone().multiplyScalar(b[1] - a[1]));
+    const across = along.cross(new THREE.Vector3().crossVectors(Sx, St)).normalize().multiplyScalar(d);
+    // across = u Sx + v St (Sx, St span the tangent plane)
+    const g11 = Sx.dot(Sx), g12 = Sx.dot(St), g22 = St.dot(St), r1 = across.dot(Sx), r2 = across.dot(St), det = g11 * g22 - g12 * g12;
+    let u = (r1 * g22 - r2 * g12) / det, v = (r2 * g11 - r1 * g12) / det;
+    // outward: away from the inside, which lies to the left of a counter-clockwise outline in (x, t)
+    if (sign * ((b[1] - a[1]) * u - (b[0] - a[0]) * v) < 0) { u = -u; v = -v; }
+    return [x + u * 2 * e, t + v * 2 * e];
   });
 }
 
 /**
- * A patch of the loft's surface: the outer outline [[x, t]] with holes (each [[x, t]]), triangulated,
- * then split so no triangle spans more than o.max metres (it follows the curve), mapped onto the
- * surface (inset o.inset), without cracks. Winding, UVs (o.x0, o.length) and outward normals as fuselageLoft's, so a
- * patch can fill a hole cut in a skin seamlessly.
+ * Points on a grid of about `max` metres inside an outline, clear of its edges and of the holes (by
+ * 0.6 max): left alone, earcut fans long slivers from the holes' dense outlines to the outline's few
+ * corners, and refining those multiplies them (26,000 triangles round three windows).
+ */
+const hash = (i, j) => { const v = Math.sin(i * 12.9898 + j * 78.233) * 43758.5453; return v - Math.floor(v); };
+function steinerPoints(stations, outer, holes, max) {
+  let minX = Infinity, maxX = -Infinity, minT = Infinity, maxT = -Infinity;
+  outer.forEach(([x, t]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minT = Math.min(minT, t); maxT = Math.max(maxT, t); });
+  const r = radiusAt(stations, (minX + maxX) / 2), dt = (0.87 * max) / r, clear = max * 0.6;
+  if (maxX - minX < 2 * clear || (maxT - minT) * r < 2 * clear) return [];
+  const polys = [outer, ...holes];
+  const boxes = new Map(holes.map((h) => [h, [Math.min(...h.map((p) => p[0])), Math.max(...h.map((p) => p[0])), Math.min(...h.map((p) => p[1])), Math.max(...h.map((p) => p[1]))]]));
+  const inside = (poly, x, t) => {
+    const box = boxes.get(poly);
+    if (box && (x < box[0] || x > box[1] || t < box[2] || t > box[3])) return false;
+    let c = false;
+    for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      const [xi, ti] = poly[i], [xj, tj] = poly[j];
+      if ((ti > t) !== (tj > t) && x < ((xj - xi) * (t - ti)) / (tj - ti) + xi) c = !c;
+    }
+    return c;
+  };
+  const ct = clear / r;
+  const nearEdge = (x, t) => polys.some((poly) => poly.some(([ax, at], i) => {
+    const [bx, bt] = poly[(i + 1) % poly.length];
+    if ((x < ax - clear && x < bx - clear) || (x > ax + clear && x > bx + clear) || (t < at - ct && t < bt - ct) || (t > at + ct && t > bt + ct)) return false;
+    const ux = bx - ax, ut = (bt - at) * r, px = x - ax, pt = (t - at) * r, l2 = ux * ux + ut * ut;
+    const k = l2 ? Math.max(0, Math.min(1, (px * ux + pt * ut) / l2)) : 0;
+    return Math.hypot(px - ux * k, pt - ut * k) < clear;
+  }));
+  // A triangular lattice (rows dt apart, every other row shifted half a step), each point nudged by a
+  // hash of its row and column: points in line give earcut and the flips degenerate cases (a quasi-
+  // random nudge along the rows left them in line, and the flips left slivers 2 m long under them)
+  const out = [];
+  for (let j = 0, t0 = minT + dt / 2; t0 < maxT; j++, t0 += dt) {
+    for (let i = 0, x0 = minX + (j % 2 ? max : max / 2); x0 < maxX; i++, x0 += max) {
+      const x = x0 + (hash(i, j) - 0.5) * 0.3 * max, t = t0 + (hash(j, i + 7.3) - 0.5) * 0.3 * dt;
+      if (inside(outer, x, t) && !holes.some((h) => inside(h, x, t)) && !nearEdge(x, t)) out.push([x, t]);
+    }
+  }
+  return out;
+}
+
+/**
+ * earcut drops outline points that lie in a line with their neighbours (any run along one station or
+ * one angle, in (x, t)), so an edge of the outline can come back spanning several of them. Put them
+ * back, fanning that edge's triangle through them: the outline keeps every point, and with it the
+ * skin's own vertices. polys: [first vertex, count] of the outline and of each hole.
+ */
+function restoreDropped(polys, tris) {
+  const used = new Set(tris.flat()), owner = new Map();
+  polys.forEach(([first, n], pi) => { for (let k = 0; k < n; k++) owner.set(first + k, [pi, k]); });
+  // the points strictly between u and v along their polygon, if they were all dropped (else null)
+  const between = (u, v) => {
+    const ou = owner.get(u), ov = owner.get(v);
+    if (!ou || !ov || ou[0] !== ov[0]) return null;
+    const [first, n] = polys[ou[0]];
+    for (const dir of [1, -1]) {
+      const run = [];
+      for (let k = (ou[1] + dir + n) % n; k !== ov[1]; k = (k + dir + n) % n) run.push(first + k);
+      if (run.length && run.every((i) => !used.has(i))) return run;
+    }
+    return null;
+  };
+  const out = [], todo = [...tris];
+  while (todo.length) {
+    const tri = todo.pop();
+    let split = false;
+    for (let e = 0; e < 3 && !split; e++) {
+      const u = tri[e], v = tri[(e + 1) % 3], c = tri[(e + 2) % 3], run = between(u, v);
+      if (!run) continue;
+      const pts = [u, ...run, v];
+      for (let k = 0; k + 1 < pts.length; k++) todo.push([pts[k], pts[k + 1], c]);
+      split = true;
+    }
+    if (!split) out.push(tri);
+  }
+  return out;
+}
+
+/**
+ * Lawson's flips: earcut's triangles turned Delaunay (in metres along the skin: t scaled by r), so they
+ * are as even as the points allow. Only edges between two triangles flip, so the outline and the
+ * holes' edges stay. tris (clockwise in (x, t)) is changed in place. Each flip checks again only the
+ * four edges round it (a pass over every edge after each round of flips took 25 rounds).
+ */
+function delaunayFlips(verts, tris, r) {
+  const X = (i) => verts[i][0], T = (i) => verts[i][1] * r;
+  const cross = (a, b, c) => (X(b) - X(a)) * (T(c) - T(a)) - (T(b) - T(a)) * (X(c) - X(a));
+  // the angles at c and at d, facing the edge ab, add up to more than 180° (their sum's sine < 0)
+  const overPi = (a, b, c, d) => {
+    const ux = X(a) - X(c), ut = T(a) - T(c), vx = X(b) - X(c), vt = T(b) - T(c);
+    const px = X(a) - X(d), pt = T(a) - T(d), qx = X(b) - X(d), qt = T(b) - T(d);
+    return Math.abs(ux * vt - ut * vx) * (px * qx + pt * qt) + (ux * vx + ut * vt) * Math.abs(px * qt - pt * qx) < -1e-12;
+  };
+  const key = (a, b) => (a < b ? a * 1e6 + b : b * 1e6 + a);
+  const edges = new Map();   // edge -> the triangles on it
+  const link = (a, b, i) => { const k = key(a, b), list = edges.get(k); if (list) list.push(i); else edges.set(k, [i]); };
+  const unlink = (a, b, i) => { const list = edges.get(key(a, b)); list.splice(list.indexOf(i), 1); };
+  tris.forEach((t, i) => t.forEach((a, k) => link(a, t[(k + 1) % 3], i)));
+  const todo = [...edges.keys()];
+  for (let guard = 0; todo.length && guard < 200000; guard++) {
+    const kk = todo.pop(), list = edges.get(kk);
+    if (!list || list.length !== 2) continue;
+    const [i, j] = list, t1 = tris[i], t2 = tris[j];
+    const k = [0, 1, 2].find((n) => t2.includes(t1[n]) && t2.includes(t1[(n + 1) % 3]));
+    const a = t1[k], b = t1[(k + 1) % 3], c = t1[(k + 2) % 3], d = t2.find((v) => v !== a && v !== b);
+    if (!overPi(a, b, c, d)) continue;   // already Delaunay
+    const s = Math.sign(cross(a, b, c));
+    if (Math.sign(cross(a, d, c)) !== s || Math.sign(cross(d, b, c)) !== s) continue;   // not a convex quad
+    edges.delete(kk);
+    unlink(b, c, i); unlink(a, d, j);
+    tris[i] = [a, d, c]; tris[j] = [d, b, c];
+    link(a, d, i); link(b, c, j); link(c, d, i); link(c, d, j);
+    todo.push(key(a, d), key(d, b), key(b, c), key(c, a));
+  }
+}
+
+/**
+ * A patch of the loft's surface: the outer outline [[x, t]] with holes (each [[x, t]]), triangulated
+ * with points about o.max metres apart inside it, made Delaunay, split where the surface stands more
+ * than 1.5 mm off an edge, and mapped onto the surface (inset o.inset), without cracks. Winding, UVs
+ * (o.x0, o.length) and outward normals as fuselageLoft's, so a patch can fill a hole cut in a skin
+ * seamlessly (give its outline a point on every station and angle of the skin along its edges).
  */
 export function loftPatch(stations, outer, holes = [], o = {}) {
   const inset = o.inset || 0, max = o.max || 0.12;
   const x0 = o.x0 ?? stations[0][0], len = o.length ?? (stations[stations.length - 1][0] - x0);
   const v2 = (p) => new THREE.Vector2(p[0], p[1]);
-  const verts = [...outer, ...holes.flat()].map((p) => [p[0], p[1]]);
-  let tris = THREE.ShapeUtils.triangulateShape(outer.map(v2), holes.map((h) => h.map(v2)));
+  const inner = steinerPoints(stations, outer, holes, max);
+  const verts = [...outer, ...holes.flat(), ...inner].map((p) => [p[0], p[1]]);
+  // (a hole of one point is a Steiner point to earcut: a vertex inside, joined to its neighbours)
+  let tris = THREE.ShapeUtils.triangulateShape(outer.map(v2), [...holes.map((h) => h.map(v2)), ...inner.map((p) => [v2(p)])]);
   // fuselageLoft's quads run clockwise in (x, t)
   tris = tris.map(([a, b, c]) => {
     const A = verts[a], B = verts[b], C = verts[c];
     return (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0 ? [a, c, b] : [a, b, c];
   });
-  // Refined conformingly (every long edge is split at its midpoint in both of its triangles, so no
-  // cracks open between them), except the outer outline's edges, which meet the skin's own
-  const metric = (a, b) => Math.hypot(a[0] - b[0], (a[1] - b[1]) * radiusAt(stations, (a[0] + b[0]) / 2));
+  const polys = [[0, outer.length]];
+  holes.forEach((h) => polys.push([polys[polys.length - 1][0] + polys[polys.length - 1][1], h.length]));
+  tris = restoreDropped(polys, tris);
+  delaunayFlips(verts, tris, radiusAt(stations, verts.reduce((sum, v) => sum + v[0], 0) / verts.length));
+  // Refined conformingly (every split edge is split at its midpoint in both of its triangles, so no
+  // cracks open between them), except the outer outline's edges, which meet the skin's own. An edge is
+  // split while the surface stands more than 1.5 mm off its middle, round the section or along a
+  // tapering hull (the masks and frames laid on a patch stand 6 mm or more off it, so two patches
+  // never meet). (Splitting every edge longer than max split earcut's slivers again and again: 26,000
+  // triangles round three windows, 2 s to build. Measuring only round the section missed the slivers
+  // along the hull, which cut up to 28 cm into the nose's crown.)
+  const SAG = 0.0015;
+  const sagOf = (a, b) => loftPoint(stations, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, inset)
+    .distanceTo(loftPoint(stations, a[0], a[1], inset).add(loftPoint(stations, b[0], b[1], inset)).multiplyScalar(0.5));
   const key = (a, b) => (a < b ? a * 1e6 + b : b * 1e6 + a);
   const fixed = new Set(outer.map((_, i) => key(i, (i + 1) % outer.length)));
+  const fine = new Set();   // edges already found flat enough
   for (let pass = 0; pass < 12; pass++) {
     const mid = new Map();
     tris.forEach((tri) => tri.forEach((a, k) => {
       const b = tri[(k + 1) % 3], kk = key(a, b);
-      if (!mid.has(kk) && !fixed.has(kk) && metric(verts[a], verts[b]) > max) {
-        mid.set(kk, verts.length); verts.push([(verts[a][0] + verts[b][0]) / 2, (verts[a][1] + verts[b][1]) / 2]);
-      }
+      if (mid.has(kk) || fixed.has(kk) || fine.has(kk)) return;
+      if (sagOf(verts[a], verts[b]) <= SAG) { fine.add(kk); return; }
+      mid.set(kk, verts.length); verts.push([(verts[a][0] + verts[b][0]) / 2, (verts[a][1] + verts[b][1]) / 2]);
     }));
     if (!mid.size) break;
     const next = [];
