@@ -8,8 +8,8 @@
  * observer seat folded on the bulkhead. The windscreen and the side windows
  * are holes in the nose (hull.js), glazed, with the black mask round them.
  *
- * You can walk in by the open cockpit door and stand behind and between the
- * seats; the panel, the pedestal, the seats and the consoles are solid.
+ * You can walk in by the open cockpit door and stand behind the pilots' seats; from the seat backs
+ * forward it is solid to bodies, not to shots (AC.cabin.seats, a350.js hullColliders).
  *
  * API: flightDeck(B, M)
  */
@@ -18,6 +18,7 @@ import { Assets } from '../../assets/index.js';
 import { fuselageLoft, loftPatch, loftPoint } from '../../world/aircraft.js';
 import { COCKPIT_OUTLINES, F, HULL, HULL_XS, INSET, TS, inHole, liningHalf, minHalf, sec } from './hull.js';
 import { AC, COCKPIT_PATCH } from './layout.js';
+import { slab } from './seats.js';
 
 const inner = { groundY: F, cast: false, ao: false };
 const C = AC.cabin.cockpit, P = AC.cabin.fwd, ROOF = F + 2.47;
@@ -30,7 +31,7 @@ function materials(M) {
   const glow = (map, k = 1) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: k, roughness: 0.35 });
   const lit = (map) => new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.35, roughness: 0.6 });
   mats = {
-    wall: std({ color: 0xffffff, emissive: 0x1b1c1e, side: THREE.BackSide }),
+    wall: std({ color: 0xffffff, emissive: 0x2b2e33, side: THREE.BackSide }),
     panel: std({ color: 0xffffff, emissive: 0x111214, roughness: 0.6 }),
     pfd: glow(pfdTex()), nd: glow(ndTex()), ewd: glow(ewdTex()), sd: glow(sdTex()),
     fcu: lit(fcuTex()), overhead: lit(overheadTex()), pedestal: lit(pedestalTex()),
@@ -81,18 +82,19 @@ function instrumentPanel(B, m) {
   const top = F + 0.92, w = 1.42;
   B.box(P + 0.25, (F + top) / 2, 0, 0.5, top - F, w * 2, m.panel, { tint: 0x3b3e43, ...inner, ...metal });
   // Displays, 15 in each: PFD outboard (turned in), ND inboard, the engine display in the middle, the system display below it
-  const disp = (mat, z, y, ry = 0) => {
-    const x = P - 0.012 - Math.abs(Math.sin(ry)) * 0.2;
-    B.vis(Assets.boxGeo(0.03, 0.34, 0.44), m.dark, x + 0.01, y, z, { ry, ...inner });
-    B.vis(Assets.boxGeo(0.008, 0.29, 0.39), mat, x - 0.01, y, z, { ry, cast: false });
+  // (ry turns a display in toward its pilot, rz tips its face up; the screen stands 10 mm proud of its frame's middle)
+  const disp = (mat, z, y, x = P - 0.012, ry = 0, rz = 0) => {
+    B.vis(Assets.boxGeo(0.03, 0.34, 0.44), m.dark, x, y, z, { ry, rz, ...inner });
+    B.vis(Assets.boxGeo(0.008, 0.29, 0.39), mat, x - 0.015 * Math.cos(ry) * Math.cos(rz), y - 0.015 * Math.sin(rz), z + 0.015 * Math.sin(ry), { ry, rz, cast: false });
   };
   [-1, 1].forEach((s) => {
-    B.box(P - 0.12, F + 0.46, s * 1.15, 0.24, 0.92, 0.5, m.panel, { ry: s * 0.35, tint: 0x3b3e43, ...inner, ...metal });
-    disp(m.pfd, s * 1.13, F + 0.7, s * 0.35);
+    B.box(P - 0.12, F + 0.46, s * 1.15, 0.24, 0.92, 0.5, m.panel, { ry: -s * 0.35, tint: 0x3b3e43, ...inner, ...metal });
+    // (the turned block's face is 0.12 m ahead of its middle)
+    disp(m.pfd, s * (1.15 - Math.sin(0.35) * 0.13), F + 0.7, P - 0.12 - Math.cos(0.35) * 0.13, -s * 0.35);
     disp(m.nd, s * 0.6, F + 0.7);
   });
   disp(m.ewd, 0, F + 0.7);
-  disp(m.sd, 0, F + 0.34);
+  disp(m.sd, 0, F + 0.52, P - 0.17, 0, -1.1);   // lying back between the panel and the pedestal, so you can read it over the levers
   // Rudder pedals under the panel
   [-0.58, 0.58].forEach((z) => [-0.12, 0.12].forEach((dz) => B.vis(Assets.boxGeo(0.06, 0.24, 0.1), m.dark, P - 0.25, F + 0.18, z + dz, { rz: -0.4, ...inner })));
 }
@@ -113,7 +115,7 @@ function glareshield(B, m) {
 function pedestal(B, m) {
   const x0 = 25.3, x1 = P - 0.3, top = F + 0.72;
   B.box((x0 + x1) / 2, (F + top) / 2, 0, x1 - x0, top - F, 0.5, m.panel, { tint: 0x3b3e43, ...inner, ...metal });
-  B.vis(Assets.boxGeo(x1 - x0 - 0.04, 0.012, 0.46), m.pedestal, (x0 + x1) / 2, top + 0.006, 0, { ...inner, keepUV: true, ry: -Math.PI / 2 });
+  B.vis(Assets.boxGeo(0.46, 0.012, x1 - x0 - 0.04), m.pedestal, (x0 + x1) / 2, top + 0.006, 0, { ...inner, keepUV: true, ry: -Math.PI / 2 });
   // Thrust levers (two, at idle), the speed brake and the flap lever
   [-0.07, 0.07].forEach((z) => {
     B.vis(Assets.boxGeo(0.03, 0.2, 0.03), m.alu, x1 - 0.42, top + 0.1, z, { rz: 0.3, ...inner });
@@ -129,12 +131,12 @@ function pedestal(B, m) {
 // Seats, consoles, overhead, observer seat
 // ---------------------------------------------------------------------------
 function pilotSeat(B, m, s) {
-  const x = 25.55, z = s * 0.62, leather = { tint: 0x2b2c30, ...inner };
+  const x = 25.55, z = s * 0.62, leather = { tint: 0x9a9690, ...inner };
   B.vis(Assets.boxGeo(0.42, 0.34, 0.36), m.dark, x, F + 0.17, z, inner);   // the column on its rails
   [-0.16, 0.16].forEach((dz) => B.vis(Assets.boxGeo(0.9, 0.03, 0.04), m.alu, x, F + 0.015, z + dz, inner));
-  B.vis(Assets.chamferBox(0.56, 0.15, 0.52, 0.05), m.seat, x + 0.03, F + 0.48, z, leather);
-  B.vis(Assets.chamferBox(0.14, 0.82, 0.5, 0.05), m.seat, x - 0.27, F + 0.94, z, { rz: 0.16, ...leather });
-  B.vis(Assets.chamferBox(0.14, 0.2, 0.3, 0.05), m.seat, x - 0.36, F + 1.45, z, { rz: 0.16, ...leather });
+  B.vis(slab(0.56, 0.52, 0.15, 0.1, 'y', 0.045), m.seat, x + 0.03, F + 0.48, z, leather);
+  B.vis(slab(0.5, 0.82, 0.14, 0.1, 'x', 0.045), m.seat, x - 0.27, F + 0.94, z, { rz: 0.16, ...leather });
+  B.vis(slab(0.3, 0.2, 0.12, 0.07, 'x', 0.04), m.seat, x - 0.36, F + 1.45, z, { rz: 0.16, ...leather });
   [-1, 1].forEach((e) => B.vis(Assets.chamferBox(0.4, 0.05, 0.07, 0.02), m.dark, x - 0.02, F + 0.76, z + e * 0.27, inner));
   // Sheepskin over the back
   B.vis(Assets.boxGeo(0.02, 0.6, 0.42), m.fabric, x - 0.19, F + 0.95, z, { rz: 0.16, tint: 0xc9bca4, ...inner });
@@ -142,18 +144,19 @@ function pilotSeat(B, m, s) {
 }
 
 function sideConsole(B, m, s) {
-  const x0 = 25.0, x1 = P - 0.05, z0 = 0.98, z1 = 1.58, h = F + 0.68;
-  B.box((x0 + x1) / 2, (F + h) / 2, s * (z0 + z1) / 2, x1 - x0, h - F, z1 - z0, m.panel, { tint: 0x3b3e43, ...inner, ...metal });
-  B.vis(Assets.boxGeo(x1 - x0 - 0.05, 0.01, z1 - z0 - 0.06), m.pedestal, (x0 + x1) / 2, h + 0.005, s * (z0 + z1) / 2, { ...inner, keepUV: true, ry: -Math.PI / 2 });
+  // (lower ahead of the sidestick, so the pilot sees the whole outer display over it)
+  const x0 = 25.0, x1 = 26.22, x2 = P - 0.05, z0 = 0.98, z1 = 1.58, h = F + 0.68, low = F + 0.46, zc = s * (z0 + z1) / 2;
+  B.box((x0 + x1) / 2, (F + h) / 2, zc, x1 - x0, h - F, z1 - z0, m.panel, { tint: 0x3b3e43, ...inner, ...metal });
+  B.box((x1 + x2) / 2, (F + low) / 2, zc, x2 - x1, low - F, z1 - z0 - 0.01, m.panel, { tint: 0x3b3e43, ...inner, ...metal });
+  B.vis(slab(+(x1 - x0 - 0.05).toFixed(3), 0.54, 0.02, 0.06, 'y', 0.006), m.panel, (x0 + x1) / 2, h + 0.004, zc, { tint: 0x565b62, ...inner });
   // Sidestick (outboard of each seat): its boot and the grip, raked forward
   const sx = 26.05, sz = s * 1.2;
-  B.vis(Assets.cylGeo(0.05, 0.06, 0.05, 10), m.rubber, sx, h + 0.025, sz, inner);
+  B.vis(Assets.cylGeo(0.05, 0.06, 0.05, 10), m.rubber, sx, h + 0.035, sz, inner);
   B.vis(Assets.cylGeo(0.022, 0.026, 0.14, 8), m.dark, sx + 0.02, h + 0.11, sz, { rz: -0.2, ...inner });
   B.vis(Assets.chamferBox(0.06, 0.11, 0.05, 0.02), m.dark, sx + 0.04, h + 0.2, sz, { rz: -0.25, ...inner });
-  // Tiller, a stowed table, a flight bag and the oxygen mask box against the wall
-  B.vis(Assets.cylGeo(0.07, 0.07, 0.02, 12), m.dark, 25.45, h + 0.02, s * 1.3, inner);
-  B.vis(Assets.boxGeo(0.4, 0.04, 0.44), m.panel, 26.4, h - 0.05, s * 1.0, { tint: 0x55595e, ...inner });
-  B.box(24.9, F + 0.25, s * 1.9, 0.5, 0.5, 0.25, m.dark, { ...inner, surface: 'fabric' });
+  // Tiller, a flight bag (ahead of AC.cabin.seats: behind it, it shoved players into the wall) and the oxygen mask box against the wall
+  B.vis(Assets.cylGeo(0.07, 0.07, 0.02, 12), m.dark, 25.45, h + 0.024, s * 1.3, inner);
+  B.box(25.4, F + 0.25, s * 1.9, 0.5, 0.5, 0.25, m.dark, { ...inner, surface: 'fabric' });
   B.vis(Assets.boxGeo(0.2, 0.12, 0.14), m.caution, 25.25, h + 0.06, s * 1.5, { cast: false });
 }
 
