@@ -3,7 +3,7 @@
  *
  *   node fit/anatomy.mjs [poses]        e.g. node fit/anatomy.mjs m4L,uspR
  *
- *   - the thumb's metacarpal opens at most 60 degrees from the hand's axis, and is 40-52 mm long
+ *   - the thumb's metacarpal opens at most 60 degrees from the hand's axis, and is 34-48 mm long
  *   - no joint bends further than a finger's (1.75, 1.9, 1.45 rad) or the thumb's (1.15 rad), or backwards
  *     by more than 0.2 rad
  *   - the panel fields are finite all over the glove, and the left glove mirrors the right one
@@ -20,7 +20,7 @@ for (const name of names) {
     const m = new THREE.Vector3(...pose.thumbRoot).sub(new THREE.Vector3(...CMC)), len = m.length() * 1000;
     const deg = Math.acos(-m.z / m.length()) * 180 / Math.PI;
     if (deg > 60) bad.push(`thumb base opens ${deg.toFixed(0)} degrees`);
-    if (len < 40 || len > 52) bad.push(`thumb base ${len.toFixed(0)} mm long`);
+    if (len < 34 || len > 48) bad.push(`thumb base ${len.toFixed(0)} mm long`);
   }
   pose.f.forEach((f, i) => f.forEach((v, j) => { if (v > [1.75, 1.9, 1.45][j] + 1e-3 || v < -0.2) bad.push(`finger ${i} joint ${j} at ${v}`); }));
   pose.thumb.forEach((v, j) => { if (v > 1.15 || v < -0.2) bad.push(`thumb joint ${j} at ${v}`); });

@@ -47,7 +47,7 @@ const FINGERS = [
   { x: -0.0015, y: -0.0088, z: -0.0865, len: [0.0415, 0.026, 0.021], r: 0.0091 },
   { x: -0.0035, y: -0.0245, z: -0.081, len: [0.034, 0.021, 0.0185], r: 0.0081 }
 ];
-const THUMB = [[0.03, 0.0108, 0.01], [0.0235, 0.0102, 0.0088]];   // [length, root radius, tip radius]
+const THUMB = [[0.0275, 0.0108, 0.01], [0.0215, 0.0102, 0.0088]];   // [length, root radius, tip radius]
 const CMC = [-0.0095, 0.0205, -0.012];   // the thumb's base joint, on the palm side by the wrist (its metacarpal starts here)
 
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
@@ -265,7 +265,7 @@ function gloveFields(s, side, pose) {
       rel.subVectors(p, meta.a);
       const t = rel.dot(meta.dir), h = rel.dot(meta.palm), tc = Math.min(meta.L, Math.max(0, t));
       const dm = Math.sqrt(Math.max(0, rel.lengthSq() - 2 * t * tc + tc * tc)) - (meta.r0 + (meta.r1 - meta.r0) * tc / meta.L);
-      const m = (1 - ss(0.001, 0.009, dm)) * ss(0.1, 0.55, t / meta.L);
+      const m = (1 - ss(0.005, 0.014, dm)) * ss(-0.1, 0.35, t / meta.L);
       add(kp, lp + (h - 0.002 - lp) * m, -p.z + (t + p.z) * m, p.z + 0.004, 0.4 * wrist * (1 - ss(0.001, 0.02, -0.008 - p.x)) * (1 - m));
     }
     // the guard: a strip along the knuckles' arc, narrower between them

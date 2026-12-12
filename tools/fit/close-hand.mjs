@@ -220,7 +220,7 @@ function cost(p, report) {
   }
   c += pen * 6e5;   // going into the gun or the fingers costs far more than missing the target
   const meta = V(P.thumbRoot).distanceTo(CMC);
-  c += ((meta - 0.044) * 400) ** 2;
+  c += ((meta - 0.038) * 400) ** 2;
   // a real thumb's metacarpal opens about 55 degrees from the hand's axis at most, and stays on its thumb side
   const md = V(P.thumbRoot).sub(CMC).normalize();
   c += (Math.max(0, 0.574 + md.z) * 30) ** 2 + (Math.max(0, -0.05 - md.y) * 20) ** 2 + (Math.max(0, md.x - 0.1) * 20) ** 2;
