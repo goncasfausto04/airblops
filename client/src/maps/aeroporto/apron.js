@@ -13,13 +13,38 @@ import { AC, HALF_X, HALF_Z, JET } from './layout.js';
 /** The terminal's facade (its apron face) and height. */
 export const TERMINAL = { z: -33.7, h: 14 };
 const c = { cast: false };
+/** The concrete under the play area and the stands east of it: [x0, x1, z0, z1]. */
+export const APRON = [-70, 260, -41, 43];
+
+/**
+ * The lawn round the paving: a 7 km square in pieces that leave out `rects` ([x0, x1, z0, z1]). Never lay
+ * grass under paving: the depth buffer can't tell 3 cm apart from far off, and the grass came through the
+ * concrete and the runway seen from above.
+ */
+export function grassAround(B, M, rects) {
+  const R = 3500, cuts = (a, b) => [...new Set([-R, R, ...rects.flatMap((r) => [r[a], r[b]])])].sort((p, q) => p - q);
+  const xs = cuts(0, 1), zs = cuts(2, 3);
+  for (let j = 0; j < zs.length - 1; j++) {
+    const z0 = zs[j], z1 = zs[j + 1], mz = (z0 + z1) / 2;
+    let from = null;
+    for (let i = 0; i < xs.length; i++) {
+      const mx = (xs[i] + xs[i + 1]) / 2;
+      const open = i < xs.length - 1 && !rects.some((r) => mx > r[0] && mx < r[1] && mz > r[2] && mz < r[3]);
+      if (open && from === null) from = xs[i];
+      if (!open && from !== null) {
+        B.vis(B.plane(xs[i] - from, z1 - z0), M.grass, (from + xs[i]) / 2, -0.03, mz, { ...c, tint: 0x9aa36a, uv: 8 });
+        from = null;
+      }
+    }
+  }
+}
 
 export function apron(B, M) {
-  // Concrete slabs under the play area and the stands east of it; grass beyond
+  // Concrete slabs under the play area and the stands east of it (the grass beyond: scenery.js, grassAround)
   const slab = new THREE.MeshStandardMaterial({ map: slabTex(), vertexColors: true, roughness: 0.93 });
   slab.userData.uv = 10; slab.envMapIntensity = 0.4;
-  B.vis(Assets.boxGeo(330, 0.3, 84), slab, 95, -0.15, 1, c);
-  B.vis(B.plane(7000, 7000), M.grass, 0, -0.03, 0, { ...c, tint: 0x9aa36a, uv: 8 });
+  const [ax0, ax1, az0, az1] = APRON;
+  B.vis(Assets.boxGeo(ax1 - ax0, 0.3, az1 - az0), slab, (ax0 + ax1) / 2, -0.15, (az0 + az1) / 2, c);
 
   // Stand 21: lead-in line (centre line of the nose gear), stop bar, stand number, safety lines
   B.line(-36, 0, AC.nose + 6, 0, 0.16, M.yellow);
@@ -28,7 +53,8 @@ export function apron(B, M) {
   B.line(AC.nose - 5.4, 0, AC.nose - 3.2, 0, 0.16, M.yellow);
   B.vis(Assets.boxGeo(2.4, 0.02, 1.5), standMat(B), AC.nose + 3.2, 0.013, 0, { ...c, keepUV: true, ry: -Math.PI / 2 });
   // Red equipment restraint line round the stand, the stand's service road along the south edge
-  const red = M.red, x0 = -38.5, x1 = 36, z0 = -30.6, z1 = 28.5;
+  const red = M.red.clone(); red.color.setHex(0x8a1c10);   // (the shared red turned salmon pink in the daylight)
+  const x0 = -38.5, x1 = 36, z0 = -30.6, z1 = 28.5;
   B.line(x0, z0, x1, z0, 0.2, red); B.line(x0, z1, x1, z1, 0.2, red); B.line(x1, z0, x1, z1, 0.2, red);
   [30.2, 33].forEach((z) => B.line(-40, z, HALF_X + 2, z, 0.14, M.whiteLine));
   for (let x = -40; x < HALF_X + 2; x += 6) B.line(x, 31.6, x + 3, 31.6, 0.12, M.whiteLine);
@@ -104,7 +130,7 @@ function edges(B, M) {
     const len = Math.hypot(xb - xa, zb - za), n = Math.ceil(len / 3), ry = Math.atan2(xb - xa, zb - za);
     for (let i = 0; i < n; i++) {
       const t = (i + 0.5) / n, k = Assets.hash(i, Math.round(xa), 5);
-      B.vis(jersey, M.concPlain, xa + (xb - xa) * t, 0, za + (zb - za) * t, { ry: ry + (k - 0.5) * 0.05, tint: k > 0.7 ? 0xc9b48a : 0xd2cfc6 });
+      B.vis(jersey, M.concPlain, xa + (xb - xa) * t, 0, za + (zb - za) * t, { ry: ry + (k - 0.5) * 0.05, tint: new THREE.Color(0xc6c3bb).multiplyScalar(0.94 + k * 0.12) });
     }
     B.props.wire(xa, za, xb, zb, 1.3);
     B.collider((xa + xb) / 2, 0.8, (za + zb) / 2, 0.6, 1.6, len, ry, { surface: 'concrete' });
@@ -135,9 +161,9 @@ function slabTex() {
   return Assets.pixelTex(256, (u, v, x, y) => {
     const n = Assets.fbm(u * 8, v * 8, 8, 11, 4), fine = Assets.vnoise(u * 64, v * 64, 64, 3);
     const slabId = Assets.hash(Math.floor(u * 2), Math.floor(v * 2), 4);
-    let g = 134 + slabId * 16 + (n - 0.5) * 30 + (fine - 0.5) * 12;
+    let g = 100 + slabId * 14 + (n - 0.5) * 30 + (fine - 0.5) * 12;
     const jx = Math.min(x % 128, 128 - (x % 128)), jy = Math.min(y % 128, 128 - (y % 128));
-    if (jx < 1.5 || jy < 1.5) g = 76;
+    if (jx < 1.5 || jy < 1.5) g = 58;
     else if (jx < 3 || jy < 3) g -= 22;
     return [g, g - 2, g - 6];
   });

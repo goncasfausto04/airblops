@@ -40,6 +40,7 @@ export function jetBridge(B, M) {
   B.box(x, F - 0.03, cabFront + 0.28, dw * 2, 0.06, 0.8, M.grating, { tint: 0x9aa0a6, surface: 'metal', map: false });   // sill plate
   B.vis(Assets.boxGeo(cw * 2 - 0.1, 0.02, Math.abs(cl) - 0.1), M.fabric, x, F + 0.005, cz, { tint: 0x40454d, groundY: F, cast: false });
   B.vis(Assets.boxGeo(1.1, 0.42, 0.04), gateSign(B), x, F + H - 0.45, cabBack + 0.12, { keepUV: true, cast: false });
+  [-0.45, 0.45].forEach((dx) => B.vis(Assets.boxGeo(0.03, 0.26, 0.03), M.steel, x + dx, F + H - 0.12, cabBack + 0.12, { tint: 0x55595e, cast: false }));   // (hung from the ceiling)
 
   // Drive column: two legs and the wheel bogie under the tunnel
   const dz = -8.2;

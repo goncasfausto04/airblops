@@ -200,6 +200,6 @@ export const World = {
   resolveMovement, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,
-  spawns, pois, routes, footprints, bounds, SUN_DIR,
+  colliders, spawns, pois, routes, footprints, bounds, SUN_DIR,
   getEnv
 };

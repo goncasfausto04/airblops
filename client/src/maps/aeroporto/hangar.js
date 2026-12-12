@@ -39,6 +39,7 @@ export function hangar(B, M) {
   for (let z = -end + 2; z < end; z += 4) {
     B.vis(Assets.boxGeo(inner - back, 0.5, 0.25), M.steel, (inner + back) / 2, doorH - 0.25, z, { tint: 0x7d848b });
     B.vis(Assets.boxGeo(1.6, 0.06, 0.5), M.lightPanel, (x + back) / 2, doorH - 0.55, z + 2, c);
+    [-0.6, 0.6].forEach((dx) => B.vis(Assets.boxGeo(0.03, 0.54, 0.03), M.steel, (x + back) / 2 + dx, doorH - 0.26, z + 2, { ...c, tint: 0x4a4e54 }));   // (hung from the roof)
   }
   B.vis(B.plane(x - back, end * 2), M.concPlain, (x + back) / 2, 0.01, 0, { ...c, tint: 0x9da3a8, uv: 4 });
   B.line(x - 1, -door, x - 1, door, 0.15, M.yellow);
@@ -80,7 +81,11 @@ function engineOnStand(B, M, x, z) {
   B.box(x, 0.35, z, 2.6, 0.3, 5.0, M.paint, { tint: 0xe9b422, surface: 'metal' });
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.16, 0.9, 0.16), M.paint, x + s * 1.0, 0.9, z - 1.6, { tint: 0xe9b422 }));
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.16, 0.9, 0.16), M.paint, x + s * 1.0, 0.9, z + 1.6, { tint: 0xe9b422 }));
-  B.collider(x, 2.0, z - 0.1, 2.3, 2.4, 5.0, 0, { surface: 'metal' });
+  // Saddles between the cradle's posts, up to the cowl's belly (it narrows aft)
+  [[-1.6, 0.86], [0.55, 0.96]].forEach(([dz, top]) => B.vis(Assets.boxGeo(1.9, top - 0.48, 0.3), M.paint, x, (top + 0.48) / 2, z + dz, { tint: 0xc79a1c }));
+  // (the cowl, then the bare core behind it: one box for both was an invisible wall beside the core)
+  B.collider(x, 2.0, z - 0.8, 2.3, 2.4, 3.5, 0, { surface: 'metal' });
+  B.collider(x, 2.0, z + 1.4, 1.3, 1.3, 0.9, 0, { surface: 'metal', map: false });
 }
 
 /** A two-level work stand (scaffold with a grating deck and rails). */

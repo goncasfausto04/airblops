@@ -24,3 +24,7 @@ Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles an
 - **Turbofans:** use `turbofan` from `airframe.js` for any new engine (closed rear, bladed fan, its own UVs); world-mapped materials blotch on curved cowls.
 - **A321neo shape:** `a321-shape.js` is measured from Airbus's drawings, in metres aft of the nose (`d`; x is `X(d)`). Change numbers there, not in the model. `STATIONS` must run tail to nose (x ascending), or the skin faces inward and the titles mirror.
 - **A321 liveries:** a new one is an entry in `LIVERIES` (`a321-livery.js`: its door layout, `body`, `fin`, `sharklet`, `nacelle`) and a `PARKED` slot (`a321.js`). Place everything in (d, y) metres from photographs; titles go through `word()` (never assume a font's width); emblems that face forward take `side`, text never mirrors. Keep the designs hand-drawn approximations, not traced logos. History: round 51.
+
+## Ground
+- **No grass under paving:** anything paved outdoors goes in the list given to `grassAround` (`scenery.js`), and paved pieces meet edge to edge. Surfaces a few centimetres apart swap places seen from afar.
+- The daylight blows out light ground: keep the slab's base grey near 100.

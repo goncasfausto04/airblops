@@ -179,6 +179,7 @@ function cargoLoader(B, M, x, z) {
   f.box(0, 2.75, -4.7, 3.0, 0.3, 1.6, M.paint, yel);   // bridge platform raised to the hold door
   [-1, 1].forEach((s) => f.vis(Assets.boxGeo(0.14, 1.7, 0.14), M.steel, s * 1.3, 1.75, -4.3, { tint: 0x6b7178 }));
   f.vis(Assets.boxGeo(2.6, 0.1, 0.1), M.steel, 0, 1.4, -4.3, { tint: 0x6b7178 });
+  [-1, 1].forEach((s) => f.box(s * 1.3, 0.78, -3.97, 0.2, 0.26, 0.82, M.paint, yel));   // arms carrying the posts ahead of the deck
   [-1, 1].forEach((s) => f.col(s * 1.3, 1.75, -4.3, 0.2, 1.7, 0.2, metal));
   [-2.6, 2.6].forEach((lz) => [-1, 1].forEach((s) => f.vis(Assets.cylGeo(0.32, 0.32, 0.26, 12), M.rubber, s * 1.6, 0.32, lz, { rz: Math.PI / 2 })));
   f.box(-1.2, 1.55, 2.6, 0.9, 1.3, 1.6, M.paint, { ...yel, bevel: 0.05 });   // operator cabin
@@ -221,6 +222,12 @@ function uldOnDolly(B, M, x, z, ry) {
 function bagCart(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), grey = { tint: 0x5f656c, surface: 'metal' };
   f.box(0, 0.55, 0, 1.5, 0.1, 2.6, M.paint, grey);
+  // The frame under the deck: a rail down the middle and an axle beam over each pair of wheels
+  f.vis(Assets.boxGeo(0.14, 0.12, 2.5), M.steel, 0, 0.45, 0, { tint: 0x4a4e54 });
+  [-0.9, 0.9].forEach((lz) => {
+    f.vis(Assets.boxGeo(1.2, 0.06, 0.06), M.steel, 0, 0.2, lz, { tint: 0x4a4e54 });
+    [-0.5, 0.5].forEach((lx) => f.vis(Assets.boxGeo(0.08, 0.34, 0.16), M.steel, lx, 0.35, lz, { tint: 0x4a4e54 }));
+  });
   [-1, 1].forEach((s) => f.vis(Assets.boxGeo(0.05, 1.2, 0.05), M.steel, s * 0.72, 1.2, 1.25, { tint: 0x5f656c }));
   [-1, 1].forEach((s) => f.vis(Assets.boxGeo(0.05, 1.2, 0.05), M.steel, s * 0.72, 1.2, -1.25, { tint: 0x5f656c }));
   f.box(0, 1.85, 0, 1.6, 0.08, 2.7, M.fabric, { tint: 0x1d4f91, surface: 'fabric' });
@@ -270,6 +277,7 @@ function gpu(B, M, x, z) {
 function hydrantTruck(B, M, x, z) {
   const f = B.props.vehicle(x, z, Math.PI / 2, 6.0, 2.4, 1.4, 0xe0e2e4, { cab: 1.6, wheel: 0.42 });
   f.box(0.3, 2.35, 1.2, 1.8, 0.2, 2.6, M.grating, { tint: 0x8d939a, surface: 'metal' });
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => f.vis(Assets.boxGeo(0.08, 0.56, 0.08), M.steel, 0.3 + sx * 0.8, 2.0, 1.2 + sz * 1.2, { tint: 0x6b7178 }));   // the platform's legs
   f.vis(Assets.boxGeo(2.42, 0.18, 4.0), M.paint, 0, 1.3, 0.8, { tint: 0xd04a2a });
   // The hose: out of the truck's side, down onto the apron and along it to the hydrant pit
   const hose = new THREE.CatmullRomCurve3([[1.2, 1.0, 1.9], [1.5, 0.75, 1.95], [1.62, 0.12, 2.3], [1.85, 0.06, 3.2], [1.45, 0.06, 4.1], [1.6, 0.06, 4.75], [1.6, 0.16, 5.0]].map((p) => new THREE.Vector3(...p)));

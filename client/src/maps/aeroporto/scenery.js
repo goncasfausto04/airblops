@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { houseRoof, storeyHeight, townMaterials } from '../ponte/city.js';
 import { RUNWAY_Z, STANDS_X, TAXIWAY_Z } from './a321.js';
-import { TERMINAL } from './apron.js';
+import { APRON, TERMINAL, grassAround } from './apron.js';
 
 const c = { cast: false };
 const PASTELS = [0xf3e7c8, 0xf1d3b3, 0xe9c4b8, 0xd8e3e8, 0xf4efe6, 0xe8d38f, 0xc9d9c3, 0xf0c9a0];
@@ -58,10 +58,12 @@ function standBridge(B, M, x, z) {
 function airfield(B, M) {
   const asphalt = { ...c, tint: 0x8e8c88 };
   // Link from the apron to the taxiway, the taxiway, the runway and the shoulders
-  B.vis(Assets.boxGeo(3600, 0.1, 23), M.asphalt, 0, 0.0, TAXIWAY_Z, asphalt);
-  B.vis(Assets.boxGeo(28, 0.1, TAXIWAY_Z - 40), M.asphalt, 70, 0.0, (TAXIWAY_Z + 40) / 2, asphalt);
-  B.vis(Assets.boxGeo(28, 0.1, RUNWAY_Z - TAXIWAY_Z), M.asphalt, -160, 0.0, (TAXIWAY_Z + RUNWAY_Z) / 2, asphalt);
-  B.vis(Assets.boxGeo(3800, 0.1, 60), M.asphalt, 0, -0.005, RUNWAY_Z, { ...c, tint: 0x6f6d6a });
+  const taxi = [-1800, 1800, TAXIWAY_Z - 11.5, TAXIWAY_Z + 11.5], runway = [-1900, 1900, RUNWAY_Z - 30, RUNWAY_Z + 30];
+  const links = [[56, 84, APRON[3], taxi[2]], [-174, -146, taxi[3], runway[2]]];   // (edge to edge: overlapping, they flickered)
+  const pave = ([x0, x1, z0, z1], o) => B.vis(Assets.boxGeo(x1 - x0, 0.1, z1 - z0), M.asphalt, (x0 + x1) / 2, 0.0, (z0 + z1) / 2, o);
+  [taxi, ...links].forEach((r) => pave(r, asphalt));
+  pave(runway, { ...c, tint: 0x6f6d6a });
+  grassAround(B, M, [APRON, taxi, runway, ...links]);
   // Markings: taxiway centre line (yellow), runway edges and centre line (white), threshold bars, touchdown zones
   B.line(-1800, TAXIWAY_Z, 1800, TAXIWAY_Z, 0.3, M.yellow, 0.06);
   B.line(70, 42, 70, TAXIWAY_Z, 0.3, M.yellow, 0.06);

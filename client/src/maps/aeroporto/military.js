@@ -112,8 +112,10 @@ function helicopter(B, M, m, x, z, ry) {
   f.vis(Assets.boxGeo(0.12, 0.6, 1.9), M.fabric, -1.06, 1.5, 0.6, { tint: 0x5a5f4a, cast: false });
   // Colliders following the loft: per segment, three boxes with their corners on the elliptical
   // section (a single box left the nose, the tail cone and the lower sides walk-through)
-  for (let i = 0; i < stations.length - 2; i++) {
-    const [x0, w0, h0, c0] = stations[i], [x1, w1, h1, c1] = stations[i + 1];
+  // (each segment in two, so the steps stay near the skin where the body tapers)
+  const cuts = stations.slice(0, -1).flatMap((a, i) => (i < stations.length - 2 ? [a, a.map((v, k) => (v + stations[i + 1][k]) / 2)] : [a]));
+  for (let i = 0; i < cuts.length - 1; i++) {
+    const [x0, w0, h0, c0] = cuts[i], [x1, w1, h1, c1] = cuts[i + 1];
     const w = Math.min(w0, w1), h = Math.min(h0, h1), c = (c0 + c1) / 2;
     [[0.95, 0.31], [0.78, 0.63], [0.45, 0.89]].forEach(([a, b], k) => f.col(0, c, (x0 + x1) / 2, w * a * 2, h * b * 2, x1 - x0, { surface: 'metal', map: k === 0 }));
   }
@@ -135,6 +137,10 @@ function helicopter(B, M, m, x, z, ry) {
   [-1, 1].forEach((s) => {
     [[2.9, 0.36], [-1.4, 0.42]].forEach(([lz, r]) => f.vis(Assets.cylGeo(r, r, 0.25, 12), M.rubber, s * 1.25, r, lz, { rz: Math.PI / 2 }));
     f.vis(Assets.boxGeo(0.5, 0.6, 1.8), m.heli, s * 1.45, 0.9, -1.4);   // sponsons
+    // The nose wheels' legs, from the hub up into the belly
+    f.vis(Assets.boxGeo(0.09, 1.0, 0.14), m.heli, s * 1.07, 0.85, 2.9);
+    f.vis(Assets.boxGeo(0.3, 0.08, 0.08), M.steel, s * 1.16, 0.36, 2.9, { tint: 0x55595e });
+    f.col(s * 1.25, 0.36, 2.9, 0.3, 0.72, 0.72, { surface: 'metal', map: false });
   });
 }
 
@@ -249,6 +255,11 @@ function luggagePile(B, M, x, z, ry, seed) {
     const tint = [0x2b2f36, 0x7a2c2c, 0x34465a, 0x5a4a32, 0x6b6f75, 0x2f5d3a][i % 6];
     f.vis(Assets.chamferBox(t, d, w, 0.03), M.fabric, (h(4) - 0.5) * 1.4, d / 2 + layer * 0.3, (h(5) - 0.5) * 0.9, { ry: h(6) * Math.PI, rx: layer ? (h(7) - 0.5) * 0.4 : 0, tint });
   }
+  // Cases left standing round the heap, out to the edge of what it blocks
+  [[-0.62, -0.36], [0.6, -0.34], [0.64, 0.3], [-0.6, 0.36], [0.02, 0.4], [0.05, -0.42]].forEach(([lx, lz], i) => {
+    const h = 0.6 + Assets.hash(i, 8, seed) * 0.14, ry = (Assets.hash(i, 9, seed) - 0.5) * 0.5;
+    f.vis(Assets.chamferBox(0.44, h, 0.24, 0.03), M.fabric, lx, h / 2, lz, { ry, tint: [0x34465a, 0x2b2f36, 0x6b6f75, 0x7a2c2c, 0x2f5d3a, 0x5a4a32][(i + seed) % 6] });
+  });
   f.col(0, 0.35, 0, 1.6, 0.7, 1.1, { surface: 'fabric' });
 }
 

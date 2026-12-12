@@ -91,8 +91,11 @@ function engines(B, M, m) {
     // The strake on the cowl's inboard shoulder
     B.vis(Assets.boxGeo(1.3, 0.42, 0.03), m.white, E.intake - 2.1, E.y + 1.4, z - s * 1.32, { rx: -s * 0.75, rz: 0.06 });
     // (boxes follow the round nacelle: a full one round the middle, a narrower one under it, the plug)
-    B.collider(E.intake + 0.1 - (E.len + 0.1) / 2, E.y + 0.25, z, E.len + 0.1, E.r * 2 - 0.5, E.r * 2, 0, metal);
-    B.collider(E.intake - 2.6, E.y - E.r + 0.25, z, 5.2, 0.5, E.r * 1.5, 0, metal);
+    // (the cowl ends 5.2 m aft of the lip; a box as wide as it on to the core's nozzle was an invisible wall)
+    B.collider(E.intake - 2.55, E.y + 0.25, z, 5.3, E.r * 2 - 0.5, E.r * 2, 0, metal);
+    B.collider(E.intake - 2.0, E.y - E.r + 0.25, z, 4.0, 0.5, E.r * 1.3, 0, metal);
+    B.collider(E.intake - 4.6, E.y - E.r + 0.375, z, 1.2, 0.25, 1.2, 0, { ...metal, map: false });
+    B.collider(E.intake - 5.2 - (E.len - 5.2) / 2, E.y, z, E.len - 5.2, 1.7, 1.8, 0, metal);
     B.collider(E.intake - E.len - 0.5, E.y, z, 1.0, 0.8, 0.8, 0, { ...metal, map: false });
     B.collider(3.1, 4.05, z, 3.0, 0.4, 0.46, 0, { ...metal, map: false });
     B.collider(-1.9, 3.5, z, 6.0, 0.8, 0.46, 0, { ...metal, map: false });
