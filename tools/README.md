@@ -23,6 +23,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `audio/render.mjs [names] [outdir]` | renders procedural sounds (`sfx.js` `play()` types, `shot:<kind>` for shots, `cry` for one runner's cry as the game plays it (fading in and out), `scream` the same voice held at full level, `:shrill` the sprinter's; default the zombies set) through an offline copy of the game's audio chain: a WAV and a spectrogram PNG each, with peak and loudness |
 | `ui/tour.mjs [outdir] [w] [h]` | a screenshot of every menu screen, panel and in-match state (HUD, aiming, scores, pause, death, results, zombies) |
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
+| `world/routes.mjs [map]` | walks every elevated route there and back with the real movement resolver, and checks spawns and patrol points are free (exit 1 on a failure) |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
 | `viewmodel/studio.mjs spec.json` | viewmodel close-ups from any angle (see the file's header for the spec) |
 | `viewmodel/glove.mjs [poses\|open] [side]` | a glove on its own from six sides on a plain background, and its meshing time; exits 1 on a page error |

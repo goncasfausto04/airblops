@@ -144,9 +144,11 @@ function windowBezels(B, m) {
     outer.holes.push(hole);
     return new THREE.ShapeGeometry(outer, 6);
   });
-  const wy = F + (WINDOWS.y0 + WINDOWS.y1) / 2, hh = WINDOWS.y1 - WINDOWS.y0;
+  const tm = Math.acos((F + (WINDOWS.y0 + WINDOWS.y1) / 2 - 5.2) / 3), hh = WINDOWS.y1 - WINDOWS.y0;
   WINDOW_XS.forEach((x, i) => {
     if (x < AC.cabin.aft + 1.3) return;   // (behind the galley)
+    // (the window's height here: the holes keep their angles, so they rise with the rear fuselage)
+    const [, sh, cy] = sec(x), wy = cy + (sh - INSET) * Math.cos(tm);
     [-1, 1].forEach((s) => {
       const z = s * (liningHalf(x, wy) - 0.012);
       B.vis(bezel, m.plastic, x, wy, z, { ry: s > 0 ? Math.PI : 0, tint: 0xe9e8e4, ...inner });
@@ -365,7 +367,12 @@ function lavatories(B, m) {
 }
 
 function exitSigns(B, m) {
-  AC.doors.forEach((x) => [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.05, 0.13, 0.42), m.exit, x, ROOF - 0.1, s * 1.1, { cast: false })));
+  // Lit faces fore and aft on a plain box (the text squashed onto a textured box's narrow ends)
+  const face = Assets.getGeo('a350Exit', () => new THREE.PlaneGeometry(0.42, 0.13));
+  AC.doors.forEach((x) => [-1, 1].forEach((s) => {
+    B.vis(Assets.boxGeo(0.05, 0.15, 0.44), m.plastic, x, ROOF - 0.1, s * 1.1, { tint: 0xd8d6d0, ...inner });
+    [-1, 1].forEach((f) => B.vis(face, m.exit, x + f * 0.028, ROOF - 0.1, s * 1.1, { ry: f * Math.PI / 2, keepUV: true, cast: false }));
+  }));
 }
 
 /** Oxygen masks hanging out of the service strips in a few rows. */

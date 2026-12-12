@@ -8,6 +8,79 @@
 import * as THREE from 'three';
 
 /**
+ * A wing or fin lofted through any number of sections, smooth across them, with a sharp trailing edge.
+ * section: { le, te (x), y, z, h (thickness), cant (angle of the span line from level, radians; a blended
+ * wingtip turns it up) }. o.n: points along the chord; o.vertical: a fin (sections up y, thick along z);
+ * o.side: -1 for the -Z wing (the sections keep positive z; the result is mirrored);
+ * o.uv(x, y, z, upper) -> [u, v] (z positive, upper: the top or a fin's +Z face).
+ */
+export function wingLoft(sections, o = {}) {
+  const n = o.n || 14, side = o.side || 1, row = 2 * n + 2, pos = [], uv = [], idx = [], weld = [];
+  const f = (c) => (0.2969 * Math.sqrt(c) - 0.126 * c - 0.3516 * c * c + 0.2843 * c * c * c - 0.1036 * c * c * c * c) / 0.1;
+  const put = (s, c, upper) => {
+    const x = s.le - (s.le - s.te) * c, d = s.h * (o.vertical ? 0.5 : upper ? 0.6 : 0.4) * Math.max(0, f(c)) * (upper ? 1 : -1), a = s.cant || 0;
+    const y = o.vertical ? s.y : s.y + d * Math.cos(a), z = o.vertical ? s.z + d : s.z - d * Math.sin(a);
+    pos.push(x, y, z * side); uv.push(...(o.uv ? o.uv(x, y, z, upper) : [upper ? c / 2 : 1 - c / 2, 0]));
+  };
+  sections.forEach((s, k) => {
+    for (const upper of [true, false]) for (let i = 0; i <= n; i++) {
+      put(s, (1 - Math.cos((Math.PI * i) / n)) / 2, upper);
+      weld.push(k * row + (upper || i === 0 ? i : n + 1 + i));   // (the two faces share the leading edge's normals)
+    }
+  });
+  const outward = (o.vertical ? -1 : 1) * side > 0;
+  const tri = (a, b, c) => (outward ? idx.push(a, b, c) : idx.push(a, c, b));
+  for (let k = 0; k < sections.length - 1; k++) for (let i = 0; i < n; i++) {
+    const a = k * row + i, b = a + row, c = a + n + 1, d = c + row;
+    tri(a, a + 1, b); tri(b, a + 1, b + 1);
+    tri(c, d, c + 1); tri(d, d + 1, c + 1);
+  }
+  const last = (sections.length - 1) * row;   // the tip, closed flat
+  for (let i = 0; i < n; i++) { tri(last + i, last + i + 1, last + n + 1 + i); tri(last + i + 1, last + n + 2 + i, last + n + 1 + i); }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx.map((i) => weld[i]));
+  g.computeVertexNormals();
+  const nor = g.attributes.normal;
+  weld.forEach((w, i) => { if (w !== i) nor.setXYZ(i, nor.getX(w), nor.getY(w), nor.getZ(w)); });
+  g.setIndex(idx);
+  return g;
+}
+
+/**
+ * Flat rings laid on a loft round rectangular holes, with rounded corners (a window cut square on the
+ * loft's stations looks rounded through one). holes: [{ x0, x1, t0, t1 }]; radius in metres; the ring
+ * runs `out` metres past the hole and `over` metres into it at the sides.
+ */
+export function holeRings(stations, holes, { out = 0.05, over = 0.01, radius = 0.12, proud = 0.005, arc = 5 } = {}) {
+  const pos = [], nor = [], idx = [];
+  const loop = (w, h, r) => {
+    const pts = [];
+    [[1, 1, 0], [-1, 1, 1], [-1, -1, 2], [1, -1, 3]].forEach(([sx, sy, q]) => {
+      for (let i = 0; i <= arc; i++) { const a = (q + i / arc) * (Math.PI / 2); pts.push([sx * (w - r) + r * Math.cos(a), sy * (h - r) + r * Math.sin(a)]); }
+    });
+    return pts;
+  };
+  holes.forEach((hole) => {
+    const xm = (hole.x0 + hole.x1) / 2, tm = (hole.t0 + hole.t1) / 2, R = radiusAt(stations, xm);
+    const w = (hole.x1 - hole.x0) / 2, h = ((hole.t1 - hole.t0) / 2) * R;
+    const inner = loop(w - over, h - over, radius), outer = loop(w + out, h + out, radius + out), base = pos.length / 3, m = inner.length;
+    [inner, outer].forEach((ring) => ring.forEach(([dx, ds]) => {
+      const t = tm + ds / R, p = loftPoint(stations, xm + dx, t, -proud);
+      pos.push(p.x, p.y, p.z); nor.push(0, Math.cos(t), Math.sin(t));
+    }));
+    for (let i = 0; i < m; i++) { const j = (i + 1) % m; idx.push(base + i, base + j, base + m + i, base + m + i, base + j, base + m + j); }
+  });
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0.5), 2));
+  g.setIndex(idx);
+  return g;
+}
+
+/**
  * Lofted airfoil surface between a root and a tip section (NACA-like thickness).
  * section: { le, te (x of leading/trailing edge), z, y, h (thickness) }; vertical = true for fins.
  */

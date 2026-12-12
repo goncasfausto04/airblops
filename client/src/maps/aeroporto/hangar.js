@@ -9,7 +9,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { turbofan } from './a350.js';
+import { turbofan } from './airframe.js';
 import { BOUNDS } from './layout.js';
 
 /** Facade line, the doors' opening, the bay's depth and ends, heights. */
@@ -74,8 +74,8 @@ export function hangar(B, M) {
 
 /** A spare engine on its transport stand, its axis along Z (the A350's turbofan, a little smaller). */
 function engineOnStand(B, M, x, z) {
-  const k = 0.75;
-  turbofan(B, M, x, 2.0, z - 2.6, Math.PI / 2, k);   // intake toward -Z, the plug past the stand's +Z end
+  const k = 0.66;
+  turbofan(B, M, x, 2.0, z - 2.55, Math.PI / 2, k);   // intake toward -Z, the plug past the stand's +Z end
   // Stand: a yellow cradle on castors
   B.box(x, 0.35, z, 2.6, 0.3, 5.0, M.paint, { tint: 0xe9b422, surface: 'metal' });
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.16, 0.9, 0.16), M.paint, x + s * 1.0, 0.9, z - 1.6, { tint: 0xe9b422 }));

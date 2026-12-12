@@ -115,6 +115,10 @@ export const COCKPIT_WINDOWS = [
   [[25.74, 0.99, 0.06], [26.5, 1.0, 0.1], [26.28, 1.66, 0.07], [25.74, 1.64, 0.06]],
   [[26.66, 1.03, 0.07], [{ centre: 1.1 }, 0.09, 0.08], [{ centre: 1.68 }, 0.09, 0.08], [26.44, 1.7, 0.07]]
 ];
+/** The one black mask round all three, to the centre line (same corners; both sides meet there). */
+export const COCKPIT_MASK = [
+  [24.66, 0.98, 0.3], [25.7, 0.87, 0.2], [26.72, 0.9, 0.3], [{ centre: 0.97 }, 0, 0], [{ centre: 1.82 }, 0, 0], [26.3, 1.84, 0.4], [25.2, 1.74, 0.35]
+];
 /** The patch of skin round them (rebuilt with their shapes cut in): x0..x1, angles 0..t1 from the crown. */
 export const COCKPIT_PATCH = { x0: 24.85, x1: 28.05, t1: 1.62 };
 /** Cabin windows: centre heights above the floor, size, pitch (one per frame), kept off the doors. */
@@ -122,13 +126,29 @@ export const WINDOWS = { y0: 0.88, y1: 1.32, w: 0.3, pitch: 0.635, from: -23.3, 
 
 export const JET = { x: 21.2, cabZ: -3.15, tunnelZ: -5.6, rotunda: -22.6, terminalZ: -33.2, halfW: 1.3, stairsFootX: 28.4 };
 
-/** Wing: root, kink and tip sections (le / te x, |z|, y, thickness); engines at |z| ENGINE.z. */
+/**
+ * The wing, root to the start of the blended tip (le / te x, |z|, y, thickness): the leading edge swept
+ * 35 degrees, the trailing edge nearly straight out to the kink by the engine and swept past it. WINGTIP:
+ * the tip's arc length and the angle it has turned up to at its end. Engines at |z| ENGINE.z.
+ */
 export const WING = [
-  { le: 6.5, te: -7.5, z: 2.4, y: 3.25, h: 1.15 },
-  { le: 0.5, te: -8.6, z: 11, y: 4.15, h: 0.75 },
-  { le: -9.0, te: -11.4, z: 28.2, y: 5.95, h: 0.28 }
+  { le: 6.5, te: -7.5, z: 2.4, y: 3.25, h: 1.25 },
+  { le: 3.5, te: -7.95, z: 6.7, y: 3.7, h: 1.0 },
+  { le: 0.6, te: -8.5, z: 11, y: 4.12, h: 0.8 },
+  { le: -3.4, te: -10.1, z: 17, y: 4.72, h: 0.55 },
+  { le: -7.0, te: -11.6, z: 22.5, y: 5.3, h: 0.4 },
+  { le: -9.9, te: -12.9, z: 27, y: 5.85, h: 0.28 }
 ];
-export const ENGINE = { z: 10.2, intake: 4.6, len: 6.6, r: 1.5, y: 2.0 };
+export const WINGTIP = { arc: 3.6, rise: 1.1 };
+/** The wing's section at span |z| (interpolated between WING's; the last one past its end). */
+export function wingAt(z) {
+  let i = 0; while (i < WING.length - 2 && WING[i + 1].z < z) i++;
+  const a = WING[i], b = WING[i + 1], t = Math.min(1, Math.max(0, (z - a.z) / (b.z - a.z)));
+  const l = (k) => a[k] + (b[k] - a[k]) * t;
+  return { le: l('le'), te: l('te'), y: l('y'), h: l('h') };
+}
+/** Engines: |z|, the intake lip's x, length to the core nozzle, the cowl's radius, the axis' height. */
+export const ENGINE = { z: 10.2, intake: 6.2, len: 6.6, r: 1.8, y: 2.3 };
 
 /** Labels for the menu preview (world coordinates). */
 export const LABELS = [

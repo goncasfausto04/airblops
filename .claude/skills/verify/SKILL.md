@@ -28,7 +28,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | A sound | the `check-sound` skill |
 | A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |
 | A viewmodel animation or pose | `viewmodel/states.mjs` (real keys), `viewmodel/phases.mjs` (frozen frames) |
-| Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes |
+| Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`) |
 | Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger) |
 | Performance | `match/profile.mjs` |
 | Accounts, server, protocol | `npm test`; a local server (`npm run dev`, or the server with `ACCOUNTS_FILE` set to a scratch file and a test-only `GAME_PASSWORD`) and a real login |

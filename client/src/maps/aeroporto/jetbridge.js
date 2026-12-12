@@ -8,6 +8,7 @@
  * through is exposed to the apron, and shots go both ways.
  */
 import { Assets } from '../../assets/index.js';
+import { doorSeal } from './doors.js';
 import { AC, JET } from './layout.js';
 
 const F = AC.floor, H = 2.55;         // floor height, interior height
@@ -32,10 +33,10 @@ export function jetBridge(B, M) {
     // Front wall beside the door, and the step down from the cab's width to the tunnel's at its back
     B.box(x + s * (dw + cw) / 2, F + H / 2, cabFront + 0.07, cw - dw, H, 0.14, M.paint, paint);
     B.box(x + s * (w + cw + 0.14) / 2, F + H / 2, cabBack - 0.07, cw - w + 0.14, H, 0.14, M.paint, paint);
-    B.vis(Assets.boxGeo(0.35, H + 0.3, 0.5), M.rubber, x + s * (dw + 0.2), F + H / 2, cabFront + 0.2, { tint: 0x26282b });
+    B.vis(doorSeal('jetSeal', x, -1, -cabFront + 0.05, F - 0.15, F + H + 0.1), M.rubber, x + s * (dw + 0.2), 0, 0, { sx: 0.35, tint: 0x26282b });
   });
   B.box(x, F + 2.05 + (H - 2.05) / 2, cabFront + 0.07, dw * 2, H - 2.05, 0.14, M.paint, paint);
-  B.vis(Assets.boxGeo(dw * 2 + 0.7, 0.35, 0.5), M.rubber, x, F + H + 0.05, cabFront + 0.2, { tint: 0x26282b });
+  B.vis(doorSeal('jetCanopy', x, -1, -cabFront + 0.05, F + H - 0.13, F + H + 0.22), M.rubber, x, 0, 0, { sx: dw * 2 + 0.7, tint: 0x26282b });
   B.box(x, F - 0.03, cabFront + 0.28, dw * 2, 0.06, 0.8, M.grating, { tint: 0x9aa0a6, surface: 'metal', map: false });   // sill plate
   B.vis(Assets.boxGeo(cw * 2 - 0.1, 0.02, Math.abs(cl) - 0.1), M.fabric, x, F + 0.005, cz, { tint: 0x40454d, groundY: F, cast: false });
   B.vis(Assets.boxGeo(1.1, 0.42, 0.04), gateSign(B), x, F + H - 0.45, cabBack + 0.12, { keepUV: true, cast: false });

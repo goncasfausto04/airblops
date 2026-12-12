@@ -12,10 +12,11 @@
  *
  * API: F, CEIL, INSET, sec(x), halfAt(x, y), cabinHalf(xa, xb), HULL (stations), HULL_XS (their x),
  *      TS (angles), XS (hole edges along x), HOLES, WINDOW_XS, inHole(x, t),
- *      inWindowHole(x, t), cabinSegments(), COCKPIT_OUTLINES
+ *      inWindowHole(x, t), cabinSegments(), COCKPIT_OUTLINES, COCKPIT_MASK_OUTLINE,
+ *      doorRect(i) (a door's x0, x1, t0, t1)
  */
 import { angleAtArc, arcAt, halfWidthAt, mergeSorted, resampleStations, roundedOutline, stationAt, uniformAngles } from '../../world/aircraft.js';
-import { AC, COCKPIT_PATCH, COCKPIT_WINDOWS, OPEN_DOORS, STATIONS, WINDOWS } from './layout.js';
+import { AC, COCKPIT_MASK, COCKPIT_PATCH, COCKPIT_WINDOWS, OPEN_DOORS, STATIONS, WINDOWS } from './layout.js';
 
 export const F = AC.floor, CEIL = AC.ceil;
 /** The linings' inset from the skin (the wall's thickness). */
@@ -38,8 +39,18 @@ export const WINDOW_XS = (() => {
 })();
 
 const windowHoles = WINDOW_XS.map((x) => ({ x0: x - WINDOWS.w / 2, x1: x + WINDOWS.w / 2, t0: tOf(F + WINDOWS.y1), t1: tOf(F + WINDOWS.y0), kind: 'window' }));
+/**
+ * Door i's rectangle on the +Z side, from just under the floor to the header, measured on the hull where
+ * the door is: the rear fuselage rises, and angles taken from the constant section left door 4's sill
+ * 30 cm over the floor.
+ */
+export const doorRect = (i) => {
+  const x0 = AC.doors[i] - AC.doorW / 2, x1 = AC.doors[i] + AC.doorW / 2;
+  const at = (y) => [x0, x1].map((x) => { const [, hh, cy] = sec(x); return Math.acos((y - cy) / hh); });
+  return { x0, x1, t0: Math.min(...at(F + AC.doorH)), t1: Math.max(...at(F - 0.05)), kind: 'door' };
+};
 const doorHoles = OPEN_DOORS.map(([i, side]) => {
-  const h = { x0: AC.doors[i] - AC.doorW / 2, x1: AC.doors[i] + AC.doorW / 2, t0: tOf(F + AC.doorH), t1: tOf(F - 0.05), kind: 'door' };
+  const h = doorRect(i);
   return side > 0 ? h : mirror(h);
 });
 // The flight deck's windows are shaped (rounded), so the skin loses a rectangle round all three
@@ -78,9 +89,12 @@ const xAtCentre = (y, s) => {
   return (lo + hi) / 2;
 };
 /** The flight deck's window outlines as loft coordinates [x, t], the +Z side's then the -Z side's. */
+const outlineOf = (w) => roundedOutline(STATIONS, w.map(([x, h, r]) => (typeof x === 'number'
+  ? [x, arcToY(x, F + h), r] : [xAtCentre(F + x.centre, h), h, r])));
+/** The black mask's outline round them, the +Z side's. */
+export const COCKPIT_MASK_OUTLINE = outlineOf(COCKPIT_MASK);
 export const COCKPIT_OUTLINES = (() => {
-  const plus = COCKPIT_WINDOWS.map((w) => roundedOutline(STATIONS, w.map(([x, h, r]) => (typeof x === 'number'
-    ? [x, arcToY(x, F + h), r] : [xAtCentre(F + x.centre, h), h, r]))));
+  const plus = COCKPIT_WINDOWS.map(outlineOf);
   return [...plus, ...plus.map((o) => o.map(([x, t]) => [x, TWO_PI - t]).reverse())];
 })();
 

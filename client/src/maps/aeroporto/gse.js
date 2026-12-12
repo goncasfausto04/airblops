@@ -15,6 +15,8 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { armyTruck, car, rampTruck } from '../ponte/vehicles.js';
+import { doorSeal } from './doors.js';
+import { halfAt } from './hull.js';
 import { AC } from './layout.js';
 
 const F = AC.floor;
@@ -67,11 +69,12 @@ function stairsTruck(B, M, x) {
   // Stairs climbing toward the door (-Z), the platform at the sill with a rail on its open sides
   B.stairs(x, foot, 0, -1, width, F, steps, run, 0xb9bec4, [1, 1]);
   B.box(x, F - 0.12, (frontZ + top) / 2, width + 0.3, 0.24, top - frontZ, M.grating, { tint: 0xb4bac0, surface: 'metal', uv: 0.5 });
+  const railZ = halfAt(x, F + 0.5) - 0.04;   // (the rails end in the skin: longer, they stood in the cabin)
   [-1, 1].forEach((s) => {
     const rx = x + s * (width / 2 + 0.17);
-    B.vis(Assets.boxGeo(0.05, 0.05, top - frontZ), M.steel, rx, F + 1.0, (frontZ + top) / 2, { tint: 0xb9bec4 });
-    B.vis(Assets.boxGeo(0.02, 0.8, top - frontZ - 0.1), M.grating, rx, F + 0.55, (frontZ + top) / 2, { tint: 0x8d939a, uv: 0.25 });
-    B.collider(rx, F + 0.6, (frontZ + top) / 2, 0.06, 1.2, top - frontZ, 0, { ...metal, shot: false, map: false });
+    B.vis(Assets.boxGeo(0.05, 0.05, top - railZ), M.steel, rx, F + 1.0, (railZ + top) / 2, { tint: 0xb9bec4 });
+    B.vis(Assets.boxGeo(0.02, 0.8, top - railZ - 0.02), M.grating, rx, F + 0.55, (railZ + top) / 2, { tint: 0x8d939a, uv: 0.25 });
+    B.collider(rx, F + 0.6, (railZ + top) / 2, 0.06, 1.2, top - railZ, 0, { ...metal, shot: false, map: false });
     // Legs from the chassis to the platform
     B.vis(Assets.boxGeo(0.12, F - 1.0, 0.12), M.steel, x + s * 0.7, (F + 0.9) / 2, frontZ + 0.3, { tint: 0x8d939a });
   });
@@ -95,17 +98,33 @@ function cateringTruck(B, M, x) {
   // Box: floor, walls, roof, the back wall; open toward the door, with a bridge plate to the sill
   B.box(x, F - 0.15, cz, hw * 2 + 0.2, 0.3, len, M.steel, { tint: 0xb9bec4, surface: 'metal' });
   B.box(x, F + h + 0.1, cz, hw * 2 + 0.2, 0.2, len, M.paint, box);
-  [-1, 1].forEach((s) => B.box(x + s * (hw + 0.05), F + h / 2, cz, 0.1, h, len, M.paint, box));
+  // Each side has a window near the aircraft: glass that breaks, in an opening too low to climb through
+  // (50 cm, less a body crouched with its step up: the cabin stays sealed in zombies)
+  const wz0 = 3.75, wz1 = 5.35, wy0 = 1.15, wy1 = 1.65, frame = { tint: 0x2b2f34, cast: false };
+  [-1, 1].forEach((s) => {
+    const wx = x + s * (hw + 0.05), wc = (wz0 + wz1) / 2, wl = wz1 - wz0;
+    B.box(wx, F + h / 2, (z0 + wz0) / 2, 0.1, h, wz0 - z0, M.paint, box);
+    B.box(wx, F + h / 2, (wz1 + z1) / 2, 0.1, h, z1 - wz1, M.paint, box);
+    B.box(wx, F + wy0 / 2, wc, 0.1, wy0, wl, M.paint, box);
+    B.box(wx, F + (wy1 + h) / 2, wc, 0.1, h - wy1, wl, M.paint, box);
+    B.pane(wx, F + (wy0 + wy1) / 2, wc, 0.03, wy1 - wy0, wl);
+    [wy0, wy1].forEach((y) => B.vis(Assets.boxGeo(0.14, 0.05, wl + 0.1), M.paint, wx, F + y, wc, frame));
+    [wz0, wz1].forEach((z) => B.vis(Assets.boxGeo(0.14, wy1 - wy0 + 0.05, 0.05), M.paint, wx, F + (wy0 + wy1) / 2, z, frame));
+  });
   B.box(x, F + h / 2, z1 - 0.05, hw * 2, h, 0.1, M.paint, box);
   B.box(x, F - 0.04, 2.95, 1.6, 0.08, 0.6, M.grating, { tint: 0xa9adb1, surface: 'metal', uv: 0.5 });
-  [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.05, 1.0, 0.05), M.paint, x + s * 0.8, F + 0.5, 2.7, { tint: YELLOW }));
+  [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.05, 1.0, 0.05), M.paint, x + s * 0.8, F + 0.5, 3.06, { tint: YELLOW }));
   // Rubber bellows from the box's mouth to the skin (a canopy and a curtain each side): the door
   // and the box are one tunnel, with no gap to squeeze up through onto the roof and the crown
   const seal = { tint: 0x2b2d30, surface: 'metal' }, zs = 2.62, ds = z0 - zs;
   B.box(x, F + h + 0.1, zs + ds / 2, hw * 2 + 0.2, 0.2, ds, M.rubber, seal);
-  [-1, 1].forEach((s) => B.box(x + s * (hw + 0.05), F + h / 2, zs + ds / 2, 0.1, h, ds, M.rubber, seal));
-  B.vis(Assets.boxGeo(0.03, 0.7, len - 0.6), cateringSide(B), x + hw + 0.115, F + 1.3, cz, { keepUV: true, cast: false });
-  B.vis(Assets.boxGeo(0.03, 0.7, len - 0.6), cateringSide(B), x - hw - 0.115, F + 1.3, cz, { keepUV: true, cast: false, ry: Math.PI });
+  // (the curtains follow the skin: straight ones showed in the cabin either side of the door)
+  const sealIn = halfAt(x, F + 0.1) - 0.03;
+  [-1, 1].forEach((s) => {
+    B.vis(doorSeal('cateringSeal', x, 1, z0, F, F + h), M.rubber, x + s * (hw + 0.05), 0, 0, { sx: 0.1, tint: seal.tint });
+    B.collider(x + s * (hw + 0.05), F + h / 2, (sealIn + z0) / 2, 0.1, h, z0 - sealIn, 0, metal);
+  });
+  [1, -1].forEach((s) => B.vis(Assets.boxGeo(0.03, 0.46, 3.5), cateringSide(B), x + s * (hw + 0.115), F + 1.45, 7.35, { keepUV: true, cast: false, ry: s > 0 ? 0 : Math.PI }));
   B.vis(Assets.boxGeo(hw * 2 - 0.2, 0.02, 0.8), M.lightPanel, x, F + h - 0.01, cz, c0);
   // Trolleys and stacked drawers inside (cover)
   [[-0.75, 8.4, 0.32], [0.75, 8.4, 0.32], [-0.75, 7.5, 0.32], [0.62, 5.4, 0.62]].forEach(([dx, z, w]) => {
@@ -123,7 +142,22 @@ function cateringTruck(B, M, x) {
   // Chassis and the cab, facing away from the aircraft
   B.box(x, 0.85, cz + 1.2, 2.4, 1.0, len + 2.0, M.paint, { tint: 0x5b6168, surface: 'metal' });
   B.box(x, 1.55, z1 + 2.3, 2.4, 2.4, 2.0, M.paint, { tint: WHITE, surface: 'metal', bevel: 0.1 });
-  B.vis(Assets.boxGeo(2.2, 0.8, 0.04), M.dark, x, 2.15, z1 + 3.31, c0);
+  // The cab's windscreen in its frame, a window and a door seam each side, lamps, wipers and mirrors
+  const cabZ = z1 + 2.3, front = z1 + 3.3, glass = { tint: 0x26323d, ...c0 }, rim = { tint: 0x16181b, ...c0 };
+  B.vis(Assets.boxGeo(2.14, 0.9, 0.03), M.dark, x, 2.12, front + 0.005, rim);
+  B.vis(Assets.boxGeo(2.0, 0.76, 0.03), M.chrome, x, 2.12, front + 0.02, glass);
+  B.vis(Assets.boxGeo(0.04, 0.76, 0.02), M.dark, x, 2.12, front + 0.035, rim);
+  [-1, 1].forEach((s) => {
+    const sx = x + s * 1.2;
+    B.vis(Assets.boxGeo(0.03, 0.82, 1.16), M.dark, sx + s * 0.003, 2.14, cabZ + 0.2, rim);
+    B.vis(Assets.boxGeo(0.03, 0.68, 1.02), M.chrome, sx + s * 0.016, 2.14, cabZ + 0.2, glass);
+    [-0.42, 0.82].forEach((dz) => B.vis(Assets.boxGeo(0.012, 1.95, 0.02), M.dark, sx + s * 0.002, 1.6, cabZ + dz, rim));
+    B.vis(Assets.boxGeo(0.03, 0.05, 0.2), M.dark, sx + s * 0.015, 1.55, cabZ - 0.22, rim);
+    B.vis(Assets.boxGeo(0.5, 0.05, 0.03), M.dark, x + s * 0.5, 1.76, front + 0.045, { ...rim, rz: s * 0.08 });
+    B.vis(Assets.boxGeo(0.36, 0.2, 0.04), M.chrome, x + s * 0.85, 0.95, front + 0.01, { tint: 0xe8ecef, ...c0 });
+    B.vis(Assets.boxGeo(0.05, 0.4, 0.2), M.dark, sx + s * 0.22, 2.1, front + 0.02, rim);
+    B.vis(Assets.boxGeo(0.24, 0.03, 0.03), M.steel, sx + s * 0.1, 2.28, front + 0.02, c0);
+  });
   [z0 + 1.0, z1 - 0.6, z1 + 2.3].forEach((z) => [-1, 1].forEach((s) => B.vis(Assets.cylGeo(0.45, 0.45, 0.32, 14), M.rubber, x + s * 1.15, 0.45, z, { rz: Math.PI / 2 })));
 }
 

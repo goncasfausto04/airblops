@@ -50,7 +50,7 @@ export function military(B, M) {
   checkpoint(B, M, m);
   fieldHospital(B, M, m, -24.5, 22.8);
   containers(B, M, -35.2, 29.6);
-  lightTower(B, M, -12.4, 31.2, 0.4);
+  lightTower(B, M, -9.0, 31.4, 0.4);
   lightTower(B, M, 36.4, 4.6, -0.3);
   waterTruck(B, M, -28.6, -9.4, Math.PI / 2);
   followMe(B, M, 6.4, 30.2, Math.PI / 2 - 0.2);
@@ -255,7 +255,7 @@ function luggagePile(B, M, x, z, ry, seed) {
 /** Chocks at the A350's wheels, cones at its wing tips, engines and tail. */
 function chocksAndCones(B, M) {
   const chock = Assets.getGeo('chock', () => Assets.profileGeo('chockProfile', [[-0.18, 0], [0.18, 0], [0, 0.2]], 1, 0));
-  [[-2.5, -4.9], [-2.5, 4.9]].forEach(([x, z]) => [-1.65, 1.65].forEach((dx) => B.vis(chock, M.paint, x + dx, 0, z, { sx: 1.2, ry: Math.PI / 2, tint: 0xe9b422 })));
+  [[-2.5, -4.9], [-2.5, 4.9]].forEach(([x, z]) => [-1.8, 1.8].forEach((dx) => B.vis(chock, M.paint, x + dx, 0, z, { sx: 1.2, ry: Math.PI / 2, tint: 0xe9b422 })));
   [-0.75, 0.75].forEach((dx) => B.vis(chock, M.paint, 23.6 + dx, 0, 0, { sx: 0.9, ry: Math.PI / 2, tint: 0xe9b422 }));
-  [[-9.8, -29.4], [-9.8, 29.4], [6.2, -12.4], [6.2, 12.4], [-33, 0]].forEach(([x, z]) => B.props.cone(x, z));
+  [[-14.6, -30.2], [-14.6, 30.2], [6.9, -12.4], [6.9, 12.4], [-33, 0]].forEach(([x, z]) => B.props.cone(x, z));
 }
