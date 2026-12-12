@@ -1,11 +1,15 @@
 # Aeroporto de Lisboa — rules for this map
 
-Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles and holes), `a350.js` (its skin, colliders, outside and `turbofan`), `cabin.js`, `cockpit.js`, `jetbridge.js`, `apron.js` (ground, markings, terminal facade, edges, floodlights), `gse.js` (ground equipment, trucks, sandbags), `hangar.js`, `a321.js` (A321neos in five liveries, parked and moving), `military.js` (helicopter, checkpoint, tents, containers, light towers, luggage), `scenery.js` (terminal wings, taxiway and runway, tower, city), `gameplay.js`, `index.js` (`MapAeroporto`). History: rounds 17–20 and 27 (the map), 39 (the flight deck patch).
+Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles and holes), `a350.js` (its skin, windows, hull colliders and slide), `doors.js` (the eight door panels, the bellows' curved sides), `airframe.js` (wings, engines and `turbofan`, gear, tail, antennas), `livery.js` (its materials and canvases), `cabin.js`, `cockpit.js`, `jetbridge.js`, `apron.js` (ground, markings, terminal facade, edges, floodlights), `gse.js` (ground equipment, trucks, sandbags), `hangar.js`, `a321.js` (A321neos in five liveries, parked and moving), `military.js` (helicopter, checkpoint, tents, containers, light towers, luggage), `scenery.js` (terminal wings, taxiway and runway, tower, city), `gameplay.js`, `index.js` (`MapAeroporto`). History: rounds 17–20 and 27 (the map), 39 (the flight deck patch), 49 (the outside, the livery and the doors).
 
 ## The A350
 - Keep the door holes (`OPEN_DOORS`), the hull's open-door side walls (header only), the slide's 16 steps, and the stairs-truck and catering platforms overlapping the hull a little (no gap at the sill).
 - The aisles (|z| 0.69..1.55 free in every class, `AC.aisle` 1.1) and the door cross-aisles are the bots' routes: a change in the cabin or at a door needs both routes walked again (`JETBRIDGE`, `CABIN`).
 - Every hole (door, window, the flight deck windows' patch) lives in `hull.js` `HOLES`, with its edges on stations and angles (the flight deck's rounded windows are `COCKPIT_OUTLINES`, cut into a `loftPatch`). The skin, the linings and the glass are lofted on `HULL` / `TS` so they match, and `holeReveals` closes the gap between skin and lining.
+- **Outside:** an A350-900 in Airbus's default house scheme (the user's choice; no carbon pattern), kept at 60 m so doors, vehicles and routes stay put. Four wheels per main leg (six is the -1000). `wingAt` (`layout.js`) feeds the wing's mesh, colliders and painted panels. The belly fairing's top stays under the cabin floor (4.15 m).
+- **Paint is drawn in metres** (`livery.js`): the skin's canvas in (x, metres from the crown), the fin's and wing's as flat projections (`finUV`, `wingUV`). The daylight blows out light colours: keep whites near `#d2d5d9` and the wing's grey near `#9299a1`, or panel lines vanish. These canvases are clamped (repeating, the tail's blue showed on the nose's tip).
+- **Doors:** `doorRect(i)` measures a door's hole on the hull where it is (the rear fuselage rises). Panels are cut from the hull's loft. Anything docked at a door (bellows, rails, posts) ends in the wall, not in the cabin: use `doorSeal` or `halfAt`.
+- **The catering box's windows** stay 50 cm high, too low for a crouch-jump: the cabin is a sealed paid area in zombies.
 - Interior materials glow rather than take the sky's light (the hemisphere's brown ground colour tints every ceiling).
 
 ## Shaped openings in a loft (`world/aircraft.js`)
@@ -15,5 +19,5 @@ Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles an
 - Anything laid on the skin (masks, frames) needs at least 5 mm and a polygon offset, or it z-fights at a distance.
 
 ## Other aircraft
-- **Turbofans:** use `turbofan` from `a350.js` for any new engine (closed rear, bladed fan, its own UVs); world-mapped materials blotch on curved cowls.
+- **Turbofans:** use `turbofan` from `airframe.js` for any new engine (closed rear, bladed fan, its own UVs); world-mapped materials blotch on curved cowls.
 - **A321 liveries:** a new one is an entry in `LIVERIES` (`a321.js`) and a `PARKED` slot. Draw fin art through `P(x, y)` in metres (forward is +canvas x on the +Z half, −x on the −Z half, so mirror emblems with `fwd` and never mirror text), and pass every `fillText` a max width. Keep the designs simplified approximations, not traced logos.
