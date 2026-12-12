@@ -1,0 +1,9 @@
+# Audio — rules for this area
+
+Files: `sfx.js` (every procedural sound effect, the master bus with its compressor and reverb, positional placement, the held `Sfx.scream` voice), `music.js` (the menu theme), `ambience.js` (the zombies night), `announcer.js`. Everything is synthesised; there are no audio files.
+
+- **You can't listen:** judge a sound with the `check-sound` skill (`tools/audio/render.mjs` renders it offline to a WAV and a spectrogram; measure its loudness over time against a known sound such as `z_groan`). A spectrogram alone missed a loud onset in round 46.
+- **Web Audio automation in Firefox:** a `setTargetAtTime` with no event before it starts from the param's default (a gain of 1), not from `.value`. A sound whose params are driven every frame with `cancelScheduledValues` + `setTargetAtTime` must give each param a first event when it is made (`setValueAtTime`) and never cancel it (`Sfx.scream`'s `after()`), or it opens with a burst at full volume (every zombie cry did, until round 46). One-shot sounds that start with `setValueAtTime` are fine.
+- **Held sounds fade by themselves:** a sound driven every frame (`Sfx.scream`'s `set(pos, level)`) must fade out on its own when the frames stop, since a singleplayer pause stops `Zombies.update`, not the audio: `set()` queues a fade 0.3 s ahead that the next frame cancels. Its owner stops it on leave.
+- **Zombie cries** are kept low (runners 215–260 Hz, sprinters 270–320), soft (light rasp, no fast flutter, low-passed at 3 kHz) and quiet (level 0.16); the user rejected loud, high and harsh versions twice. When and how often they cry is in `zombies/CLAUDE.md`.
+- Positional sounds go through `chain()` (one-shot) or `placement()` (driven every frame): distance gain, low-pass, pan and reverb send. `Sfx.bus()` lends the master bus to `Music` and `Ambience`.

@@ -1,0 +1,8 @@
+# Ponte 25 de Abril — rules for this map
+
+Files: `layout.js` (numbers), `site.js` (deck, railings, end barricades), `command-post.js`, `bus.js`, `cover.js` (lanes and yards) with `vehicles.js` (cars, army truck, tank, wing trailer, ramp truck), `dressing.js` (signs, blast holes, scorch), `gameplay.js` (spawns, POIs, routes), and the scenery: `bridge.js`, `a380.js`, and the real-Lisbon backdrop (`geo-data.js` generated, `geo.js`, `terrain.js`, `city.js`, `landmarks.js`, `cristo-rei.js`). History: rounds 7–11 (until round 10 this map was "Bay 54", an Airbus maintenance bay).
+
+- **Lisbon scenery is generated:** never edit `geo-data.js` by hand. Change the constants in `scripts/bake-lisbon.js` (`VS`, `PROJ`, `DECK_REAL`; `V` and `ROT` come from the bridge way) and rebake. Moving `V` or `ROT` moves every landmark: check the sightlines over the north and south railings again (downtown, Cacilhas and the A380 north, Belém south, Cristo Rei past the Almada end).
+- Scenery heights are offset by `DROP` (`geo.js`): anything placed with `groundAt` is already lowered; a hand-placed height must subtract `DROP`. Hand-placed things in `landmarks.js` (sailboats, ferries) only go where `groundAt` is under water.
+- **The bus:** keep it point-symmetric (doors and stairs mirrored through the centre), the window bands `shot: false`, the stairwell holes 0.75 m past each stair foot, the aisle beside the stairwell rail at least 0.8 m, and doors at least 1.85 m above the floor. A change there needs the route walked again (up and down).
+- The menu's start, mode and server screens and its tile pictures are placed on this map (`MENU_MAP`).
