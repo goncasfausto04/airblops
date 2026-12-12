@@ -2,7 +2,7 @@
  * Screen and overlay switching.
  *
  * setScreen('loading' | 'login' | 'menu' | 'hud' | 'results'), overlay(id, visible), isOpen(id), pointerHint(visible),
- * adminTag(god, noclip)
+ * adminTag(labels)
  * ('loading' and 'login' come before the menu; see app/loading.js and app/login.js)
  */
 import { el, show, shown, text } from './dom.js';
@@ -22,11 +22,10 @@ export function setScreen(name) {
 }
 export const overlay = (name, visible) => show(name, visible);
 export const isOpen = (name) => !el[name].hidden;
-/** HUD line naming the admin switches in use (testing). */
-export function adminTag(god, noclip) {
-  const on = [god && 'GOD MODE', noclip && 'NOCLIP'].filter(Boolean);
-  text('admin-tag', on.join(' · '));
-  show('admin-tag', on.length > 0);
+/** HUD line naming the admin switches in use (testing), e.g. ['GOD MODE', 'NOCLIP']. */
+export function adminTag(labels) {
+  text('admin-tag', labels.join(' · '));
+  show('admin-tag', labels.length > 0);
 }
 
 export const pointerHint = (visible) => show('pointer-hint', visible);

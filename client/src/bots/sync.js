@@ -122,7 +122,7 @@ function update(dt, ctx) {
       break;
     }
     case 'host':
-      Bots.update(dt, ctx);
+      if (!S.admin.freeze) Bots.update(dt, ctx);   // the admin panel's freeze: the bots stand still
       balance(dt, ctx);
       broadcast(dt);
       break;

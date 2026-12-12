@@ -42,7 +42,8 @@ import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
 import { setBackdrop, setBackdropMap } from './backdrop.js';
-import { adminAvailable, inMatch, setAdmin, setLoadoutPicker, setPause, syncAdmin } from './controls.js';
+import { adminAvailable, wireAdmin } from './admin.js';
+import { inMatch, setLoadoutPicker, setPause } from './controls.js';
 import { serverWait } from './loading.js';
 import { showLogin } from './login.js';
 import { renderModeArt } from './menu-art.js';
@@ -426,30 +427,8 @@ function wireButtons() {
   U.$('btn-loadout-close').onclick = () => setLoadoutPicker(false);
   U.$('btn-leave').onclick = () => Match.leave();
   U.$('btn-kill').onclick = () => { setPause(false); Match.suicide(); };
-  // Admin panel (testing): the pause menu's Admin button appears once the code was typed
-  U.$('btn-admin').onclick = () => setAdmin(true);
-  U.$('btn-admin-close').onclick = () => setAdmin(false);
-  document.querySelectorAll('#admin [data-adm]').forEach((b) => {
-    b.onclick = () => {
-      const on = !S.player[b.dataset.adm];
-      if (b.dataset.adm === 'god') Player.setGod(on); else Player.setNoclip(on);
-      Sfx.play('ui');
-      syncAdmin();
-    };
-  });
-  // the gun spawner: every gun (the Zephyr too, in either mode), into your hands, back to the game
-  const guns = U.$('adm-guns'), mk2 = U.$('adm-mk2');
-  Object.values(Config.WEAPONS).filter((w) => !w.isMelee && !w.thrown).forEach((w) => {
-    const b = document.createElement('button');
-    b.className = 'btn'; b.textContent = w.name; b.title = w.category;
-    b.onclick = () => { Player.adminGive(w.id, mk2.classList.contains('on')); setAdmin(false); };
-    guns.appendChild(b);
-  });
-  mk2.onclick = () => {
-    const on = !mk2.classList.contains('on');
-    mk2.classList.toggle('on', on); mk2.textContent = `${mk2.dataset.label}: ${on ? 'on' : 'off'}`;
-    Sfx.play('ui');
-  };
+  // the admin panel (admin accounts; the pause menu's Admin button shows for them)
+  wireAdmin();
   addEventListener('keydown', onMenuKey);
 }
 

@@ -18,7 +18,8 @@
  *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
  *   switchSlot(n), cycleSlot(dir), spawnAt(spawn), update(dt)
  *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
- *   setGod(on), setNoclip(on), adminGive(id, up)   admin panel (testing); each marks the match P.cheated
+ *   setGod(on), setNoclip(on), setInfiniteAmmo(on), adminGive(id, up)
+ *                               admin panel (testing); each marks the match P.cheated
  *   Lean: Q / E held (read here through Input); P.leanAmt is what the walls allowed
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   currentWeapon(), currentSlot(), currentClass(), slotSize(slot)
@@ -80,8 +81,8 @@ function createState() {
     perks: new Set(), down: false,
     // lean (Q / E): input -1..1 smoothed, and the part the walls allow (sent to the other players)
     lean: 0, leanAmt: 0,
-    // admin panel (testing): god mode, noclip; `cheated` keeps a zombies run out of the records
-    god: false, noclip: false, cheated: false
+    // admin panel (testing): god mode, noclip, infinite ammo; `cheated` keeps a zombies run out of the records
+    god: false, noclip: false, infAmmo: false, cheated: false
   };
 }
 const P = createState();
@@ -102,7 +103,7 @@ function reset() {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
     crouching: false, sliding: false, team: 'A', nextClass: null, down: false,
-    lean: 0, leanAmt: 0, god: false, noclip: false, cheated: false
+    lean: 0, leanAmt: 0, god: false, noclip: false, infAmmo: false, cheated: false
   });
   P.perks.clear();
   P.slots[4] = null;
@@ -323,7 +324,7 @@ function fire(carry = 0) {
   if (P.action || P.fireCooldown > 0) return;
   if (slot.mag <= 0) { Sfx.play('dry'); P.fireCooldown = 0.25; startReload(); return; }
 
-  slot.mag--;
+  if (!P.infAmmo) slot.mag--;
   P.shotsFired++;
   P.lastShotT = U.now();
   P.fireCooldown = Math.max(0, wep.fireRate * (overdrive() ? 0.86 : 1) * (P.perks.has('twin') ? 0.75 : 1) - carry);
@@ -580,7 +581,8 @@ function resolveMelee() {
 
 function throwGrenade() {
   if (P.dead || P.down || P.grenades <= 0 || P.throwT > 0 || !isLive()) return;
-  P.grenades--; P.throwT = THROW_TIME; P.nadeSpawned = false;
+  if (!P.infAmmo) P.grenades--;
+  P.throwT = THROW_TIME; P.nadeSpawned = false;
   stopActions();
   Sfx.play('nade_pin');
 }
@@ -728,6 +730,8 @@ function adminGive(id, up = false) {
 
 /** Admin panel switches (testing). Either one marks the match as cheated (no zombies record). */
 function setGod(on) { P.god = !!on; if (on) { P.cheated = true; P.hp = P.maxHp; } }
+/** Infinite ammo: the magazine and the grenades never go down. */
+function setInfiniteAmmo(on) { P.infAmmo = !!on; if (on) P.cheated = true; }
 function setNoclip(on) {
   P.noclip = !!on;
   if (on) { P.cheated = true; P.vel.set(0, 0, 0); return; }
@@ -923,5 +927,5 @@ export const Player = {
   reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
   setupZombies, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
-  setGod, setNoclip, adminGive
+  setGod, setNoclip, setInfiniteAmmo, adminGive
 };

@@ -45,6 +45,19 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 /* Admin panel switches */
 .adm-toggle { width: 100%; justify-content: center; }
 .adm-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-.adm-head { margin-top: 6px; }
-.adm-guns { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.adm-guns .btn { justify-content: center; padding-left: 6px; padding-right: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The admin panel (testing; app/admin.js): two columns of small buttons */
+.adm-panel { max-width: 900px; max-height: calc(100vh - 32px); overflow-y: auto; }
+.adm-panel .result-head { margin-bottom: 6px; }
+.adm-panel .result-head h2 { font-size: 34px; }
+.adm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
+.adm-cols section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.adm-h { font-size: 15px; color: var(--muted); margin-top: 8px; }
+.adm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.adm-grid .btn, .adm-round .btn { justify-content: center; padding: 7px 6px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-panel p { margin: 0; }
+.adm-zm, .adm-ffa { display: flex; flex-direction: column; gap: 8px; }
+#adm-drops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.adm-round { display: flex; align-items: center; gap: 8px; }
+.adm-round input { width: 70px; font: inherit; color: var(--text); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 6px 8px; }
+.adm-round .btn { flex: 1; }
+.adm-panel[data-mode="zm"] .adm-ffa, .adm-panel[data-mode="ffa"] .adm-zm { display: none; }

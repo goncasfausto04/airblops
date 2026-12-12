@@ -18,8 +18,9 @@
  *                          company filter, or no connection)
  *   signup(httpBase, { username, password, teamPassword }) -> Promise<result>
  *   login(httpBase, { username, password })                -> Promise<result>
- *        result: { ok: true, username, token } | { ok: false, error, message }
- *   checkSession(httpBase, token) -> Promise<'ok' | 'expired' | 'unreachable'>
+ *        result: { ok: true, username, token, admin } | { ok: false, error, message }
+ *   checkSession(httpBase, token) -> Promise<{ state: 'ok' | 'expired' | 'unreachable', admin }>
+ *        admin: the server says this account may open the admin panel (never stored in the browser)
  *   records(httpBase, token) -> Promise<{ username, me, zombies, players } | null>
  *   reportZombies(httpBase, token, { round, score, kills }) -> Promise<{ best, improved } | null>
  *   servers(httpBase, token) -> Promise<{ ok: true, servers } | { ok: false, expired }>   the server browser
@@ -75,8 +76,8 @@ async function post(httpBase, path, body) {
   }
   let data = null;
   try { data = await res.json(); } catch { /* not JSON: not an Airblops server */ }
-  if (res.ok && data && data.token) return { ok: true, username: data.username, token: data.token };
-  if (res.ok && data && data.username) return { ok: true, username: data.username };
+  if (res.ok && data && data.token) return { ok: true, username: data.username, token: data.token, admin: data.admin === true };
+  if (res.ok && data && data.username) return { ok: true, username: data.username, admin: data.admin === true };
   if (data && data.message) return { ok: false, error: data.error, message: data.message, status: res.status };
   return { ok: false, error: 'server', status: res.status, message: `The game server answered with an error (${res.status}).` };
 }
@@ -117,8 +118,8 @@ export async function servers(httpBase, token) {
 
 export async function checkSession(httpBase, token) {
   const result = await post(httpBase, ACCOUNT_PATHS.session, { token });
-  if (result.ok) return 'ok';
-  return result.status === 401 ? 'expired' : 'unreachable';
+  if (result.ok) return { state: 'ok', admin: result.admin };
+  return { state: result.status === 401 ? 'expired' : 'unreachable', admin: false };
 }
 
 /** Read the session from localStorage or sessionStorage (merely touching either can throw when storage is blocked). */

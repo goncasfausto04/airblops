@@ -6,7 +6,8 @@
  *
  * The game must already be served: AIRBLOPS_URL (default http://localhost:5173, `npm run dev`, or
  * `npx vite` in client/ for an offline build). The page is opened with ?debug (window.airblops) and
- * ?server= (offline: singleplayer, no accounts). FIREFOX overrides the browser path.
+ * ?server= (offline: singleplayer, no accounts), or ?server=<url> with the `server` option (a game
+ * server, for accounts). FIREFOX overrides the browser path.
  * threeUrl is the dev server's own three.js module: import it inside page.evaluate to get the
  * game's THREE instance (importing game modules by path may give a second instance).
  */
@@ -15,14 +16,14 @@ import puppeteer from 'puppeteer-core';
 export const GAME_URL = process.env.AIRBLOPS_URL || 'http://localhost:5173';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function openGame({ width = 1280, height = 720, map = 'ponte', mode = 'FFA', players = 1, quality = 'HIGH', start = true } = {}) {
+export async function openGame({ width = 1280, height = 720, map = 'ponte', mode = 'FFA', players = 1, quality = 'HIGH', start = true, server = '' } = {}) {
   const browser = await puppeteer.launch({ browser: 'firefox', executablePath: process.env.FIREFOX || '/usr/bin/firefox', headless: true });
   const page = await browser.newPage();
   await page.setViewport({ width, height });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e)));
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
-  await page.goto(`${GAME_URL}/?debug&server=`, { waitUntil: 'load' });
+  await page.goto(`${GAME_URL}/?debug&server=${encodeURIComponent(server)}`, { waitUntil: 'load' });   // '' = offline
   await page.waitForFunction(() => window.airblops && window.airblops.World, { timeout: 30000 });
   const threeUrl = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/deps/three.js')));
   await sleep(2000);

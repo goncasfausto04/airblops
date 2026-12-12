@@ -53,12 +53,20 @@ export function hud(player, game, cls, wep, slot) {
 }
 
 let fpsFrames = 0, fpsSince = 0;
-/** The FPS counter under the minimap (a setting): call every frame; it counts frames and shows twice a second. */
-export function fps(ms, on) {
+/**
+ * The FPS counter under the minimap (a setting): call every frame; it counts frames and shows twice a
+ * second. `extra` (the admin panel's stats) is a function giving more to show after it.
+ */
+export function fps(ms, on, extra = null) {
+  on = on || !!extra;
   show('hud-fps', on);
   if (!on || ms - fpsSince > 2000) { fpsFrames = 0; fpsSince = ms; return; }
   fpsFrames++;
-  if (ms - fpsSince >= 500) { text('hud-fps', `${Math.round((fpsFrames * 1000) / (ms - fpsSince))} FPS`); fpsFrames = 0; fpsSince = ms; }
+  if (ms - fpsSince >= 500) {
+    const f = `${Math.round((fpsFrames * 1000) / (ms - fpsSince))} FPS`;
+    text('hud-fps', extra ? `${f} · ${extra()}` : f);
+    fpsFrames = 0; fpsSince = ms;
+  }
 }
 
 export function banner(title, sub = '') {

@@ -8,9 +8,9 @@
  * Ctrl is also crouch: while playing, Ctrl shortcuts are swallowed, and closing or
  * reloading the page mid-match (Ctrl+W can't be blocked) asks for confirmation.
  *
- * Cheats typed during a match: "ninja" gives the shuriken (Player.ninja);
- * "metallica1999" opens the admin panel (god mode, noclip, a gun spawner; for testing).
- * Once opened, the pause menu also has an Admin button for the rest of the session.
+ * A cheat typed during a match: "ninja" gives the shuriken (Player.ninja).
+ * Admin accounts (a flag on the account in the database; see app/admin.js) open the
+ * admin panel with ` or the pause menu's Admin button.
  *
  * F is the quick melee (a stab, then back to the gun; Player.quickKnife), and V
  * inspects the knife in hand. In zombies, F at a station or next to a downed
@@ -33,15 +33,15 @@ import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
 import { Zombies } from '../zombies/index.js';
+import { adminAvailable, syncAdmin } from './admin.js';
 import { syncSettings } from './menu.js';
 import { onResize } from './renderer.js';
 
 let canvas = null;
 let hadLock = false, lastUnlock = -1e9, lastMouse = null;
 let typed = '';
-const CHEATS = { ninja: () => Player.ninja(), metallica1999: () => { adminUnlocked = true; setAdmin(true); } };
+const CHEATS = { ninja: () => Player.ninja() };
 const TYPED_MAX = Math.max(...Object.keys(CHEATS).map((c) => c.length));
-let adminUnlocked = false;
 
 export const inMatch = () => S.game.phase === 'playing' || S.game.phase === 'ending';
 /** Gameplay input is accepted only while the match is live and no overlay is open. */
@@ -86,27 +86,14 @@ export function setLoadoutPicker(open) {
   if (open) releaseLock(); else requestLock();
 }
 
-/** Admin panel (testing): god mode and noclip switches, the gun spawner. Pauses input like the pause menu. */
+/** The admin panel (testing; app/admin.js), for admin accounts only. Pauses input like the pause menu. */
 export function setAdmin(open) {
-  if (!inMatch()) return;
+  if (!inMatch() || (open && !adminAvailable())) return;
   dropInput();
   UI.overlay('admin', open);
   UI.overlay('pause', false);
   S.game.paused = open;
   if (open) { syncAdmin(); releaseLock(); } else requestLock();
-}
-export const adminAvailable = () => adminUnlocked;
-
-/** Highlight the admin switches from the player's state. */
-export function syncAdmin() {
-  document.querySelectorAll('#admin [data-adm]').forEach((b) => {
-    const on = !!S.player[b.dataset.adm];
-    b.classList.toggle('on', on);
-    b.textContent = `${b.dataset.label}: ${on ? 'on' : 'off'}`;
-  });
-  UI.adminTag(S.player.god, S.player.noclip);
-  const mk2 = document.getElementById('adm-mk2');
-  if (mk2) mk2.hidden = !Zombies.active();   // overhauling is a zombies thing
 }
 
 /** Keys that trigger an action once when pressed (held keys are read by Player through Input). */
@@ -141,6 +128,7 @@ function onKeyDown(e) {
     else setPause(!UI.isOpen('pause'));
     return;
   }
+  if (e.code === 'Backquote' && adminAvailable() && !e.repeat) { setAdmin(!UI.isOpen('admin')); return; }
   if (!canPlay()) return;
   // Ctrl is crouch: keep Ctrl+S / D / F / P ... from opening browser dialogs mid-fight
   // (browsers don't let a page block Ctrl+W, hence the beforeunload guard in bindInput)

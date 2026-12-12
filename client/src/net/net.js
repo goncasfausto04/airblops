@@ -50,6 +50,7 @@
  *   restore() -> username | null   take the session saved in this browser (no request)
  *   resume() -> Promise<'ok' | 'none' | 'expired'>   check it with the server
  *   logout(), username() -> name of the logged-in account | null
+ *   admin() -> the logged-in account may open the admin panel (the server's word: the database's flag)
  * ========================================================================== */
 import * as THREE from 'three';
 import { ERROR, MSG } from '@shared/protocol.js';
@@ -71,7 +72,7 @@ const AVATAR_TIMEOUT = 6;
 
 let transport = null;
 const baseUrl = serverUrl();
-let session = null;          // { token, username } while logged in
+let session = null;          // { token, username, admin } while logged in (admin from the server, never saved)
 let waking = null, awakeStatus = null, wakeStart = 0;
 let hostScene = null;
 let callbacks = {};
@@ -206,7 +207,7 @@ function expire() {
 
 async function enter(promise, remember) {
   const result = await promise;
-  if (result.ok) { session = { token: result.token, username: result.username }; Account.saveSession(session, remember); }
+  if (result.ok) { session = { token: result.token, username: result.username, admin: result.admin }; Account.saveSession(session, remember); }
   return result;
 }
 const signup = (fields, remember) => enter(Account.signup(http(), fields), remember);
@@ -214,7 +215,7 @@ const login = (fields, remember) => enter(Account.login(http(), fields), remembe
 
 /** Take the session saved in this browser at once (resume() checks it with the server later). */
 function restore() {
-  if (baseUrl) session = Account.savedSession();
+  if (baseUrl) session = Account.savedSession();   // admin comes with resume()'s check
   return session ? session.username : null;
 }
 
@@ -223,8 +224,9 @@ async function resume() {
   const saved = session || Account.savedSession();
   if (!saved) return 'none';
   const check = await Account.checkSession(http(), saved.token);
-  if (check === 'expired') { if (session && session.token === saved.token) session = null; Account.clearSession(); return 'expired'; }
-  session = saved;   // 'ok', or the check could not run: the server verifies the token again on join
+  if (check.state === 'expired') { if (session && session.token === saved.token) session = null; Account.clearSession(); return 'expired'; }
+  // 'ok', or the check could not run (the server verifies the token again on join)
+  session = { token: saved.token, username: saved.username, admin: check.admin };
   return 'ok';
 }
 
@@ -311,6 +313,7 @@ export const Net = {
   wake, awake: () => !!awakeStatus, accountsDown: () => awakeStatus?.accounts === 'unavailable', wakeStarted: () => wakeStart, wakeProgress: Account.wakeProgress,
   signup, login, restore, resume, logout,
   username: () => (session ? session.username : null),
+  admin: () => !!session?.admin,
   selfId: () => (target && transport ? transport.selfId() : null),
   records, reportZombies,
   inServer: () => !!target,

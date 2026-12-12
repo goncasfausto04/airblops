@@ -160,18 +160,50 @@
   </div>
 
   <!-- Admin panel (testing; opened by typing the admin code during a match) -->
+  <!-- Admin panel (testing): for accounts the server marks as admin (the database's flag); the pause
+       menu's Admin button or the ` key opens it. Built and wired by app/admin.js -->
   <div id="admin" class="layer center modal" hidden>
-    <div class="panel narrow">
-      <h2>Admin <span class="small muted">· testing</span></h2>
-      <div class="stack">
-        <button class="btn adm-toggle" data-adm="god" data-label="God mode">God mode: off</button>
-        <button class="btn adm-toggle" data-adm="noclip" data-label="Noclip">Noclip: off</button>
-        <p class="small muted">Noclip: fly where you look, through walls. Space up, C / Ctrl down, Shift faster.</p>
-        <p class="small muted adm-head">Spawn a gun: it's in your hands at once (free-for-all: in its own slot until your next class change; zombies: as if bought).</p>
-        <div id="adm-guns" class="adm-guns"></div>
-        <button id="adm-mk2" class="btn adm-toggle" data-label="Overhauled (Mk II)">Overhauled (Mk II): off</button>
-        <p class="small muted">A zombies run with any of these used isn't saved to your records.</p>
-        <div class="actions"><button id="btn-admin-close" class="btn primary">Back to the game</button></div>
+    <div class="panel wide adm-panel">
+      <div class="result-head"><h2>Admin <span class="small muted">· testing</span></h2><button id="btn-admin-close" class="btn primary">Back to the game</button></div>
+      <div class="adm-cols">
+        <section>
+          <h3 class="adm-h">You</h3>
+          <div class="adm-grid">
+            <button class="btn adm-toggle" data-adm="god" data-label="God mode">God mode: off</button>
+            <button class="btn adm-toggle" data-adm="noclip" data-label="Noclip">Noclip: off</button>
+            <button class="btn adm-toggle" data-adm="infAmmo" data-label="Inf. ammo" title="Infinite ammo: the magazine and the grenades never go down">Inf. ammo: off</button>
+          </div>
+          <p class="small muted">Noclip: fly where you look, through walls. Space up, C / Ctrl down, Shift faster.</p>
+          <h3 class="adm-h">World</h3>
+          <div class="adm-grid">
+            <button class="btn adm-toggle" data-world="freeze" data-label="Freeze AI">Freeze AI: off</button>
+            <button class="btn" id="adm-speed">Speed: 1×</button>
+            <button class="btn adm-toggle" data-world="stats" data-label="Stats">Stats: off</button>
+          </div>
+          <p class="small muted" id="adm-world-note"></p>
+          <div class="adm-ffa">
+            <h3 class="adm-h">Free-for-all</h3>
+            <div class="adm-grid"><button class="btn" data-act="killBots">Kill all bots</button></div>
+          </div>
+        </section>
+        <section>
+          <h3 class="adm-h">Spawn a gun</h3>
+          <div id="adm-guns" class="adm-grid"></div>
+          <button id="adm-mk2" class="btn adm-toggle adm-zm" data-label="Overhauled (Mk II)">Overhauled (Mk II): off</button>
+          <div class="adm-zm">
+            <h3 class="adm-h">Zombies</h3>
+            <div class="adm-grid">
+              <button class="btn" data-act="points">+5,000 points</button>
+              <button class="btn" data-act="killAll" title="Every zombie standing dies (the points are yours)">Kill all</button>
+              <button class="btn" data-act="perks">Every perk</button>
+              <button class="btn" data-act="doors">Open doors</button>
+              <button class="btn" data-act="down">Go down</button>
+            </div>
+            <div class="adm-round"><span class="label">Round</span><input id="adm-round" type="number" min="1" max="99" value="10"><button class="btn" data-act="round">Start it now</button></div>
+            <div id="adm-drops" class="adm-grid"></div>
+          </div>
+          <p class="small muted">A zombies run where any of this was used isn't saved to your records.</p>
+        </section>
       </div>
     </div>
   </div>

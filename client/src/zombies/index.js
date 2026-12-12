@@ -40,6 +40,9 @@
  *   onNet(from, msg)              zstate / zevent from Net
  *   scoreboard(), results(), minimapDots()
  *   screaming()                   how many sprinters are screaming now (tests)
+ *   admin.points(n), perks(), killAll(), round(n), drop(kind), doors(), down()
+ *                                 the admin panel (testing): each marks the run cheated, returns a note
+ *   isHost()                      this client runs the horde
  *   showcase(poses | null)        menu art: draw posed zombies ([{ x, z, yaw, phase, speed, tier, attack }]),
  *                                 or hide them; does nothing while a game runs
  * ========================================================================== */
@@ -269,6 +272,7 @@ function update(dt) {
 }
 
 function hostUpdate(dt, players) {
+  if (S.admin.freeze) { syncNewcomers(players); return; }   // the admin panel's freeze: no spawns, no moves, no clock
   if (Z.phase === 'break') {
     if ((Z.breakT -= dt) <= 0) startRound(Z.round + 1, players.length);
   } else if (Z.phase === 'round') {
@@ -680,6 +684,66 @@ function openDoor(id, mine) {
 }
 
 // ---------------------------------------------------------------------------
+// Admin panel (testing): each marks the run as cheated (no record) and returns a note for a toast
+// ---------------------------------------------------------------------------
+const admin = {
+  points(n) {
+    P.cheated = true;
+    Z.points += n;
+    UI.zombiesPoints(n);
+    return `+${n.toLocaleString()} points`;
+  },
+  perks() {
+    P.cheated = true;
+    Object.keys(PERKS).forEach((id) => P.perks.add(id));
+    P.maxHp = ZM.armourHp; P.hp = ZM.armourHp;   // Armour Plating
+    Sfx.play('perk');
+    return 'Every perk';
+  },
+  /** Every zombie standing dies (by our hand: the points are ours). */
+  killAll() {
+    P.cheated = true;
+    const live = Horde.list.filter((z) => !z.dead);
+    live.forEach((z) => damage(z, 9e6, 'body'));
+    return `${live.length} zombie${live.length === 1 ? '' : 's'} killed`;
+  },
+  /** Start round n now (host only: the round is the host's). */
+  round(n) {
+    if (!isHost()) return 'Only the game\'s host can change the round';
+    if (Z.phase === 'over') return null;
+    P.cheated = true;
+    n = U.clamp(Math.round(n) || 1, 1, 99);
+    Horde.list.forEach((z) => { if (!z.dead) Horde.kill(z); });
+    startRound(n, teamList().length);
+    return `Round ${n}`;
+  },
+  /** A power-up two metres ahead (everyone sees it, as if a zombie had dropped it). */
+  drop(kind) {
+    if (!POWERUPS[kind] || !standing()) return null;
+    P.cheated = true;
+    const id = 5_000_000 + Math.floor(Math.random() * 4_000_000);   // clear of the host's own numbering
+    const x = P.pos.x - Math.sin(P.yaw) * 2, z = P.pos.z - Math.cos(P.yaw) * 2, y = Math.max(0, P.pos.y);
+    addDrop(id, kind, x, z, y);
+    Sfx.play('pu_spawn', { pos: _v.set(x, y, z) });
+    send('drop', { id, kind, x, z, n: Math.round(y * 100) });
+    return POWERUPS[kind].label;
+  },
+  doors() {
+    P.cheated = true;
+    const shut = places().doors.filter((d) => !St.isDoorOpen(d.id));
+    shut.forEach((d) => openDoor(d.id, true));
+    return shut.length ? `${shut.length} door${shut.length === 1 ? '' : 's'} opened` : 'Every door was open';
+  },
+  /** Go down, to test the downed state and revives (solo without Second Wind, that ends the run). */
+  down() {
+    if (!standing()) return null;
+    P.cheated = true;
+    goDown();
+    return 'Down';
+  }
+};
+
+// ---------------------------------------------------------------------------
 // Network
 // ---------------------------------------------------------------------------
 function onNet(from, msg) {
@@ -822,5 +886,6 @@ function seeded(seed) {
 
 export const Zombies = {
   init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
-  scoreboard, results, minimapDots, showcase, screaming: () => screamers.size
+  scoreboard, results, minimapDots, showcase, screaming: () => screamers.size, admin,
+  isHost: () => isHost()
 };

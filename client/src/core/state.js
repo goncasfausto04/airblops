@@ -3,6 +3,8 @@
  *   S.three   renderer, world scene/camera, first-person scene/camera
  *   S.game    match state. phase: 'menu' | 'playing' | 'ending' | 'results'; clock: match time that pauses
  *   S.player  local player state (owned by Player, see Player.createState)
+ *   S.admin   the admin panel's world switches (testing; reset when a match starts): freeze (the AI this
+ *             client runs stands still), timeScale (singleplayer slow motion), stats (the stats line)
  * ------------------------------------------------------------------------ */
 
 export const S = {
@@ -12,7 +14,8 @@ export const S = {
     clock: 0,                // seconds of match simulated (stops while singleplayer is paused): timers in a match use it
     botSkill: 1, players: 6
   },
-  player: null
+  player: null,
+  admin: { freeze: false, timeScale: 1, stats: false }
 };
 /** True while the simulation should advance (a match is live and not paused). */
 export const isLive = () => (S.game.phase === 'playing' || S.game.phase === 'ending') && !S.game.paused;

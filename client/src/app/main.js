@@ -37,11 +37,12 @@ import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { menuCamera, placeMenuOperators, syncBackdrop } from './backdrop.js';
 import { afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
-import { adaptResolution, applyQuality, createRenderer, render, warmUp } from './renderer.js';
+import { adaptResolution, applyQuality, createRenderer, frameInfo, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
   syncBackdrop();
-  UI.adminTag(false, false);   // Player.reset turned the admin switches off
+  Object.assign(S.admin, { freeze: false, timeScale: 1, stats: false });
+  UI.adminTag([]);   // Player.reset turned the player's admin switches off
   warmUp();
   requestLock();
 }
@@ -72,15 +73,22 @@ function syncMusic() {
   if (want !== Music.playing()) want ? Music.play() : Music.stop();
 }
 
+/** The admin panel's stats line (after the FPS): draw calls, triangles, where the player stands. */
+function adminStats() {
+  const f = frameInfo(), p = S.player.pos;
+  return `${f.calls} calls · ${(f.triangles / 1000).toFixed(0)}k tris · ${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)}`;
+}
+
 function frame(ms, last) {
   const dt = Math.min(0.05, Math.max(0.0001, (ms - last) / 1000));
-  if (isLive() || sharedPause()) Match.update(dt);
+  // (the admin panel's slow motion is for singleplayer: on a server the others' time doesn't slow)
+  if (isLive() || sharedPause()) Match.update(Net.inServer() ? dt : dt * S.admin.timeScale);
   else if (S.game.phase === 'menu' || S.game.phase === 'results') { menuCamera(ms); Effects.update(dt, () => {}, null); }
   World.update(dt, S.three.camera);
   syncMusic();
   adaptResolution(ms - last, isLive());
   render(inMatch() && Viewmodel.visible() && !S.player.dead);
-  UI.fps(ms, Config.settings.showFps);
+  UI.fps(ms, Config.settings.showFps, S.admin.stats && inMatch() ? adminStats : null);
 }
 
 function boot() {

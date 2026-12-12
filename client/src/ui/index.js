@@ -17,8 +17,8 @@
  *   crosshair(visible, gapPx), scope(visible, breathText)
  *   death(info | null), deathTimer(seconds, nextClassName | null)
  *   scoreboard(visible, data), results(data), resultsNote(text), overlay(name, visible), isOpen(name)
- *   pointerHint(visible), adminTag(god, noclip)   (admin switches in use, testing)
- *   fps(ms, on)                        the FPS counter (a setting; call every frame)
+ *   pointerHint(visible), adminTag(labels)   (admin switches in use, testing)
+ *   fps(ms, on, extra)                 the FPS counter (a setting; call every frame), extra() after it
  *   Zombies (ui/zombies.js): zombiesMode(on), zombies(data), zombiesPoints(n)
  *   Lobby: records(data | null)
  * ========================================================================== */
