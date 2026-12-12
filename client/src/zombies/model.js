@@ -1,16 +1,25 @@
 /**
  * Zombie bodies: irradiated ground crew (hi-vis vests, coveralls, shirt
- * sleeves) with glowing green eyes. Every zombie is drawn with a handful of
+ * sleeves) with glowing eyes. Every zombie is drawn with a handful of
  * InstancedMeshes (one per body part; both arms and both legs share one), posed
- * by a single reusable rig of Object3Ds, so the whole horde costs eight draw
+ * by a single reusable rig of Object3Ds, so the whole horde costs ten draw
  * calls. Hit tests are analytic: spheres along the head, torso and legs.
  *
+ * Each kind looks different (round 44; BUILDS, SKINS, EYES): walkers are the
+ * grey-green ground crew with green eyes; runners shorter and thin, corpse-pale,
+ * amber-eyed, their heads twitching; sprinters shorter and thinner still,
+ * bloodless white with red eyes; bloaters tall and swollen, shirtless jaundiced
+ * skin with a distended belly and glowing bile sacs that pulse (they burst when
+ * they die), waddling with their arms out. The build scales the torso and the
+ * limbs per instance (the rig's joints move with it), not the rig's nodes, so a
+ * swinging arm is never stretched.
+ *
  * Animation state a zombie carries in z.anim (set by horde.js):
- *   phase, speed (m/s), tier 0 walker | 1 runner | 2 sprinter, attack (-1 or 0..1),
+ *   phase, speed (m/s), tier 0 walker | 1 runner | 2 sprinter | 3 bloater, attack (-1 or 0..1),
  *   climb (bool), yOff (rising out of the ground), fall (0..PI/2 when dead), flinch
  *
  * API
- *   initModels(scene), newLook(rand) -> look, draw(list), hideAll()
+ *   initModels(scene), newLook(rand, tier) -> look, draw(list), hideAll()
  *   raycastZombies(list, origin, dir, maxDist) -> { zombie, dist, point, zone } | null
  *   zombiesNear(list, point, radius) -> [{ zombie, dist }]
  */
@@ -20,11 +29,27 @@ import { Assets } from '../assets/index.js';
 const MAX = 32;
 const SHIRTS = [0xe8661c, 0xd9cf26, 0x2b3a55, 0xd8d6cf, 0x6b7078, 0x2d6b6a, 0x6b2a2a, 0xe8661c, 0x2b3a55];
 const PANTS = [0x1f2633, 0x2e2f33, 0x5a5240, 0x18181a, 0x27303f];
-const SKIN = [0x9aa58a, 0x8f9a80, 0xa59f8a, 0x7f8c78, 0xa3a88f];
+/** By tier (walker, runner, sprinter, bloater): skin colours, eye colour, and build: height (h), torso and hip width (w) and depth (d), limb thickness. */
+const SKINS = [
+  [0x9aa58a, 0x8f9a80, 0xa59f8a, 0x7f8c78, 0xa3a88f],   // grey-green
+  [0xb9bbb0, 0xaeb2a9, 0xc1bab0, 0xa6aca6],              // corpse-pale
+  [0xc8ccd0, 0xb6bec4, 0xc0c4c8],                        // bloodless blue-white
+  [0xa3a55e, 0x969c55, 0xaaa266]                         // jaundiced
+];
+const EYES = [0xb8ff4d, 0xffb830, 0xff2414, 0xd8ff3a];
+const BUILDS = [
+  { h: 1, w: 1, d: 1, limb: 1 },
+  { h: 0.9, w: 0.8, d: 0.82, limb: 0.76 },
+  { h: 0.86, w: 0.72, d: 0.74, limb: 0.68 },
+  { h: 1.16, w: 1.55, d: 1.7, limb: 1.4 }
+];
+/** Bile sacs on a bloater's torso (spine space; x, y, z, radius): on its back, its sides and its belly. */
+const SACS = [[0.16, 0.36, 0.22, 0.06], [-0.12, 0.22, 0.22, 0.075], [0.02, 0.47, 0.2, 0.05], [0.33, 0.3, 0.02, 0.055],
+  [-0.33, 0.12, -0.05, 0.06], [0.14, 0.1, -0.4, 0.06], [-0.17, 0.27, -0.38, 0.05], [-0.25, 0.52, 0.1, 0.045]];
 
 let parts = null;
 const rig = {};
-const _c = new THREE.Color(), _v = new THREE.Vector3();
+const _c = new THREE.Color(), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4();
 
 function node(parent, x, y, z) { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; }
 
@@ -103,16 +128,24 @@ export function initModels(scene) {
   const tex = textures();
   const mat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.9, ...o });
   const shirt = mat(tex.shirt), pants = mat(tex.pants), skin = mat(tex.skin, { roughness: 0.75 }), face = mat(tex.face, { roughness: 0.75 });
-  const eyes = new THREE.MeshBasicMaterial({ color: 0xb8ff4d, toneMapped: false, fog: false });   // (no fog: at night, far off, the eyes are all you see)
+  // (no fog: at night, far off, the eyes are all you see; their colour is per instance, by kind)
+  const eyes = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false, fog: false });
+  const sacs = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+  const belly = new THREE.SphereGeometry(0.3, 16, 12);
+  belly.scale(1, 0.85, 0.9); belly.translate(0, 0.2, -0.16);
+  const sacGeo = merge(SACS.map(([x, y, z, r]) => { const g = new THREE.IcosahedronGeometry(r, 1); g.translate(x, y, z); return g; }));
+  // bulk: scaled per instance by the build ('body': width and depth, 'limb': thickness); only: drawn for that tier alone
   const defs = [
-    { geo: box(0.34, 0.2, 0.21), mat: pants, nodes: ['pelvis'], color: 'pants' },
-    { geo: box(0.42, 0.56, 0.25, 0, 0.28, 0), mat: shirt, nodes: ['spine'], color: 'shirt' },
+    { geo: box(0.34, 0.2, 0.21), mat: pants, nodes: ['pelvis'], color: 'pants', bulk: 'body' },
+    { geo: box(0.42, 0.56, 0.25, 0, 0.28, 0), mat: shirt, nodes: ['spine'], color: 'shirt', bulk: 'body' },
     { geo: headGeometry(), mat: face, nodes: ['head'], color: 'skin' },
-    { geo: merge([box(0.045, 0.026, 0.02, -0.05, 0.155, -0.117), box(0.045, 0.026, 0.02, 0.05, 0.155, -0.117)]), mat: eyes, nodes: ['head'], color: null, cast: false },
-    { geo: box(0.115, 0.33, 0.115, 0, -0.15, 0), mat: shirt, nodes: ['shL', 'shR'], color: 'shirt' },
-    { geo: merge([box(0.095, 0.27, 0.095, 0, -0.13, 0), box(0.085, 0.11, 0.06, 0, -0.31, -0.01)]), mat: skin, nodes: ['elL', 'elR'], color: 'skin' },
-    { geo: box(0.15, 0.45, 0.165, 0, -0.22, 0), mat: pants, nodes: ['hipL', 'hipR'], color: 'pants' },
-    { geo: merge([box(0.13, 0.44, 0.14, 0, -0.22, 0), box(0.125, 0.08, 0.26, 0, -0.45, -0.055)]), mat: pants, nodes: ['knL', 'knR'], color: 'pants' }
+    { geo: merge([box(0.045, 0.026, 0.02, -0.05, 0.155, -0.117), box(0.045, 0.026, 0.02, 0.05, 0.155, -0.117)]), mat: eyes, nodes: ['head'], color: 'eye', cast: false },
+    { geo: box(0.115, 0.33, 0.115, 0, -0.15, 0), mat: shirt, nodes: ['shL', 'shR'], color: 'shirt', bulk: 'limb' },
+    { geo: merge([box(0.095, 0.27, 0.095, 0, -0.13, 0), box(0.085, 0.11, 0.06, 0, -0.31, -0.01)]), mat: skin, nodes: ['elL', 'elR'], color: 'skin', bulk: 'limb' },
+    { geo: box(0.15, 0.45, 0.165, 0, -0.22, 0), mat: pants, nodes: ['hipL', 'hipR'], color: 'pants', bulk: 'limb' },
+    { geo: merge([box(0.13, 0.44, 0.14, 0, -0.22, 0), box(0.125, 0.08, 0.26, 0, -0.45, -0.055)]), mat: pants, nodes: ['knL', 'knR'], color: 'pants', bulk: 'limb' },
+    { geo: belly, mat: skin, nodes: ['spine'], color: 'skin', only: 3 },
+    { geo: sacGeo, mat: sacs, nodes: ['spine'], color: 'sac', only: 3, cast: false }
   ];
   parts = defs.map((d) => {
     const mesh = new THREE.InstancedMesh(d.geo, d.mat, MAX * d.nodes.length);
@@ -126,12 +159,15 @@ export function initModels(scene) {
   });
 }
 
-/** Colours and build of one zombie. */
-export function newLook(rand = Math.random) {
+/** Colours and build of one zombie of a tier. */
+export function newLook(rand = Math.random, tier = 0) {
   const pick = (a) => a[Math.floor(rand() * a.length)];
+  const build = BUILDS[tier] || BUILDS[0], skin = new THREE.Color(pick(SKINS[tier] || SKINS[0]));
+  // bloaters are shirtless (the torso and sleeves are skin); runners' and sprinters' clothes are filthy, dark
+  const shirt = tier === 3 ? skin.clone().multiplyScalar(0.94) : new THREE.Color(pick(SHIRTS)).multiplyScalar(tier ? 0.5 : 1);
   return {
-    shirt: new THREE.Color(pick(SHIRTS)), pants: new THREE.Color(pick(PANTS)), skin: new THREE.Color(pick(SKIN)),
-    scale: 0.93 + rand() * 0.14, armL: rand() * 0.35, armR: rand() * 0.35, tilt: (rand() - 0.5) * 0.5, lurch: 0.5 + rand()
+    tier, build, shirt, pants: new THREE.Color(pick(PANTS)), skin, eye: new THREE.Color(EYES[tier] ?? EYES[0]), sac: new THREE.Color(),
+    scale: (0.93 + rand() * 0.14) * build.h, armL: rand() * 0.35, armR: rand() * 0.35, tilt: (rand() - 0.5) * 0.5, lurch: 0.5 + rand()
   };
 }
 
@@ -139,17 +175,22 @@ const smooth = (a, b, t) => { const x = Math.min(1, Math.max(0, (t - a) / (b - a
 
 /** Pose the rig for zombie z and record its hit spheres. */
 function pose(z) {
-  const a = z.anim, L = z.look, ph = a.phase, sw = Math.sin(ph);
-  const r = rig;
+  const a = z.anim, L = z.look, B = L.build, ph = a.phase, sw = Math.sin(ph);
+  const r = rig, fast = a.tier === 1 || a.tier === 2, bloat = a.tier === 3;
+  // the build moves the joints (wider shoulders and hips on a bloater, narrow ones on a runner)
+  r.shL.position.x = -0.255 * B.w; r.shR.position.x = 0.255 * B.w;
+  r.hipL.position.x = -0.11 * B.w; r.hipR.position.x = 0.11 * B.w;
   r.root.position.set(z.pos.x, z.pos.y + (a.yOff || 0), z.pos.z);
-  r.root.rotation.set(a.fall || 0, z.yaw, 0);
+  r.root.rotation.set(a.fall || 0, z.yaw, bloat && !a.fall ? Math.sin(ph) * 0.07 : 0);   // a bloater waddles
   r.root.scale.setScalar(L.scale);
   const moving = Math.min(1, a.speed / 1.2);
   const dead = a.fall > 0;
   // Body: a forward lean that grows with speed, a lurching sway, a jolt when hit
-  const lean = (a.tier === 2 ? 0.5 : a.tier === 1 ? 0.32 : 0.18) * (0.4 + 0.6 * moving) + a.flinch * 0.45;
+  const lean = (a.tier === 2 ? 0.5 : a.tier === 1 ? 0.32 : bloat ? 0.08 : 0.18) * (0.4 + 0.6 * moving) + a.flinch * 0.45;
   r.spine.rotation.set(-lean, Math.sin(ph * 0.5) * 0.08 * L.lurch, Math.sin(ph * 0.5) * 0.07 * L.lurch);
-  r.head.rotation.set(0.2 - lean * 0.6, Math.sin(ph * 0.37) * 0.2, L.tilt + a.flinch * 0.3);
+  // runners' and sprinters' heads twitch and jerk; a bloater's lolls
+  const twitch = fast ? Math.sin(ph * 1.7) * 0.16 + Math.sin(ph * 4.3) * 0.07 : bloat ? Math.sin(ph * 0.5) * 0.18 : 0;
+  r.head.rotation.set(0.2 - lean * 0.6 + (fast ? Math.sin(ph * 2.9) * 0.08 : 0), Math.sin(ph * 0.37) * 0.2, L.tilt + twitch + a.flinch * 0.3);
   // Arms: reaching forward (walkers and runners) or pumping (sprinters); clawing during an attack
   let armL, armR, spread = 0.12;
   if (a.attack >= 0) {
@@ -160,6 +201,8 @@ function pose(z) {
     armL = armR = 2.6 + Math.sin(ph * 2) * 0.25;
   } else if (a.tier === 2 && moving > 0.3) {
     armL = 0.35 + sw * 0.9; armR = 0.35 - sw * 0.9; spread = 0.18;
+  } else if (bloat) {   // arms hanging out round the belly, swinging heavily
+    armL = 0.45 + Math.sin(ph + 1) * 0.18; armR = 0.45 + Math.sin(ph) * 0.18; spread = 0.5;
   } else {
     armL = 1.35 - L.armL + Math.sin(ph + 1) * 0.12; armR = 1.35 - L.armR + Math.sin(ph) * 0.12;
   }
@@ -167,16 +210,17 @@ function pose(z) {
   r.shL.rotation.set(armL, 0, -spread); r.shR.rotation.set(armR, 0, spread);
   r.elL.rotation.set(a.attack >= 0 ? 0.2 : 0.35, 0, 0); r.elR.rotation.set(a.attack >= 0 ? 0.2 : 0.3, 0, 0);
   // Legs: walk cycle (thigh forward = +x, knee bends back = -x); bent while climbing
-  const amp = (a.tier === 2 ? 0.75 : a.tier === 1 ? 0.6 : 0.42) * moving;
+  const amp = (a.tier === 2 ? 0.75 : a.tier === 1 ? 0.6 : bloat ? 0.3 : 0.42) * moving;
   const stepL = a.climb ? 0.9 : sw * amp, stepR = a.climb ? -0.2 : -sw * amp;
-  r.hipL.rotation.set(stepL, 0, -0.04); r.hipR.rotation.set(stepR, 0, 0.04);
+  const stance = bloat ? 0.14 : 0.04;   // a bloater plods with its legs apart
+  r.hipL.rotation.set(stepL, 0, -stance); r.hipR.rotation.set(stepR, 0, stance);
   r.knL.rotation.set(a.climb ? -1.3 : -Math.max(0, Math.cos(ph)) * amp * 1.4 - 0.05, 0, 0);
   r.knR.rotation.set(a.climb ? -0.5 : -Math.max(0, -Math.cos(ph)) * amp * 1.4 - 0.05, 0, 0);
   if (dead) { r.hipL.rotation.x = 0.5; r.hipR.rotation.x = 0.2; r.knL.rotation.x = -0.6; r.knR.rotation.x = -0.2; }
   r.root.updateMatrixWorld(true);
   // Hit spheres in world space: head, three along the torso, three down the legs
-  const hb = z.hb || (z.hb = { head: new THREE.Vector3(), body: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], legs: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], s: 1 });
-  hb.s = L.scale;
+  const hb = z.hb || (z.hb = { head: new THREE.Vector3(), body: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], legs: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], s: 1, w: 1, limb: 1 });
+  hb.s = L.scale; hb.w = B.w; hb.limb = B.limb;
   hb.head.set(0, 0.13, 0).applyMatrix4(r.head.matrixWorld);
   [0.06, 0.26, 0.46].forEach((y, i) => hb.body[i].set(0, y, 0).applyMatrix4(r.spine.matrixWorld));
   hb.legs[0].set(0, -0.12, 0).applyMatrix4(r.pelvis.matrixWorld);
@@ -188,19 +232,26 @@ function pose(z) {
 export function draw(list) {
   if (!parts) return;
   const n = Math.min(list.length, MAX);
+  for (const p of parts) p.n = 0;
   for (let i = 0; i < n; i++) {
-    const z = list[i];
+    const z = list[i], L = z.look, B = L.build;
     pose(z);
+    L.sac.copy(L.eye).multiplyScalar(0.55 + 0.45 * Math.sin(z.anim.phase * 2.3));   // the bile sacs pulse
     for (const p of parts) {
+      if (p.only !== undefined && L.tier !== p.only) continue;
       for (let k = 0; k < p.nodes.length; k++) {
-        const idx = i * p.nodes.length + k;
-        p.mesh.setMatrixAt(idx, rig[p.nodes[k]].matrixWorld);
-        if (p.color) p.mesh.setColorAt(idx, z.look[p.color]);
+        const idx = p.n++;
+        const m = rig[p.nodes[k]].matrixWorld;
+        if (p.bulk === 'body') p.mesh.setMatrixAt(idx, _m.copy(m).multiply(_s.makeScale(B.w, 1, B.d)));
+        else if (p.bulk === 'limb') p.mesh.setMatrixAt(idx, _m.copy(m).multiply(_s.makeScale(B.limb, 1, B.limb)));
+        else p.mesh.setMatrixAt(idx, m);
+        if (p.color) p.mesh.setColorAt(idx, L[p.color]);
       }
     }
   }
   for (const p of parts) {
-    p.mesh.count = n * p.nodes.length;
+    p.mesh.count = p.n;
+    p.mesh.visible = p.n > 0;   // no draw call (nor shadow pass) for an empty part, such as the bellies with no bloater about
     p.mesh.instanceMatrix.needsUpdate = true;
     if (p.mesh.instanceColor) p.mesh.instanceColor.needsUpdate = true;
   }
@@ -218,7 +269,7 @@ function raySphere(o, d, c, r) {
   return t >= 0 ? t : (cc < 0 ? 0 : -1);
 }
 
-/** Closest zombie hit by a ray within maxDist: head (r 0.15), torso (r 0.23), legs (r 0.14). */
+/** Closest zombie hit by a ray within maxDist: head (r 0.15), torso (r 0.23 × its width), legs (r 0.14 × its limbs), all × its height. */
 export function raycastZombies(list, o, d, maxDist) {
   let best = null, bestT = maxDist;
   for (const z of list) {
@@ -230,8 +281,8 @@ export function raycastZombies(list, o, d, maxDist) {
     if (along < -1 || along > bestT + 1 || _v.lengthSq() - along * along > 1.6) continue;
     const test = (c, r, zone) => { const t = raySphere(o, d, c, r * s); if (t >= 0 && t < bestT) { bestT = t; best = { zombie: z, dist: t, zone }; } };
     test(z.hb.head, 0.15, 'head');
-    z.hb.body.forEach((c) => test(c, 0.23, 'body'));
-    z.hb.legs.forEach((c) => test(c, 0.14, 'limb'));
+    z.hb.body.forEach((c) => test(c, 0.23 * z.hb.w, 'body'));
+    z.hb.legs.forEach((c) => test(c, 0.14 * z.hb.limb, 'limb'));
   }
   if (best) best.point = o.clone().addScaledVector(d, best.dist);
   return best;

@@ -24,9 +24,9 @@ const WEAPONS = {   // the stats the table needs (client/src/core/config.js)
 };
 const lastRound = (dmg) => { if (dmg < zombieHealth(1)) return 0; let r = 1; while (r < 99 && zombieHealth(r + 1) <= dmg) r++; return r; };
 
-console.log('round  health  horde(1p)  spawn s  walk/run/sprint %');
+console.log('round  health  horde(1p)  spawn s  walk/run/sprint/bloat %');
 for (const r of [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30]) {
-  const mix = [0, 0, 0];
+  const mix = [0, 0, 0, 0];
   for (let i = 0; i < 1000; i++) mix[speedTier(r, (i + 0.5) / 1000)]++;
   console.log(`${String(r).padStart(5)}  ${String(zombieHealth(r)).padStart(6)}  ${String(zombiesInRound(r)).padStart(9)}  ${spawnDelay(r).toFixed(2).padStart(7)}  ${mix.map((n) => Math.round(n / 10)).join('/')}`);
 }
@@ -65,7 +65,7 @@ if (await page.evaluate(() => !!window.airblops.Config.WEAPONS.zephyr)) {
   for (let tries = 0; tries < 400 && !res; tries++) {
     const pair = await page.evaluate(() => {
       const A = window.airblops, P = A.S.player, cam = A.S.three.camera;
-      const ok = (z) => !z.dead && ['chase', 'attack'].includes(z.state) && z.hb;
+      const ok = (z) => !z.dead && z.tier !== 3 && ['chase', 'attack'].includes(z.state) && z.hb;   // not a bloater: it bursts
       const z1 = A.Horde.list.find((z) => ok(z) && z.pos.distanceTo(P.pos) > 3 && z.pos.distanceTo(P.pos) < 14 && A.World.lineClear(cam.position, z.hb.body[1]));
       const z2 = z1 && A.Horde.list.find((z) => z !== z1 && ok(z));
       if (!z2) return null;
@@ -125,7 +125,7 @@ for (const c of CASES) {
     res = await page.evaluate((c) => {
       const A = window.airblops, P = A.S.player, cam = A.S.three.camera, THREE = cam.position.constructor;
       const z = A.Horde.list.find((z) => {
-        if (z.dead || !['chase', 'attack'].includes(z.state) || !z.hb) return false;
+        if (z.dead || z.tier === 3 || !['chase', 'attack'].includes(z.state) || !z.hb) return false;   // a bloater has more health and bursts
         const d = z.pos.distanceTo(P.pos);
         return d > 1.5 && d < 14 && A.World.lineClear(cam.position, z.hb.head) && A.World.lineClear(cam.position, z.hb.body[1]);
       });

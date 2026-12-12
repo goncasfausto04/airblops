@@ -12,6 +12,7 @@
  *                                         (o.up: Mk II, o.speed m/s, o.onLand(point) when it gets there)
  *   ionBurst(pos, color)                  a burst of ion light and sparks
  *   explosion(pos, radius)                fireball, smoke, debris, scorch, light, shake
+ *   bloaterBurst(pos, shake)              a zombies bloater bursting: gore, bile, a sick cloud and light
  *   spawnGrenade(pos, vel, owner, fuse, id)   physical grenade; explodes via update()'s callback
  *                                         (owner 'remote': another player's, which never explodes
  *                                         here: their `boom` removes it with removeGrenade(id))
@@ -262,6 +263,24 @@ function explosion(p, radius = 7) {
   shake = Math.max(shake, 1.0);
 }
 
+/** A bloater bursting (zombies): gore and bile thrown out, a flash of sick light, a yellow-green cloud that hangs. */
+function bloaterBurst(p, shakeAmount = 0) {
+  // a wet splat, not fire: thick bile and blood thrown out fast, then a sick cloud hanging after
+  for (let i = 0; i < 10; i++) {
+    _v2.set(Math.random() - 0.5, Math.random() * 0.6 - 0.15, Math.random() - 0.5).normalize();
+    _v.copy(p).addScaledVector(_v2, 0.3);
+    puff(_v, { size: 0.7 + Math.random() * 0.5, grow: 3.2, life: 0.45 + Math.random() * 0.3, alpha: 0.92, color: i % 3 ? 0x8a9e1f : 0x7a1410, rise: 0.2, spread: 0.6, dir: _v2, push: 5 + Math.random() * 3 });
+  }
+  particles(debrisSys, p, 50, 6.5, 0x5e0a08, 1.1, 1.2, 1.0);   // gore
+  particles(debrisSys, p, 34, 5.5, 0x9cbf24, 0.9, 1.0, 0.8);   // bile
+  for (let i = 0; i < 9; i++) {
+    _v.set(p.x + (Math.random() - 0.5) * 1.6, p.y - 0.3 + Math.random() * 1.0, p.z + (Math.random() - 0.5) * 1.6);
+    puff(_v, { size: 1.1 + Math.random() * 0.7, grow: 2.4, life: 2.4 + Math.random() * 1.4, alpha: 0.5, color: i < 3 ? 0x6e1512 : 0x8a9a35, rise: 0.35, spread: 1.4 });
+  }
+  lightFlash(p, 3, 0xb8f040);
+  shake = Math.max(shake, shakeAmount);
+}
+
 // ---------- Breakable glass ----------
 function shatter(p) {
   const c = _v2.set(p.cx, p.cy, p.cz);
@@ -481,7 +500,7 @@ function clear() {
 }
 
 export const Effects = {
-  init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, ionBolt, ionBurst, explosion, spawnGrenade, removeGrenade, ejectShell, update, clear,
+  init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, ionBolt, ionBurst, explosion, bloaterBurst, spawnGrenade, removeGrenade, ejectShell, update, clear,
   shatterAlong, shatterNear, shuriken,
   grenades, shake: () => shake, addShake: (v) => { shake = Math.max(shake, v); }
 };

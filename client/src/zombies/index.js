@@ -295,19 +295,25 @@ function hostUpdate(dt, players) {
   }
 }
 
-/** A sprinter running faster than this (m/s) screams, the nearest three of them within 60 m. */
-const SCREAM_SPEED = 2.5, SCREAMERS = 3, SCREAM_RANGE = 60;
+/**
+ * Runners and sprinters scream while they run: from SCREAM_SPEED (m/s), and once screaming, on while
+ * they keep moving faster than SCREAM_KEEP or claw at someone; the nearest SCREAMERS within range.
+ */
+const SCREAM_SPEED = 2.3, SCREAM_KEEP = 0.9, SCREAMERS = 4, SCREAM_RANGE = 70;
 const screamers = new Map();   // zombie -> its held scream (Sfx.scream)
+const screamer = (z) => !z.dead && (z.tier === 1 || z.tier === 2) &&
+  (screamers.has(z) ? z.anim.speed > SCREAM_KEEP || z.anim.attack >= 0 : z.anim.speed > SCREAM_SPEED);
 
 /**
- * Every frame: the nearest running sprinters scream, one long scream each for as long as they run
- * (it fades out by itself if the frames stop, as in a pause). `silence` stops them all.
+ * Every frame: the nearest running runners and sprinters scream, one long scream each for as long as
+ * they run (a sprinter's shriller; it fades out by itself if the frames stop, as in a pause).
+ * `silence` stops them all.
  */
 function updateScreams(silence = false) {
   const cam = S.three.camera.position, near = [];
   if (!silence) {
     for (const z of Horde.list) {
-      if (z.dead || z.tier !== 2 || z.anim.speed <= SCREAM_SPEED) continue;
+      if (!screamer(z)) continue;
       const d = cam.distanceTo(z.pos);
       if (d < SCREAM_RANGE) near.push([d, z]);
     }
@@ -317,8 +323,8 @@ function updateScreams(silence = false) {
   screamers.forEach((h, z) => { if (!keep.has(z)) { h.stop(); screamers.delete(z); } });
   keep.forEach((z) => {
     let h = screamers.get(z);
-    if (!h) { h = Sfx.scream(); if (!h) return; screamers.set(z, h); }
-    h.set(_v.set(z.pos.x, z.pos.y + 1.6, z.pos.z), 1);
+    if (!h) { h = Sfx.scream({ shrill: z.tier === 2 }); if (!h) return; screamers.set(z, h); }
+    h.set(_v.set(z.pos.x, z.pos.y + 1.5, z.pos.z), 1);
   });
 }
 
@@ -343,15 +349,15 @@ function onAttack(z, t) {
 function onSwing(z) { if (Math.random() < 0.6) Sfx.play('z_snarl', { pos: z.pos }); }
 
 /**
- * Zombie moans, a few a second at most, only from zombies within earshot. A running sprinter doesn't
- * moan: it screams the whole time (updateScreams).
+ * Zombie moans, a few a second at most, only from zombies within earshot. A screaming runner or
+ * sprinter doesn't moan (updateScreams); a bloater gurgles.
  */
 function groan(z) {
   const t = now();
-  if (z.tier === 2 && z.anim.speed > SCREAM_SPEED) return;   // it's screaming (updateScreams)
+  if (screamers.has(z)) return;
   if (t < Z.groanAt || S.three.camera.position.distanceTo(z.pos) > 30) return;
   Z.groanAt = t + 0.35;
-  Sfx.play('z_groan', { pos: _v.set(z.pos.x, z.pos.y + 1.5, z.pos.z) });
+  Sfx.play(z.tier === 3 ? 'z_gurgle' : 'z_groan', { pos: _v.set(z.pos.x, z.pos.y + 1.5, z.pos.z) });
 }
 
 /** Downed timers, reviving teammates, the use prompt. */
@@ -501,12 +507,33 @@ function blast(pos, radius, dmg, skip = null) {
   });
 }
 
-/** Host: a zombie died. Points for its killer, maybe a power-up, and tell everyone. */
+/** Host: a zombie died. Points for its killer, maybe a power-up, and tell everyone. A bloater bursts. */
 function zombieDied(z, killer, zone) {
-  Sfx.play('z_die', { pos: z.pos });
+  if (z.tier !== 3) Sfx.play('z_die', { pos: z.pos });
   maybeDrop(z);
   if (killer === 'self') credit(zone);
   send('die', { id: z.id, by: killer === 'self' ? selfId() : killer, kind: zone || 'body' });
+  if (z.tier === 3) burst(z, killer);
+}
+
+/**
+ * A bloater died: it bursts (on every client: the host's zombieDied, the others' `die`). Gore, bile
+ * and a sick cloud; this player is hurt if close with nothing solid between (each client its own);
+ * on the host the zombies round it are hurt too, and those it kills count for the bloater's killer
+ * (a bloater among them bursts in turn).
+ */
+function burst(z, killer) {
+  z.burst = true;
+  const R = ZM.bloat.radius, at = new THREE.Vector3(z.pos.x, z.pos.y + 1.1, z.pos.z);
+  const me = _v.set(P.pos.x, P.pos.y + 1, P.pos.z), d = at.distanceTo(me);
+  Effects.bloaterBurst(at, Math.max(0, 1 - d / 12) * 0.6);
+  Sfx.play('z_burst', { pos: at });
+  if (d < R && standing() && World.lineClear(at, me)) hurt(Math.round(ZM.bloat.playerDamage * (1 - d / R)), at);
+  if (!isHost()) return;
+  zombiesNear(Horde.list, at, R).forEach(({ zombie, dist }) => {
+    if (zombie === z || zombie.dead || !World.lineClear(at, zombie.hb.body[1])) return;
+    if (Horde.damage(zombie, ZM.bloat.zombieDamage * (1 - dist / R))) zombieDied(zombie, killer, 'blast');
+  });
 }
 
 function credit(zone) {
@@ -758,7 +785,8 @@ function onNet(from, msg) {
     }
     case 'die': {
       const z = Horde.byId(msg.id);
-      if (z && !z.dead) { Horde.kill(z); Sfx.play('z_die', { pos: z.pos }); }
+      if (z && z.tier === 3 && !z.burst) { Horde.kill(z); burst(z, msg.by); }   // even if a snapshot said dead first
+      else if (z && !z.dead) { Horde.kill(z); Sfx.play('z_die', { pos: z.pos }); }
       if (msg.by && msg.by === selfId()) credit(msg.kind);
       break;
     }
@@ -870,7 +898,8 @@ function showcase(poses) {
   if (Z.on) return;
   if (!poses) { hideAll(); return; }
   poses.forEach((p, i) => {
-    const z = posed[i] || (posed[i] = { pos: new THREE.Vector3(), yaw: 0, look: newLook(seeded(i * 7 + 3)), hb: null, anim: { yOff: 0, fall: 0, flinch: 0, climb: false } });
+    const z = posed[i] || (posed[i] = { pos: new THREE.Vector3(), yaw: 0, look: null, hb: null, anim: { yOff: 0, fall: 0, flinch: 0, climb: false } });
+    if (!z.look || z.look.tier !== (p.tier || 0)) z.look = newLook(seeded(i * 7 + 3), p.tier || 0);
     z.pos.set(p.x, p.y || 0, p.z);
     z.yaw = p.yaw;
     Object.assign(z.anim, { phase: p.phase || 0, speed: p.speed || 0, tier: p.tier || 0, attack: p.attack ?? -1 });

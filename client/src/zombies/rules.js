@@ -7,7 +7,9 @@
  * (round 40): a handful of shambling walkers for the first three rounds, then
  * a few more and tougher zombies every round (health grows a little faster
  * each round to round 10, then by 6.5% a round), the first runners in round 4
- * and the first sprinters in round 8 (never more than 30% of the horde). The
+ * and the first sprinters in round 8 (never more than 30% of the horde), and
+ * from round 6 bloaters: tall, fat and slow, with two and a half times the
+ * health, which burst when killed (round 44). The
  * horde grows gently enough that round 20 is about twice round 10 rather than
  * three times. More players means more zombies per round.
  *
@@ -29,6 +31,9 @@ export const ZM = {
   attackRange: 1.15, attackReach: 1.7, attackDamage: 50, attackWindup: 0.42, attackTime: 0.95,
   bleedOut: 30, reviveTime: 3, reviveTimeFast: 1.5, reviveRange: 1.9, selfRevive: 4,
   playerHp: 100, armourHp: 250,
+  // bloaters: health against the round's, and the burst when one dies (falling off with distance; zombies
+  // caught in it die for whoever killed the bloater, the players only hurt themselves: each client its own)
+  bloat: { hp: 2.5, radius: 3.6, playerDamage: 65, zombieDamage: 1800 },
   playerSpeed: 0.8,             // of free-for-all's speed: walk 4.8 m/s (6 there), sprint 6.8 (8.5); a sprinter zombie runs 4.6
   grenades: 2, maxGrenades: 4,
   knifeDamage: 150,
@@ -56,18 +61,23 @@ export const zombieHealth = (round) => (round <= 10
 /** Seconds between spawns (2.4 s in round 1, 1.65 s in round 10, never under 0.8 s). */
 export const spawnDelay = (round) => Math.max(0.8, 2.5 - round * 0.085);
 
-/** Walk speeds by tier (m/s): walker (a shamble), runner, sprinter (still slower than a sprinting player). */
-export const SPEEDS = [1.3, 3.0, 4.6];
+/** The kinds of zombie (z.tier): 0 walker, 1 runner, 2 sprinter, 3 bloater. */
+export const TIERS = ['walker', 'runner', 'sprinter', 'bloater'];
+/** Walk speeds by tier (m/s): walker (a shamble), runner, sprinter (still slower than a sprinting player), bloater (a heavy plod). */
+export const SPEEDS = [1.3, 3.0, 4.6, 0.95];
 /** Climbing speeds by tier (m/s up a wall, a wing or a truck). */
-export const CLIMB_SPEEDS = [0.9, 1.4, 2.0];
+export const CLIMB_SPEEDS = [0.9, 1.4, 2.0, 0.7];
+/** Share of bloaters in a round: none before round 6, then 4%, one more a round to 12% from round 14. */
+export const bloatShare = (round) => (round < 6 ? 0 : Math.min(0.12, 0.04 + (round - 6) * 0.01));
 /**
- * Speed tier of a new zombie in this round: walkers only to round 3, then runners (10% in round 4,
- * 70% by round 10), sprinters from round 8 (4%, then 4% more a round to 30% from round 14).
+ * Tier of a new zombie in this round: walkers only to round 3, then runners (10% in round 4,
+ * 70% by round 10), sprinters from round 8 (4%, then 4% more a round to 30% from round 14),
+ * bloaters from round 6 (bloatShare); at least 15% walkers.
  */
 export function speedTier(round, r = Math.random()) {
-  const sprint = Math.min(0.3, Math.max(0, (round - 7) * 0.04));
-  const run = Math.min(0.85 - sprint, Math.max(0, (round - 3) * 0.1));
-  return r < sprint ? 2 : r < sprint + run ? 1 : 0;
+  const sprint = Math.min(0.3, Math.max(0, (round - 7) * 0.04)), bloat = bloatShare(round);
+  const run = Math.min(0.85 - sprint - bloat, Math.max(0, (round - 3) * 0.1));
+  return r < sprint ? 2 : r < sprint + run ? 1 : r < sprint + run + bloat ? 3 : 0;
 }
 
 /** Reserve magazines per gun (the reserve doubles once overhauled). */

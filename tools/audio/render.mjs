@@ -4,8 +4,8 @@
  *
  *   node audio/render.mjs [names] [outdir]      e.g. node audio/render.mjs scream,pu_instakill
  *                                               names: sfx.js play() types; shot:<kind> for a shot
- *                                               (shot:ion is the Zephyr); scream is a sprinter's held
- *                                               scream (Sfx.scream, 5 s of frames, 6 s long).
+ *                                               (shot:ion is the Zephyr); scream is a runner's held
+ *                                               scream (Sfx.scream, 5 s of frames, 6 s long), scream:shrill a sprinter's.
  *                                               Default: the zombies set.
  *
  * Each sound plays through a fresh copy of audio/sfx.js whose AudioContext is an OfflineAudioContext
@@ -17,7 +17,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openGame, outDir } from '../lib/game.mjs';
 
-const DEFAULT = ['scream', 'z_groan', 'pu_maxammo', 'pu_instakill', 'pu_kaboom', 'pu_double', 'pu_spawn', 'shot:ion', 'shot:pistol'];
+const DEFAULT = ['scream', 'scream:shrill', 'z_groan', 'z_gurgle', 'z_burst', 'pu_maxammo', 'pu_instakill', 'pu_kaboom', 'pu_double', 'pu_spawn', 'shot:ion', 'shot:pistol'];
 const names = process.argv[2] ? process.argv[2].split(',') : DEFAULT;
 const dir = outDir('audio', process.argv[3]);
 fs.mkdirSync(dir, { recursive: true });
@@ -28,14 +28,14 @@ for (const name of names) {
   const out = await page.evaluate(async (name, n) => {
     const made = [];
     const Real = window.AudioContext;
-    window.AudioContext = function OfflineStandIn() { const c = new OfflineAudioContext(2, 44100 * (name === 'scream' ? 6 : 3), 44100); made.push(c); return c; };
+    window.AudioContext = function OfflineStandIn() { const c = new OfflineAudioContext(2, 44100 * (name.startsWith('scream') ? 6 : 3), 44100); made.push(c); return c; };
     try {
       const { Sfx } = await import(`/src/audio/sfx.js?render=${n}`);
       Sfx.setListener({ x: 0, y: 1.6, z: 0 }, 0);
       const [type, kind] = name.split(':');
       const positional = /^(z_|shot)/.test(type);
       if (type === 'scream') {   // the held scream: frames every 1/60 s for 5 s, then the frames stop and it fades by itself
-        const h = Sfx.scream();
+        const h = Sfx.scream({ shrill: kind === 'shrill' });
         for (let s = 0; s < 5; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, 1, s);
       } else Sfx.play(type, { kind, pos: positional ? { x: 0, y: 1.6, z: -6 } : null, important: true });
       if (!made.length) return { error: 'no context made' };

@@ -1,5 +1,5 @@
 /**
- * The admin panel, in both modes, and the sprinters' held scream.
+ * The admin panel, in both modes, and the runners' and sprinters' held scream.
  *
  *   node match/admin.mjs [outdir]          pictures in tools/out/admin
  *
@@ -14,8 +14,8 @@
  * noclip, infinite ammo, freeze, speed, stats), every gun from its button, killing every bot.
  * Zombies: Mk II Zephyr, points, every perk, every door, a round started at once, each power-up
  * dropped ahead and picked up, killing every zombie, going down. Then the scream: zombies made
- * sprinters scream while they run (never more than three at once), go quiet when they slow to a
- * walk, and everything goes quiet when the match is left. Exits 1 on any failure or page error.
+ * runners and sprinters scream while they run (never more than four at once), go quiet when they
+ * slow to a walk (but for those clawing at the player), and everything goes quiet when the match is left. Exits 1 on any failure or page error.
  */
 import fs from 'node:fs';
 import { openGame, outDir, sleep } from '../lib/game.mjs';
@@ -215,7 +215,7 @@ async function start(page, mode) {
     const A = window.airblops;
     A.Player.setGod(true);
     window.__pace = 4.6;
-    window.__pacer = setInterval(() => A.Horde.list.forEach((z) => { if (!z.dead) { z.tier = 2; z.anim.tier = 2; z.speed = window.__pace; } }), 50);
+    window.__pacer = setInterval(() => A.Horde.list.forEach((z) => { if (!z.dead) { z.tier = z.anim.tier = z.id % 2 ? 1 : 2; z.speed = window.__pace; } }), 50);
   });
   let most = 0, seen = 0;
   for (let i = 0; i < 80; i++) {
@@ -223,11 +223,14 @@ async function start(page, mode) {
     const n = await page.evaluate(() => window.airblops.Zombies.screaming());
     most = Math.max(most, n); if (n > 0) seen++;
   }
-  check(most >= 1 && most <= 3, `running sprinters scream: up to ${most} at once (want 1-3), screaming in ${seen} of 80 checks`);
+  check(most >= 1 && most <= 4, `running runners and sprinters scream: up to ${most} at once (want 1-4), screaming in ${seen} of 80 checks`);
   await page.evaluate(() => { window.__pace = 0.6; });
   await sleep(2500);
-  const walking = await page.evaluate(() => window.airblops.Zombies.screaming());
-  check(walking === 0, `slowed to a walk, they stop (${walking} screaming)`);
+  const walking = await page.evaluate(() => {
+    const A = window.airblops;
+    return { n: A.Zombies.screaming(), clawing: A.Horde.list.filter((z) => !z.dead && z.anim.attack >= 0).length };
+  });
+  check(walking.n <= Math.min(4, walking.clawing), `slowed to a walk, they stop (${walking.n} screaming, ${walking.clawing} clawing at the player, who may)`);
   await page.evaluate(() => { window.__pace = 4.6; });
   await sleep(2500);
   const again = await page.evaluate(() => window.airblops.Zombies.screaming());

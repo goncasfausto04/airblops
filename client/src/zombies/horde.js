@@ -16,8 +16,9 @@
  * Clients rebuild the same list from the host's zstate snapshots and smooth it.
  * If the host leaves, adopt() turns the mirror into the simulation.
  *
- * A zombie: { id, pos, yaw, hp, maxHp, tier, speed, state ('climb' | 'rise' |
- * 'chase' | 'scale' | 'attack' | 'dead'), dead, anim, look, hb (hit spheres, model.js) }
+ * A zombie: { id, pos, yaw, hp, maxHp, tier (0 walker, 1 runner, 2 sprinter, 3 bloater: rules.js
+ * TIERS), speed, state ('climb' | 'rise' | 'chase' | 'scale' | 'attack' | 'dead'), dead, burst (a
+ * bloater that burst: its body goes at once), anim, look (model.js newLook), hb (hit spheres) }
  *
  * API
  *   list, reset(), alive()
@@ -61,7 +62,7 @@ function seeded(seed) {
   return () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-/** Seconds to a zombie's next moan (a running sprinter screams instead: Zombies' updateScreams). */
+/** Seconds to a zombie's next moan (a running runner or sprinter screams instead: Zombies' updateScreams). */
 const groanGap = () => 2.5 + Math.random() * 5;
 
 function create(id, tier) {
@@ -69,9 +70,9 @@ function create(id, tier) {
     id, tier, speed: SPEEDS[tier] * (0.92 + Math.random() * 0.16), hp: 100, maxHp: 100,
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), velY: 0, yaw: 0, dead: false, deathT: 0, state: 'chase',
     climb: null, scale: null, climbedAt: null, descend: null, riseT: 0, target: null, retargetT: 0, route: null, attackT: 0, hitDone: false,
-    stuckT: 0, stuckPos: new THREE.Vector3(), nudge: null, nudgeT: 0, groanT: tier === 2 ? 0.6 + Math.random() * 1.2 : 1 + Math.random() * 4,
+    stuckT: 0, stuckPos: new THREE.Vector3(), nudge: null, nudgeT: 0, groanT: 1 + Math.random() * 4,
     anim: { phase: Math.random() * 6, speed: 0, tier, attack: -1, climb: false, yOff: 0, fall: 0, flinch: 0 },
-    look: newLook(seeded(id)), hb: null,
+    look: newLook(seeded(id), tier), hb: null,
     net: null, seen: 0
   };
   list.push(z);
@@ -128,7 +129,7 @@ function pickEntry(players) {
 function spawn(round, players) {
   const z = create(nextId++, speedTier(round));
   if (nextId > 9000000) nextId = 1;
-  z.hp = z.maxHp = zombieHealth(round);
+  z.hp = z.maxHp = Math.round(zombieHealth(round) * (z.tier === 3 ? ZM.bloat.hp : 1));
   const e = pickEntry(players);
   if (e.land) {          // over something (climb), or out of a door (walk)
     z.state = 'climb';
@@ -465,6 +466,7 @@ function turnTo(z, yaw, dt, rate = 6) {
 }
 
 function updateDead(z, dt) {
+  if (z.burst) return false;   // a bloater that burst leaves no body
   z.deathT += dt;
   z.anim.fall = Math.min(Math.PI / 2, z.anim.fall + dt * 4.2);
   if (z.pos.y > 0.01) { z.velY -= Config.PHYS.gravity * dt; z.pos.y += z.velY * dt; const r = World.resolveMovement(z.pos, 0.2, 0.4, z.velY); z.velY = r.velY; }

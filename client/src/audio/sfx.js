@@ -10,10 +10,11 @@
  *   Sfx.play(name, opts)          opts: { pos, volume, kind, suppressed, surface, delay, important }
  *   Sfx.setListener(pos, yaw)     listener position & heading
  *   Sfx.setVolume(v)              master volume 0..1
- *   Sfx.scream()                  a sprinter's held scream: { set(pos, level) every frame, stop() } (or null)
+ *   Sfx.scream(o)                 a runner's or sprinter's held scream (o.shrill: the sprinter's): { set(pos, level) every frame, stop() } (or null)
  *   Sfx.bus()                     { ctx, out, reverb } once unlocked, else null (used by Music)
  *
- * Zombies mode adds: z_groan, z_snarl, z_swipe, z_die, z_climb, z_rise (positional),
+ * Zombies mode adds: z_groan, z_gurgle (a bloater's), z_snarl, z_swipe, z_die, z_burst (a bloater
+ * bursting), z_climb, z_rise (positional),
  * round_start, round_end, game_over, buy, deny, perk, overhaul, crate_open,
  * crate_tick, crate_ready, crate_leave, door, pu_spawn, pu_maxammo, pu_instakill,
  * pu_kaboom, pu_double, down, revive. All original, synthesised like the rest.
@@ -100,13 +101,13 @@ function chain(pos, vol, rev = 0.25) {
   return g;
 }
 
-/** Distance gain, low-pass cutoff, pan and reverb send for a sound at `pos` (what chain() sets once). */
-function placement(pos, vol, rev) {
+/** Distance gain, low-pass cutoff, pan and reverb send for a sound at `pos` (what chain() sets once; ref: the distance it starts to fade). */
+function placement(pos, vol, rev, ref = 10) {
   const dx = pos.x - L.x, dy = pos.y - L.y, dz = pos.z - L.z;
   const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
   const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw);
   return {
-    vol: vol / (1 + Math.pow(dist / 10, 1.4)),
+    vol: vol / (1 + Math.pow(dist / ref, 1.4)),
     cut: Math.max(700, 18000 / (1 + dist * 0.09)),
     pan: dist > 0.05 ? Math.max(-1, Math.min(1, (dx * rx + dz * rz) / dist)) * 0.8 : 0,
     rev: Math.min(0.9, rev + dist * 0.012)
@@ -114,16 +115,19 @@ function placement(pos, vol, rev) {
 }
 
 /**
- * A sprinter's scream, held for as long as it runs: one long raw "aaah" (sawtooths through the
+ * A running zombie's scream, held for as long as it runs: one long raw "aaaah" (sawtooths through the
  * formants of an open vowel, clipped into a rasp), its pitch wavering and cracking, doubled by a
- * hoarse voice a tritone below, with a short ragged gasp every few seconds. Returns a handle:
+ * hoarse voice a tritone below, with a short ragged gasp every few seconds. What makes it a scream
+ * rather than a shout is roughness: its loudness flutters 55-85 times a second, the band human ears
+ * take for alarm. o.shrill: a sprinter's, pitched higher. Heard far (it fades from 15 m, not 10).
+ * Returns a handle:
  *   set(pos, level)   call every frame (level 0..1); if the calls stop (a pause), it fades out by itself
  *   stop()            fade out and free it
  */
-function scream() {
+function scream(o = {}) {
   const c = unlock();
   if (!c) return null;
-  const t0 = c.currentTime, f0 = 430 + Math.random() * 110;
+  const t0 = c.currentTime, f0 = o.shrill ? 590 + Math.random() * 130 : 470 + Math.random() * 100;
   // where it is: gain -> low-pass -> pan -> master, and a reverb send
   const amp = c.createGain(); amp.gain.value = 0;
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8000;
@@ -135,14 +139,19 @@ function scream() {
 
   // the throat: the breath gaps duck this, then a rasp
   const throat = c.createGain(); throat.gain.value = 1;
-  const shaper = rasp(amp, 0.4);
+  const shaper = rasp(amp, 0.5);
   const vowel = c.createGain(); vowel.gain.value = 1;
+  // roughness: the vowel's loudness flutters fast (a scream's mark) before the rasp
+  const rough = c.createGain(); rough.gain.value = 0.6;
+  const flutter = c.createOscillator(); flutter.type = 'triangle'; flutter.frequency.value = 55 + Math.random() * 30;
+  const flutterDepth = c.createGain(); flutterDepth.gain.value = 0.4;
+  flutter.connect(flutterDepth); flutterDepth.connect(rough.gain);
   [[980, 5, 1], [1500, 7, 0.65], [2750, 9, 0.4], [3650, 10, 0.22]].forEach(([f, q, g]) => {
     const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * (0.95 + Math.random() * 0.1); bp.Q.value = q;
     const gg = c.createGain(); gg.gain.value = g * 2.2;
     throat.connect(bp); bp.connect(gg); gg.connect(vowel);
   });
-  vowel.connect(shaper);
+  vowel.connect(rough); rough.connect(shaper);
 
   // the voices: two close sawtooths, and the hoarse one a tritone below
   const pitch = c.createConstantSource ? c.createConstantSource() : null;
@@ -175,7 +184,7 @@ function scream() {
   const airG = c.createGain(); airG.gain.value = 0.1;
   air.connect(airBp); airBp.connect(airG); airG.connect(amp);
 
-  const srcs = [...oscs.map((v) => v.o), vib, jit, air, ...(pitch ? [pitch] : [])];
+  const srcs = [...oscs.map((v) => v.o), vib, jit, air, flutter, ...(pitch ? [pitch] : [])];
   srcs.forEach((s) => s.start(t0, s.buffer ? Math.random() * 1.5 : undefined));
   voices++;
 
@@ -184,7 +193,7 @@ function scream() {
   return {
     set(pos, level = 1, now = c.currentTime) {   // (a time ahead lets tools/audio/render.mjs play frames offline)
       if (done) return;
-      const p = placement(pos, 0.62 * level, 0.35);
+      const p = placement(pos, 0.95 * level, 0.35, 15);
       // to its level now, then to nothing unless the next frame says otherwise
       amp.gain.cancelScheduledValues(now);
       amp.gain.setTargetAtTime(p.vol, now, 0.05);
@@ -480,6 +489,16 @@ function play(type, opts = {}) {
       growl(out, t, d, { f0: f, f1: f * (0.7 + Math.random() * 0.2), formant: 420 + Math.random() * 380, vol: 0.8 });
       break;
     }
+    case 'z_gurgle': {   // a bloater: a low wet growl with bubbles rising through it
+      const out = chain(pos, opts.volume ?? 0.6, 0.3);
+      const f = 44 + Math.random() * 16, d = 1.1 + Math.random() * 0.6;
+      growl(out, t, d, { f0: f, f1: f * 0.75, formant: 300 + Math.random() * 120, formant2: 180, wobble: 9, vol: 0.85 });
+      for (let i = 0; i < 7; i++) {
+        const at = t + 0.1 + Math.random() * d * 0.85, b = 160 + Math.random() * 220;
+        tone(out, at, 0.06 + Math.random() * 0.05, { type: 'sine', f0: b, f1: b * 2.2, vol: 0.32 });
+      }
+      break;
+    }
     case 'z_snarl': {
       const out = chain(pos, opts.volume ?? 0.6, 0.2);
       const f = 120 + Math.random() * 60;
@@ -496,6 +515,19 @@ function play(type, opts = {}) {
       growl(out, t, 0.7, { f0: 105, f1: 42, formant: 600, formant2: 260, vol: 0.8 });
       tone(out, t + 0.45, 0.25, { type: 'sine', f0: 85, f1: 40, vol: 0.8 });
       noise(out, t + 0.45, 0.18, { type: 'lowpass', freq: 500, vol: 0.6 });
+      break;
+    }
+    case 'z_burst': {   // a bloater bursting: a wet thump, a squelch tearing down, splatter raining after
+      const out = chain(pos, opts.volume ?? 1.0, 0.5);
+      tone(out, t, 0.45, { type: 'sine', f0: 95, f1: 28, vol: 1.3 });
+      noise(out, t, 0.6, { type: 'lowpass', freq: 900, freqEnd: 110, vol: 1.0 });
+      noise(out, t + 0.01, 0.38, { type: 'bandpass', freq: 1300, freqEnd: 260, q: 2.6, vol: 0.9 });
+      growl(out, t + 0.02, 0.5, { f0: 70, f1: 30, formant: 520, formant2: 160, wobble: 18, vol: 0.55 });
+      for (let i = 0; i < 14; i++) {
+        const at = t + 0.12 + Math.random() * 0.9;
+        noise(out, at, 0.05 + Math.random() * 0.06, { type: 'bandpass', freq: 500 + Math.random() * 1400, q: 2.2, vol: 0.3 + Math.random() * 0.25 });
+      }
+      for (let i = 0; i < 5; i++) { const at = t + 0.3 + Math.random() * 0.8, b = 120 + Math.random() * 160; tone(out, at, 0.08, { type: 'sine', f0: b, f1: b * 2, vol: 0.25 }); }
       break;
     }
     case 'z_climb': {
