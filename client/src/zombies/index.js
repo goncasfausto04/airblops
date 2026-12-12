@@ -138,7 +138,7 @@ function leave() {
   St.setActive(false);
   Announcer.stop();
   Ambience.stop();
-  updateScreams(true);
+  updateScreams(0, true);
 }
 
 /** Take over the horde: a new game (fresh), or the game in progress when the host left. */
@@ -255,7 +255,7 @@ function update(dt) {
     }
   }
   draw(Horde.list);
-  updateScreams(Z.phase === 'over');
+  updateScreams(dt, Z.phase === 'over');
   Ambience.update(dt, P.down || P.dead ? 1 : 1 - P.hp / Math.max(1, P.maxHp));
   if (Z.phase === 'over') return;
   updateLocal(dt, players);
@@ -296,24 +296,25 @@ function hostUpdate(dt, players) {
 }
 
 /**
- * Runners and sprinters scream while they run: from SCREAM_SPEED (m/s), and once screaming, on while
- * they keep moving faster than SCREAM_KEEP or claw at someone; the nearest SCREAMERS within range.
+ * Runners and sprinters cry out while they run: not all the time (round 44's held scream was too
+ * much), a wail of 1.2-2.4 s, then 4-9 s of quiet (moans), the first soon after one starts running,
+ * so a cry warns that a fast one is coming. Running: from SCREAM_SPEED (m/s), kept while above
+ * SCREAM_KEEP or clawing at someone. The nearest SCREAMERS crying within range are heard.
  */
-const SCREAM_SPEED = 2.3, SCREAM_KEEP = 0.9, SCREAMERS = 4, SCREAM_RANGE = 70;
-const screamers = new Map();   // zombie -> its held scream (Sfx.scream)
-const screamer = (z) => !z.dead && (z.tier === 1 || z.tier === 2) &&
-  (screamers.has(z) ? z.anim.speed > SCREAM_KEEP || z.anim.attack >= 0 : z.anim.speed > SCREAM_SPEED);
+const SCREAM_SPEED = 2.3, SCREAM_KEEP = 0.9, SCREAMERS = 2, SCREAM_RANGE = 45;
+const screamers = new Map();   // zombie -> its cry (Sfx.scream)
+const running = (z) => !z.dead && (z.tier === 1 || z.tier === 2) &&
+  (z.cry?.on ? z.anim.speed > SCREAM_KEEP || z.anim.attack >= 0 : z.anim.speed > SCREAM_SPEED);
 
-/**
- * Every frame: the nearest running runners and sprinters scream, one long scream each for as long as
- * they run (a sprinter's shriller; it fades out by itself if the frames stop, as in a pause).
- * `silence` stops them all.
- */
-function updateScreams(silence = false) {
+/** Every frame: each running zombie's cry and quiet in turn; the nearest crying ones are heard. `silence` stops them all. */
+function updateScreams(dt, silence = false) {
   const cam = S.three.camera.position, near = [];
   if (!silence) {
     for (const z of Horde.list) {
-      if (!screamer(z)) continue;
+      if (!running(z)) { if (z.cry) z.cry.on = false; continue; }
+      const c = z.cry || (z.cry = { on: false, t: 0.4 + Math.random() * 2.2, dur: 1 });
+      if ((c.t -= dt) <= 0) { c.on = !c.on; c.t = c.dur = c.on ? 1.2 + Math.random() * 1.2 : 4 + Math.random() * 5; }
+      if (!c.on) continue;
       const d = cam.distanceTo(z.pos);
       if (d < SCREAM_RANGE) near.push([d, z]);
     }
@@ -324,7 +325,8 @@ function updateScreams(silence = false) {
   keep.forEach((z) => {
     let h = screamers.get(z);
     if (!h) { h = Sfx.scream({ shrill: z.tier === 2 }); if (!h) return; screamers.set(z, h); }
-    h.set(_v.set(z.pos.x, z.pos.y + 1.5, z.pos.z), 1);
+    const k = 1 - z.cry.t / z.cry.dur;   // the cry swells and dies away
+    h.set(_v.set(z.pos.x, z.pos.y + 1.5, z.pos.z), Math.pow(Math.sin(Math.PI * Math.min(1, k * 1.15)), 0.6));
   });
 }
 
@@ -349,8 +351,8 @@ function onAttack(z, t) {
 function onSwing(z) { if (Math.random() < 0.6) Sfx.play('z_snarl', { pos: z.pos }); }
 
 /**
- * Zombie moans, a few a second at most, only from zombies within earshot. A screaming runner or
- * sprinter doesn't moan (updateScreams); a bloater gurgles.
+ * Zombie moans, a few a second at most, only from zombies within earshot. A runner or sprinter
+ * crying out doesn't moan (updateScreams); a bloater gurgles.
  */
 function groan(z) {
   const t = now();

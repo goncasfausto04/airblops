@@ -14,7 +14,7 @@
  * noclip, infinite ammo, freeze, speed, stats), every gun from its button, killing every bot.
  * Zombies: Mk II Zephyr, points, every perk, every door, a round started at once, each power-up
  * dropped ahead and picked up, killing every zombie, going down. Then the scream: zombies made
- * runners and sprinters scream while they run (never more than four at once), go quiet when they
+ * runners and sprinters cry out now and then while they run (never more than two at once), go quiet when they
  * slow to a walk (but for those clawing at the player), and everything goes quiet when the match is left. Exits 1 on any failure or page error.
  */
 import fs from 'node:fs';
@@ -223,7 +223,7 @@ async function start(page, mode) {
     const n = await page.evaluate(() => window.airblops.Zombies.screaming());
     most = Math.max(most, n); if (n > 0) seen++;
   }
-  check(most >= 1 && most <= 4, `running runners and sprinters scream: up to ${most} at once (want 1-4), screaming in ${seen} of 80 checks`);
+  check(most >= 1 && most <= 2, `running runners and sprinters cry out: up to ${most} at once (want 1-2), screaming in ${seen} of 80 checks`);
   await page.evaluate(() => { window.__pace = 0.6; });
   await sleep(2500);
   const walking = await page.evaluate(() => {
