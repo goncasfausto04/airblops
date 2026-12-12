@@ -43,9 +43,9 @@ function terminalWings(B, M) {
   B.vis(Assets.boxGeo(60, 8, 36), M.concPlain, -150, 4, 48, { ...c, tint: 0xd2cdc2 });
 }
 
-/** A fixed jet bridge out to the parked aircraft's front door (nose-in, door at about 5 m from the nose). */
+/** A fixed jet bridge out to the parked aircraft's front door (nose-in, door 1 is 5 m aft of the nose, so at z = -22.5). */
 function standBridge(B, M, x, z) {
-  const doorZ = -24.5, len = doorZ - z;
+  const doorZ = -23.1, len = doorZ - z;
   B.vis(Assets.boxGeo(2.6, 2.7, len), M.white, x - 3.4, 4.4, (z + doorZ) / 2, { ...c, tint: 0xc4c7cc });
   B.vis(Assets.boxGeo(0.4, 3.5, 0.4), M.steel, x - 3.4, 1.75, doorZ + 1.5, { ...c, tint: 0x6b7178 });
   B.vis(Assets.boxGeo(3.4, 2.9, 2.0), M.white, x - 3.4, 4.4, doorZ + 0.6, { ...c, tint: 0xc9ccd0 });
