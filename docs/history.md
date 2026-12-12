@@ -476,6 +476,12 @@ explains them). Add a round here after each piece of work.
    - The bloater's burst and gurgle are quieter too (0.5 and 0.45, from 1.0 and 0.6).
    - Checked: rendered offline, a cry held at full level peaks at 0.17 (round 44's at 0.37, the same as a groan 6 m away), most of its energy in the vowel. `match/admin.mjs` (39 with the stub; at most two crying, none once they walk) and `match/kinds.mjs` pass without page errors. `npm run check` (39 pass, 2 skipped) and `build:single` pass.
 
+47. **Round 46.** The user found the cries still irritating: they started too loud and were too high-pitched.
+   - The loud start was a bug: with no automation event before it, Firefox starts a `setTargetAtTime` from the param's default rather than its value, so each cry's gain jumped to 1 on its first frame and took half a second to fall (rendered at level 0, a cry still peaked at 0.24 in its first 0.2 s). Every param the cry automates now gets a first event when it is made, which `set()` never cancels (`after()`); the same burst was in round 44's scream. A cry at level 0 now renders silent, and it fades in over about 0.8 s.
+   - Lower and darker: runners 215–260 Hz, sprinters 270–320 (were 360–430 and 440–520), formants at 700, 1100 and 2400 Hz (the fourth gone), low-passed at 3 kHz, the pitch sliding up into its note without overshooting, smaller cracks (up 12–18%, were 32–44%), a softer gasp. The level follows sin² over the cry (was sin^0.6, which rose fast), and the voice is quieter again (0.16, was 0.26).
+   - `audio/render.mjs cry` renders one cry as the game plays it.
+   - Checked: rendered offline, a cry rises from silence to about −23 dB over 0.8 s and falls away, peaking at 0.13 (a groan at the same distance peaks at 0.18). `match/admin.mjs` (39 with the stub) and `match/kinds.mjs` pass without page errors. `npm run check` (39 pass, 2 skipped) and `build:single` pass.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
