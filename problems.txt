@@ -1,0 +1,34 @@
+AIRBLOPS: KNOWN PROBLEMS
+Bugs noticed while working on something else, and things nobody has checked yet.
+
+How to use it
+- Found a bug you aren't fixing now? Add it under OPEN: what happens, where, how to see it, the date.
+- Fixed one? Delete it here; the fix is recorded in docs/history.md.
+- Only write what was really seen. A guess goes under NOT CHECKED, or is marked as a guess.
+- No passwords, keys or personal details in this file.
+
+
+OPEN
+
+1. Bridge map: bots' stairways fail the route check (found 2026-12-12)
+   What:  a bot-sized body is held up near the top of two routes, going up only (coming back down passes):
+          ALPHA_UP at (-27.19, 3.4, -5.22) on the way to (-27.1, 3.4, -3.2)
+          BRAVO_UP at (27.19, 3.4, -5.22) on the way to (27.1, 3.4, -3.2)
+   See:   cd tools; node world/routes.mjs ponte     (with the dev server running)
+   Notes: older than round 50 (same result with the code before it). Not known yet if bots really get stuck
+          in a match or if the check is too strict (it walks in straight lines).
+   Where: client/src/maps/ponte/
+
+2. Bridge map: patrol point (0, 0) is blocked (found 2026-12-12)
+   What:  the same check says something solid stands on this patrol point.
+   See:   the same command as 1.
+   Where: client/src/maps/ponte/
+
+
+NOT CHECKED (may be fine)
+
+- The airport on a weak graphics card: round 50 made each frame about 20% heavier in triangles
+  (538,000 -> 645,000). Frame times were the same on the development computer.
+- Getting out of the A350's cockpit by hand, with the keyboard: only tested by tools/world/escape.mjs.
+- Zombies finding their way round the A350's new wings and engines (changed in round 49).
+- The game inside the Google app: the mouse lock and remembered logins may be blocked there.
