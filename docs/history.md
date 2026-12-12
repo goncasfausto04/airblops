@@ -521,6 +521,17 @@ explains them). Add a round here after each piece of work.
    - Checked: `world/escape.mjs` 1,480 of 2,000 visits got out before, 0 of 6,000 after; before/after views (day, night, LOW, the flight deck); `world/routes.mjs aeroporto` clean; bot matches and zombies starts on both maps and `match/melee.mjs` without errors; render time 2.94 → 2.64 ms on HIGH, 2.69 → 2.65 ms on LOW (this machine); `npm run check` (39 pass, 2 skipped); `build:single`.
    - Not checked: a weak GPU; walking out by hand (the harness uses the resolver, not the keyboard). `world/routes.mjs ponte` fails on `ALPHA_UP`, `BRAVO_UP` and the patrol point (0, 0), identically before this round: not looked into.
 
+52. **Round 51.** The user asked to fix the airport's background jets ("a320 or a321 i dont remember exactly which we have") and their liveries: "make them into a321 neos, and their liveries as accurate as possible". They were A321neos already, but 0.8 m too low (keel at 1.02 m, really 1.82), with small engines, and their liveries were drawn from memory.
+   - **Files:** `a321-shape.js` holds the numbers, `a321-livery.js` the paint and materials, `a321.js` the model, the stands and the moving aircraft.
+   - **Shape:** every outline was measured on the drawings in Airbus's airport planning manual (AC A321, figures 2-2-0 and 2-7-0), in metres aft of the nose (`d`). Wing, sharklets, stabilisers and fin are `wingLoft`s; the belly fairing is a squared-off loft wearing the fuselage's canvas, so stripes run on across it. LEAP-1A engines with a closed intake, an 18-blade fan and separate nozzles.
+   - **Two door layouts:** `classic` (TAP's CS-TJJ: doors ahead of and behind the wing) and `acf` (the rest: two over-wing exits).
+   - **Liveries:** redrawn by hand after Wikimedia Commons photographs. TAP's logo wraps the fuselage and reads left to right on both sides, so its fin is different on each side; Lufthansa, easyJet and Iberia paint the whole rear fuselage; Azul has a navy belly. `word()` stretches whatever font the machine has to the real title's width and cap height.
+   - **Known approximations:** Iberia's EC-OIL is an A321XLR; Azul follows photographs of its A320neo, with a registration from memory; Lufthansa's real engines are Pratt & Whitney's; easyJet's lettering needs Cooper Black to be close.
+   - **Bug on the way:** stations listed nose first turned the fuselage inside out (mirrored titles, light from below): `fuselageLoft` wants x ascending.
+   - The stands' jet bridges moved 1.4 m (`standBridge`, `doorZ` -24.5 to -23.1) to meet door 1.
+   - Body and fin canvases are kept at full size now (2048x512, 1024x512; they were halved in round 21): the titles blurred. Textures in a match 116 to 124.
+   - Checked (dev build, headless Firefox): pictures of every livery from both sides, close up, and on LOW; bot matches on the airport (10 to 18 kills) and a zombies start without page errors, 60 fps or more before and after; `npm run check` (39 pass, 2 skipped); `build:single` (1,277 kB). Not checked: night, a weak GPU, the take-off seen from the apron.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
