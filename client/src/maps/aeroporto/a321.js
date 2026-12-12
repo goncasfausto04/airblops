@@ -1,7 +1,7 @@
 /**
  * A321neos in the background: parked nose-in at the stands east of the play
- * area, one holding short of the runway, one taxiing along the taxiway, and one
- * taking off every minute and a half. Each wears an airline's livery.
+ * area, one on the remote stand, and two going round: along the taxiway, onto the
+ * runway and off (site.js has their places and their round). Each wears an airline's livery.
  *
  * The model is a three.js group (nose toward +X, wheels on y = 0, 44.5 m long,
  * 35.8 m across the sharklets, the fin's tip at 11.8 m) built on the numbers
@@ -11,13 +11,14 @@
  * so a copy can be batched with the scenery (B.group) or baked into its own
  * meshes to move (Assets.bakeGroup).
  *
- * API: a321(livery), parkedA321s(B), movingA321s(B), updateA321s(dt), STANDS_X, TAXIWAY_Z, RUNWAY_Z
+ * API: a321(livery), parkedA321s(B), movingA321s(B), updateA321s(dt), STANDS_X
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { fuselageLoft, latheX, wingLoft } from '../../world/aircraft.js';
 import { finUV, materials, sharkletUV, wingUV } from './a321-livery.js';
 import { angleAt, ENGINE, FIN, GEAR, LEN, SHARKLET, STAB, STATIONS, WING, X } from './a321-shape.js';
+import { CYCLE, movement, REMOTE } from './site.js';
 
 const geo = (key, make) => Assets.getGeo(`a321${key}`, make);
 
@@ -162,7 +163,7 @@ function noseGear(add, m) {
 /** Static aircraft, batched with the scenery: [x, z, heading (rotation about Y), livery]. */
 const PARKED = [
   [78, -5.5, Math.PI / 2, 'tap'], [118, -5.5, Math.PI / 2, 'lufthansa'], [158, -5.5, Math.PI / 2, 'easyjet'], [198, -5.5, Math.PI / 2, 'azul'],
-  [-150, 118, -Math.PI / 2 + 0.25, 'iberia']
+  [REMOTE.x, REMOTE.z, -Math.PI / 2 + 0.25, 'iberia']
 ];
 /** The stands' x (scenery.js puts a jet bridge at each). */
 export const STANDS_X = PARKED.filter(([, z]) => z < 0).map(([x]) => x);
@@ -175,38 +176,21 @@ export function parkedA321s(B) {
   });
 }
 
-/** The taxiway and the runway (centre lines, z) the moving aircraft use. */
-export const TAXIWAY_Z = 75, RUNWAY_Z = 165;
-let taxiing = null, departing = null, clock = 0;
+/** Two airliners half a round apart: each taxis south past the apron, turns and takes off north (site.js). */
+let moving = [], clock = 0;
 
 export function movingA321s(B) {
-  taxiing = Assets.bakeGroup(a321('iberia'), false);
-  departing = Assets.bakeGroup(a321('tap'), false);
-  [taxiing, departing].forEach((g) => { g.matrixAutoUpdate = true; B.mesh(g); });
-  clock = 20;
+  moving = ['iberia', 'tap'].map((livery) => Assets.bakeGroup(a321(livery), false));
+  moving.forEach((g) => { g.matrixAutoUpdate = true; B.mesh(g); });
+  clock = 100;   // (one taxiing into view, the other about to turn onto the runway)
   updateA321s(0);
 }
 
-/** Taxi speed (m/s), the taxi loop's length; the departure's cycle (s), its acceleration and rotation speed. */
-const TAXI = { v: 9, from: -1500, to: 1500, phase: 1100 }, DEP = { cycle: 90, from: -1300, a: 2.1, vr: 72, climb: 0.12 };
-
 export function updateA321s(dt) {
-  if (!taxiing) return;
   clock += dt;
-  // Taxiing west to east, wrapping round far out (in the haze)
-  const span = TAXI.to - TAXI.from, tx = TAXI.from + ((clock * TAXI.v + TAXI.phase) % span);
-  taxiing.position.set(tx, 0, TAXIWAY_Z);
-  // Take-off roll, rotation and the climb-out; out of sight for the rest of the cycle
-  const t = clock % DEP.cycle, tr = DEP.vr / DEP.a, dr = 0.5 * DEP.a * tr * tr;
-  let x, y = 0, pitch = 0;
-  if (t < tr) x = DEP.from + 0.5 * DEP.a * t * t;
-  else {
-    const s = t - tr, rot = Math.min(1, s / 3);
-    pitch = rot * DEP.climb * 1.4;
-    x = DEP.from + dr + DEP.vr * s;
-    y = Math.max(0, DEP.vr * Math.sin(DEP.climb) * (s - 1.5));
-  }
-  departing.position.set(x, y, RUNWAY_Z);
-  departing.rotation.set(0, 0, pitch);
-  departing.visible = x < 4200;
+  moving.forEach((g, i) => {
+    const p = movement((clock + i * CYCLE / 2) % CYCLE);
+    g.position.set(p.x, p.y, p.z);
+    g.rotation.set(0, p.heading, p.pitch);
+  });
 }

@@ -1,0 +1,68 @@
+/**
+ * The airport's site plan: where Lisbon airport's runway, taxiways, aprons and buildings stand round gate 21.
+ * Pure data and arithmetic (no imports), checked by tools/world/site.test.mjs.
+ *
+ * Surveyed from OpenStreetMap (© OpenStreetMap contributors) on 2026-12-12, turned so that the runway runs
+ * along X: +X is the real south (the city centre), -X north, -Z east-south-east (behind Terminal 1), +Z the
+ * runway side. Distances from the middle of Terminal 1's west face shrink by SCALE, so bearings stay true. The
+ * runway and its parallel taxiway keep their real lengths (a take-off needs them; their ends are in the haze).
+ * Rectangles are [x0, x1, z0, z1]. The paved ones never overlap (they would flicker): they meet edge to edge.
+ *
+ * API: SCALE, RUNWAY, TAXIWAY, LANE, LINKS, APRONS, FIELDS, BUILDINGS, TOWER, REMOTE, paved(), movement(t), CYCLE
+ */
+export const SCALE = 0.43;
+/** Runway 02/20 (45 m wide, 60 with its shoulders) and the taxiway beside it: centre line z, ends, width. */
+export const RUNWAY = { z: 331, x0: -2110, x1: 1009, w: 45, paved: 60 };
+export const TAXIWAY = { z: 253, x0: -1800, x1: 1009, w: 23 };
+/** The taxi lane along the aprons' edge. */
+export const LANE = [-430, 395, 78, 101];
+const T0 = TAXIWAY.z - TAXIWAY.w / 2, T1 = TAXIWAY.z + TAXIWAY.w / 2, R0 = RUNWAY.z - RUNWAY.paved / 2;
+/** Taxiways across: from the lane and the remote apron to the taxiway, and from it to the runway (the last is the turn onto it). */
+export const LINKS = [
+  [-186, -158, LANE[3], T0], [230, 258, LANE[3], T0], [106, 134, 215, T0],
+  [-514, -486, T1, R0], [-14, 14, T1, R0], [326, 354, T1, R0], [945, 1003, T1, R0]
+];
+/** Concrete: the terminal's stands (the play area is in the first), the TAP hangars', Terminal 2's, the remote stands, the workshops'. */
+export const APRONS = [
+  [-70, 540, -41, 78], [-430, -70, -90, 78], [395, 540, 78, 130], [50, 190, 101, 215], [-345, -290, 101, 165]
+];
+/** The flat lawn everything above stands on (scenery.js); round it the land rises and falls (city.js, scripts/bake-airport.js). */
+export const FIELDS = [[-460, 580, -120, 215], [-2300, 1450, 215, 430]];
+/** Buildings besides Terminal 1 and the hangar you fight in (which stands for the real Hangar 4). h: height. */
+export const BUILDINGS = [
+  { id: 't2', x0: 407, x1: 472, z0: -8, z1: 85, h: 10 },
+  { id: 'hangar5', x0: -210, x1: -169, z0: -50, z1: -11, h: 22 },
+  { id: 'hangarNorth', x0: -401, x1: -249, z0: -30, z1: 53, h: 25 },
+  { id: 'tapMaintenance', x0: -331, x1: -301, z0: 130, z1: 160, h: 12 }
+];
+export const TOWER = { x: -375, z: 191, h: 33 };
+/** The remote stand with a parked airliner on it. */
+export const REMOTE = { x: 118, z: 178 };
+
+/** Every paved rectangle (the lawn leaves them out). */
+export const paved = () => [
+  ...APRONS, LANE, ...LINKS,
+  [TAXIWAY.x0, TAXIWAY.x1, T0, T1], [RUNWAY.x0, RUNWAY.x1, R0, RUNWAY.z + RUNWAY.paved / 2]
+];
+
+// ---------------------------------------------------------------------------
+// The moving airliners' round: south along the taxiway, a half turn onto the runway, the take-off north
+// ---------------------------------------------------------------------------
+const TAXI = { v: 13, from: -1750 }, TURN = { x: 950, r: (RUNWAY.z - TAXIWAY.z) / 2, v: 6 }, HOLD = 7;
+const ROLL = { a: 2.1, vr: 72, climb: 0.12, out: -2500 };
+const tTaxi = (TURN.x - TAXI.from) / TAXI.v, tTurn = Math.PI * TURN.r / TURN.v, tRoll = ROLL.vr / ROLL.a, dRoll = ROLL.vr * tRoll / 2;
+/** Seconds for one round. */
+export const CYCLE = tTaxi + tTurn + HOLD + tRoll + (TURN.x - dRoll - ROLL.out) / ROLL.vr;
+
+/** Where an airliner is t seconds into its round: { x, y, z, heading (about Y, 0 = nose to +X), pitch }. */
+export function movement(t) {
+  if (t < tTaxi) return { x: TAXI.from + TAXI.v * t, y: 0, z: TAXIWAY.z, heading: 0, pitch: 0 };
+  t -= tTaxi;
+  if (t < tTurn) { const a = (t / tTurn) * Math.PI; return { x: TURN.x + Math.sin(a) * TURN.r, y: 0, z: TAXIWAY.z + (1 - Math.cos(a)) * TURN.r, heading: -a, pitch: 0 }; }
+  t = Math.max(0, t - tTurn - HOLD);
+  const go = { x: TURN.x - 0.5 * ROLL.a * t * t, y: 0, z: RUNWAY.z, heading: -Math.PI, pitch: 0 };
+  if (t < tRoll) return go;
+  // Rotation over 3 s, then the climb
+  const s = t - tRoll;
+  return { ...go, x: TURN.x - dRoll - ROLL.vr * s, y: Math.max(0, ROLL.vr * Math.sin(ROLL.climb) * (s - 1.5)), pitch: Math.min(1, s / 3) * ROLL.climb * 1.4 };
+}

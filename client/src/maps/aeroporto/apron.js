@@ -9,20 +9,19 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { AC, HALF_X, HALF_Z, JET } from './layout.js';
+import { APRONS } from './site.js';
 
 /** The terminal's facade (its apron face) and height. */
 export const TERMINAL = { z: -33.7, h: 14 };
 const c = { cast: false };
-/** The concrete under the play area and the stands east of it: [x0, x1, z0, z1]. */
-export const APRON = [-70, 260, -41, 43];
 
 /**
- * The lawn round the paving: a 7 km square in pieces that leave out `rects` ([x0, x1, z0, z1]). Never lay
+ * The lawn round the paving: `field` in pieces that leave out `rects` (all [x0, x1, z0, z1]). Never lay
  * grass under paving: the depth buffer can't tell 3 cm apart from far off, and the grass came through the
  * concrete and the runway seen from above.
  */
-export function grassAround(B, M, rects) {
-  const R = 3500, cuts = (a, b) => [...new Set([-R, R, ...rects.flatMap((r) => [r[a], r[b]])])].sort((p, q) => p - q);
+export function grassAround(B, M, field, rects) {
+  const cuts = (a, b) => [...new Set([field[a], field[b], ...rects.flatMap((r) => [r[a], r[b]]).filter((v) => v > field[a] && v < field[b])])].sort((p, q) => p - q);
   const xs = cuts(0, 1), zs = cuts(2, 3);
   for (let j = 0; j < zs.length - 1; j++) {
     const z0 = zs[j], z1 = zs[j + 1], mz = (z0 + z1) / 2;
@@ -40,11 +39,10 @@ export function grassAround(B, M, rects) {
 }
 
 export function apron(B, M) {
-  // Concrete slabs under the play area and the stands east of it (the grass beyond: scenery.js, grassAround)
+  // Concrete slabs: every apron of the site plan (the grass round them: scenery.js, grassAround)
   const slab = new THREE.MeshStandardMaterial({ map: slabTex(), vertexColors: true, roughness: 0.93 });
   slab.userData.uv = 10; slab.envMapIntensity = 0.4;
-  const [ax0, ax1, az0, az1] = APRON;
-  B.vis(Assets.boxGeo(ax1 - ax0, 0.3, az1 - az0), slab, (ax0 + ax1) / 2, -0.15, (az0 + az1) / 2, c);
+  APRONS.forEach(([x0, x1, z0, z1]) => B.vis(Assets.boxGeo(x1 - x0, 0.3, z1 - z0), slab, (x0 + x1) / 2, -0.15, (z0 + z1) / 2, c));
 
   // Stand 21: lead-in line (centre line of the nose gear), stop bar, stand number, safety lines
   B.line(-36, 0, AC.nose + 6, 0, 0.16, M.yellow);
