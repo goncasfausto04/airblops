@@ -4,7 +4,7 @@
  * 1. The fingers' curls are set by eye (index curled under to make a shelf, the rest in a fist).
  * 2. The thumb (its root, direction, roll and two joint curls: 9 values) is solved by random search
  *    so its pad lies on the star where it rests on the index, facing down onto it, without entering
- *    another finger, with a natural metacarpal (about 46 mm, the thumb continuing its line).
+ *    another finger, with a natural metacarpal (about 38 mm, the thumb continuing its line).
  * 3. The star is placed flat on the index shelf, a point toward the thumb, and checked against the
  *    real glove surface (the distance shape the game meshes).
  *
@@ -13,13 +13,13 @@
  * The weapon's hands spec and the star's rotation then follow from the hand's placement
  * (palm and fingers in models/shuriken.js); see the end of this file.
  */
-import { THREE, skeleton, glove } from './glove.mjs';
+import { THREE, skeleton, glove, CMC as BASE } from './glove.mjs';
 
 const V = (a) => new THREE.Vector3(...a);
 const base = { f: [[1.0, 1.25, 0.7], [1.42, 1.55, 0.95], [1.48, 1.55, 0.95], [1.5, 1.5, 0.95]], spread: 0 };
-const PINCH = [-0.039, -0.108];        // (x, z) of the pinch in the hand's frame
+const PINCH = [-0.0345, -0.1002];       // (x, z) of the pinch in the hand's frame
 const STAR_Y = 0.0352 + 0.0027;        // the star's mid-plane, resting on the index
-const CMC = V([-0.004, 0.02, -0.008]);
+const CMC = V(BASE);
 const pose = (p) => ({ ...base, thumbRoot: p.slice(0, 3), thumbDir: p.slice(3, 6), thumbRoll: p[6], thumb: p.slice(7, 9) });
 
 function cost(p, report) {
@@ -41,7 +41,7 @@ function cost(p, report) {
   }
   c += pen * 6e4;
   const meta = V(p.slice(0, 3)).distanceTo(CMC);
-  c += ((meta - 0.046) * 200) ** 2;
+  c += ((meta - 0.038) * 200) ** 2;
   c += Math.max(0, 0.75 - V(p.slice(0, 3)).sub(CMC).normalize().dot(V(p.slice(3, 6)).normalize())) * 8;
   for (const j of p.slice(7, 9)) c += (Math.max(0, j - 0.8) * 8) ** 2 + (Math.max(0, 0.05 - j) * 8) ** 2;
   c += Math.max(0, p[1] - 0.05) * 600;
@@ -76,7 +76,7 @@ for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 2, rr = 
 const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.003, bevelEnabled: true, bevelThickness: 0.0012, bevelSize: 0.0016, bevelSegments: 1 });
 geo.translate(0, 0, -0.0015);
 const dir = V([-0.5, 0, -0.87]).normalize(), Y = dir.clone().negate(), Z = V([0, 1, 0]), X = new THREE.Vector3().crossVectors(Y, Z);
-const centre = V([PINCH[0], STAR_Y, PINCH[1]]).addScaledVector(dir, 0.028);
+const centre = V([PINCH[0], STAR_Y, PINCH[1]]).addScaledVector(dir, 0.037);
 const starInHand = new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(centre);
 const pos = geo.attributes.position, a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), q = new THREE.Vector3();
 let worst = 0;

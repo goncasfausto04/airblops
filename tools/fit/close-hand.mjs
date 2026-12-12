@@ -132,6 +132,8 @@ for (let f = 0; f < 4; f++) {
     for (let s = 0; s <= Math.max(hit, k); s++) frozen[s] = true;
     pose.f[f] = j.slice();
   }
+  // (a finger that found nothing to close on lies beside its neighbour, not in a fist)
+  if (f && j.every((v, i) => v >= LIMIT[i] - 1e-6)) j.splice(0, 3, ...pose.f[f - 1]);
   pose.f[f] = j.map((v) => +v.toFixed(3));
 }
 console.log('fingers', JSON.stringify(pose.f));

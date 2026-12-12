@@ -1,1 +1,1 @@
-{ "geo": "out/geo/mp5k.json", "keep": "left", "thumb": { "weapon": [-0.03, -0.035, -0.17], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }
+{"geo": "out/geo/mp5k.json", "keep": "left", "thumb": {"weapon": [-0.026, -0.03, -0.222], "facing": [1, -0.4, 0], "surface": false, "along": [0.2, 0, -1], "maxCurl": 1.0}, "refit": true}

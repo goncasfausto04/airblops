@@ -62,7 +62,7 @@ export function buildKnife(K, R, parts) {
     hands: {
       // a hammer grip fitted by tools/fit/close-hand.mjs (spec fit/specs/m9.json): the palm on the handle's
       // +X side, fingers round it under the edge, the index behind the guard, the thumb over it
-      right: { pose: 'knifeR', pos: [0.0297, 0.0611, 0.0759], palm: [-1, 0, 0], fingers: [0, -0.9553, -0.2955], elbow: [0.077, 0.2806, 0.2749] }
+      right: { pose: 'knifeR', pos: [0.0289, 0.0611, 0.0759], palm: [-1, 0, 0], fingers: [0, -0.9553, -0.2955], elbow: [0.0762, 0.2806, 0.2749] }
     }
   };
 }
