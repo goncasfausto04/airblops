@@ -482,6 +482,13 @@ explains them). Add a round here after each piece of work.
    - `audio/render.mjs cry` renders one cry as the game plays it.
    - Checked: rendered offline, a cry rises from silence to about −23 dB over 0.8 s and falls away, peaking at 0.13 (a groan at the same distance peaks at 0.18). `match/admin.mjs` (39 with the stub) and `match/kinds.mjs` pass without page errors. `npm run check` (39 pass, 2 skipped) and `build:single` pass.
 
+48. **Round 47.** The user asked to organise the project's instructions better: refine CLAUDE.md, and move what fits into skills and subagents.
+   - `CLAUDE.md` went from 110 dense lines to 48: what applies everywhere (status, layout, commands, the global rules, testing). Each area's rules moved, reworded but none dropped, into its own `CLAUDE.md`, which Claude Code loads when working in that folder: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (with `ponte/` and `aeroporto/`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Stories behind rules stay here in the history; rules say what to do and a short why. The stale round-40 deploy note became the general protocol-bump rule.
+   - Skills in `.claude/skills/`: `record-round` (the history entry, the docs, the commit style), `verify` (which harness for which change, running Vite on a spare port and stopping it without killing your own shell), `check-sound` (rendering and measuring a sound, with the round-46 lesson), `fit-hand` (the glove-fitting workflow), `admin-account` (the Supabase SQL and the local accounts file).
+   - A `test-runner` agent (`.claude/agents/`) runs the long harnesses and reports only the results.
+   - The "Verified, by round" section below stays: it is the only record of what rounds 5–20 checked.
+   - Checked: every backticked term of the old `CLAUDE.md` is in one of the new files (the few misses were paths written differently, and the Zephyr's bolt details, put back).
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
