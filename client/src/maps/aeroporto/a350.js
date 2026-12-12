@@ -119,6 +119,13 @@ function hullColliders(B) {
       put(xa, xb, lobe[k], lobe[k + 1], -w, w, { ...metal, map: false });
     }
   });
+  // The flight deck from the pilots' seat backs forward: solid to bodies from wall to wall, floor to
+  // ceiling. Among the seats, the pedals and the tapering nose a player squeezed out through the
+  // walls and the floor or climbed onto the crown. You stand behind the seats; shots pass. (One
+  // deep box, as wide as the cabin at the seats: a body pushed into thin slices came out ahead of
+  // them. Its front corners stand outside the nose's skin, out of reach.)
+  const { seats, fwd } = AC.cabin;
+  B.collider((seats + fwd) / 2, (F + CEIL) / 2, 0, fwd - seats, CEIL - F, 2 * (Math.min(halfAt(seats, F), halfAt(seats, CEIL - 0.25)) - 0.02), 0, { ...metal, map: false, shot: false });
   // Merge each box with the same box on the next segment
   const key = (b) => [b.y0, b.y1, b.z0, b.z1].map((v) => v.toFixed(4)).join() + (b.o.map === false ? 'n' : 'm');
   const runs = new Map();

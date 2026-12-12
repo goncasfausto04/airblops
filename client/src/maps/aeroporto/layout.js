@@ -46,7 +46,7 @@ export const BOUNDS = { minX: -48, maxX: HALF_X, minZ: -HALF_Z, maxZ: HALF_Z };
  */
 export const AC = {
   nose: 29, tail: -31, floor: 4.15, ceil: 6.5,
-  cabin: { aft: -24.2, fwd: 26.85, cockpit: 23.9 },   // aft bulkhead, the instrument panel's face, the cockpit door
+  cabin: { aft: -24.2, fwd: 26.85, cockpit: 23.9, seats: 25.0 },   // aft bulkhead, the instrument panel's face, the cockpit door, the pilots' seat backs (as far as you can walk)
   doors: [21.2, 9.2, -9.4, -20.6], doorW: 1.3, doorH: 2.0,
   aisle: 1.1                        // |z| of the two aisles' centre lines (every class leaves |z| 0.69..1.55 free)
 };

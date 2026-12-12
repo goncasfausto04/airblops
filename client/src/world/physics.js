@@ -19,6 +19,9 @@ export function resolveMovement(pos, radius, height, velY) {
     if (!c.move) continue;
     if (pos.y + height <= c.minY + 0.04 || pos.y >= c.maxY - stepH) continue;
     if (pos.x + radius <= c.aabbMinX || pos.x - radius >= c.aabbMaxX || pos.z + radius <= c.aabbMinZ || pos.z - radius >= c.aabbMaxZ) continue;
+    // A ceiling the head rose into this frame (a jump climbs up to 13 cm a frame at 60 fps) stops the
+    // rise below; pushed out sideways instead, the body went through the nearest wall
+    if (velY > 0 && pos.y < c.minY && pos.y + height - c.minY < 0.04 + velY * 0.05 && footprint(c, pos, radius * 0.7)) continue;
     const dx = pos.x - c.cx, dz = pos.z - c.cz;
     let lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
     const clx = lx < -c.hx ? -c.hx : (lx > c.hx ? c.hx : lx);
