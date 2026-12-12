@@ -10,7 +10,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Status
 - **Live:** client https://airblops.vercel.app (Vercel), server https://airblops-server.onrender.com (Render, free), accounts and records in Supabase. Vercel deploys a push that touches `client/`, `shared/` or `vercel.json`; Render one that touches `server/`, `shared/` or `render.yaml`.
-- **Commits:** Claude commits each finished piece of work itself; the user pushes (no GitHub credentials on this machine). The style is in the `record-round` skill. Never commit `tools/out/` or anything with secrets.
+- **Commits:** Claude commits a change only after the user approves it; the user pushes (no GitHub credentials on this machine). The style is in the `record-round` skill. Never commit `tools/out/` or anything with secrets.
 - **Not done yet:** never tested inside the Google app (pointer lock may be blocked in a sandboxed iframe, with drag-to-aim as the fallback; storage may be blocked, so logins wouldn't be remembered). Optionally set `ALLOWED_ORIGINS` on Render.
 
 ## Layout
