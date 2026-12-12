@@ -118,8 +118,9 @@ function placement(pos, vol, rev, ref = 10) {
  * A running zombie's cry, held for as long as Zombies wants it (a wail of a second or two): a hoarse
  * "aaah" (sawtooths through the formants of an open vowel, lightly rasped, with plenty of breath), its
  * pitch wavering and now and then cracking, doubled by a voice a tritone below, with a ragged gasp.
- * Kept quiet on purpose (round 44's louder, rougher scream was unbearable). o.shrill: a sprinter's,
- * a little higher.
+ * Kept quiet, low and dark on purpose (round 44's loud, rough, high scream was unbearable, and round
+ * 45's still started too loud and too high): it slides up into its note and is low-passed at 3 kHz.
+ * o.shrill: a sprinter's, a little higher.
  * Returns a handle:
  *   set(pos, level)   call every frame (level 0..1); if the calls stop (a pause), it fades out by itself
  *   stop()            fade out and free it
@@ -127,21 +128,26 @@ function placement(pos, vol, rev, ref = 10) {
 function scream(o = {}) {
   const c = unlock();
   if (!c) return null;
-  const t0 = c.currentTime, f0 = o.shrill ? 440 + Math.random() * 80 : 360 + Math.random() * 70;
+  const t0 = c.currentTime, f0 = o.shrill ? 270 + Math.random() * 50 : 215 + Math.random() * 45;
   // where it is: gain -> low-pass -> pan -> master, and a reverb send
   const amp = c.createGain(); amp.gain.value = 0;
   const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 8000;
   const pan = c.createStereoPanner ? c.createStereoPanner() : null;
   const send = c.createGain(); send.gain.value = 0.3;
+  // Every automated param gets a first event now, and set() cancels only what lies after it: with no
+  // event before it, Firefox starts a setTargetAtTime from the param's default (a gain of 1), so each
+  // cry used to open with a burst at full volume that took half a second to fall (round 46)
+  amp.gain.setValueAtTime(0, t0); lp.frequency.setValueAtTime(3000, t0); send.gain.setValueAtTime(0.3, t0);
+  if (pan) pan.pan.setValueAtTime(0, t0);
   amp.connect(lp);
   const tail = pan ? (lp.connect(pan), pan) : lp;
   tail.connect(master); tail.connect(send); send.connect(reverbIn);
 
   // the throat: the breath gaps duck this, then a rasp
-  const throat = c.createGain(); throat.gain.value = 1;
+  const throat = c.createGain(); throat.gain.setValueAtTime(1, t0);
   const shaper = rasp(amp, 0.25);
   const vowel = c.createGain(); vowel.gain.value = 1;
-  [[820, 5, 1], [1250, 7, 0.55], [2600, 9, 0.22], [3500, 10, 0.08]].forEach(([f, q, g]) => {
+  [[700, 5, 1], [1100, 7, 0.45], [2400, 9, 0.12]].forEach(([f, q, g]) => {
     const bp = c.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = f * (0.95 + Math.random() * 0.1); bp.Q.value = q;
     const gg = c.createGain(); gg.gain.value = g * 2.2;
     throat.connect(bp); bp.connect(gg); gg.connect(vowel);
@@ -158,10 +164,9 @@ function scream(o = {}) {
     o.connect(og); og.connect(throat);
     return { o, mul };
   });
-  if (pitch) {   // the scream's rise from a gasp to full pitch
-    pitch.offset.setValueAtTime(f0 * 0.62, t0);
-    pitch.offset.exponentialRampToValueAtTime(f0 * 1.08, t0 + 0.28);
-    pitch.offset.setTargetAtTime(f0, t0 + 0.28, 0.3);
+  if (pitch) {   // it slides up into its note, no overshoot
+    pitch.offset.setValueAtTime(f0 * 0.78, t0);
+    pitch.offset.setTargetAtTime(f0, t0, 0.25);
   }
   // wobble: a vibrato, and a rough tremor from filtered noise, on every voice's pitch
   const vib = c.createOscillator(); vib.frequency.value = 5.2 + Math.random() * 2.2;
@@ -184,29 +189,30 @@ function scream(o = {}) {
   voices++;
 
   let nextBend = t0 + 0.6, nextGasp = t0 + 1.6 + Math.random() * 2.5, done = false;
-  const ramp = (param, v, at, tc) => { param.cancelScheduledValues(at); param.setTargetAtTime(v, at, tc); };
+  const after = (at) => Math.max(at, t0 + 1e-3);   // never cancel the first events (see above)
+  const ramp = (param, v, at, tc) => { param.cancelScheduledValues(after(at)); param.setTargetAtTime(v, at, tc); };
   return {
     set(pos, level = 1, now = c.currentTime) {   // (a time ahead lets tools/audio/render.mjs play frames offline)
       if (done) return;
-      const p = placement(pos, 0.26 * level, 0.4);
+      const p = placement(pos, 0.16 * level, 0.4);
       // to its level now, then to nothing unless the next frame says otherwise
-      amp.gain.cancelScheduledValues(now);
-      amp.gain.setTargetAtTime(p.vol, now, 0.05);
+      amp.gain.cancelScheduledValues(after(now));
+      amp.gain.setTargetAtTime(p.vol, now, 0.12);
       amp.gain.setTargetAtTime(0, now + 0.3, 0.12);
-      ramp(lp.frequency, p.cut, now, 0.05);
+      ramp(lp.frequency, Math.min(3000, p.cut), now, 0.05);
       if (pan) ramp(pan.pan, p.pan, now, 0.05);
       ramp(send.gain, p.rev, now, 0.1);
       if (pitch && now >= nextBend) {   // the pitch wanders, now and then cracking up
         const crack = Math.random() < 0.12;
-        ramp(pitch.offset, f0 * (crack ? 1.32 + Math.random() * 0.12 : 0.9 + Math.random() * 0.2), now, crack ? 0.04 : 0.25);
+        ramp(pitch.offset, f0 * (crack ? 1.12 + Math.random() * 0.06 : 0.92 + Math.random() * 0.14), now, crack ? 0.08 : 0.3);
         nextBend = now + (crack ? 0.18 : 0.35 + Math.random() * 0.5);
       }
       if (now >= nextGasp) {   // a ragged gasp: the voice chokes off, a rasping inhale, and back
-        throat.gain.cancelScheduledValues(now);
+        throat.gain.cancelScheduledValues(after(now));
         throat.gain.setTargetAtTime(0.04, now, 0.03);
         throat.gain.setTargetAtTime(1, now + 0.24, 0.05);
-        noise(amp, now + 0.02, 0.22, { type: 'bandpass', freq: 900, freqEnd: 2600, q: 2.4, vol: 0.9, attack: 0.06 });
-        if (pitch) { pitch.offset.cancelScheduledValues(now + 0.24); pitch.offset.setValueAtTime(f0 * 0.7, now + 0.24); pitch.offset.exponentialRampToValueAtTime(f0 * 1.05, now + 0.45); }
+        noise(amp, now + 0.02, 0.22, { type: 'bandpass', freq: 700, freqEnd: 1800, q: 2.4, vol: 0.6, attack: 0.08 });
+        if (pitch) { pitch.offset.cancelScheduledValues(after(now + 0.24)); pitch.offset.setValueAtTime(f0 * 0.8, now + 0.24); pitch.offset.setTargetAtTime(f0, now + 0.24, 0.2); }
         nextBend = now + 0.5;
         nextGasp = now + 3.2 + Math.random() * 2.6;
       }
@@ -215,7 +221,7 @@ function scream(o = {}) {
       if (done) return;
       done = true;
       const now = c.currentTime;
-      amp.gain.cancelScheduledValues(now);
+      amp.gain.cancelScheduledValues(after(now));
       amp.gain.setTargetAtTime(0, now, 0.08);
       srcs.forEach((s) => s.stop(now + 0.6));
       srcs[0].onended = () => { voices--; amp.disconnect(); tail.disconnect(); send.disconnect(); };

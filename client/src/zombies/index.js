@@ -325,8 +325,8 @@ function updateScreams(dt, silence = false) {
   keep.forEach((z) => {
     let h = screamers.get(z);
     if (!h) { h = Sfx.scream({ shrill: z.tier === 2 }); if (!h) return; screamers.set(z, h); }
-    const k = 1 - z.cry.t / z.cry.dur;   // the cry swells and dies away
-    h.set(_v.set(z.pos.x, z.pos.y + 1.5, z.pos.z), Math.pow(Math.sin(Math.PI * Math.min(1, k * 1.15)), 0.6));
+    const k = 1 - z.cry.t / z.cry.dur;   // the cry fades in slowly, swells and dies away
+    h.set(_v.set(z.pos.x, z.pos.y + 1.5, z.pos.z), Math.pow(Math.sin(Math.PI * Math.min(1, k * 1.1)), 2));
   });
 }
 

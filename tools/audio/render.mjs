@@ -5,7 +5,8 @@
  *   node audio/render.mjs [names] [outdir]      e.g. node audio/render.mjs scream,pu_instakill
  *                                               names: sfx.js play() types; shot:<kind> for a shot
  *                                               (shot:ion is the Zephyr); scream is a runner's held
- *                                               scream (Sfx.scream, 5 s of frames, 6 s long), scream:shrill a sprinter's.
+ *                                               scream (Sfx.scream, 5 s of frames, 6 s long), scream:shrill a sprinter's;
+ *                                               cry (cry:shrill) one 2 s cry as the game plays it (fading in and out).
  *                                               Default: the zombies set.
  *
  * Each sound plays through a fresh copy of audio/sfx.js whose AudioContext is an OfflineAudioContext
@@ -17,7 +18,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { openGame, outDir } from '../lib/game.mjs';
 
-const DEFAULT = ['scream', 'scream:shrill', 'z_groan', 'z_gurgle', 'z_burst', 'pu_maxammo', 'pu_instakill', 'pu_kaboom', 'pu_double', 'pu_spawn', 'shot:ion', 'shot:pistol'];
+const DEFAULT = ['cry', 'cry:shrill', 'scream', 'scream:shrill', 'z_groan', 'z_gurgle', 'z_burst', 'pu_maxammo', 'pu_instakill', 'pu_kaboom', 'pu_double', 'pu_spawn', 'shot:ion', 'shot:pistol'];
 const names = process.argv[2] ? process.argv[2].split(',') : DEFAULT;
 const dir = outDir('audio', process.argv[3]);
 fs.mkdirSync(dir, { recursive: true });
@@ -37,6 +38,9 @@ for (const name of names) {
       if (type === 'scream') {   // the held scream: frames every 1/60 s for 5 s, then the frames stop and it fades by itself
         const h = Sfx.scream({ shrill: kind === 'shrill' });
         for (let s = 0; s < 5; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, 1, s);
+      } else if (type === 'cry') {   // one cry as Zombies plays it: 2 s, its level sin² (zombies/index.js updateScreams)
+        const h = Sfx.scream({ shrill: kind === 'shrill' });
+        for (let s = 0; s < 2; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, Math.pow(Math.sin(Math.PI * Math.min(1, (s / 2) * 1.1)), 2), s);
       } else Sfx.play(type, { kind, pos: positional ? { x: 0, y: 1.6, z: -6 } : null, important: true });
       if (!made.length) return { error: 'no context made' };
       Sfx.setVolume(1);
