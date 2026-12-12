@@ -70,7 +70,9 @@ test('account rules: unique names ignoring case, unavailable store answers 503',
   const down = createAccounts({ store: broken, sessions, teamPassword: 'team', limiter });
   assert.equal((await down.signup({ username: 'Bob', password: 'secret1', teamPassword: 'team' }, 'a')).status, 503);
   assert.equal((await down.login({ username: 'Bob', password: 'secret1' }, 'a')).status, 503);
-  assert.equal(down.session({ token: ok.body.token }).status, 200, 'sessions work without the database');
+  const kept = await down.session({ token: ok.body.token });
+  assert.equal(kept.status, 200, 'sessions work without the database');
+  assert.equal(kept.body.admin, false, 'with no admin flag while it is down');
 });
 
 test('/health reports a database that does not answer as unavailable', async () => {

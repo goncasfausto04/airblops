@@ -22,7 +22,10 @@ const testConfig = (overrides = {}) => ({
 });
 
 before(async () => {
-  server = createAirblopsServer(testConfig(), { store: createLocalStore() });
+  // "Boss" is an admin: in a real store the flag is set by hand (the database's admin column)
+  const store = createLocalStore(), find = store.find;
+  store.find = async (key) => { const a = await find(key); return a && { ...a, admin: key === 'boss' }; };
+  server = createAirblopsServer(testConfig(), { store });
   port = await server.listen(0);
 });
 after(() => server.close());
@@ -128,13 +131,24 @@ test('log in with the right password (username in any case), refuse a wrong one'
   assert.equal(username, 'Goose', 'keeps the spelling chosen at sign-up');
 
   res = await post('/account/session', { token });
-  assert.deepEqual(await res.json(), { username: 'Goose' });
+  assert.deepEqual(await res.json(), { username: 'Goose', admin: false });
   assert.equal((await post('/account/session', { token: token + 'x' })).status, 401);
   assert.equal((await post('/account/session', {})).status, 401);
 
   assert.equal((await login('Goose', 'Pass-word')).status, 401);
   assert.equal((await login('Nobody', 'pass-word')).status, 401);
   assert.equal((await login('Goose', 42)).status, 401);
+});
+
+test('the admin flag comes from the account store, at login and with the session', async () => {
+  const created = await (await signup('Boss', 'pass-word')).json();
+  assert.equal(created.admin, false, 'sign-up never finds the flag: it is set by hand afterwards');
+  const res = await login('boss', 'pass-word');
+  const { token, admin } = await res.json();
+  assert.equal(admin, true);
+  assert.deepEqual(await (await post('/account/session', { token })).json(), { username: 'Boss', admin: true });
+  const other = await (await login('Goose', 'pass-word')).json();
+  assert.equal(other.admin, false);
 });
 
 test('account routes check the origin, the JSON and the size', async () => {

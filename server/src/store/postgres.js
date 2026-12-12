@@ -15,6 +15,8 @@
  * the account routes answer 503 and table creation is retried on the next use.
  * Same interface as store/local.js.
  *
+ * An account's `admin` column (false unless set by hand in the database) opens the game's admin panel.
+ *
  * Records live in airblops_stats, one row per account that has any (kills and
  * deaths against real players, the best zombies run), created on first use too.
  */
@@ -30,6 +32,7 @@ create table if not exists airblops_accounts (
   created_at timestamptz not null default now(),
   last_login_at timestamptz
 );
+alter table airblops_accounts add column if not exists admin boolean not null default false;
 alter table airblops_accounts enable row level security;
 create table if not exists airblops_stats (
   username_key text primary key references airblops_accounts (username_key) on delete cascade,
@@ -93,7 +96,7 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
 
   let ready = null;
   const ensure = () => (ready ??= pool.query(SCHEMA).catch((err) => { ready = null; throw err; }));
-  const row = (r) => (r ? { id: String(r.id), username: r.username, passwordHash: r.password_hash } : null);
+  const row = (r) => (r ? { id: String(r.id), username: r.username, passwordHash: r.password_hash, admin: !!r.admin } : null);
 
   return {
     kind: 'postgres',
@@ -101,14 +104,14 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
     async ping() { await pool.query('select 1'); },
     async find(key) {
       await ensure();
-      const { rows } = await pool.query('select id, username, password_hash from airblops_accounts where username_key = $1', [key]);
+      const { rows } = await pool.query('select id, username, password_hash, admin from airblops_accounts where username_key = $1', [key]);
       return row(rows[0]);
     },
     async create({ username, key, passwordHash }) {
       await ensure();
       try {
         const { rows } = await pool.query(
-          'insert into airblops_accounts (username, username_key, password_hash) values ($1, $2, $3) returning id, username, password_hash',
+          'insert into airblops_accounts (username, username_key, password_hash) values ($1, $2, $3) returning id, username, password_hash, admin',
           [username, key, passwordHash]);
         return row(rows[0]);
       } catch (err) {

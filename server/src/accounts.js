@@ -7,6 +7,10 @@
  *     .login({ username, password }, address)
  *     .session({ token })
  *
+ * Every success carries `admin`: the account's admin flag, read from the store
+ * (set by hand in the database), never from the token, so taking it away works
+ * at once. It opens the game's admin panel (testing tools).
+ *
  * Usernames are unique ignoring case ("Ace" and "ace" are the same account)
  * and keep the spelling chosen at sign-up. Wrong team passwords and wrong
  * logins both count against the caller's address (auth.js). A store failure
@@ -26,7 +30,7 @@ export function createAccounts({ store, sessions, teamPassword, limiter }) {
   let dummyHash = null;
   const dummy = async () => (dummyHash ??= await hashPassword('not-a-real-account'));
 
-  const granted = (status, account) => ({ status, body: { token: sessions.issue(account), username: account.username } });
+  const granted = (status, account) => ({ status, body: { token: sessions.issue(account), username: account.username, admin: !!account.admin } });
 
   async function signup(input, address) {
     if (limiter.blocked(address)) return BLOCKED;
@@ -67,9 +71,12 @@ export function createAccounts({ store, sessions, teamPassword, limiter }) {
     return granted(200, account);
   }
 
-  function session(input) {
+  async function session(input) {
     const s = sessions.verify(input?.token);
-    return s ? { status: 200, body: { username: s.username } } : reply(401, 'session', 'Your login has expired. Log in again.');
+    if (!s) return reply(401, 'session', 'Your login has expired. Log in again.');
+    // the login is good without the database; only the admin flag needs it (no flag while it's down)
+    const account = await store.find(s.username.toLowerCase()).catch(() => null);
+    return { status: 200, body: { username: s.username, admin: !!account?.admin } };
   }
 
   return { signup, login, session };

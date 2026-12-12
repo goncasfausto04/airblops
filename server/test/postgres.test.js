@@ -24,7 +24,7 @@ test('accounts are created, found, unique and touched', { skip: !url && 'set TES
     assert.equal(a.username, key.toUpperCase());
     assert.equal(await store.create({ username: key, key, passwordHash: 'h' }), null, 'taken');
     const found = await store.find(key);
-    assert.deepEqual(found, { id: a.id, username: key.toUpperCase(), passwordHash: 'scrypt$x' });
+    assert.deepEqual(found, { id: a.id, username: key.toUpperCase(), passwordHash: 'scrypt$x', admin: false });
     assert.equal(await store.find('nobody_' + key), null);
     await store.touch(a.id);
     await store.ping();

@@ -6,9 +6,10 @@
  *                           (database reachable?)
  *   GET  /health            the same, for Render's health check. Browsers can't rely on
  *                           it: EasyPrivacy (uBlock Origin) blocks ||onrender.com/health
- *   POST /account/signup    { username, password, teamPassword } -> 201 { token, username }
- *   POST /account/login     { username, password }               -> 200 { token, username }
- *   POST /account/session   { token }                            -> 200 { username }
+ *   POST /account/signup    { username, password, teamPassword } -> 201 { token, username, admin }
+ *   POST /account/login     { username, password }               -> 200 { token, username, admin }
+ *   POST /account/session   { token }                            -> 200 { username, admin }
+ *                           (admin: the account's flag in the database, for the admin panel)
  *   POST /account/records   { token } -> 200 { username, me, zombies, players }   (stats.js)
  *   POST /account/zombies   { token, round, score, kills } -> 200 { best, improved }
  *   POST /account/servers   { token } -> 200 { servers }   the server browser (rooms.js list())

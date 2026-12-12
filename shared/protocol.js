@@ -11,10 +11,12 @@
  *                          `||onrender.com/health`, so the page must never call it.
  *
  * Accounts (HTTP, JSON bodies; see server/src/http.js)
- *   POST /account/signup   { username, password, teamPassword } -> 201 { token, username }
+ *   POST /account/signup   { username, password, teamPassword } -> 201 { token, username, admin }
  *                          creating an account needs the team password (GAME_PASSWORD)
- *   POST /account/login    { username, password }               -> 200 { token, username }
- *   POST /account/session  { token }                            -> 200 { username } | 401
+ *   POST /account/login    { username, password }               -> 200 { token, username, admin }
+ *   POST /account/session  { token }                            -> 200 { username, admin } | 401
+ *                          admin: the account may open the admin panel (a flag set by hand
+ *                          in the database; older servers leave it out, which means no)
  *   POST /account/records  { token } -> 200 { me, zombies: [...], players: [...] }
  *                          the player's own records and the two leaderboards (best
  *                          zombies runs; kills and K/D against real players)

@@ -6,7 +6,8 @@
  * which is why index.js requires DATABASE_URL there. Same interface as
  * store/postgres.js:
  *   kind, init(), ping(), find(key), create({ username, key, passwordHash }) -> account | null (taken),
- *   touch(id), close()      account = { id, username, passwordHash }
+ *   touch(id), close()      account = { id, username, passwordHash, admin }
+ * (admin: an account's `"admin": true` in the file, set by hand; never set by the server)
  * Records (key = the username in lower case):
  *   recordKill(killerKey, victimKey)              one kill and one death between real players
  *   recordZombies(key, { round, score, kills })   -> { best: { round, score, kills }, improved }
@@ -37,7 +38,7 @@ export function createLocalStore(file = null) {
     await rename(file + '.tmp', file);
   }
 
-  const publicAccount = (a) => ({ id: a.id, username: a.username, passwordHash: a.passwordHash });
+  const publicAccount = (a) => ({ id: a.id, username: a.username, passwordHash: a.passwordHash, admin: !!a.admin });
   const record = (key) => (data.stats[key] ??= emptyRecord());
   const nameOf = (key) => data.accounts.find((a) => a.key === key)?.username ?? key;
 
