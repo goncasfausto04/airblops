@@ -17,7 +17,7 @@ Nothing to install: open the link and go.
 
 ## 🗺️ Two maps
 - 🌉 **Ponte 25 de Abril:** fight on the bridge, 35 m over the Tagus, round a burnt-out double-decker bus. Real Lisbon is all around (built from OpenStreetMap), with Cristo Rei past the end and an A380 ditched in the river.
-- 🛫 **Aeroporto de Lisboa:** gate 21, round and *inside* an A350. Walk the aisles, hide in business class, slide down the evacuation slide, visit the flight deck. A321s in five liveries taxi and take off beyond the fence.
+- 🛫 **Aeroporto de Lisboa:** gate 21, round and *inside* an A350. Walk the aisles, hide in business class, slide down the evacuation slide, visit the flight deck. A321s in five liveries taxi and take off beyond the fence, with the real airfield and the real Lisbon around (from OpenStreetMap, distances squeezed).
 
 ## 🎮 What you can play
 - 🎯 **Free-for-all** against bots and colleagues: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, and an A400M airstrike at 7 kills.
