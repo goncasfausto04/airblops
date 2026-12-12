@@ -6,13 +6,15 @@
  * poseArm(arm, hand, elbow) lays a forearm (cuff and sleeve) from a hand toward its elbow;
  * Viewmodel calls it every frame after moving the hands.
  *
- * The hand is a tactical glove modelled as one signed-distance shape (weapons/sdf.js): metacarpals
- * fused into a palm with its pads, three phalanges a finger (each finger webbed to the palm only, so
- * fingers lying side by side stay apart), a thumb from the heel of the hand, the wrist, padded finger
- * backs and a moulded knuckle guard. It is meshed once per side and pose (about 175 ms in idle slices,
- * cached; prewarmHands() does the usual ones while the menu idles). The mesh is coloured per vertex:
- * coyote fabric on the back, dark synthetic leather on the palm side and round the fingertips with a
- * stitched seam between, a black guard, and baked occlusion in the creases.
+ * The hand is a tactical glove modelled as one signed-distance shape (weapons/sdf.js) over real anatomy:
+ * metacarpals fanned to knuckles that lie on an arc (the middle one furthest forward and highest), the
+ * extensor tendons on the back, the two heels of the palm, a thumb on its own metacarpal with the muscle
+ * round it and the web to the index, and fingers thinner between their joints than at them (each webbed to
+ * the palm only, so fingers side by side stay apart). It is meshed once per side and pose (in idle slices,
+ * cached; prewarmHands() does the usual ones while the menu idles). gloveFields() gives each vertex its
+ * smooth distances to the panels' edges, joints and seams, and weapons/glove-material.js draws them:
+ * coyote knit on the back, brown leather on the palm side and over the fingertips, stitched seams, a
+ * moulded knuckle guard, creases at the joints.
  *
  * The forearm (makeArm) carries the glove's gauntlet cuff with its hook-and-loop strap (another SDF
  * mesh, cached per side and watch; the left one has a watch) and the combat-shirt sleeve above it: an
@@ -32,39 +34,24 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { M } from './kit.js';
 import { POSES, PREWARM } from './poses.js';
-import { SDF, meshSDFSteps, surfMaterial } from './sdf.js';
+import { gloveMaterial } from './glove-material.js';
+import { SDF, meshSDFSteps } from './sdf.js';
 
-/** Fingers, index to little: root across the knuckles (y), segment lengths, radius. */
+/**
+ * Fingers, index to little: the knuckle (x out of the back, y across, z along the hand), segment lengths,
+ * radius at the knuckle.
+ */
 const FINGERS = [
-  { y: 0.0265, len: [0.041, 0.025, 0.021], r: 0.0093 },
-  { y: 0.0085, len: [0.046, 0.028, 0.022], r: 0.0096 },
-  { y: -0.009, len: [0.043, 0.026, 0.021], r: 0.0091 },
-  { y: -0.0255, len: [0.034, 0.021, 0.018], r: 0.0081 }
+  { x: -0.002, y: 0.0262, z: -0.0875, len: [0.041, 0.025, 0.021], r: 0.0093 },
+  { x: -0.0008, y: 0.0085, z: -0.0895, len: [0.0445, 0.028, 0.022], r: 0.0096 },
+  { x: -0.0015, y: -0.0088, z: -0.0865, len: [0.0415, 0.026, 0.021], r: 0.0091 },
+  { x: -0.0035, y: -0.0245, z: -0.081, len: [0.034, 0.021, 0.0185], r: 0.0081 }
 ];
-const THUMB = [[0.036, 0.0112, 0.0104], [0.028, 0.0104, 0.0092]];   // [length, root radius, tip radius]
-const CMC = [-0.004, 0.02, -0.008];   // the thumb's base joint, by the wrist (where a moved thumb's metacarpal starts)
+const THUMB = [[0.034, 0.0108, 0.01], [0.028, 0.0102, 0.0088]];   // [length, root radius, tip radius]
+const CMC = [-0.0095, 0.0205, -0.012];   // the thumb's base joint, on the palm side by the wrist (its metacarpal starts here)
 
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
-const GLOVE = {
-  fabric: lin(0x7a6a52), leather: lin(0x3b342e), cuff: lin(0x524737), strap: lin(0x222325), guard: lin(0x2a2928), watch: lin(0x161718)
-};
-
 // ---- materials -------------------------------------------------------------------------------
-
-/** Fine, even grain for the glove's bump (uv in metres: one tile is 12 mm; no weave, which shimmers as stripes). */
-const grain = Assets.pixelTex(128, (u, v, x, y) => {
-  const g = 110 + Assets.fbm(u * 16, v * 16, 16, 23, 3) * 90 + Assets.hash(x, y, 17) * 50;
-  return [g, g, g];
-}, { srgb: false, repeat: [1 / 0.012, 1 / 0.012] });
-
-let gloveMat = null;
-function glove() {
-  if (!gloveMat) {
-    gloveMat = surfMaterial({ roughness: 1, metalness: 0, bumpMap: grain, bumpScale: 0.0005 });
-    gloveMat.envMapIntensity = 0.45;
-  }
-  return gloveMat;
-}
 
 /** Ripstop camouflage for the sleeves (an original four-colour blotch print; tiles round the arm). */
 let sleeveMat = null;
@@ -111,7 +98,7 @@ function skeleton(side, pose) {
   };
   FINGERS.forEach((fd, i) => {
     const base = new THREE.Group();
-    base.position.set(-0.002, side * fd.y, -0.088);
+    base.position.set(fd.x, side * fd.y, fd.z);
     base.rotation.x = side * (pose.fan ? pose.fan[i] : -(i - 1.5) * pose.spread);   // (positive: toward the thumb)
     root.add(base);
     const c = chain(base, fd.len, [0, 1, 2].map((s) => [fd.r * (1 - s * 0.07), fd.r * (1 - (s + 1) * 0.07)]));
@@ -125,7 +112,7 @@ function skeleton(side, pose) {
   tRoot.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, -1), new THREE.Vector3(td[0], side * td[1], td[2]).normalize());
   if (pose.thumbRoll) tRoot.quaternion.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), side * pose.thumbRoll));
   root.add(tRoot);
-  const t = chain(tRoot, [0.036, THUMB[1][0]], THUMB.map(([, r0, r1]) => [r0, r1]));
+  const t = chain(tRoot, [THUMB[0][0], THUMB[1][0]], THUMB.map(([, r0, r1]) => [r0, r1]));
   t.joints.forEach((j, s) => { j.rotation.y = pose.thumb[s]; });
   chains.push(t);
   root.updateMatrixWorld(true);
@@ -145,31 +132,44 @@ function gloveShape(side, pose) {
   const s = new SDF();
   const flatX = new THREE.Matrix3();   // identity: flatten across the hand's thickness
   // Palm: four metacarpals fanned from the wrist to the knuckles, fused, with the pads on the palm side
-  FINGERS.forEach((fd, i) => s.cone(V(0.0005, side * fd.y * 0.5, -0.02), V(-0.0015, side * fd.y, -0.086), 0.0128 - i * 0.0004, 0.0122 - i * 0.0007,
-    { k: 0.013, zone: 'palm', flat: 0.84, frame: flatX }));
-  s.ellipsoid(V(0.002, 0, -0.056), V(0.0075, 0.032, 0.03), { k: 0.012, zone: 'palm' });                           // back of the hand
-  s.ellipsoid(V(-0.0085, side * 0.002, -0.073), V(0.0072, 0.035, 0.012), { k: 0.008, zone: 'palm' });            // pad under the knuckles
-  s.ellipsoid(V(-0.0065, -side * 0.022, -0.04), V(0.0105, 0.012, 0.03), { k: 0.011, zone: 'palm' });             // heel, little-finger side
-  s.ellipsoid(V(-0.0075, side * 0.019, -0.03), V(0.0118, 0.0148, 0.026), { k: 0.011, zone: 'palm' });            // heel, thumb side
+  FINGERS.forEach((fd, i) => s.cone(V(0.0012, side * fd.y * 0.52, -0.02), V(fd.x + 0.0006, side * fd.y, fd.z + 0.003), 0.0128 - i * 0.0005, 0.0118 - i * 0.0008,
+    { k: 0.012, zone: 'palm', flat: 0.78, frame: flatX }));
+  s.ellipsoid(V(0.0015, side * 0.001, -0.05), V(0.0078, 0.029, 0.03), { k: 0.012, zone: 'palm' });               // back of the hand
+  s.ellipsoid(V(-0.0075, side * 0.002, -0.073), V(0.0066, 0.033, 0.011), { k: 0.008, zone: 'palm' });            // pad under the knuckles
+  s.ellipsoid(V(-0.0062, -side * 0.0215, -0.038), V(0.0102, 0.0108, 0.028), { k: 0.011, zone: 'palm' });         // heel, little-finger side
   s.ellipsoid(V(0.001, 0, 0.004), V(0.0184, 0.0248, 0.027), { k: 0.012, zone: 'wrist' });   // (into the forearm's cuff)
-  // A pose that moves the thumb's root swings its metacarpal (the web and the ball of the thumb) out to it
-  if (pose.thumbRoot) s.cone(V(CMC[0], side * CMC[1], CMC[2]), V(pose.thumbRoot[0], side * pose.thumbRoot[1], pose.thumbRoot[2]), 0.0132, 0.0114, { k: 0.012, zone: 'palm' });
-  // The knuckle guard
-  s.box(V(0.0112, side * 0.0005, -0.0805), V(0.0036, 0.0365, 0.0085), 0.0032, { k: 0.004, zone: 'guard' });
-  FINGERS.forEach((fd) => s.ellipsoid(V(0.0128, side * fd.y, -0.081), V(0.0042, 0.0074, 0.0074), { k: 0.0025, zone: 'guard' }));
-  // Fingers and thumb: tapered capsules a little flatter than wide, only the first segment webbed to the palm
+  // The knuckles, and the tendons running up to them
+  FINGERS.forEach((fd, i) => {
+    s.cone(V(0.0092, side * fd.y * 0.42, -0.03), V(fd.x + 0.0092, side * fd.y, fd.z + 0.012), 0.0016, 0.0026, { k: 0.005, zone: 'palm' });
+    s.ellipsoid(V(fd.x + 0.0072, side * fd.y, fd.z + 0.001), V(0.0058, 0.0078 - i * 0.0004, 0.0092), { k: 0.005, zone: 'palm' });
+  });
+  // The thumb's metacarpal, the muscle round it, and the web of skin to the index's metacarpal
+  const c = V(CMC[0], side * CMC[1], CMC[2]), tr = pose.thumbRoot || [-0.01, 0.03, -0.024], r = V(tr[0], side * tr[1], tr[2]);
+  const along = (t) => c.clone().lerp(r, t), index = (t) => V(0.0012, side * 0.0262 * (0.52 + 0.48 * t), -0.02 - 0.0675 * t);
+  s.cone(c, r, 0.0138, 0.0112, { k: 0.014, zone: 'palm' });
+  s.cone(along(0.1).lerp(V(-0.006, side * 0.008, -0.03), 0.3), along(0.62).lerp(V(-0.006, side * 0.008, -0.04), 0.25), 0.0118, 0.0105, { k: 0.014, zone: 'palm' });
+  s.cone(along(0.45), index(0.18), 0.0105, 0.0095, { k: 0.014, zone: 'palm' });
+  s.cone(along(0.72), index(0.42), 0.0072, 0.0072, { k: 0.016, zone: 'palm' });
+  // The knuckle guard: a slim strip moulded over the knuckles' arc
+  for (let i = 0; i < 3; i++) {
+    const a = FINGERS[i], b = FINGERS[i + 1];
+    s.cone(V(a.x + 0.0098, side * a.y, a.z + 0.0025), V(b.x + 0.0098, side * b.y, b.z + 0.0025), 0.0046 - i * 0.0002, 0.0044 - i * 0.0002, { k: 0.003, zone: 'guard' });
+  }
+  // Fingers and thumb: thinner between the joints, a pad at the tip; only the first segment is webbed to the palm
   skeleton(side, pose).forEach((segs, f) => {
-    const g = f + 1;
-    segs.forEach((q, i) => s.cone(q.a, q.b, q.r0, q.r1, {
-      k: i ? 0.0028 : 0, zone: 'finger', flat: f === 4 ? 0.9 : 0.86, frame: q.frame,
-      extra: { g, web: i === 0 ? (f === 4 ? 0.012 : 0.0075) : 0, seg: i, last: i === segs.length - 1, thumb: f === 4, palmDir: q.palm }
-    }));
-    // moulded rubber pads on the backs of the first two segments (the thumb's first)
+    const g = f + 1, thumb = f === 4;
     segs.forEach((q, i) => {
-      if (i > (f === 4 ? 0 : 1)) return;
-      const L = q.a.distanceTo(q.b), back = q.palm.clone().negate();
-      const c = q.a.clone().lerp(q.b, 0.5).addScaledVector(back, q.r0 * 0.8);
-      s.box(c, V(0.0022, q.r0 * 0.7, L * (i ? 0.3 : 0.34)), 0.0019, { k: 0.0016, zone: 'guard', frame: q.frame, extra: { g } });
+      const last = i === segs.length - 1, waist = last ? 1 : 0.97;
+      s.cone(q.a, q.b, q.r0 * (i ? 0.98 : 1), q.r1 * waist, {
+        k: i ? 0.0024 : 0, zone: 'finger', flat: thumb ? 0.9 : 0.88, frame: q.frame,
+        extra: { g, web: i === 0 ? (thumb ? 0.012 : 0.0075) : 0 }
+      });
+    });
+    segs.forEach((q, i) => {
+      const back = q.palm.clone().negate(), L = q.a.distanceTo(q.b);
+      // the joint's knuckle, on the back; the pad under the tip
+      if (i || thumb) s.ellipsoid(q.a.clone().addScaledVector(back, q.r0 * 0.14), V(q.r0 * 0.94, q.r0 * 1, q.r0 * 1.25), { k: 0.003, zone: 'finger', frame: q.frame, extra: { g } });
+      if (i === segs.length - 1) s.ellipsoid(q.a.clone().lerp(q.b, 0.72).addScaledVector(q.palm, q.r1 * 0.22), V(q.r1 * 0.84, q.r1 * 1.02, L * 0.42), { k: 0.004, zone: 'finger', frame: q.frame, extra: { g } });
     });
   });
   return s;
@@ -204,45 +204,91 @@ function gloveDist(s) {
     }
     return d;
   };
+  s.palm = (x, y, z) => s.union(base, x, y, z);
   return s;
 }
 
-/** Vertex colour, roughness and bump per zone, with a stitched seam where the palm leather meets the back. */
-function shadeGlove(side) {
-  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+/**
+ * Panel fields: what each vertex tells the glove's material (see glove-material.js), as a function of its
+ * position. Every field is a smooth distance, blended between the parts of the hand that meet at the
+ * point (the palm, the thumb's metacarpal, a finger's segments), so the seams drawn from them run clean.
+ */
+function gloveFields(s, side, pose) {
+  const sk = skeleton(side, pose), rel = new THREE.Vector3(), out = [0, 0, 0, 0, 0, 0, -1, 0];
   const ss = (e0, e1, x) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
-  return (p, n, ao, q) => {
-    let c = GLOVE.fabric, rough = 0.93, bump = 1;
-    let seam = 0;
-    const leatherBy = (dot, thr) => {
-      const t = ss(thr - 0.06, thr + 0.06, dot);
-      seam = Math.max(seam, 1 - Math.min(1, Math.abs(dot - thr) / 0.035));
-      return t;
+  const smax = (a, b, k) => { const h = Math.max(0, k - Math.abs(a - b)); return Math.max(a, b) + h * h / k * 0.25; };
+  const chains = sk.map((segs, f) => {
+    let u = f === 4 ? 0.046 : -FINGERS[f].z;
+    return segs.map((q, i) => {
+      const L = q.a.distanceTo(q.b), o = { a: q.a, dir: q.b.clone().sub(q.a).divideScalar(L), palm: q.palm, L, r0: q.r0, r1: q.r1, u, i, last: i === segs.length - 1, thumb: f === 4 };
+      u += L;
+      return o;
+    });
+  });
+  const c = V(CMC[0], side * CMC[1], CMC[2]), root = sk[4][0].a, metaL = c.distanceTo(root);
+  const metaDir = root.clone().sub(c).divideScalar(metaL), metaPalm = sk[4][0].palm.clone().add(V(-0.6, 0, 0));
+  metaPalm.addScaledVector(metaDir, -metaPalm.dot(metaDir)).normalize();
+  const meta = { a: c, dir: metaDir, palm: metaPalm, L: metaL, r0: 0.0138, r1: 0.0112, u: 0, i: 0, meta: true };
+  const guard = FINGERS.map((fd) => [side * fd.y, fd.z + 0.0025]);
+
+  return (p, n, ao) => {
+    let w = 0, leather = 0, along = 0, crease = 0, strength = 0;
+    const add = (k, l, u, cr, st) => { w += k; leather += k * l; along += k * u; if (st * k > strength) { strength = st * k; crease = cr; } };
+    /** A segment's part: the side seam a little to the palm side of its middle, the leather cap over the tip, the joints. */
+    const segment = (q, d0) => {
+      rel.subVectors(p, q.a);
+      const t = rel.dot(q.dir), h = rel.dot(q.palm), tc = Math.min(q.L, Math.max(0, t)), r = q.r0 + (q.r1 - q.r0) * tc / q.L;
+      const d = Math.sqrt(Math.max(0, rel.lengthSq() - 2 * t * tc + tc * tc)) - r;
+      const k = Math.exp(-Math.max(0, d - d0) / 0.0018);
+      if (k < 1e-4) return;
+      let l = h - (q.meta ? 0.002 : 0.0012);
+      if (q.last) l = smax(l, t - q.L * 0.62, 0.006);
+      const joint = t < q.L * 0.5 || q.last ? t : t - q.L, first = q.i === 0 && t < q.L * 0.5;
+      add(k, l, q.u + t, joint, q.meta ? 0 : (first && !q.thumb ? 0.35 : 0.8) * (1 - ss(0.003, 0.0095, Math.abs(joint))));
     };
-    let t = 0;
-    switch (q.zone) {
-      case 'palm': t = leatherBy(-n.x, 0.2); break;
-      case 'wrist': t = leatherBy(-n.x, 0.35) * (1 - ss(-0.004, 0.004, p.z)); break;
-      case 'finger':
-        if (q.last && !q.thumb) t = 1;
-        else if (q.last && q.thumb) t = Math.max(leatherBy(n.dot(q.palmDir), -0.3), 0);
-        else t = leatherBy(n.dot(q.palmDir), q.thumb ? -0.1 : 0.05);
-        break;
-      case 'cuff': c = GLOVE.cuff; rough = 0.9; bump = 0.7; break;
-      case 'strap': c = GLOVE.strap; rough = 0.82; bump = 0.5; break;
-      case 'band': c = GLOVE.watch; rough = 0.7; bump = 0.4; break;
-      case 'guard': c = GLOVE.guard; rough = 0.5; bump = 0; break;
+    // the finger (or the thumb) the point is on, if it is nearer than the palm's parts by more than the blend
+    let own = -1, best = 1e9;
+    chains.forEach((segs, f) => segs.forEach((q) => {
+      rel.subVectors(p, q.a);
+      const t = Math.min(q.L, Math.max(0, rel.dot(q.dir))), r = q.r0 + (q.r1 - q.r0) * t / q.L;
+      const d = Math.sqrt(Math.max(0, rel.lengthSq() - 2 * rel.dot(q.dir) * t + t * t)) - r;
+      if (d < best) { best = d; own = f; }
+    }));
+    const palm = s.palm(p.x, p.y, p.z), d0 = Math.min(palm, best);
+    chains[own].forEach((q) => segment(q, d0));
+    const kp = Math.exp(-Math.max(0, palm - d0) / 0.0018);
+    if (kp > 1e-4) {
+      // the palm: the seam lies in a plane through the hand's edges; the leather stops short of the wrist
+      const y = p.y * side, wrist = 1 - ss(0.002, 0.02, Math.abs(p.z + 0.004));
+      const lp = -smax(p.x + 0.0022 - 0.002 * ss(0.01, 0.03, y), p.z + 0.012, 0.01);
+      // the thumb's side of the palm goes over to the thumb's own seam
+      rel.subVectors(p, meta.a);
+      const t = rel.dot(meta.dir), h = rel.dot(meta.palm), tc = Math.min(meta.L, Math.max(0, t));
+      const dm = Math.sqrt(Math.max(0, rel.lengthSq() - 2 * t * tc + tc * tc)) - (meta.r0 + (meta.r1 - meta.r0) * tc / meta.L);
+      const m = (1 - ss(0.001, 0.009, dm)) * ss(0.1, 0.55, t / meta.L);
+      add(kp, lp + (h - 0.002 - lp) * m, -p.z + (t + p.z) * m, p.z + 0.004, 0.4 * wrist * (1 - ss(0.001, 0.02, -0.008 - p.x)) * (1 - m));
     }
-    if (t > 0) { c = mix(c, GLOVE.leather, t); rough += (0.58 - rough) * t; bump += (0.2 - bump) * t; }
-    const k = ao * (1 - 0.35 * seam * seam);
-    return [c[0] * k, c[1] * k, c[2] * k, rough, bump];
+    // the guard: a strip along the knuckles' arc, narrower between them
+    let g = -0.02;
+    if (p.x > 0) {
+      for (let i = 0; i < 3; i++) {
+        const [ay, az] = guard[i], [by, bz] = guard[i + 1], ey = by - ay, ez = bz - az, l2 = ey * ey + ez * ez;
+        const t = Math.min(1, Math.max(0, ((p.y - ay) * ey + (p.z - az) * ez) / l2));
+        const d = Math.hypot(p.y - ay - ey * t, p.z - az - ez * t);
+        g = Math.max(g, 0.0066 + 0.0007 * Math.cos(t * Math.PI * 2) - d);
+      }
+      g = Math.min(g, p.x - 0.0055);
+    }
+    out[0] = leather / w; out[1] = g; out[2] = along / w; out[3] = ao;
+    out[4] = crease; out[5] = Math.min(1, strength / w); out[6] = -0.02; out[7] = 0;
+    return out;
   };
 }
 
 /** Meshing a glove, as steps (see meshSDFSteps); returns the geometry. */
 function* gloveSteps(side, poseName) {
-  const pose = POSES[poseName] || POSES.wrap;
-  return yield* meshShape(gloveDist(gloveShape(side, pose)), side);
+  const pose = POSES[poseName] || POSES.wrap, s = gloveDist(gloveShape(side, pose));
+  return yield* meshShape(s, gloveFields(s, side, pose));
 }
 
 /**
@@ -258,15 +304,23 @@ function* cuffSteps(side, watch) {
     s.band(V(0.0012, 0, 0.02), 0.024, 0.0304, 0.0092, 0.003, { k: 0.0012, zone: 'strap' });
     s.box(V(0.0248, side * 0.007, 0.02), V(0.0028, 0.015, 0.0078), 0.0024, { k: 0.001, zone: 'strap' });
   }
-  const geo = yield* meshShape(s, side);
+  // the strap's edges (the band round the wrist, and the pull tab on the back)
+  const strap = (p) => {
+    const z = Math.abs(p.z - 0.02);
+    if (watch) return 0.0068 - z;
+    const ty = Math.abs(p.y - side * 0.007) - 0.013, tz = z - 0.0058;
+    const tab = p.x > 0 ? 0.002 - Math.hypot(Math.max(ty, 0), Math.max(tz, 0)) - Math.min(Math.max(ty, tz), 0) : -0.02;
+    return Math.max(0.0088 - z, tab);
+  };
+  const geo = yield* meshShape(s, (p, n, ao) => [-0.02, -0.02, 0, ao, 0, 0, strap(p), 1]);
   return geo.rotateX(-Math.PI / 2);
 }
 
-function* meshShape(s, side) {
+function* meshShape(s, fields) {
   const min = V(1, 1, 1), max = V(-1, -1, -1);
   s.p.forEach((q) => { const b = q.bound; min.min(V(b.c.x - b.r, b.c.y - b.r, b.c.z - b.r)); max.max(V(b.c.x + b.r, b.c.y + b.r, b.c.z + b.r)); });
   min.subScalar(0.004); max.addScalar(0.004);
-  return yield* meshSDFSteps(s, min, max, 0.0024, shadeGlove(side));
+  return yield* meshSDFSteps(s, min, max, 0.0024, fields);
 }
 
 /** Meshes by key ('hand|side|pose', 'cuff|side|watch'): built once, by an idle-time job or on first use. */
@@ -325,9 +379,9 @@ function addWatch(arm) {
  * A gloved hand in pose poseName (POSES); side +1 right, -1 left. The fingers never move once posed,
  * so each hand is meshed once per pose and shared.
  */
-function makeHand(side, poseName) {
+export function makeHand(side, poseName) {
   const hand = new THREE.Group();
-  hand.add(new THREE.Mesh(meshFor(`hand|${side}|${POSES[poseName] ? poseName : 'wrap'}`), glove()));
+  hand.add(new THREE.Mesh(meshFor(`hand|${side}|${POSES[poseName] ? poseName : 'wrap'}`), gloveMaterial()));
   return hand;
 }
 
@@ -428,7 +482,7 @@ const SLEEVE_GAP = 0.042;   // the sleeve's hem sits this far up the forearm, so
 /** The forearm from the wrist up: the glove's cuff (and the watch on the left), then the sleeve. */
 function makeArm(side, watch) {
   const arm = new THREE.Group();
-  arm.add(new THREE.Mesh(meshFor(`cuff|${side}|${!!watch}`), glove()));
+  arm.add(new THREE.Mesh(meshFor(`cuff|${side}|${!!watch}`), gloveMaterial()));
   const sl = new THREE.Mesh(sleeveGeometry(), sleeve());
   sl.position.y = SLEEVE_GAP;
   arm.add(sl);

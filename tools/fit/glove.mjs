@@ -28,14 +28,14 @@ const cut = (a, b) => {
 put('sdf.mjs', fs.readFileSync(`${root}src/weapons/sdf.js`, 'utf8').replace("from 'three'", `from '${three}'`));
 put('glove.mjs', `import * as THREE from '${three}';
 import { SDF } from './sdf.mjs';
-${cut('/** Fingers, index to little', 'const lin =')}
-${cut('/** Joint chains of a pose', '/** Vertex colour, roughness')}
-export { THREE, skeleton, gloveShape, gloveDist };
+${cut('const FINGERS =', 'const lin =')}
+${cut('/** Joint chains of a pose', '/** Meshing a glove, as steps')}
+export { THREE, skeleton, gloveShape, gloveDist, gloveFields, CMC };
 `);
 const G = await import(`${gen}glove.mjs`);
 const { POSES } = await import(`${root}src/weapons/poses.js`);
 
-export const { THREE, skeleton } = G;
+export const { THREE, skeleton, CMC, gloveFields } = G;
 export { POSES };
 export const glove = (side, pose) => G.gloveDist(G.gloveShape(side, pose));
 

@@ -29,11 +29,16 @@
  *              support fingers of a pistol grip close over the shooting hand's)
  *   keep       "right" | "left": leave that hand where the gun's spec puts it, with its pose's fingers,
  *              and solve only the thumb (geo, thumb and the elbow keys are all it needs)
+ *   refit      true, with keep: start from that hand's place, but slide the palm to contact and close the
+ *              fingers again (after a change to the glove's shape)
+ *   curled     [a, b, c]: start closing the fingers from these joint curls instead of open (radians: a
+ *              rifle's open shooting fingers would hit the magazine on the way)
+ *   shift      [x, y, z], with refit: move that hand by this first (weapon coordinates)
  *   reach      forearm length (m, default 0.3), ext / dev: the wrist's extension and deviation
  *              in degrees for the elbow (defaults 10 and -25)
  */
 import fs from 'fs';
-import { THREE, skeleton, glove, POSES, handFrame } from './glove.mjs';
+import { THREE, skeleton, glove, POSES, handFrame, CMC as CMC0 } from './glove.mjs';
 import { gunField } from './gun-field.mjs';
 
 const spec = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
@@ -49,7 +54,17 @@ if (spec.with) {
   const inv = handFrame(o).invert(), q = new THREE.Vector3(), alone = gun.dist;
   gun.dist = (x, y, z) => { q.set(x, y, z).applyMatrix4(inv); return Math.min(alone(x, y, z), og.dist(q.x, q.y, q.z)); };
 }
-if (kept) Object.assign(spec, { side: spec.keep === 'left' ? -1 : 1, palm: kept.palm, fingers: kept.fingers, at: kept.pos, anchor: [0, 0, 0] });
+// the solver asks for the same small region millions of times: remember the distances on a 1 mm lattice
+{
+  const exact = gun.dist, H = 0.001, memo = new Map();
+  const at = (i, j, k) => { const n = (i + 2048) * 16777216 + (j + 2048) * 4096 + k + 2048; let d = memo.get(n); if (d === undefined) memo.set(n, (d = exact(i * H, j * H, k * H))); return d; };
+  gun.dist = (x, y, z) => {
+    const i = Math.floor(x / H), j = Math.floor(y / H), k = Math.floor(z / H), u = x / H - i, v = y / H - j, w = z / H - k;
+    const row = (b, c) => at(i, j + b, k + c) * (1 - u) + at(i + 1, j + b, k + c) * u;
+    return (row(0, 0) * (1 - v) + row(1, 0) * v) * (1 - w) + (row(0, 1) * (1 - v) + row(1, 1) * v) * w;
+  };
+}
+if (kept) Object.assign(spec, { side: spec.keep === 'left' ? -1 : 1, palm: kept.palm, fingers: kept.fingers, at: kept.pos.map((v, i) => v + (spec.shift ? spec.shift[i] : 0)), anchor: [0, 0, 0] });
 const side = spec.side ?? 1, gap = spec.contact ?? 0.0008, coupling = spec.coupling || [1, 1.1, 0.75];
 const LIMIT = [1.75, 1.9, 1.45];
 const V = (a) => new THREE.Vector3(...a);
@@ -71,8 +86,8 @@ function depth(segs, M, n = 7) {
   }
   return worst;
 }
-const pose = kept ? JSON.parse(JSON.stringify(POSES[kept.pose])) : { f: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], thumb: [0.2, 0.2], thumbIn: 0, spread: spec.spread ?? 0 };
-if (!kept) {
+const pose = kept && !spec.refit ? JSON.parse(JSON.stringify(POSES[kept.pose])) : { f: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], thumb: [0.2, 0.2], thumbIn: 0, spread: spec.spread ?? 0 };
+if (!kept || spec.refit) {
 
 // 1. the palm: slide the open hand along the palm's normal until the palm touches. The palm's points
 // are on the open glove's real surface (marched out along -X), so the pads at the finger roots count.
@@ -99,7 +114,7 @@ console.log('palm moved', (lo * 1000).toFixed(1), 'mm along its normal');
 {
 const M = frame();
 for (let f = 0; f < 4; f++) {
-  const j = [0, 0, 0], frozen = [false, false, false];
+  const j = (spec.curled || [0, 0, 0]).slice(), frozen = [false, false, false];
   for (let step = 0; step < 400 && frozen.some((x) => !x); step++) {
     const k = frozen.indexOf(false);
     const trial = j.slice();
@@ -132,9 +147,10 @@ if (spec.trigger) {
     const s = d[2], pad = s.a.clone().lerp(s.b, 0.5).addScaledVector(s.palm, s.r0 * 0.9);
     const pen = Math.max(0, Math.max(...d.map((g) => depth([g], M))) + gap);
     if (report) console.log('trigger pad', (pad.distanceTo(goal) * 1000).toFixed(1), 'mm from the trigger; into the weapon', (pen * 1000).toFixed(1), 'mm');
-    return pad.distanceToSquared(goal) * 4e4 + pen * pen * 6e5 + q.slice(1).reduce((a, v, i) => a + (Math.max(0, v - LIMIT[i]) * 8) ** 2 + (Math.max(0, -v) * 8) ** 2, 0);
+    return pad.distanceToSquared(goal) * 4e4 + pen * pen * 6e5 + q.slice(1).reduce((a, v, i) => a + (Math.max(0, v - LIMIT[i] + 0.03) * 30) ** 2 + (Math.max(0, -v) * 8) ** 2, 0);
   };
-  let best = [0.1, 0.5, 0.9, 0.3], bc = tcost(best);
+  const was = kept && POSES[kept.pose];   // (a refitted hand starts from the trigger finger it had)
+  let best = was ? [(was.fan || [0])[0], ...was.f[0]] : [0.1, 0.5, 0.9, 0.3], bc = tcost(best);
   for (let run = 0; run < 6; run++) {
     let cur = run ? best.map((v) => v + r() * 0.6) : best.slice(), cc = tcost(cur), step = 1;
     for (let it = 0; it < 1500; it++) {
@@ -155,7 +171,7 @@ let fitted = { ...pose };
 if (spec.thumb !== false) {
 // 3. the thumb: its pad at the target, facing it, outside the weapon and the fingers, a natural metacarpal
 // (thumbRoot is in the right hand's frame for either side, so the palm point it hangs from is too)
-const CMC = V([-0.004, 0.02, -0.008]);
+const CMC = V(CMC0);
 const sk0 = skeleton(side, pose);
 let target, targetNormal;
 const toHand = new THREE.Matrix4().copy(M).invert();
@@ -199,11 +215,16 @@ function cost(p, report) {
   }
   c += pen * 6e5;   // going into the gun or the fingers costs far more than missing the target
   const meta = V(P.thumbRoot).distanceTo(CMC);
-  c += ((meta - 0.046) * 200) ** 2;
+  c += ((meta - 0.046) * 400) ** 2;
+  // a real thumb's metacarpal opens about 55 degrees from the hand's axis at most, and stays on its thumb side
+  const md = V(P.thumbRoot).sub(CMC).normalize();
+  c += (Math.max(0, 0.574 + md.z) * 30) ** 2 + (Math.max(0, -0.05 - md.y) * 20) ** 2 + (Math.max(0, md.x - 0.1) * 20) ** 2;
   c += Math.max(0, 0.7 - V(P.thumbRoot).sub(CMC).normalize().dot(V(p.slice(3, 6)).normalize())) * 8;
   for (const jv of p.slice(7, 9)) c += (Math.max(0, jv - maxCurl) * 8) ** 2 + (Math.max(0, -0.1 - jv) * 8) ** 2;
   if (report) console.log('thumb pad', (pad.distanceTo(target) * 1000).toFixed(1), 'mm from its target; into the weapon',
-    (Math.max(0, depth([th[0], th[1]], M)) * 1000).toFixed(1), 'mm');
+    (Math.max(0, depth([th[0], th[1]], M)) * 1000).toFixed(1), 'mm; at',
+    pad.clone().applyMatrix4(M).toArray().map((v) => +v.toFixed(3)).join(' '), 'pointing', dir.clone().transformDirection(M).toArray().map((v) => +v.toFixed(2)).join(' '),
+    '; base opens', (Math.acos(-md.z) * 180 / Math.PI).toFixed(0), 'degrees, cost', c.toFixed(2));
   return c;
 }
 let seed = 11;
@@ -231,8 +252,9 @@ delete fitted.thumbIn;
 // (the thumb is +Y of the frame on a right hand, -Y on a left one)
 const DEG = Math.PI / 180, fdir = V(spec.fingers).normalize();
 const fa = fdir.clone().addScaledVector(bx, -Math.tan((spec.ext ?? 10) * DEG)).addScaledVector(by, -side * Math.tan((spec.dev ?? -25) * DEG)).normalize();
-const elbow = pos.clone().addScaledVector(fa, -(spec.reach ?? 0.3));
+// (a refitted hand keeps its forearm's line)
+const elbow = kept ? V(kept.elbow).sub(V(kept.pos)).add(pos) : pos.clone().addScaledVector(fa, -(spec.reach ?? 0.3));
 const r4 = (v) => v.map((x) => +x.toFixed(4));
 console.log('pose:', JSON.stringify(fitted));
-if (kept) console.log('kept: the hand and fingers are unchanged; poses.js only');
+if (kept && !spec.refit) console.log('kept: the hand and fingers are unchanged; poses.js only');
 else console.log('hand:', JSON.stringify({ pos: r4(pos.toArray()), palm: spec.palm, fingers: spec.fingers, elbow: r4(elbow.toArray()) }));

@@ -11,17 +11,16 @@
  *   s.band(c, a, b, hz, round, { k, zone, frame, taper })  elliptical cylinder along z (semi-axes a, b), rounded edges;
  *                                                     taper widens it toward +z (a band, a cuff)
  *   s.dist(x, y, z)                                   signed distance (negative inside)
- *   s.nearest(x, y, z)                                the primitive closest to a point (for colouring)
  *
  * k is how far (metres) a primitive blends into what was added before it. frame (a Matrix3 whose
  * columns are the primitive's axes) orients boxes and ellipsoids, and flattens cones along its x axis
- * (flat < 1). zone is free data for the caller's colouring.
+ * (flat < 1). zone is a free label.
  *
- * meshSDF(sdf, min, max, h, shade) polygonises the surface with surface nets on a grid of step h. Only
+ * meshSDF(sdf, min, max, h, fields) polygonises the surface with surface nets on a grid of step h. Only
  * the blocks near the surface are sampled finely. Vertices are projected onto the surface, normals are
- * the distance gradient, and ambient occlusion is measured along the normal. shade(p, n, ao, prim)
- * returns [r, g, b, roughness, bump] for each vertex (colours linear). Returns a BufferGeometry with
- * position, normal, color, uv (projected on the dominant axis, metres) and surf (roughness, bump).
+ * the distance gradient, and ambient occlusion is measured along the normal. fields(p, n, ao) returns
+ * eight numbers for each vertex (the caller's material reads them; see glove-material.js). Returns a
+ * BufferGeometry with position, normal and the fields as two vec4 attributes, gA and gB.
  */
 import * as THREE from 'three';
 
@@ -145,14 +144,6 @@ export class SDF {
   }
 
   dist(x, y, z) { this.compile(); return this.union(this.all, x, y, z); }
-
-  /** The primitive (its record) closest to a point. */
-  nearest(x, y, z) {
-    this.compile();
-    let best = 0, bd = 1e9;
-    for (let i = 0; i < this.p.length; i++) { const di = this.one(i, x, y, z); if (di < bd) { bd = di; best = i; } }
-    return this.p[best];
-  }
 }
 
 // tetrahedral gradient taps
@@ -164,8 +155,8 @@ function gradient(f, x, y, z, e, out) {
 }
 
 /** meshSDF, run to the end at once. */
-export function meshSDF(sdf, min, max, h, shade) {
-  const it = meshSDFSteps(sdf, min, max, h, shade);
+export function meshSDF(sdf, min, max, h, fields) {
+  const it = meshSDFSteps(sdf, min, max, h, fields);
   let r = it.next();
   while (!r.done) r = it.next();
   return r.value;
@@ -175,7 +166,7 @@ export function meshSDF(sdf, min, max, h, shade) {
  * meshSDF as a generator: it yields every few thousand samples or vertices (a caller can spread the
  * work over idle time) and returns the geometry.
  */
-export function* meshSDFSteps(sdf, min, max, h, shade) {
+export function* meshSDFSteps(sdf, min, max, h, fields) {
   sdf.compile();
   const f = (x, y, z) => sdf.dist(x, y, z);
   const nx = Math.ceil((max.x - min.x) / h) + 1, ny = Math.ceil((max.y - min.y) / h) + 1, nz = Math.ceil((max.z - min.z) / h) + 1;
@@ -251,9 +242,9 @@ export function* meshSDFSteps(sdf, min, max, h, shade) {
     if (k % 8 === 7) yield;
   }
   // Project onto the surface (gradient from the grid), normals from the exact gradient, occlusion
-  // along the normal, then the caller's shading
+  // along the normal, then the caller's fields
   const n = pos.length / 3;
-  const nor = new Float32Array(n * 3), col = new Float32Array(n * 3), uv = new Float32Array(n * 2), surf = new Float32Array(n * 2);
+  const nor = new Float32Array(n * 3), gA = new Float32Array(n * 4), gB = new Float32Array(n * 4);
   const g = new THREE.Vector3(), pv = new THREE.Vector3();
   const e = h * 0.2;
   const at = (i, j, k) => val[Math.min(nx - 1, Math.max(0, i)) + Math.min(ny - 1, Math.max(0, j)) * sy + Math.min(nz - 1, Math.max(0, k)) * sz];
@@ -275,39 +266,16 @@ export function* meshSDFSteps(sdf, min, max, h, shade) {
     }
     const ao = Math.max(0.3, Math.min(1, 1 - occ * 95));
     pv.set(x, y, z);
-    const [r, gg, b, rough, bump] = shade(pv, g, ao, sdf.nearest(x, y, z));
-    col[v * 3] = r; col[v * 3 + 1] = gg; col[v * 3 + 2] = b;
-    surf[v * 2] = rough; surf[v * 2 + 1] = bump;
-    const ax = Math.abs(g.x), ay = Math.abs(g.y), az = Math.abs(g.z);
-    if (ax >= ay && ax >= az) { uv[v * 2] = z; uv[v * 2 + 1] = y; } else if (ay >= az) { uv[v * 2] = x; uv[v * 2 + 1] = z; } else { uv[v * 2] = x; uv[v * 2 + 1] = y; }
+    const q = fields(pv, g, ao);
+    for (let c = 0; c < 4; c++) { gA[v * 4 + c] = q[c]; gB[v * 4 + c] = q[4 + c]; }
     if (v % 700 === 699) yield;
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
   geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-  geo.setAttribute('surf', new THREE.BufferAttribute(surf, 2));
+  geo.setAttribute('gA', new THREE.BufferAttribute(gA, 4));
+  geo.setAttribute('gB', new THREE.BufferAttribute(gB, 4));
   geo.setIndex(new THREE.BufferAttribute(n > 65535 ? new Uint32Array(idx) : new Uint16Array(idx), 1));
   geo.computeBoundingSphere();
   return geo;
-}
-
-/**
- * A MeshStandardMaterial that reads a per-vertex `surf` attribute: x scales the roughness, y the bump
- * (leather patches are smoother and flatter than the fabric round them, in the same mesh).
- */
-export function surfMaterial(params) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...params });
-  m.onBeforeCompile = (sh) => {
-    sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec2 surf;\nvarying vec2 vSurf;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSurf = surf;');
-    sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec2 vSurf;')
-      .replace('#include <bumpmap_pars_fragment>', THREE.ShaderChunk.bumpmap_pars_fragment.replace(/bumpScale \*/g, 'bumpScale * vSurf.y *'))
-      .replace('#include <roughnessmap_fragment>', THREE.ShaderChunk.roughnessmap_fragment.replace('float roughnessFactor = roughness;', 'float roughnessFactor = roughness * vSurf.x;'));
-  };
-  m.customProgramCacheKey = () => 'surf';
-  return m;
 }

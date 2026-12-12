@@ -25,6 +25,8 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
 | `viewmodel/studio.mjs spec.json` | viewmodel close-ups from any angle (see the file's header for the spec) |
+| `viewmodel/glove.mjs [poses\|open] [side]` | a glove on its own from six sides on a plain background, and its meshing time; exits 1 on a page error |
+| `viewmodel/compare.mjs <before url> <after url> [ids] [quality]` | the same views of two builds (the old one served from a git worktree), from one fixed spot |
 | `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `ads`, or one `attack`, `attack2`, `stab`, `inspect` or `reload` |
 | `viewmodel/phases.mjs [moves] [phases]` | the knife's moves or a gun's reload (`reload:<id>`) frozen at set phases, to judge an animation frame by frame |
 | `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
@@ -32,6 +34,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
 | `fit/check-hand.mjs out/geo/<id>.json` | the same check as `pen.mjs`, offline and per finger, for iterating on a pose |
 | `fit/close-hand.mjs fit/specs/<id>.json` | fits a hand from a spec: slides the palm to contact, closes the fingers, solves the thumb, derives the elbow (see the file's header); with `keep` it solves only the thumb of a hand already in place |
+| `fit/anatomy.mjs [poses]` | whether a real hand could make each glove pose: the thumb base's angle and length, the joints' limits, left mirroring right; exits 1 on a failure |
 | `fit/apply.py <pose> [<model file> <hand>]` | writes `close-hand.mjs`'s output (on stdin) into `poses.js`, and the hand spec into the model file when the fit printed one |
 | `fit/star-pinch.mjs` | the shuriken pose's fit, a worked example of solving a thumb |
 
