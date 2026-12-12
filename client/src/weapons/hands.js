@@ -47,7 +47,7 @@ const FINGERS = [
   { x: -0.0015, y: -0.0088, z: -0.0865, len: [0.0415, 0.026, 0.021], r: 0.0091 },
   { x: -0.0035, y: -0.0245, z: -0.081, len: [0.034, 0.021, 0.0185], r: 0.0081 }
 ];
-const THUMB = [[0.034, 0.0108, 0.01], [0.028, 0.0102, 0.0088]];   // [length, root radius, tip radius]
+const THUMB = [[0.03, 0.0108, 0.01], [0.0235, 0.0102, 0.0088]];   // [length, root radius, tip radius]
 const CMC = [-0.0095, 0.0205, -0.012];   // the thumb's base joint, on the palm side by the wrist (its metacarpal starts here)
 
 const lin = (hex) => { const c = new THREE.Color(hex); return [c.r, c.g, c.b]; };
