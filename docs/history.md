@@ -470,6 +470,12 @@ explains them). Add a round here after each piece of work.
    - New harness: `match/kinds.mjs`. `match/zbalance.mjs` prints the bloater share and never picks a bloater for its one-shot checks; `audio/render.mjs` renders `scream:shrill`, `z_gurgle` and `z_burst`; `match/admin.mjs` screams with runners and sprinters, up to four.
    - Checked: `match/kinds.mjs` passes (the four kinds side by side, front and side, look as described; the player took 41 from two bursts 2 and 2.95 m away, the walker 2.4 m away died, the second bloater burst, three kills counted, the one 8 m off untouched, no bodies left, runners screaming at round 12). The sounds' spectrograms (the scream's energy mostly at 500–1500 Hz, the vowel; the burst's thump and splatter). `match/zbalance.mjs` passes every case (one run had two cases find no zombie in a clear line, zombies crowding inside the harness's 1.5 m; the rerun passed all). `match/admin.mjs` (39 with the stub). Zombies matches on both maps without page errors. `npm run check` (39 pass, 2 skipped) and `build:single` pass.
 
+46. **Round 45.** The user found round 44's scream "horrid and stupidly loud and annoying" and asked for it to be bearable: just creepy, announcing that they're coming, not screaming as much.
+   - Not all the time: each running runner or sprinter now cries out for 1.2–2.4 s (swelling and dying away), then is quiet for 4–9 s (it moans instead), the first cry soon after it starts running; only the nearest two crying within 45 m are heard (`updateScreams`, was the nearest four within 70 m, all the time).
+   - Softer: the 55–85 Hz flutter is gone, the rasp halved (0.25), the pitch lower (runners 360–430 Hz, sprinters 440–520, from 470–570 and 590–720), the upper formants and the gasp quieter, more breath. Quieter: level 0.26 (was 0.95) with the usual reach (fading from 10 m, not 15).
+   - The bloater's burst and gurgle are quieter too (0.5 and 0.45, from 1.0 and 0.6).
+   - Checked: rendered offline, a cry held at full level peaks at 0.17 (round 44's at 0.37, the same as a groan 6 m away), most of its energy in the vowel. `match/admin.mjs` (39 with the stub; at most two crying, none once they walk) and `match/kinds.mjs` pass without page errors. `npm run check` (39 pass, 2 skipped) and `build:single` pass.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
