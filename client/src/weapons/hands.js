@@ -146,7 +146,7 @@ function gloveShape(side, pose) {
   // The thumb's metacarpal, the muscle round it, and the web of skin to the index's metacarpal
   const c = V(CMC[0], side * CMC[1], CMC[2]), tr = pose.thumbRoot || [-0.01, 0.03, -0.024], r = V(tr[0], side * tr[1], tr[2]);
   const along = (t) => c.clone().lerp(r, t), index = (t) => V(0.0012, side * 0.0262 * (0.52 + 0.48 * t), -0.02 - 0.0675 * t);
-  s.cone(c, r, 0.0138, 0.0112, { k: 0.014, zone: 'palm' });
+  s.cone(c, r, 0.0116, 0.0112, { k: 0.014, zone: 'palm' });
   s.cone(along(0.1).lerp(V(-0.006, side * 0.008, -0.03), 0.3), along(0.62).lerp(V(-0.006, side * 0.008, -0.04), 0.25), 0.0118, 0.0105, { k: 0.014, zone: 'palm' });
   s.cone(along(0.45), index(0.18), 0.0105, 0.0095, { k: 0.014, zone: 'palm' });
   s.cone(along(0.72), index(0.42), 0.0072, 0.0072, { k: 0.016, zone: 'palm' });
@@ -298,10 +298,10 @@ function* gloveSteps(side, poseName) {
  */
 function* cuffSteps(side, watch) {
   const s = new SDF();
-  s.band(V(0.0012, 0, 0.03), 0.0224, 0.0288, 0.034, 0.006, { zone: 'cuff', taper: 0.06 });
-  if (watch) s.band(V(0.0012, 0, 0.02), 0.0242, 0.0306, 0.0072, 0.0025, { k: 0.0012, zone: 'band' });
+  s.band(V(0.0006, 0, 0.033), 0.0236, 0.0306, 0.031, 0.005, { zone: 'cuff', taper: 0.06 });
+  if (watch) s.band(V(0.0006, 0, 0.02), 0.025, 0.032, 0.0072, 0.0025, { k: 0.0012, zone: 'band' });
   else {
-    s.band(V(0.0012, 0, 0.02), 0.024, 0.0304, 0.0092, 0.003, { k: 0.0012, zone: 'strap' });
+    s.band(V(0.0006, 0, 0.02), 0.0248, 0.0318, 0.0092, 0.003, { k: 0.0012, zone: 'strap' });
     s.box(V(0.0248, side * 0.007, 0.02), V(0.0028, 0.015, 0.0078), 0.0024, { k: 0.001, zone: 'strap' });
   }
   // the strap's edges (the band round the wrist, and the pull tab on the back)

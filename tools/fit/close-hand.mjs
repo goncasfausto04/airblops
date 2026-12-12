@@ -27,6 +27,7 @@
  *              minCurl: the least each joint bends (default 0.06, so a thumb never bows backwards);
  *              knuckle: [x, y, z], about where the thumb's middle knuckle goes (weapon coordinates,
  *              optional): outboard of the gun, so the thumb curls in toward it
+ *              bend: [x, y, z], the same for the thumb's end joint (a thumb hooked over an edge)
  *   trigger    [x, y, z]: the index finger's pad goes here (weapon coordinates) instead of closing on the gun
  *   with       "right" | "left": the other hand, as the dump has it, counts as part of the weapon (the
  *              support fingers of a pistol grip close over the shooting hand's)
@@ -199,6 +200,7 @@ if (spec.thumb && spec.thumb.weapon) {
 const along = spec.thumb && spec.thumb.along ? V(spec.thumb.along).transformDirection(toHand) : null;
 const minCurl = (spec.thumb && spec.thumb.minCurl) ?? 0.06;
 const knuckle = spec.thumb && spec.thumb.knuckle ? V(spec.thumb.knuckle).applyMatrix4(toHand) : null;
+const bend = spec.thumb && spec.thumb.bend ? V(spec.thumb.bend).applyMatrix4(toHand) : null;
 const maxCurl = (spec.thumb && spec.thumb.maxCurl) ?? 1.0;   // how far each thumb joint may bend (radians)
 const tpose = (p) => ({ ...pose, thumbRoot: [p[0], p[1] * side, p[2]].map((v, i) => (i === 1 ? p[1] : v)), thumbDir: p.slice(3, 6), thumbRoll: p[6], thumb: p.slice(7, 9) });
 function cost(p, report) {
@@ -226,6 +228,7 @@ function cost(p, report) {
   c += (Math.max(0, 0.574 + md.z) * 30) ** 2 + (Math.max(0, -0.05 - md.y) * 20) ** 2 + (Math.max(0, md.x - 0.1) * 20) ** 2;
   c += Math.max(0, 0.7 - V(P.thumbRoot).sub(CMC).normalize().dot(V(p.slice(3, 6)).normalize())) * 8;
   for (const jv of p.slice(7, 9)) c += (Math.max(0, jv - maxCurl) * 8) ** 2 + (Math.max(0, minCurl - jv) * 25) ** 2;
+  if (bend) c += th[1].a.distanceToSquared(bend) * 4e4;
   if (knuckle) c += th[0].a.distanceToSquared(knuckle) * 4e4;
   if (report) console.log('thumb pad', (pad.distanceTo(target) * 1000).toFixed(1), 'mm from its target; into the weapon',
     (Math.max(0, depth([th[0], th[1]], M)) * 1000).toFixed(1), 'mm; at',
