@@ -63,16 +63,19 @@ To fix only a thumb, a `keep` spec names the hand and where the thumb's pad goes
 `{ "geo": "out/geo/usps.json", "keep": "left", "thumb": { "weapon": [-0.02, -0.02, -0.008], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }`
 (`surface` moves the point onto the gun along `facing`, `along` is the way the tip points). The solver is a
 random search: if it misses by more than a few mm, or goes into the gun, try a target a few mm away.
-The specs are in `fit/specs/`, named after the pose (`m4L.json`, `uspR.json`, ...; the rifle shooting hands'
-and the MP5K's are `keep` specs). Besides where
+The specs are in `fit/specs/`, named after the pose (`m4L.json`, `uspR.json`, ...; the MP5K's
+support hand is a `keep` spec). Besides where
 the hand sits (`palm`, `fingers`, `anchor` → `at`) and the thumb, a spec can take:
 
 - `trigger: [x, y, z]`: the index's pad goes on that point (its curls and fan are searched), for a shooting hand;
 - `with: "right"`: the other hand, as the dump has it, is solid, so a pistol's support fingers close onto the
   shooting hand's (fit and apply the shooting hand, dump again, then fit the support hand);
-- `thumb.maxCurl`: how far each thumb joint may bend (default 1 rad; the rifles' support thumbs use 0.45 so they
-  lie straight along the side instead of hooking into it);
-- `thumb: false`: keep the pose's thumb (with `keep` and `trigger`, only the trigger finger is solved, as in `awpR.json`);
+- `thumb.maxCurl`: how far each thumb joint may bend (default 1 rad); `thumb.minCurl`: how little;
+- `thumb.bend`, `thumb.knuckle`: where the thumb's end joint and its knuckle should be, to shape how it bows;
+- `curled: [a, b, c]`: start closing the fingers from these curls, for a grip they must already be round;
+- `refit: true` with `keep`: start from that hand's place but fit the palm, fingers and thumb again; `shift` moves it first
+  (take `shift` out once applied, or the next run moves it again);
+- `thumb: false`: keep the pose's thumb (with `keep` and `trigger`, only the trigger finger is solved);
 - `ext`, `dev`, `reach`: the wrist's extension and deviation (degrees; negative deviation is toward the little
   finger) and the forearm's length, which place the elbow.
 

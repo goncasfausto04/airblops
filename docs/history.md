@@ -489,6 +489,14 @@ explains them). Add a round here after each piece of work.
    - The "Verified, by round" section below stays: it is the only record of what rounds 5–20 checked.
    - Checked: every backticked term of the old `CLAUDE.md` is in one of the new files (the few misses were paths written differently, and the Zephyr's bolt details, put back).
 
+49. **Round 48.** The user disliked the first-person hands and wanted them "more real and less janky", keeping the gloves. Design and plan: `docs/superpowers/` (2026-12-12).
+   - Why they looked wrong: 14 of the 16 old poses bent in ways no hand can (the thumb's base opened too far or its bone was too long), and colours stored on the mesh's vertices blurred every panel edge over 2–3 mm.
+   - The gloves' shape is rebuilt on real proportions (`hands.js`: `FINGERS`, `THUMB`, `CMC`, `gloveShape`), and the panels, stitching, weave and creases are drawn per pixel by the new `glove-material.js` from smooth fields on the vertices (`gloveFields`; `meshSDFSteps` takes them). `surfMaterial` is gone.
+   - The user's feedback shaped the grips: a shorter thumb; the wrists under the M4's handguard and behind the pistol's grip; the M4's support thumb bowing out and hooking in over the top-left edge (from their drawing); the handguard closer to the palm. Every other weapon was then fitted the same way, the Zephyr taking the USP's hands.
+   - `fit/close-hand.mjs`: real limits for the thumb, the new spec keys (see `tools/README.md`), a memoised distance lattice (about 40 s a hand, was 7 minutes with the new limits), and a finger that touches nothing copies its neighbour instead of closing into a fist. `star-pinch.mjs` uses the new proportions; the star stayed where it was in the hand and only the thumb's pinch moved back 9 mm.
+   - New tools: `fit/anatomy.mjs`, `viewmodel/glove.mjs`, `viewmodel/compare.mjs`.
+   - Checked: `anatomy.mjs` passes every pose. `pen.mjs`: at most 2.8 mm into any gun, except the M249's trigger finger (4.2 mm, hidden from the player). Screenshots of every weapon at the hip, aiming and close up; sprints, reloads, the knife's moves, the shuriken's throw, LOW graphics. A bot match on each map without page errors. Meshing about 146 ms a hand. `npm run check` (39 pass, 2 skipped) and `build:single` (1,239 kB) pass. Not checked: the frame rate on a weak GPU.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.

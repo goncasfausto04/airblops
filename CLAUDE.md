@@ -4,7 +4,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
-- **`docs/history.md`:** every round (one request each; rounds 1 to 47 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
+- **`docs/history.md`:** every round (one request each; rounds 1 to 48 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
 - **Skills (`.claude/skills/`):** `record-round` (after every piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
 - **Agent (`.claude/agents/test-runner.md`):** runs the long browser harnesses and reports only the results. Use it when the user asks for subagents or a run would flood the context.
 
@@ -25,7 +25,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Rules for everything
 - **Single-file build:** `npm run build:single --prefix client` must keep working: the Google app may only accept one HTML file.
-- **three.js is pinned to `0.128.0`** (r128 APIs such as `outputEncoding` and `sRGBEncoding`). Don't upgrade it casually; `weapons/sdf.js` patches r128 shader chunks.
+- **three.js is pinned to `0.128.0`** (r128 APIs such as `outputEncoding` and `sRGBEncoding`). Don't upgrade it casually; `weapons/glove-material.js` patches r128 shader chunks.
 - **Colour patch:** `import './core/color.js'` stays the first import in `client/src/index.js` (it makes `THREE.Color.setHex` treat hex colours as sRGB).
 - **Conventions:** metres, +Y up, yaw 0 faces −Z.
 - **Module communication:** each module exposes one namespace object (`World`, `Player`, `UI`, `Net`, …) and talks to others only through those and `S`. Circular imports exist but are only touched at runtime, never while a module is being evaluated.
