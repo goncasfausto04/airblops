@@ -2,7 +2,7 @@
   "name": "airblops",
   "version": "1.0.0",
   "private": true,
-  "description": "Airblops — Airbus arena shooter. client/ (Vercel) + server/ (Render) + shared/ (protocol).",
+  "description": "Airblops — arena shooter. client/ (Vercel) + server/ (Render) + shared/ (protocol).",
   "type": "module",
   "scripts": {
     "setup": "npm install && npm install --prefix client && npm install --prefix server",

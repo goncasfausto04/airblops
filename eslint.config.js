@@ -9,7 +9,7 @@ import globals from 'globals';
 
 export default [
   // .github holds other tools' scripts (git-ignored runtimes among them), not the game's code
-  { ignores: ['**/node_modules/**', '**/dist/**', '**/dist-single/**', '.github/**'] },
+  { ignores: ['**/node_modules/**', '**/dist/**', '.github/**'] },
   js.configs.recommended,
   {
     files: ['client/**/*.js'],

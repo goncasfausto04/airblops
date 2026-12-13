@@ -2,7 +2,7 @@
 
 # ✈️ Airblops
 
-**A little browser shooter set in Lisbon, made for fun by me and my colleagues at Airbus**<br>
+**A little browser shooter set in Lisbon, made for fun by me**<br>
 *built with the great help of [Claude](https://claude.ai)* 💛
 
 ### [▶ Play now](https://airblops.vercel.app)
@@ -20,12 +20,12 @@ Nothing to install: open the link and go.
 - 🛫 **Aeroporto de Lisboa:** gate 21, round and *inside* an A350. Walk the aisles, hide in business class, slide down the evacuation slide, visit the flight deck. A321s in five liveries taxi and take off beyond the fence, with the real airfield and the real Lisbon around (from OpenStreetMap, distances squeezed).
 
 ## 🎮 What you can play
-- 🎯 **Free-for-all** against bots and colleagues: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, and an A400M airstrike at 7 kills.
+- 🎯 **Free-for-all** against bots and friends: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, and an A400M airstrike at 7 kills.
 - 🧟 **Zombies**, on either map, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Buy guns off the wall, roll the loot crate, grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge or the A350, and revive your mates.
 - 🏆 **Records:** your best zombies run and your K/D, with leaderboards. Only real players count.
 - 🎵 An original menu tune made live in your browser, and windows you can shoot out.
 
-**Singleplayer** needs nothing. **Multiplayer** needs an account (ask the team for the team password), then you open a server or join one.
+**Singleplayer** needs nothing. **Multiplayer** needs an account (ask me for the team password), then you open a server or join one.
 
 ## ⌨️ Controls
 | | |
@@ -54,7 +54,7 @@ cp server/.env.example server/.env     # then set GAME_PASSWORD in it
 npm run dev                            # server on :8787, game on http://localhost:5173
 ```
 
-Add `?server=` to the page URL for singleplayer with no server. To try multiplayer, use two different browsers (tabs of one browser share a login). Run `npm run check` (lint, tests, build) before pushing. `npm run build:single --prefix client` makes the whole game one HTML file.
+Add `?server=` to the page URL for singleplayer with no server. To try multiplayer, use two different browsers (tabs of one browser share a login). Run `npm run check` (lint, tests, build) before pushing.
 
 <details>
 <summary><b>How it's built</b></summary>
@@ -77,7 +77,7 @@ The game runs in each player's browser: the server only checks accounts and rela
 2. **Render:** **New → Blueprint**, pick this repo ([`render.yaml`](render.yaml)), and set `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the URI). `<server URL>/status` should then show `"protocol":8` and `"accounts":"ok"`.
 3. **Vercel:** import the repo with the preset **Other**, and set `VITE_SERVER_URL` to the Render URL (a build without it fails on purpose).
 
-After that, every push redeploys by itself. For the single file: `VITE_SERVER_URL=https://<service>.onrender.com npm run build:single --prefix client`.
+After that, every push redeploys by itself.
 
 Optional on Render:
 - `ALLOWED_ORIGINS`: the sites allowed to use the server.

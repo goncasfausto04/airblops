@@ -165,7 +165,7 @@ const MODE_COPY = {
   },
   mp: {
     eyebrow: 'Multiplayer',
-    ffa: ['Online', 'Everyone for themselves with your colleagues. First to 25 kills wins; bots fill the empty slots.'],
+    ffa: ['Online', 'Everyone for themselves with your friends. First to 25 kills wins; bots fill the empty slots.'],
     zm: ['Online co-op', 'Hold out together against the horde. Revive each other; the run ends when everyone is down.']
   }
 };

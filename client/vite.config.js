@@ -1,11 +1,8 @@
 /**
  * Vite build configuration.
  *
- *   npm run dev            dev server with hot reload (http://localhost:5173)
- *   npm run build          static site in dist/ (what Vercel serves)
- *   npm run build:single   everything inlined into dist-single/index.html — one
- *                          self-contained file for places that only accept a
- *                          single HTML file (e.g. to play offline)
+ *   npm run dev     dev server with hot reload (http://localhost:5173)
+ *   npm run build   static site in dist/ (what Vercel serves)
  *
  * `@shared` points at ../shared (the protocol shared with the server).
  *
@@ -16,7 +13,6 @@
  */
 import { fileURLToPath } from 'node:url';
 import { defineConfig, loadEnv } from 'vite';
-import { viteSingleFile } from 'vite-plugin-singlefile';
 
 const shared = fileURLToPath(new URL('../shared', import.meta.url));
 
@@ -45,14 +41,12 @@ function checkServerUrl(value) {
 }
 
 export default defineConfig(({ command, mode }) => {
-  const single = mode === 'single';
   if (command === 'build') checkServerUrl(loadEnv(mode, process.cwd(), 'VITE_').VITE_SERVER_URL);
   return {
     resolve: { alias: { '@shared': shared } },
     server: { fs: { allow: ['..'] } },
-    plugins: single ? [viteSingleFile()] : [],
     build: {
-      outDir: single ? 'dist-single' : 'dist',
+      outDir: 'dist',
       target: 'es2022',
       // three.js alone is ~600 kB; one chunk is fine for a game that needs all of it up front
       chunkSizeWarningLimit: 1500

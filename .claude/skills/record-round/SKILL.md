@@ -13,7 +13,7 @@ Each user request is a round. When the work is done and checked:
   - First line: what the user asked, in their terms (quote a phrase when it carries the intent: "horrid and stupidly loud").
   - `-` bullets: what changed and why, naming the files, functions and numbers a later reader needs (old → new values when tuning).
   - New or changed harnesses.
-  - `Checked:` what was actually run and what it showed (harness results with numbers, screenshots looked at, `npm run check` counts, `build:single`). Say what was not checked, and any flaky run.
+  - `Checked:` what was actually run and what it showed (harness results with numbers, screenshots looked at, `npm run check` counts). Say what was not checked, and any flaky run.
 - Write for someone reworking the area in a year: why matters more than what.
 
 ## 2. The CLAUDE.md files

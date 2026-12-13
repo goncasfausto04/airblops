@@ -51,7 +51,7 @@ function renderList() {
   if (list) {
     const mine = list.filter((s) => s.mode === mode);
     markup = mine.length ? mine.map(row).join('')
-      : `<div class="srv-empty"><b>No ${MODE_NAME[mode]} servers open</b><span>Open one with the form on the right: your colleagues will see it here.</span></div>`;
+      : `<div class="srv-empty"><b>No ${MODE_NAME[mode]} servers open</b><span>Open one with the form on the right: your friends will see it here.</span></div>`;
   } else if (wait) {
     markup = `<div class="srv-empty"><b>${U.esc(wait.text)}</b><span>${U.esc(wait.hint)}</span></div>`;
   } else {
