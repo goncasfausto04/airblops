@@ -1,6 +1,6 @@
 /**
  * A321neos in the background: parked nose-in at the stands east of the play
- * area, one on the remote stand, and two going round: along the taxiway, onto the
+ * area and on the remote stands, and two going round: along the taxiway, onto the
  * runway and off (site.js has their places and their round). Each wears an airline's livery.
  *
  * The model is a three.js group (nose toward +X, wheels on y = 0, 44.5 m long,
@@ -11,7 +11,8 @@
  * so a copy can be batched with the scenery (B.group) or baked into its own
  * meshes to move (Assets.bakeGroup).
  *
- * Aircraft over 100 m from the play area use a far version with about a third of the triangles.
+ * Aircraft over 100 m from the play area use a far version with under a third of the triangles (and no
+ * small parts inside the engines and the gear).
  *
  * API: a321(livery, distant), parkedA321s(B), movingA321s(B), updateA321s(dt), STANDS_X
  */
@@ -21,7 +22,7 @@ import { fuselageLoft, latheX, wingLoft } from '../../world/aircraft.js';
 import { finUV, materials, sharkletUV, wingUV } from './a321-livery.js';
 import { angleAt, ENGINE, FIN, GEAR, LEN, SHARKLET, STAB, STATIONS, WING, X } from './a321-shape.js';
 import { HALF_X } from './layout.js';
-import { CYCLE, movement, REMOTE } from './site.js';
+import { CYCLE, movement, REMOTES } from './site.js';
 
 /** The far version (the same shape and paint, rounder things with fewer sides): set by a321() while it builds. */
 let far = false;
@@ -119,21 +120,21 @@ function engine(add, m, s) {
   add(lathe('Intake', [[1.05, 1.1], [1.02, 0.75], [1.0, 0.42]]), m.grey, x, y, z);
   add(geo('Fan', () => new THREE.CircleGeometry(1.06, sides(32)).rotateY(Math.PI / 2)), m.fan, x - 1.05, y, z);
   add(lathe('Spinner', [[0.01, 0.58], [0.1, 0.64], [0.22, 0.84], [0.31, 1.06]], 18), m.spinner, x, y, z);
-  add(lathe('FanDuct', [[1.11, len], [1.16, 3.1]]), m.dark, x, y, z);
+  if (!far) add(lathe('FanDuct', [[1.11, len], [1.16, 3.1]]), m.dark, x, y, z);
   add(geo('FanDuctEnd', () => new THREE.CircleGeometry(1.17, sides(32)).rotateY(-Math.PI / 2)), m.dark, x - 3.12, y, z);
   add(lathe('Core', [[0.82, 3.1], [0.8, 3.7], [0.66, 4.3], [0.52, 4.6]]), m.hot, x, y, z);
-  add(geo('CoreEnd', () => new THREE.CircleGeometry(0.52, sides(24)).rotateY(-Math.PI / 2)), m.dark, x - 4.56, y, z);
-  add(lathe('Plug', [[0.34, 4.5], [0.3, 4.8], [0.14, 5.25], [0.01, 5.42]], 18), m.hot, x, y, z);
+  if (!far) add(geo('CoreEnd', () => new THREE.CircleGeometry(0.52, sides(24)).rotateY(-Math.PI / 2)), m.dark, x - 4.56, y, z);
+  if (!far) add(lathe('Plug', [[0.34, 4.5], [0.3, 4.8], [0.14, 5.25], [0.01, 5.42]], 18), m.hot, x, y, z);
   // Pylon: from the top of the cowl back into the wing's underside
   add(geo('Pylon', () => plate([[16.5, 3.1], [17.1, 3.3], [18, 3.42], [19.4, 3.36], [22, 3.2], [22.3, 3.05], [20.9, 2.6], [19.1, 2.4], [17.8, 2.75]].map(([d, h]) => [X(d), h]), 0.34)), m.white, 0, 0, z);
-  add(Assets.boxGeo(1.0, 0.3, 0.03), m.white, x - 1.5, y + 1.18, z - s * 0.95, [-s * 0.7, 0, 0.05]);
+  if (!far) add(Assets.boxGeo(1.0, 0.3, 0.03), m.white, x - 1.5, y + 1.18, z - s * 0.95, [-s * 0.7, 0, 0.05]);
 }
 
 /** A wheel: the tyre and a light rim on both faces. */
 function wheel(add, m, x, z, r, w) {
   add(geo(`Tyre${r}`, () => new THREE.LatheGeometry([[0.5, -0.46], [0.86, -0.5], [1, -0.3], [1, 0.3], [0.86, 0.5], [0.5, 0.46]].map(([a, b]) => new THREE.Vector2(a * r, b * w)), sides(22)).rotateX(Math.PI / 2)), m.dark, x, r, z);
   add(Assets.cylGeo(r * 0.52, r * 0.52, w * 0.84, sides(16)), m.white, x, r, z, [Math.PI / 2, 0, 0]);
-  add(Assets.cylGeo(r * 0.2, r * 0.2, w * 0.95, sides(10)), m.hot, x, r, z, [Math.PI / 2, 0, 0]);
+  if (!far) add(Assets.cylGeo(r * 0.2, r * 0.2, w * 0.95, sides(10)), m.hot, x, r, z, [Math.PI / 2, 0, 0]);
 }
 
 /** A round bar between two points. */
@@ -150,7 +151,7 @@ function mainGear(add, m, s) {
   bar(add, m.metal, [x, R, z], [x, 1.4, z], 0.1);
   bar(add, m.white, [x, 1.25, z], [x, 3.0, z], 0.16);
   bar(add, m.white, [x, 1.75, z], [x + 0.05, 2.5, z - s * 1.6], 0.07);
-  bar(add, m.metal, [x - 0.2, 1.4, z], [x - 0.42, 1.05, z], 0.04); bar(add, m.metal, [x - 0.42, 1.05, z], [x - 0.12, 0.72, z], 0.04);
+  if (!far) bar(add, m.metal, [x - 0.2, 1.4, z], [x - 0.42, 1.05, z], 0.04); if (!far) bar(add, m.metal, [x - 0.42, 1.05, z], [x - 0.12, 0.72, z], 0.04);
   add(geo('GearDoor', () => plate([[-0.75, 0], [0.75, 0], [0.5, -1.35], [-0.35, -1.35]], 0.04)), m.white, x, 2.95, z + s * 0.36);
 }
 
@@ -173,7 +174,7 @@ const FAR = 110;
 const PARKED = [
   [78, -5.5, Math.PI / 2, 'tap'], [118, -5.5, Math.PI / 2, 'lufthansa'], [158, -5.5, Math.PI / 2, 'easyjet'], [198, -5.5, Math.PI / 2, 'azul'],
   [238.65, -11.8, Math.PI / 2, 'iberia'], [276.4, -19.8, Math.PI / 2, 'tap'],   // (at the pier)
-  [REMOTE.x, REMOTE.z, -Math.PI / 2 + 0.25, 'iberia']
+  ...REMOTES.map((r) => [r.x, r.z, r.ry, r.livery])
 ];
 /** The x of the stands along the terminal (terminal.js puts a jet bridge at each; the pier's are its own). */
 export const STANDS_X = PARKED.filter(([, z]) => z === -5.5).map(([x]) => x);

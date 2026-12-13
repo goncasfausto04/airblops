@@ -24,6 +24,7 @@ import { hangar } from './hangar.js';
 import { jetBridge } from './jetbridge.js';
 import { military } from './military.js';
 import { BOUNDS, LABELS, NAME } from './layout.js';
+import { remote } from './remote.js';
 import { scenery } from './scenery.js';
 import { terminal } from './terminal.js';
 
@@ -38,6 +39,7 @@ function build(B) {
   military(B, M);
   hangar(B, M);
   scenery(B, M);
+  remote(B, M);
   airlift(B, M);
   details(B, M);
   parkedA321s(B);

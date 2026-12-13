@@ -5,13 +5,14 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APRONS, BUILDINGS, CYCLE, DEPARTURES, FIELDS, LANE, LANDSIDE, LINKS, PIER, REMOTE, RUNWAY, SCALE, TAXIWAY, TOWER, TRANSPORTS, movement, paved } from '../../client/src/maps/aeroporto/site.js';
+import { APRONS, BUILDINGS, CYCLE, DEPARTURES, FIELDS, LANE, LANDSIDE, LINKS, PIER, REMOTES, RUNWAY, SCALE, TAXIWAY, TOWER, TRANSPORTS, movement, paved } from '../../client/src/maps/aeroporto/site.js';
 import { BOUNDS } from '../../client/src/maps/aeroporto/layout.js';
 
 const hit = (a, b) => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3];
 const box = (b) => [b.x0, b.x1, b.z0, b.z1];
 const strip = (w, half) => [w.x0, w.x1, w.z - half, w.z + half];
 const tower = [TOWER.x - 8, TOWER.x + 8, TOWER.z - 8, TOWER.z + 8];
+const remotes = REMOTES.map(({ x, z, livery }) => [`the ${livery} at ${x}`, [x - 18, x + 18, z - 23, z + 23]]);
 const solids = [...BUILDINGS.map((b) => [b.id, box(b)]), ['tower', tower]];
 
 test('positions follow the survey at the scale', () => {
@@ -50,6 +51,13 @@ test('the airlift\'s transports stand on the apron, clear of the barriers, the t
     at.slice(i + 1).forEach((q) => assert.ok(!hit(r, q), `${r} in ${q}`));
   });
 });
+test('the airliners on the remote stands are on concrete, clear of the taxi lane, the hangars and each other', () => {
+  remotes.forEach(([id, r], i) => {
+    assert.ok(APRONS.some((a) => r[0] >= a[0] && r[1] <= a[1] && r[2] >= a[2] && r[3] <= a[3]), `${id} off the apron`);
+    solids.forEach(([o, q]) => assert.ok(!hit(r, q), `${id} in ${o}`));
+    remotes.slice(i + 1).forEach(([o, q]) => assert.ok(!hit(r, q), `${id} in ${o}`));
+  });
+});
 test('paving meets edge to edge: no overlaps, and all of it is joined to the apron', () => {
   const all = paved(), seen = new Set([0]), todo = [0];
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(!hit(a, b), `${a} overlaps ${b}`)));
@@ -69,7 +77,7 @@ test('the moving A321s stay on paving, clear of everything, and come and go in t
     const turn = Math.abs(Math.atan2(Math.sin(p.heading - last.heading), Math.cos(p.heading - last.heading)));
     assert.ok(turn < 0.1, `spins at ${t.toFixed(1)} s`);
     if (p.y < 0.5) assert.ok(on(p.x, p.z), `off the paving at ${p.x.toFixed(0)}, ${p.z.toFixed(0)}`);
-    if (p.y < 60) { const r = [p.x - 25, p.x + 25, p.z - 20, p.z + 20]; [...solids, ['the parked Iberia', [REMOTE.x - 23, REMOTE.x + 23, REMOTE.z - 23, REMOTE.z + 23]]].forEach(([id, q]) => assert.ok(!hit(r, q), `meets ${id}`)); }
+    if (p.y < 60) { const r = [p.x - 25, p.x + 25, p.z - 20, p.z + 20]; [...solids, ...remotes].forEach(([id, q]) => assert.ok(!hit(r, q), `meets ${id}`)); }
     last = p;
   }
   assert.ok(last.x < -2300 && last.y > 100, 'ends in view');

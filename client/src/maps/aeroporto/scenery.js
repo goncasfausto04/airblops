@@ -1,6 +1,7 @@
 /**
  * Everything beyond the play area, built without shadows: the taxiways and the runway (markings, lights) on their
- * lawn, the other hangars, Terminal 2, the control tower and its fire station, and Lisbon all round (city.js).
+ * lawn, the other hangars, Terminal 2, the control tower and its fire station, and Lisbon on the side you
+ * can see (city.js, skyline.js).
  *
  * Where things stand comes from the site plan (site.js), surveyed from the real airport.
  */
@@ -10,6 +11,7 @@ import { grassAround } from './apron.js';
 import { airportCity } from './city.js';
 import { shed, terminal2 } from './sheds.js';
 import { BUILDINGS, FIELDS, LANDSIDE, LANE, LINKS, RUNWAY, TAXIWAY, paved } from './site.js';
+import { skyline } from './skyline.js';
 import { fireStation, tower } from './tower.js';
 
 const c = { cast: false };
@@ -23,7 +25,7 @@ export function scenery(B, M) {
   shed(B, M, { ...at('tapMaintenance'), doors: 5 });
   fireStation(B, M, at('fireStation'));
   tower(B, M);
-  airportCity(B, M);
+  skyline(B, M, airportCity(B, M));
 }
 
 // ---------------------------------------------------------------------------

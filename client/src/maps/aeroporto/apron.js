@@ -28,7 +28,7 @@ export function grassAround(B, M, field, rects) {
       const open = i < xs.length - 1 && !rects.some((r) => mx > r[0] && mx < r[1] && mz > r[2] && mz < r[3]);
       if (open && from === null) from = xs[i];
       if (!open && from !== null) {
-        B.vis(B.plane(xs[i] - from, z1 - z0), M.grass, (from + xs[i]) / 2, -0.03, mz, { ...c, tint: 0x9aa36a, uv: 8 });
+        B.vis(B.plane(xs[i] - from, z1 - z0), M.grass, (from + xs[i]) / 2, -0.03, mz, { ...c, tint: 0xb3a268, uv: 8 });
         from = null;
       }
     }

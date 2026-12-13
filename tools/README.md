@@ -26,6 +26,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `characters/studio.mjs [shots] [outdir]` | pictures of the soldiers in a neutral studio: every side, colours, guns, gaits, deaths, the distant version; draw calls and triangles |
 | `characters/holes.mjs [outdir]` | looks for holes in the soldiers: draws them from all round in ten poses, near and far versions, and finds where you see the inside of the mesh (exit 1 on any) |
 | `OLD_URL=... characters/hitboxes.mjs [gun]` | compares the soldiers' hit areas with another version of the game (exit 1 if the head or body moved) |
+| `match/cost.mjs [map]` | triangles and draw calls of a frame, looking eight ways from six places: compare before and after a change to scenery or batching |
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
 | `world/slice.mjs [map]` | compares what you see with what blocks you over the play area: things you walk into, invisible walls, floating objects (what a map hides while the camera is low counts too; exit 1 on any not in its `ALLOW` list; `SELFTEST=1` plants one of each and checks they are found) |
 | `world/colliders.mjs <map> save\|compare <file>` | proves a visual change left the play area alone: lists every collider that came, went or moved since the save (exit 1 if any) |

@@ -25,6 +25,31 @@ const HULL = [
 const STATIONS = HULL.map(([x, w, top, keel]) => [x, w, (top - keel) / 2, (top + keel) / 2]);
 
 // ---------------------------------------------------------------------------
+// The flight deck's windows: a level band round the nose, between two heights, parted by upright pillars
+// ---------------------------------------------------------------------------
+const SILL = 4.62, HEAD = 5.4, EYE = 13.9;
+/** Each pane from one bearing to the next: degrees from straight ahead, seen from the pilots' place (x EYE). */
+const PANES = [[1.6, 25], [28, 50], [53, 72], [75, 91]];
+/** The hull's [x, degrees from the crown] at a height and a bearing. */
+function onHull(y, bearing) {
+  let lo = 12, hi = 20, t = 0;
+  for (let k = 0; k < 40; k++) {
+    const x = (lo + hi) / 2, i = STATIONS.findIndex((q) => q[0] >= x), a = STATIONS[i - 1], b = STATIONS[i], u = (x - a[0]) / (b[0] - a[0]);
+    const [w, h, cy] = [1, 2, 3].map((j) => a[j] + (b[j] - a[j]) * u), up = (y - cy) / h;
+    if (up >= 1) { hi = x; t = 0; continue; }                // (ahead of where the crown falls through this height)
+    t = Math.acos(up);
+    if (Math.atan2(w * Math.sin(t), x - EYE) * 180 / Math.PI > bearing) lo = x; else hi = x;
+  }
+  return [(lo + hi) / 2, t * 180 / Math.PI];
+}
+/** A pane's outline on the hull, in small steps so that its edges follow the curve. */
+function paneEdge([a, b]) {
+  const n = 10, steps = Array.from({ length: n + 1 }, (_, i) => i / n), mix = (p, q, k) => p + (q - p) * k;
+  return [...steps.map((k) => onHull(SILL, mix(a, b, k))), ...steps.map((k) => onHull(mix(SILL, HEAD, k), b)),
+    ...steps.map((k) => onHull(HEAD, mix(b, a, k))), ...steps.map((k) => onHull(mix(HEAD, SILL, k), a))];
+}
+
+// ---------------------------------------------------------------------------
 // Skin
 // ---------------------------------------------------------------------------
 const W = 2048, H = 1024;
@@ -50,6 +75,14 @@ function skin(number) {
     // The hold, open under the tail: the ramp hangs from its front edge
     ctx.fillStyle = '#101214'; ctx.fillRect(X(-15.4), R(146), X(-9.2) - X(-15.4), R(68));
     ctx.fillStyle = '#c9a05a'; [156, 204].forEach((t) => ctx.fillRect(X(-15), R(t) - 2, X(-9.6) - X(-15), 4));   // (its lights, along the floor)
+    // The flight deck's windows, both sides
+    [1, -1].forEach((s) => PANES.forEach((pane) => {
+      ctx.beginPath();
+      paneEdge(pane).forEach(([x, t]) => ctx.lineTo(X(x), R(s > 0 ? t : 360 - t)));
+      ctx.closePath(); ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#5d646a'; ctx.lineWidth = 9; ctx.stroke();
+      ctx.fillStyle = '#11161b'; ctx.strokeStyle = '#11161b'; ctx.lineWidth = 3; ctx.fill(); ctx.stroke();
+    }));
     // Each side drawn upright: the far one (-Z) turned half round, so that nothing is mirrored
     [1, -1].forEach((s) => {
       const at = (x, t, draw) => { ctx.save(); ctx.translate(X(x), R(s > 0 ? t : 360 - t)); if (s < 0) ctx.rotate(Math.PI); draw(); ctx.restore(); };
@@ -58,9 +91,6 @@ function skin(number) {
       // Crew door, paratroop door, round windows
       outline(13, 100, 52, 150); outline(-7.6, 96, 58, 160); rect(-7.6, 84, 16, 24, '#14181c');
       [9, 5.5, -3.5].forEach((x) => at(x, 80, () => { ctx.fillStyle = '#14181c'; ctx.beginPath(); ctx.arc(0, 0, 10, 0, 7); ctx.fill(); ctx.strokeStyle = '#a5abb0'; ctx.lineWidth = 3; ctx.stroke(); }));
-      // Flight deck glass: side panes, then the windscreen over the crown
-      [[14.55, 66, 36, 62], [15.35, 64, 34, 66]].forEach(([x, t, w, h]) => rect(x, t, w, h, '#11161b'));
-      [[16.25, 50, 40, 70], [16.35, 16, 42, 80]].forEach(([x, t, w, h]) => rect(x, t, w, h, '#11161b'));
       // Lettering: the air force's name, the number, the roundel in low-visibility grey, the propellers' warning line
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       at(3.2, 62, () => { ctx.fillStyle = '#3d4348'; ctx.font = '700 58px Arial, sans-serif'; ctx.fillText('FORÇA AÉREA', 0, 0, 470); });

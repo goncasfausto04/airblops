@@ -20,7 +20,8 @@
 import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { FIELDS, SCALE, paved } from '../client/src/maps/aeroporto/site.js';
+import { FIELDS, paved } from '../client/src/maps/aeroporto/site.js';
+import { M_LAT, M_LON, O, project, real, unproject } from './lib/airport-projection.js';
 import { CLS, demAt, downloads, raster, rings, waterTest } from './lib/geo-fetch.js';
 
 const CACHE = process.argv[2];
@@ -30,29 +31,12 @@ const { overpass, dem } = downloads(CACHE);
 const fail = (msg) => { throw new Error('bake: ' + msg); };
 
 // ---------------------------------------------------------------------------
-// Projection
+// Extent (the projection: lib/airport-projection.js)
 // ---------------------------------------------------------------------------
-// (metres per degree of latitude here, as in the survey; the bridge's bake uses the round-Earth 111320)
-const O = { lat: 38.7721, lon: -9.1312 }, M_LAT = 111132, M_LON = 111320 * Math.cos(O.lat * Math.PI / 180);
-const C = 0.922796, S = 0.385288;                  // the runway's direction: 157.3 degrees true is +X
-const NEAR = 1200, K = 1300, D1 = NEAR * SCALE;     // true scale to here, logarithmic beyond
 const VS = 0.5;
 const BBOX = { s: 38.70, w: -9.235, n: 38.85, e: -9.03 };     // detail: land use, buildings, roads, elevations
 const WIDE = { s: 38.52, w: -9.40, n: 38.86, e: -8.92 };      // coastline and coarse elevations
 const GRID = { a: 24, b: 0.03, extent: 2400 }, ROADS_TO = 1500;
-
-/** Real metres in the game's axes. */
-const real = (lat, lon) => { const e = (lon - O.lon) * M_LON, s = (O.lat - lat) * M_LAT; return [-S * e + C * s, -C * e - S * s]; };
-function project(lat, lon) {
-  const [x, z] = real(lat, lon), r = Math.hypot(x, z);
-  const k = r <= NEAR ? SCALE : (D1 + K * Math.log(1 + SCALE * (r - NEAR) / K)) / r;
-  return [x * k, z * k];
-}
-function unproject(x, z) {
-  const d = Math.hypot(x, z), k = d <= D1 ? 1 / SCALE : (NEAR + K / SCALE * (Math.exp((d - D1) / K) - 1)) / d;
-  const rx = x * k, rz = z * k, e = -S * rx - C * rz, s = C * rx - S * rz;
-  return [O.lat - s / M_LAT, O.lon + e / M_LON, k];
-}
 
 // ---------------------------------------------------------------------------
 // Downloads

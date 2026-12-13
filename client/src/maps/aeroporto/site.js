@@ -8,7 +8,7 @@
  * runway and its parallel taxiway keep their real lengths (a take-off needs them; their ends are in the haze).
  * Rectangles are [x0, x1, z0, z1]. The paved ones never overlap (they would flicker): they meet edge to edge.
  *
- * API: SCALE, RUNWAY, TAXIWAY, LANE, LINKS, APRONS, FIELDS, BUILDINGS, TOWER, REMOTE, TRANSPORTS, PIER, DEPARTURES, LANDSIDE, paved(), movement(t), CYCLE
+ * API: SCALE, RUNWAY, TAXIWAY, LANE, LINKS, APRONS, FIELDS, BUILDINGS, TOWER, RADAR, REMOTES, TRANSPORTS, PIER, DEPARTURES, LANDSIDE, paved(), movement(t), CYCLE
  */
 export const SCALE = 0.43;
 /** Runway 02/20 (45 m wide, 60 with its shoulders) and the taxiway beside it: centre line z, ends, width. */
@@ -19,12 +19,12 @@ export const LANE = [-430, 395, 78, 101];
 const T0 = TAXIWAY.z - TAXIWAY.w / 2, T1 = TAXIWAY.z + TAXIWAY.w / 2, R0 = RUNWAY.z - RUNWAY.paved / 2;
 /** Taxiways across: from the lane and the remote apron to the taxiway, and from it to the runway (the last is the turn onto it). */
 export const LINKS = [
-  [-186, -158, LANE[3], T0], [230, 258, LANE[3], T0], [106, 134, 215, T0],
+  [-186, -158, LANE[3], T0], [230, 258, 215, T0], [106, 134, 215, T0],
   [-514, -486, T1, R0], [-14, 14, T1, R0], [326, 354, T1, R0], [945, 1003, T1, R0]
 ];
-/** Concrete: the terminal's stands (the play area is in the first), the TAP hangars', Terminal 2's, the remote stands, the workshops', the pier's, the fire station's way out. */
+/** Concrete: the terminal's stands (the play area is in the first), the TAP hangars', Terminal 2's, the remote stands (the real aprons 30 to 60), the workshops', the pier's, the fire station's way out. */
 export const APRONS = [
-  [-70, 540, -41, 78], [-430, -70, -90, 78], [395, 540, 78, 130], [50, 190, 101, 215], [-345, -290, 101, 165],
+  [-70, 540, -41, 78], [-430, -70, -90, 78], [395, 540, 78, 130], [36, 345, 101, 215], [-345, -290, 101, 165],
   [216, 336, -64, -41], [-362, -334, 186, TAXIWAY.z - TAXIWAY.w / 2]
 ];
 /** The flat lawn everything above stands on (scenery.js); round it the land rises and falls (city.js, scripts/bake-airport.js). */
@@ -35,11 +35,18 @@ export const BUILDINGS = [
   { id: 'hangar5', x0: -210, x1: -169, z0: -50, z1: -11, h: 22 },
   { id: 'hangarNorth', x0: -401, x1: -249, z0: -30, z1: 53, h: 25 },
   { id: 'tapMaintenance', x0: -331, x1: -301, z0: 130, z1: 160, h: 12 },
-  { id: 'fireStation', x0: -362, x1: -334, z0: 171, z1: 186, h: 9 }
+  { id: 'fireStation', x0: -362, x1: -334, z0: 171, z1: 186, h: 9 },
+  { id: 'stairsHangar', x0: 157, x1: 179, z0: 153, z1: 174, h: 9, arched: true },
+  { id: 'southHangar', x0: 300, x1: 338, z0: 110, z1: 147, h: 14, arched: true }
 ];
 export const TOWER = { x: -375, z: 191, h: 33 };
-/** The remote stand with a parked airliner on it. */
-export const REMOTE = { x: 118, z: 178 };
+/** The airport's radar. */
+export const RADAR = { x: 472, z: 114, h: 24 };
+/** The remote stands with an airliner on them (ry: a half turn apart), two rows. */
+export const REMOTES = [
+  [62, 180, 1, 'tap'], [104, 180, -1, 'iberia'], [206, 180, 1, 'easyjet'], [248, 180, 1, 'tap'], [290, 182, -1, 'lufthansa'],
+  [84, 131, -1, 'tap'], [128, 131, -1, 'azul'], [222, 131, -1, 'tap'], [264, 131, 1, 'iberia']
+].map(([x, z, s, livery]) => ({ x, z, ry: s * Math.PI / 2, livery }));
 /** The airlift's two transports on the open concrete south of gate 21, their ramps toward each other (nose to +X at ry 0). */
 export const TRANSPORTS = [{ x: 4, z: 57, ry: Math.PI, number: '16805' }, { x: 78, z: 57, ry: 0, number: '16802' }];
 
