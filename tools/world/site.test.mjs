@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APRONS, BUILDINGS, CYCLE, LANE, LINKS, REMOTE, RUNWAY, SCALE, TAXIWAY, TOWER, movement, paved } from '../../client/src/maps/aeroporto/site.js';
+import { APRONS, BUILDINGS, CYCLE, DEPARTURES, FIELDS, LANE, LANDSIDE, LINKS, PIER, REMOTE, RUNWAY, SCALE, TAXIWAY, TOWER, movement, paved } from '../../client/src/maps/aeroporto/site.js';
 import { BOUNDS } from '../../client/src/maps/aeroporto/layout.js';
 
 const hit = (a, b) => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3];
@@ -31,12 +31,23 @@ test('buildings stay clear of the runway, the taxiways, the play area and each o
     solids.slice(i + 1).forEach(([o, q]) => assert.ok(!hit(r, q), `${id} in ${o}`));
   });
 });
+test('the pier and the land side stand on the lawn\'s field, clear of the stands, the roads and each other', () => {
+  const pier = PIER.steps.map((p) => [p.x0, p.x1, PIER.back, p.z]), parts = [...pier, [DEPARTURES.x0, DEPARTURES.x1, DEPARTURES.z0, DEPARTURES.z1]];
+  parts.forEach((r, i) => {
+    assert.ok(FIELDS.some((f) => r[0] >= f[0] && r[1] <= f[1] && r[2] >= f[2] && r[3] <= f[3]), `${r} off the field`);
+    LANDSIDE.forEach((q) => assert.ok(!hit(r, q), `${r} on ${q}`));
+    parts.slice(i + 1).forEach((q) => assert.ok(!hit(r, q), `${r} in ${q}`));
+    solids.forEach(([id, q]) => assert.ok(!hit(r, q), `${r} in ${id}`));
+  });
+  PIER.steps.forEach((p, i) => { assert.ok(p.z < (i ? PIER.steps[i - 1].z : -33.7), 'steps back'); if (i) assert.equal(p.x0, PIER.steps[i - 1].x1); });
+});
 test('paving meets edge to edge: no overlaps, and all of it is joined to the apron', () => {
   const all = paved(), seen = new Set([0]), todo = [0];
   all.forEach((a, i) => all.slice(i + 1).forEach((b) => assert.ok(!hit(a, b), `${a} overlaps ${b}`)));
   const touch = (a, b) => a[0] <= b[1] && b[0] <= a[1] && a[2] <= b[3] && b[2] <= a[3];
   while (todo.length) { const a = all[todo.pop()]; all.forEach((b, i) => { if (!seen.has(i) && touch(a, b)) { seen.add(i); todo.push(i); } }); }
-  assert.equal(seen.size, all.length);
+  // (the land side's roads and car park join each other, not the apron: there's a fence between)
+  assert.equal(all.length - seen.size, LANDSIDE.length);
   assert.ok(APRONS.length > 0);
 });
 test('the moving A321s stay on paving, clear of everything, and come and go in the haze', () => {

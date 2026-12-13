@@ -8,13 +8,15 @@
  * through is exposed to the apron, and shots go both ways.
  */
 import { Assets } from '../../assets/index.js';
+import { buildingMats } from './building-parts.js';
 import { doorSeal } from './doors.js';
 import { AC, JET } from './layout.js';
 
 const F = AC.floor, H = 2.55;         // floor height, interior height
 const ROT = { half: 2.3 };            // rotunda: a square cab on a column
 
-export function jetBridge(B, M) {
+export function jetBridge(B, mats) {
+  const { smooth } = buildingMats(), M = { ...mats, paint: smooth, steel: smooth };   // (clean painted panels, like the other stands')
   const x = JET.x, w = JET.halfW;
   const paint = { tint: 0xc9ccd0, surface: 'metal' };
   const cabFront = JET.cabZ, cabBack = JET.tunnelZ, rotS = JET.rotunda + ROT.half, rotN = JET.rotunda - ROT.half;

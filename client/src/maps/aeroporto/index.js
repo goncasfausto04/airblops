@@ -23,11 +23,13 @@ import { jetBridge } from './jetbridge.js';
 import { military } from './military.js';
 import { BOUNDS, LABELS, NAME } from './layout.js';
 import { scenery } from './scenery.js';
+import { terminal } from './terminal.js';
 
 function build(B) {
   const M = B.mats;
   B.setBounds(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
   apron(B, M);
+  terminal(B, M);
   a350(B, M);
   jetBridge(B, M);
   groundEquipment(B, M);
