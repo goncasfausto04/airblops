@@ -233,7 +233,7 @@ export function cab(f, M, o) {
  */
 export function genset(f, M, o) {
   const { key, w, len, y0, y1, tint } = o, P = kitMats().paint, h = len / 2, H = y1 - y0;
-  f.vis(Assets.boxGeo(w, 0.12, len), P, 0, y0 + 0.03, 0, { tint: 0x3b4046 });
+  f.vis(Assets.boxGeo(w, 0.12, len + 0.02), P, 0, y0 + 0.03, 0, { tint: 0x3b4046 });   // (1 cm past the body's ends)
   f.vis(bodyGeo(`gen_${key}`, w - 0.04, [[-h + 0.03, y0 + 0.08], [-h + 0.03, y1 - H * 0.22], [-h + 0.2, y1], [h - 0.2, y1], [h - 0.03, y1 - H * 0.22], [h - 0.03, y0 + 0.08]], y0 + 0.08, [], { taper: [y1 - H * 0.2, y1, 0.14] }), P, 0, 0, 0, { tint });
   [-1, 1].forEach((s) => {
     const x = s * (w / 2 - 0.018);

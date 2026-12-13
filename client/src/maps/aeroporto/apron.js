@@ -55,7 +55,7 @@ export function apron(B, M) {
   for (let x = -40; x < HALF_X + 2; x += 6) B.line(x, 31.6, x + 3, 31.6, 0.12, M.whiteLine);
   // Hatched no-parking box under the jet bridge's drive column, and the hatched gate lane along the terminal
   hatch(B, JET.x, -8.2, 5.5, 3.4);
-  hatch(B, 9, -31.9, 40, 2.6);
+  hatch(B, 9, -32.05, 40, 2.3);   // (clear of the red line)
   // Lettering on the stand: "21" by the stop bar, oil stains
   for (let i = 0; i < 14; i++) {
     const x = -24 + Assets.hash(i, 1, 9) * 52, z = (Assets.hash(i, 2, 9) - 0.5) * 18;

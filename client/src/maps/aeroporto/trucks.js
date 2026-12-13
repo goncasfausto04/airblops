@@ -287,9 +287,9 @@ export function apronBus(B, M, x, z) {
       f.vis(Assets.boxGeo(0.03, 0.72, 1.28), P, s * (wid / 2 - 0.008), 0.72, dz, { ...c0, tint: 0x8a9198 });
       [-1, 1].forEach((k) => f.vis(Assets.boxGeo(0.034, 0.62, 0.52), kitMats().glass, s * (wid / 2 - 0.008), 0.74, dz + k * 0.3, c0));
     });
-    [[-3.6, 1.0], [0, 4.2], [3.6, 1.0]].forEach(([bz, bl]) => f.vis(Assets.boxGeo(0.026, 0.2, bl), P, s * (wid / 2 - 0.007), 0.86, bz + (bz ? -Math.sign(bz) * 0.1 : 0), { ...c0, tint: BLUE }));
+    [[-3.77, 0.3], [0, 4.2], [3.77, 0.3]].forEach(([bz, bl]) => f.vis(Assets.boxGeo(0.026, 0.2, bl), P, s * (wid / 2 - 0.007), 0.86, bz, { ...c0, tint: BLUE }));
     f.vis(Assets.boxGeo(0.02, 0.14, len - 1.4), P, s * (wid / 2 - 0.004), 2.92, 0, { ...c0, tint: BLUE });
-    label(B, f, 'AEROPORTO DE LISBOA', s * (wid / 2 + 0.004), 0.9, 1.0, 1.5, { ry: s * Math.PI / 2 });
+    label(B, f, 'AEROPORTO DE LISBOA', s * (wid / 2 + 0.004), 0.58, 0, 2.6, { ry: s * Math.PI / 2 });
     mirror(f, M, s * 1.46, 2.2, -hl + 0.1, s, 0.5);
     lamp(f, M, s * 1.12, 0.72, -hl - 0.05, 0.44, 0.18, 'head');
     lamp(f, M, s * 1.12, 0.95, hl + 0.03, 0.4, 0.14, 'red', { dir: 1 });

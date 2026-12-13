@@ -72,7 +72,7 @@ function facade(B, M, x0, x1, z, { near = false }) {
   for (let i = 0; i <= fins; i++) B.vis(Assets.boxGeo(0.06, gh, 0.24), m.smooth, Math.min(x1 - 0.03, Math.max(x0 + 0.03, x0 + i * len / fins)), gy, z - 0.06, { ...c, tint: FRAME });
   [GLASS0 + 0.1, GLASS0 + gh * 0.5, top - 0.06].forEach((y) => B.vis(Assets.boxGeo(len, 0.12, 0.16), m.smooth, cx, y, z - 0.09, { ...c, tint: FRAME }));
   // The roof's edge: a soffit standing out over the glass and a tall white fascia
-  B.vis(Assets.boxGeo(len, 0.2, 2.0), m.smooth, cx, top + 0.1, z + 0.5, { ...o, tint: 0xb9bdbf });
+  B.vis(Assets.boxGeo(len, 0.2, 1.85), m.smooth, cx, top + 0.105, z + 0.425, { ...o, tint: 0xb9bdbf });
   B.vis(Assets.boxGeo(len, EDGE + 0.1, 0.2), m.smooth, cx, h - EDGE / 2 + 0.05, z + 1.4, { ...o, tint: WHITE });
   B.vis(Assets.boxGeo(len, 0.14, 0.04), m.smooth, cx, top + 0.16, z + 1.52, { ...c, tint: 0x2f6f9f });
 }
@@ -83,7 +83,7 @@ function baggageDoor(B, M, m, x, z, open, number) {
   if (open) {
     B.vis(upright(w, h), curtainMat(), x, h / 2, z + 0.03, { ...c, keepUV: true });
   } else {
-    B.vis(Assets.boxGeo(w, h, 0.04), m.clad, x, h / 2, z + 0.02, { ...c, tint: 0x98a1a8, uv: 1.6 });
+    B.vis(Assets.boxGeo(w, h, 0.04), m.clad, x, h / 2, z + 0.03, { ...c, tint: 0x98a1a8, uv: 1.6 });
     B.vis(Assets.boxGeo(w, 0.16, 0.07), m.smooth, x, 0.08, z + 0.035, { ...c, tint: 0x4a5056 });
   }
   // Frame, the shutter's drum box, rubber buffers and a warning band at the foot
@@ -91,7 +91,7 @@ function baggageDoor(B, M, m, x, z, open, number) {
     B.vis(Assets.boxGeo(0.18, h + 0.1, 0.1), m.smooth, x + s * (w / 2 + 0.09), (h + 0.1) / 2, z + 0.05, { ...c, tint: 0x58616a });
     B.vis(Assets.boxGeo(0.185, 0.9, 0.105), M.hazard, x + s * (w / 2 + 0.09), 0.45, z + 0.052, { ...c, uv: 0.6 });
   });
-  B.vis(Assets.boxGeo(w + 0.36, 0.42, 0.11), m.smooth, x, h + 0.21, z + 0.055, { ...c, tint: 0x6b747c });
+  B.vis(Assets.boxGeo(w + 0.4, 0.42, 0.11), m.smooth, x, h + 0.21, z + 0.055, { ...c, tint: 0x6b747c });
   if (number) plate(B, number, x + w / 2 + 0.55, 2.5, z + 0.015, 0.5, 0.5);
 }
 /** Crew offices: two windows and a door. */
@@ -144,7 +144,7 @@ function standBridge(B, M, x, z, number) {
     B.vis(Assets.boxGeo(w, h, len), m.smooth, bx, y, cz, shell);
     B.vis(Assets.boxGeo(w + 0.04, 0.95, len - 0.5), m.glass, bx, y + 0.25, cz, dark);
     for (let s = a + 0.25; s < b; s += 1.1) B.vis(Assets.boxGeo(w + 0.08, 1.0, 0.07), m.smooth, bx, y + 0.25, z + s, shell);
-    B.vis(Assets.boxGeo(w + 0.1, 0.22, len), m.smooth, bx, y - h / 2 + 0.05, cz, trim);
+    B.vis(Assets.boxGeo(w + 0.1, 0.22, len - 0.04), m.smooth, bx, y - h / 2 + 0.05, cz, trim);
   };
   tube(2.4, 2.6, 0, 1.2, 4.5);
   B.vis(Assets.cylGeo(1.75, 1.75, 2.9, 14), m.smooth, bx, 4.5, z + 2.3, shell);
