@@ -12,6 +12,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { axle, bar, bodyGeo, cab, groupFrame, kitMats, lamp, louvres, mirror, plate, screen, seam, slab, wheel } from '../../world/vehicle-kit.js';
 
 const OLIVE = 0x56603f, SOOT = 0x2e2b28;
 
@@ -29,25 +30,8 @@ export function car(B, M, x, z, ry, tint, o = {}) {
   root.add(pose);
   const body = new THREE.Group(); pose.add(body);
   if (roll) body.position.y = -0.75;   // turn about the body's middle
-  const add = (geo, mat, px, py, pz, ud = {}, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.rotation.x = rx; m.userData = ud; body.add(m); };
-  const glass = M.dark, cw = wid - 0.14;
-  // Underside (seen when the car lies on its side), lower body, cabin with inset windows, bumpers, lights
-  add(Assets.boxGeo(wid - 0.3, 0.12, len - 0.5), M.rubber, 0, 0.3, 0, {});
-  [-1, 1].forEach((s) => add(Assets.boxGeo(wid - 0.2, 0.08, 0.08), M.steel, 0, 0.31, s * (len / 2 - 0.72), { tint: 0x3a3a3a }));
-  add(Assets.chamferBox(wid, 0.62, len, 0.12), M.paint, 0, 0.62, 0, { tint: paint });
-  const cabin = o.saloon ? len * 0.48 : len * 0.58, cz = o.saloon ? 0.05 : 0.25;
-  add(Assets.chamferBox(cw, 0.52, cabin, 0.1), M.paint, 0, 1.18, cz, { tint: paint });
-  [-1, 1].forEach((s) => add(Assets.boxGeo(0.02, 0.3, cabin - 0.45), glass, s * (cw / 2 + 0.005), 1.2, cz, {}));
-  add(Assets.boxGeo(cw - 0.16, 0.34, 0.04), glass, 0, 1.18, cz - cabin / 2 - 0.005, {});
-  add(Assets.boxGeo(cw - 0.16, 0.3, 0.04), glass, 0, 1.2, cz + cabin / 2 + 0.005, {});
-  add(Assets.boxGeo(wid + 0.04, 0.16, 0.12), M.rubber, 0, 0.42, -len / 2, {});
-  add(Assets.boxGeo(wid + 0.04, 0.16, 0.12), M.rubber, 0, 0.42, len / 2, {});
-  [-1, 1].forEach((s) => add(Assets.boxGeo(0.28, 0.1, 0.04), M.deadLamp, s * (wid / 2 - 0.25), 0.75, -len / 2 - 0.01, { cast: false }));
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
-    const w = new THREE.Mesh(Assets.cylGeo(0.31, 0.31, 0.2, 12), M.rubber);
-    w.position.set(sx * (wid / 2 - 0.08), burnt ? 0.24 : 0.31, sz * (len / 2 - 0.72)); w.rotation.z = Math.PI / 2;
-    body.add(w);
-  });
+  const cw = wid - 0.14, cabin = o.saloon ? len * 0.48 : len * 0.58, cz = o.saloon ? 0.05 : 0.25;
+  carBody(groupFrame(body), M, { len, wid, paint, burnt, c0: cz - cabin / 2, c1: cz + cabin / 2, saloon: !!o.saloon });
   B.group(root);
   // Colliders in the pose: the body full length, the cabin only over its own length (one box to the
   // roof made an invisible wall over the bonnet and the boot). On its side the car's up is local
@@ -64,29 +48,100 @@ export function car(B, M, x, z, ry, tint, o = {}) {
   if (burnt) B.props.scorch(x, z, len * 0.9, ry);
 }
 
+/**
+ * The car itself: one shell from bonnet to boot, leaning in toward the roof and closing in at the ends, with its
+ * windows, seams and lamps laid on it. c0 and c1: where the cabin starts and ends. Burnt: soot, empty windows, bare rims.
+ */
+function carBody(f, M, { len, wid, paint, burnt, c0, c1, saloon }) {
+  const h = len / 2, r = 0.31, R = 0.37, yb = 0.26, az = h - 0.72, key = `car_${len}_${wid}_${saloon ? 's' : 'h'}`, P = kitMats().paint;
+  const taper = [0.9, 1.45, 0.17], ends = [h * 0.55, 0.05], skin = burnt ? M.paint : P, no = { cast: false }, BLACK = 0x17191c;
+  const tail = saloon ? [[c1 - 0.42, 1.43], [c1 + 0.04, 0.99], [h - 0.08, 0.95], [h, 0.84]] : [[c1 - 0.24, 1.43], [c1 + 0.1, 1.0], [h - 0.14, 0.92], [h - 0.02, 0.8]];
+  f.vis(bodyGeo(key, wid, [[-h + 0.08, yb], [-h, 0.38], [-h + 0.02, 0.64], [-h + 0.14, 0.77], [c0 - 0.16, 0.93], [c0 + 0.42, 1.38], [c0 + 0.66, 1.45], ...tail, [h, 0.4], [h - 0.06, yb]], yb, [[-az, R, r], [az, R, r]], { bevel: 0.06, taper, ends }), skin, 0, 0, 0, { tint: paint });
+  // Underneath (seen when the car lies on its side): the floor, the exhaust, the wheels on their axles
+  f.vis(Assets.boxGeo(wid - 0.3, 0.1, len - 0.4), M.rubber, 0, 0.27, 0);
+  bar(f, [0.3, 0.21, -0.6], [0.4, 0.21, h - 0.1], 0.07, M.steel, { tint: 0x4a4542 });
+  f.vis(Assets.boxGeo(0.34, 0.1, 0.7), M.steel, 0.36, 0.2, h - 1.35, { tint: 0x4a4542 });
+  [-az, az].forEach((z) => axle(f, M, z, { x: wid / 2 - 0.015, r: burnt ? 0.25 : r, w: 0.2, arch: burnt ? R + 0.06 : R, yb, bare: burnt }));
+  // Windscreen, rear window, two windows a side in one dark band
+  const gw = wid * 0.74;
+  screen(f, M, [c0 - 0.1, 0.97], [c0 + 0.4, 1.365], gw, { out: 0.045, burnt, wipers: !burnt });
+  const [ra, rb] = saloon ? [[c1 - 0.02, 1.04], [c1 - 0.4, 1.395]] : [[c1 + 0.06, 1.05], [c1 - 0.2, 1.39]];
+  screen(f, M, ra, rb, gw, { dir: 1, out: 0.045, burnt });
+  const m = (c0 + c1) / 2 + 0.06, top = 1.365, foot = 0.985, back = saloon ? [c1 - 0.5, c1 - 0.2] : [c1 - 0.34, c1 - 0.1];
+  const band = (d, a) => [[a === 0 ? c0 + 0.1 - d : m + 0.03 - d, foot - d], [a === 0 ? c0 + 0.5 - d : m + 0.03 - d, top + d], [a === 0 ? m - 0.03 + d : back[0] + d, top + d], [a === 0 ? m - 0.03 + d : back[1] + d, foot - d]];
+  [0, 1].forEach((a) => {
+    slab(f, `${key}_f${a}`, band(0.025, a), wid + 0.012, P, { taper, tint: BLACK });
+    slab(f, `${key}_g${a}`, band(0, a), wid + 0.024, burnt ? M.dark : kitMats().glass, { taper });
+  });
+  // Door seams, handles, sill and the rubbing strip
+  const line = burnt ? 0x141312 : 0x2a2d31, doorZ = [c0 + 0.04, m, Math.min(back[1] + 0.02, az - R - 0.04)];
+  [-1, 1].forEach((s) => {
+    const sx = s * (wid / 2 + 0.001);
+    doorZ.forEach((dz) => seam(f, sx, 0.66, dz, 0.01, 0.58, 0.012, line));
+    seam(f, sx, 0.37, (doorZ[0] + doorZ[2]) / 2, 0.01, 0.012, +(doorZ[2] - doorZ[0]).toFixed(3), line);
+    if (burnt) return;
+    [m - 0.16, doorZ[2] - 0.16].forEach((dz) => f.vis(Assets.boxGeo(0.03, 0.03, 0.15), P, sx + s * 0.008, 0.86, dz, { ...no, tint: BLACK }));
+    f.vis(Assets.boxGeo(0.016, 0.06, +(2 * (az - R) - 0.06).toFixed(3)), P, sx, 0.52, 0, { ...no, tint: BLACK });
+    mirror(f, M, s * (wid / 2 - 0.06), 1.0, c0 + 0.22, s, 0.14);
+  });
+  // Bumpers, lamps, grille and plates
+  const ew = wid * 0.95;
+  [-1, 1].forEach((e) => {
+    f.vis(Assets.chamferBox(+(ew + 0.02).toFixed(3), 0.17, 0.16, 0.04), P, 0, 0.42, e * (h - 0.01), { tint: burnt ? 0x1d1c1b : 0x24272b });
+    [-1, 1].forEach((s) => {
+      if (e < 0) lamp(f, M, s * (ew / 2 - 0.22), 0.64, -h - 0.02, 0.34, 0.13, 'head', { dead: burnt });
+      else lamp(f, M, s * (ew / 2 - 0.16), 0.72, h + 0.04, 0.24, 0.14, 'red', { dir: 1, dead: burnt });
+    });
+    if (!burnt) plate(f, M, e < 0 ? 0.42 : 0.56, e * (h + (e < 0 ? 0.075 : 0.055)), e);
+  });
+  louvres(f, M, 0, 0.64, -h - 0.02, wid * 0.38, 0.12, 3, { tint: burnt ? 0x22211f : 0x4b5056 });
+}
+
 /** Army truck along local Z: cab at -Z, canvas-covered cargo bed (6.2 x 2.3 m, 3 m high). */
 export function armyTruck(B, M, x, z, ry) {
-  const f = B.frame(x, z, ry), len = 6.2, wid = 2.3, olive = { tint: OLIVE, surface: 'metal' };
-  f.box(0, 0.75, 0, wid, 0.5, len, M.paint, { ...olive, bevel: 0.05 });
-  f.box(0, 1.65, -len / 2 + 0.95, wid - 0.05, 1.3, 1.8, M.paint, { ...olive, bevel: 0.08 });
-  f.vis(Assets.boxGeo(wid - 0.25, 0.5, 0.05), M.dark, 0, 1.95, -len / 2 + 0.04, { cast: false });
-  f.vis(Assets.boxGeo(wid - 0.2, 0.18, 0.1), M.rubber, 0, 0.55, -len / 2 - 0.02, {});
-  // Cargo bed: low sides and a canvas tilt over hoops
-  f.box(0, 1.35, 1.0, wid, 0.7, 4.2, M.paint, { ...olive, noCol: true });
-  // The tilt: a half cylinder along the bed, arching up from the top of the sides (1.7 m) to 2.85 m
-  f.vis(Assets.getGeo('truckTilt', () => new THREE.CylinderGeometry(1.15, 1.15, 4.2, 14, 1, false, -Math.PI / 2, Math.PI)), M.fabric, 0, 1.7, 1.0, { rx: -Math.PI / 2, tint: 0x6a6a4a });
-  [-0.9, 1.0, 2.9].forEach((lz) => f.vis(Assets.getGeo('truckHoop', () => new THREE.TorusGeometry(1.16, 0.03, 4, 14, Math.PI)), M.steel, 0, 1.7, lz, { tint: 0x3f4336 }));
-  f.col(0, 1.35, 1.0, wid, 0.7, 4.2, { surface: 'metal' });
+  const f = B.frame(x, z, ry), len = 6.2, wid = 2.3, P = kitMats().paint, olive = { tint: OLIVE }, dark = { tint: 0x2b2e27 }, metal = { surface: 'metal' }, no = { cast: false };
+  f.col(0, 0.75, 0, wid, 0.5, len, metal);
+  f.col(0, 1.65, -len / 2 + 0.95, wid - 0.05, 1.3, 1.8, metal);
+  f.col(0, 1.35, 1.0, wid, 0.7, 4.2, metal);
   f.col(0, 2.27, 1.0, wid * 0.86, 1.15, 4.2, { surface: 'fabric' });
-  [[-1, -1.9], [1, -1.9], [-1, 1.0], [1, 1.0], [-1, 2.2], [1, 2.2]].forEach(([s, lz]) => {
-    f.vis(Assets.cylGeo(0.48, 0.48, 0.34, 14), M.rubber, s * (wid / 2 - 0.12), 0.48, lz, { rz: Math.PI / 2 });
-    f.vis(Assets.cylGeo(0.22, 0.22, 0.04, 10), M.paint, s * (wid / 2 + 0.06), 0.48, lz, { rz: Math.PI / 2, tint: 0x4a5034 });
-  });
-  // Cab side windows and a white star on each door
+  cab(f, M, { key: 'army', z0: -3.02, z1: -1.27, y0: 0.52, y1: 2.28, w: 2.22, tint: OLIVE, belt: 1.56, rake: 0.1, arches: [[-1.98, 0.58, 0.48]], sill: 1.12, lampY: 0.44, flat: true, trim: 0x2b2e27, beacon: false, mirror: 0.3 });
+  axle(f, M, -1.98, { x: 1.14, r: 0.48, w: 0.34, arch: 0.58, yb: 0.52, rim: 0x4a5034 });
+  [1.02, 2.14].forEach((lz) => axle(f, M, lz, { x: 1.14, r: 0.48, w: 0.34, rim: 0x4a5034 }));
+  // The chassis: beams, the fuel tank and lockers between the axles, the spare wheel behind the cab
+  [-0.45, 0.45].forEach((lx) => f.vis(Assets.boxGeo(0.14, 0.24, 4.5), P, lx, 0.82, 0.85, dark));
+  f.vis(Assets.cylGeo(0.24, 0.24, 1.2, 14), P, 0.88, 0.74, -0.42, { rx: Math.PI / 2, ...olive });
+  f.vis(Assets.chamferBox(0.46, 0.46, 1.3, 0.04), P, -0.9, 0.74, -0.42, olive);
+  f.vis(Assets.boxGeo(0.9, 0.4, 1.2), M.dark, 0, 0.74, -0.42, no);
+  f.vis(Assets.chamferBox(2.26, 0.2, 0.14, 0.03), P, 0, 0.72, 3.02, dark);
   [-1, 1].forEach((s) => {
-    f.vis(Assets.boxGeo(0.04, 0.42, 0.8), M.dark, s * (wid / 2 - 0.01), 1.95, -len / 2 + 1.05, { cast: false });
-    f.vis(Assets.boxGeo(0.01, 0.42, 0.42), starMaterial(), s * (wid / 2 + 0.005), 1.35, -len / 2 + 1.05, { keepUV: true, cast: false });
+    lamp(f, M, s * 0.92, 0.72, 3.095, 0.2, 0.09, 'red', { dir: 1 });
+    f.vis(Assets.boxGeo(0.5, 0.42, 0.03), M.rubber, s * 0.86, 0.6, 2.76);   // mud flaps
+    [-0.3, -0.06].forEach((dz) => f.vis(Assets.chamferBox(0.15, 0.4, 0.2, 0.03), P, s * 1.02, 1.21, -1.2 + dz + 0.12, { tint: 0x485034 }));   // jerrycans
   });
+  wheel(f, M, 0.2, -1.14, 0.46, 0.22, { y: 1.5, rim: 0x4a5034 });
+  // The cargo bed: boarded sides between steel posts, the tailgate with its chains
+  f.vis(Assets.boxGeo(2.26, 0.1, 4.16), P, 0, 1.04, 1.02, dark);
+  [-1, 1].forEach((s) => {
+    [1.2, 1.4, 1.6].forEach((y) => f.vis(Assets.boxGeo(0.05, 0.185, 4.16), P, s * 1.11, y, 1.02, { tint: y === 1.4 ? 0x525b3c : OLIVE }));
+    [-1.0, 0.0, 1.0, 2.0, 3.0].forEach((lz) => f.vis(Assets.boxGeo(0.05, 0.66, 0.08), P, s * 1.135, 1.38, lz + 0.02, dark));
+    bar(f, [s * 0.95, 1.12, 3.16], [s * 1.1, 1.66, 3.12], 0.025, M.steel, no);
+  });
+  f.vis(Assets.boxGeo(2.2, 0.6, 0.05), P, 0, 1.38, 3.1, olive);
+  [-0.55, 0.55].forEach((lx) => f.vis(Assets.boxGeo(0.07, 0.6, 0.03), P, lx, 1.38, 3.13, dark));
+  f.vis(Assets.boxGeo(2.2, 0.6, 0.05), P, 0, 1.38, -1.04, olive);
+  // The tilt: canvas squared over its hoops, laced to the sides, its back flap half rolled up
+  const arch = (w, top) => [[-w, 1.62], [-w * 0.985, 2.3], [-w * 0.86, 2.62], [-w * 0.5, top - 0.05], [0, top], [w * 0.5, top - 0.05], [w * 0.86, 2.62], [w * 0.985, 2.3], [w, 1.62]];
+  const tilt = (key, w, top, depth) => Assets.getGeo(key, () => {
+    const g = new THREE.ExtrudeGeometry(new THREE.Shape(arch(w, top).map(([a, b]) => new THREE.Vector2(a, b))), { depth, bevelEnabled: false });
+    g.translate(0, 0, -depth / 2);
+    return Assets.creaseNormals(g, 45);
+  });
+  f.vis(tilt('truckTilt', 1.08, 2.84, 4.1), M.fabric, 0, 0, 1.02, { tint: 0x6a6a4a });
+  [-0.95, 0.04, 1.02, 2.0, 2.99].forEach((lz) => f.vis(tilt('truckHoop', 1.1, 2.865, 0.07), M.fabric, 0, 0, lz, { tint: 0x5a5b3f }));
+  f.vis(Assets.boxGeo(1.7, 0.72, 0.02), M.dark, 0, 2.06, 3.078, no);
+  f.vis(Assets.cylGeo(0.09, 0.09, 1.76, 8), M.fabric, 0, 2.46, 3.1, { rz: Math.PI / 2, tint: 0x6a6a4a });
+  // A white star on each door
+  [-1, 1].forEach((s) => f.vis(Assets.boxGeo(0.01, 0.4, 0.4), starMaterial(), s * (wid / 2 - 0.03), 1.33, -2.1, { keepUV: true, cast: false }));
 }
 
 let starMat = null;
@@ -185,15 +240,34 @@ function wingMaterial() {
  * of colliders you can walk up (from the truck's back toward the high end beyond its front).
  */
 export function rampTruck(B, M, x, z, ry) {
-  const orange = 0xd9711f;
-  const f = B.props.vehicle(x, z, ry, 4.0, 1.9, 0.7, orange, { wheel: 0.34 });
-  [-1, 1].forEach((s) => f.vis(Assets.boxGeo(0.02, 0.18, 3.6), M.hazard, s * 0.96, 0.85, 0, { uv: 0.8, cast: false }));
-  f.vis(Assets.boxGeo(0.6, 0.14, 0.2), M.paint, 0, 1.12, 1.85, { tint: 0xe2a21b });
+  const f = B.frame(x, z, ry), P = kitMats().paint, w = 1.86, r = 0.34, R = 0.42, yb = 0.28, no = { cast: false }, dark = { tint: 0x34393f };
+  f.col(0, 0.7, 0, 1.9, 0.7, 4.0, { surface: 'metal' });
+  // A low body with its wheels in the arches: the driver sits on the left, the engine is on the right
+  const arches = [[-1.28, R, r], [1.28, R, r]];
+  f.vis(bodyGeo('ramp', w, [[-1.94, yb], [-1.97, 0.5], [-1.95, 0.86], [-1.7, 1.03], [1.9, 1.03], [1.97, 0.95], [1.97, 0.45], [1.93, yb]], yb, arches), P, 0, 0, 0, { tint: 0xc9651a });
+  arches.forEach(([az]) => axle(f, M, az, { x: 0.94, r, w: 0.24, arch: R, yb }));
+  [-1, 1].forEach((s) => {
+    f.vis(Assets.boxGeo(0.02, 0.14, 1.5), M.hazard, s * 0.932, 0.62, 0, { uv: 0.6, ...no });
+    louvres(f, M, s * 0.932, 0.86, 0, 0.8, 0.16, 3, { ry: Math.PI / 2 });
+    lamp(f, M, s * 0.7, 0.74, -2.0, 0.2, 0.14, 'head'); lamp(f, M, s * 0.74, 0.74, 2.0, 0.18, 0.12, 'red', { dir: 1 });
+    f.vis(Assets.chamferBox(0.5, 0.2, 0.14, 0.03), P, s * 0.62, 0.44, -1.97, dark); f.vis(Assets.chamferBox(0.5, 0.2, 0.14, 0.03), P, s * 0.62, 0.44, 1.97, dark);
+  });
+  f.vis(Assets.chamferBox(0.32, 0.1, 0.4, 0.03), M.rubber, -0.74, 1.1, 0.5);
+  f.vis(Assets.chamferBox(0.32, 0.4, 0.08, 0.03), M.rubber, -0.74, 1.3, 0.72);
+  bar(f, [-0.74, 1.02, -0.2], [-0.74, 1.34, 0.02], 0.04, M.dark, no);
+  f.vis(Assets.getGeo('rampWheel', () => new THREE.TorusGeometry(0.14, 0.018, 5, 14)), M.rubber, -0.74, 1.36, 0.04, { rx: -0.9, ...no });
+  f.vis(Assets.chamferBox(0.34, 0.14, 1.3, 0.03), P, 0.74, 1.1, 0.4, dark);
   const pitch = 0.3, rampLen = 5.6, rampY = 1.75, rampZ = -1.2;
   f.vis(Assets.boxGeo(0.95, 0.1, rampLen), M.grating, 0, rampY, rampZ, { rx: pitch, tint: 0xa9adb1 });
-  [-0.5, 0.5].forEach((lx) => f.vis(Assets.boxGeo(0.06, 0.25, rampLen), M.paint, lx, rampY + 0.1, rampZ, { rx: pitch, tint: 0xe2b52c }));
-  [-0.35, 0.35].forEach((lx) => f.vis(Assets.boxGeo(0.12, 0.88, 0.12), M.steel, lx, 1.48, -1.9, { tint: 0x4b5058 }));
+  [-0.5, 0.5].forEach((lx) => f.vis(Assets.boxGeo(0.06, 0.25, rampLen), P, lx, rampY + 0.1, rampZ, { rx: pitch, tint: 0xd9a520 }));
+  [-0.35, 0.35].forEach((lx) => f.vis(Assets.boxGeo(0.12, 0.88, 0.12), P, lx, 1.48, -1.9, dark));
   f.col(0, 1.48, -1.9, 0.82, 0.88, 0.14, { surface: 'metal' });
+  // Cleats across the ramp and the rollers at its ends
+  for (let i = 0; i < 12; i++) {
+    const t = -rampLen / 2 + 0.3 + i * 0.45;
+    f.vis(Assets.boxGeo(0.9, 0.03, 0.05), M.rubber, 0, rampY - t * Math.sin(pitch) + 0.055, rampZ + t * Math.cos(pitch) + 0.016, { rx: pitch, ...no });
+  }
+  [-1, 1].forEach((e) => f.vis(Assets.cylGeo(0.09, 0.09, 1.0, 10), M.steel, 0, rampY - e * rampLen / 2 * Math.sin(pitch), rampZ + e * rampLen / 2 * Math.cos(pitch), { rz: Math.PI / 2, tint: 0x7c828a }));
   const segs = 5, seg = rampLen / segs;
   for (let i = 0; i < segs; i++) {
     const t = -rampLen / 2 + (i + 0.5) * seg;

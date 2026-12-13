@@ -3,7 +3,7 @@
  * the clutter of an evacuation cut short. All of it is cover.
  *
  *   - a utility helicopter parked south-east of the A350's nose (rotor high
- *     overhead; you can walk under its tail boom)
+ *     overhead; you can walk under its tail boom; helicopter.js)
  *   - a HESCO checkpoint (an L of gabion walls with a command tent and a radio
  *     mast) at the east edge
  *   - a field hospital tent with a red cross, stretchers and supply cases
@@ -17,7 +17,10 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { fuselageLoft, latheX, mergeSorted, resampleStations, uniformAngles } from '../../world/aircraft.js';
+import { bar, genset, kitMats, wheel } from '../../world/vehicle-kit.js';
+import { helicopter } from './helicopter.js';
+import { label } from './labels.js';
+import { followMe, waterTruck } from './trucks.js';
 
 const c0 = { cast: false };
 const OLIVE = 0x5d6450, KHAKI = 0xa89a74;
@@ -37,16 +40,14 @@ function materials() {
   });
   mats = {
     hesco: Object.assign(new THREE.MeshStandardMaterial({ map: hesco, roughness: 0.95, vertexColors: true }), { userData: { uv: 1.1 } }),
-    cross: new THREE.MeshStandardMaterial({ map: cross, roughness: 0.8 }),
-    heli: new THREE.MeshStandardMaterial({ color: 0x4f5648, roughness: 0.6, metalness: 0.25 }),
-    glass: new THREE.MeshStandardMaterial({ color: 0x14202a, roughness: 0.05, metalness: 0.7, envMapIntensity: 2 })
+    cross: new THREE.MeshStandardMaterial({ map: cross, roughness: 0.8 })
   };
   return mats;
 }
 
 export function military(B, M) {
   const m = materials();
-  helicopter(B, M, m, 19.6, 17.6, 0);
+  helicopter(B, M, 19.6, 17.6, 0);
   checkpoint(B, M, m);
   fieldHospital(B, M, m, -24.5, 22.8);
   containers(B, M, -35.2, 29.6);
@@ -56,92 +57,6 @@ export function military(B, M) {
   followMe(B, M, 6.4, 30.2, Math.PI / 2 - 0.2);
   [[-18.6, -23.2, 0.4], [8.4, -21.2, -0.3], [-2.4, 25.2, 1.1], [27.2, -7.6, 0.2]].forEach(([x, z, ry], i) => luggagePile(B, M, x, z, ry, i));
   chocksAndCones(B, M);
-}
-
-// ---------------------------------------------------------------------------
-// Helicopter
-// ---------------------------------------------------------------------------
-/** A twin-engine utility helicopter (generic), nose toward local +X; rotor 16 m across. */
-function helicopter(B, M, m, x, z, ry) {
-  const f = B.frame(x, z, ry + Math.PI / 2);   // (frame's local +Z is the nose)
-  const stations = [
-    [-4.4, 0.25, 0.3, 2.45], [-3.6, 0.7, 0.75, 2.2], [-2.2, 1.25, 1.05, 1.85], [0, 1.4, 1.15, 1.75], [2.2, 1.35, 1.1, 1.72],
-    [3.6, 1.2, 0.95, 1.6], [4.6, 0.85, 0.7, 1.45], [5.2, 0.35, 0.35, 1.35], [5.4, 0.05, 0.05, 1.3]
-  ];
-  // Glazing and the open door, in the loft's terms (x along the body, t round it from the roof;
-  // the loft's +Z side, t < π, is the frame's -X side): every pane is a patch of the loft laid
-  // just over the skin, so it follows the body (flat boxes stood off it)
-  const TAU = Math.PI * 2, both = (p) => [p, { ...p, t0: TAU - p.t1, t1: TAU - p.t0 }];
-  const PANES = [
-    ...both({ x0: 4.0, x1: 5.12, t0: 0.05, t1: 1.3 }),     // windscreen, split by the centre post
-    ...both({ x0: 4.45, x1: 5.0, t0: 1.55, t1: 2.15 }),    // chin windows
-    ...both({ x0: 2.75, x1: 3.7, t0: 0.72, t1: 1.45 }),    // cockpit doors
-    { x0: -1.7, x1: -0.95, t0: 0.95, t1: 1.45 }, { x0: 0.15, x1: 0.9, t0: 0.95, t1: 1.45 },   // cabin, closed side
-    { x0: -3.1, x1: -2.55, t0: TAU - 1.45, t1: TAU - 1.0 }
-  ];
-  const DOOR = { x0: -0.2, x1: 1.4, t0: TAU - 2.45, t1: TAU - 0.86 };   // open, frame +X side
-  const SLID = { x0: -2.05, x1: -0.35, t0: DOOR.t0, t1: DOOR.t1 };      // the door slid back over the cabin
-  const SLID_PANE = { x0: -1.6, x1: -0.8, t0: TAU - 1.45, t1: TAU - 0.95 };
-  const edges = [...PANES, DOOR, SLID, SLID_PANE];
-  const xs = mergeSorted(Array.from({ length: 50 }, (_, i) => -4.4 + i * 0.2), edges.flatMap((p) => [p.x0, p.x1]), 0.02);
-  const fine = resampleStations(stations, xs);
-  const ts = mergeSorted(uniformAngles(48), edges.flatMap((p) => [p.t0, p.t1]), 0.01);
-  const inP = (p, x, t) => x > p.x0 && x < p.x1 && t > p.t0 && t < p.t1;
-  const loft = (key, o) => Assets.getGeo(key, () => fuselageLoft(fine, { ts, ...o }));
-  const turn = { ry: -Math.PI / 2 };   // (the loft runs along X; the frame turns it so +X is the nose)
-  f.vis(loft('heliBody', { skip: (x, t) => inP(DOOR, x, t) }), m.heli, 0, 0, 0, turn);
-  f.vis(loft('heliGlass', { inset: -0.015, skip: (x, t) => !PANES.some((p) => inP(p, x, t)) }), m.glass, 0, 0, 0, { ...turn, cast: false });
-  f.vis(loft('heliSlid', { inset: -0.06, skip: (x, t) => !inP(SLID, x, t) }), m.heli, 0, 0, 0, turn);
-  f.vis(loft('heliSlidPane', { inset: -0.075, skip: (x, t) => !inP(SLID_PANE, x, t) }), m.glass, 0, 0, 0, { ...turn, cast: false });
-  // The cabin seen through the door: a lining facing inward, end walls, the floor at the sill, a bench
-  f.vis(Assets.getGeo('heliCabin', () => {
-    const g = fuselageLoft(fine.filter(([x]) => x >= -0.6 && x <= 1.8), { ts, inset: 0.05 }), idx = g.index.array;
-    for (let i = 0; i < idx.length; i += 3) { const k = idx[i + 1]; idx[i + 1] = idx[i + 2]; idx[i + 2] = k; }
-    g.computeVertexNormals();
-    return g;
-  }), M.dark, 0, 0, 0, { ...turn, tint: 0x3a3f38, cast: false });
-  const endWall = (x) => Assets.getGeo(`heliEnd${x}`, () => {
-    const [, hw, hh, cy] = fine.find((st) => Math.abs(st[0] - x) < 0.11) || [x, 1.3, 1.1, 1.75];
-    const sh = new THREE.Shape(); sh.absellipse(0, cy, hw - 0.04, hh - 0.04, 0, TAU, false, 0);
-    return new THREE.ShapeGeometry(sh, 24);
-  });
-  f.vis(endWall(-0.6), M.dark, 0, 0, -0.6, { tint: 0x2e322c, cast: false });
-  f.vis(endWall(1.8), M.dark, 0, 0, 1.8, { tint: 0x2e322c, cast: false, ry: Math.PI });
-  f.vis(Assets.boxGeo(1.5, 0.06, 2.3), M.dark, 0, 0.84, 0.6, { tint: 0x23262a, cast: false });
-  f.vis(Assets.boxGeo(0.45, 0.42, 1.9), M.fabric, -0.85, 1.06, 0.6, { tint: 0x5a5f4a, cast: false });
-  f.vis(Assets.boxGeo(0.12, 0.6, 1.9), M.fabric, -1.06, 1.5, 0.6, { tint: 0x5a5f4a, cast: false });
-  // Colliders following the loft: per segment, three boxes with their corners on the elliptical
-  // section (a single box left the nose, the tail cone and the lower sides walk-through)
-  // (each segment in two, so the steps stay near the skin where the body tapers)
-  const cuts = stations.slice(0, -1).flatMap((a, i) => (i < stations.length - 2 ? [a, a.map((v, k) => (v + stations[i + 1][k]) / 2)] : [a]));
-  for (let i = 0; i < cuts.length - 1; i++) {
-    const [x0, w0, h0, c0] = cuts[i], [x1, w1, h1, c1] = cuts[i + 1];
-    const w = Math.min(w0, w1), h = Math.min(h0, h1), c = (c0 + c1) / 2;
-    [[0.95, 0.31], [0.78, 0.63], [0.45, 0.89]].forEach(([a, b], k) => f.col(0, c, (x0 + x1) / 2, w * a * 2, h * b * 2, x1 - x0, { surface: 'metal', map: k === 0 }));
-  }
-  [-1, 1].forEach((s) => f.col(s * 1.45, 0.9, -1.4, 0.5, 0.6, 1.8, { surface: 'metal', map: false }));
-  // Engine deck and the rotor mast, the main rotor (four drooping blades)
-  f.box(0, 3.1, -0.4, 1.5, 0.7, 4.2, m.heli, { surface: 'metal', bevel: 0.2 });
-  f.vis(Assets.cylGeo(0.18, 0.24, 0.9, 10), M.steel, 0, 3.85, -0.1, { tint: 0x55595e });
-  for (let k = 0; k < 4; k++) {
-    const a = k * Math.PI / 2 + 0.4;
-    f.vis(Assets.boxGeo(0.5, 0.06, 7.8), M.dark, Math.sin(a) * 4.0, 4.15, -0.1 + Math.cos(a) * 4.0, { ry: a, rx: 0.02 });
-  }
-  // Tail boom, fin with the tail rotor, the horizontal stabiliser (high: walk under it)
-  f.vis(Assets.cylGeo(0.32, 0.5, 6.4, 12), m.heli, 0, 2.55, -7.4, { rx: Math.PI / 2 + 0.06 });
-  f.col(0, 2.6, -7.4, 0.9, 1.0, 6.4, { surface: 'metal', map: false });
-  f.box(0, 3.5, -10.6, 0.25, 2.3, 1.6, m.heli, { surface: 'metal' });
-  f.vis(Assets.boxGeo(3.0, 0.08, 0.7), m.heli, 0, 2.6, -10.0);
-  for (let k = 0; k < 2; k++) f.vis(Assets.boxGeo(0.05, 2.2, 0.18), M.dark, 0.2, 3.9, -10.8, { rz: k * Math.PI / 2 });
-  // The wheels and the sponsons
-  [-1, 1].forEach((s) => {
-    [[2.9, 0.36], [-1.4, 0.42]].forEach(([lz, r]) => f.vis(Assets.cylGeo(r, r, 0.25, 12), M.rubber, s * 1.25, r, lz, { rz: Math.PI / 2 }));
-    f.vis(Assets.boxGeo(0.5, 0.6, 1.8), m.heli, s * 1.45, 0.9, -1.4);   // sponsons
-    // The nose wheels' legs, from the hub up into the belly
-    f.vis(Assets.boxGeo(0.09, 1.0, 0.14), m.heli, s * 1.07, 0.85, 2.9);
-    f.vis(Assets.boxGeo(0.3, 0.08, 0.08), M.steel, s * 1.16, 0.36, 2.9, { tint: 0x55595e });
-    f.col(s * 1.25, 0.36, 2.9, 0.3, 0.72, 0.72, { surface: 'metal', map: false });
-  });
 }
 
 // ---------------------------------------------------------------------------
@@ -180,7 +95,20 @@ function tent(B, M, x, z, ry, w, d, tint, roofMat = null) {
     const half = w / 2 + 0.15, slope = Math.atan2(ridge - wall, half), y = wall + (ridge - wall) * (1 - w / 4 / half) + 0.02 / Math.cos(slope);
     [-1, 1].forEach((s) => f.vis(Assets.boxGeo(1.2, 0.02, 1.2), roofMat, s * w / 4, y, 0, { rz: -s * slope, ...c0 }));
   }
-  // The door flap rolled up on one end, guy ropes' pegs
+  // The frame showing through: ridge and eave poles, seams over the roof, a vent and laced windows
+  const pole = { tint: 0x4f4a3c };
+  f.vis(Assets.cylGeo(0.04, 0.04, d + 0.5, 8), M.wood, 0, ridge - 0.02, 0, { rx: Math.PI / 2, ...pole });
+  const half = w / 2 + 0.15, up = Math.atan2(ridge - wall, half), L = Math.hypot(half, ridge - wall);
+  [-1, 1].forEach((s) => {
+    f.vis(Assets.boxGeo(0.04, 0.26, d + 0.16), M.fabric, s * (w / 2 + 0.13), wall - 0.09, 0, { tint });   // valance
+    for (let k = -1; k <= 1; k++) f.vis(Assets.boxGeo(+L.toFixed(3), 0.02, 0.07), M.fabric, s * half / 2, (wall + ridge) / 2 + 0.005, k * d * 0.34, { ...c0, rz: -s * up, tint: new THREE.Color(tint).multiplyScalar(0.8) });
+    [-d / 4, d / 4].forEach((dz) => {
+      f.vis(Assets.boxGeo(0.02, 0.5, 0.8), M.dark, s * (w / 2 + 0.005), 1.05, dz, c0);
+      f.vis(Assets.cylGeo(0.06, 0.06, 0.9, 6), M.fabric, s * (w / 2 + 0.05), 1.36, dz, { rx: Math.PI / 2, tint });
+    });
+    [-1, 1].forEach((e) => bar(f, [s * (w / 2 + 0.14), wall, e * d / 2], [s * (w / 2 + 0.42), 0.02, e * (d / 2 + 0.1)], 0.018, M.fabric, { ...c0, tint: 0xcfc8ae }));
+  });
+  // The door flap rolled up on one end
   f.vis(Assets.boxGeo(1.3, 1.6, 0.04), M.dark, 0, 0.8, d / 2 + 0.01, c0);
   f.vis(Assets.cylGeo(0.12, 0.12, 1.4, 8), M.fabric, 0, 1.68, d / 2 + 0.05, { rz: Math.PI / 2, tint });
 }
@@ -203,52 +131,60 @@ function containers(B, M, x, z) {
   const L = 6.06, W = 2.44, H = 2.59, tints = [0x8a3b2a, 0x2f5d7c, 0x6d7a3a];
   [[0, 0, 0], [0, -W - 0.05, 1], [0.4, 0, 2, H]].forEach(([dx, dz, i, y = 0]) => {
     B.box(x + dx, y + H / 2, z + dz, L, H, W, M.corr, { tint: tints[i], surface: 'metal' });
-    // Doors at the east end: bars and the door seam
-    [-0.6, 0.6].forEach((o) => B.vis(Assets.boxGeo(0.04, H - 0.3, 0.06), M.steel, x + dx + L / 2 + 0.02, y + H / 2, z + dz + o, { tint: 0x4a4e52 }));
+    // Corner posts and castings, the rails along the edges, and the doors at the east end
+    const P = kitMats().paint, post = { tint: new THREE.Color(tints[i]).multiplyScalar(0.82) }, f = B.frame(x + dx, z + dz, 0), ex = L / 2;
+    [-1, 1].forEach((sz) => {
+      [-1, 1].forEach((sx) => {
+        f.vis(Assets.boxGeo(0.14, H - 0.02, 0.14), P, sx * (ex - 0.06), y + H / 2, sz * (W / 2 - 0.06), post);
+        [0.07, H - 0.07].forEach((cy) => f.vis(Assets.boxGeo(0.2, 0.13, 0.18), P, sx * (ex - 0.085), y + cy, sz * (W / 2 - 0.07), { tint: 0x55595e }));
+      });
+      [0.07, H - 0.07].forEach((cy) => f.vis(Assets.boxGeo(L - 0.3, 0.11, 0.05), P, 0, y + cy, sz * (W / 2 + 0.002), post));
+    });
+    [0.08, H - 0.08].forEach((cy) => f.vis(Assets.boxGeo(0.06, 0.12, W - 0.24), P, ex + 0.004, y + cy, 0, post));
+    f.vis(Assets.boxGeo(0.02, H - 0.3, 0.03), M.dark, ex + 0.004, y + H / 2, 0, c0);
+    [-0.86, -0.34, 0.34, 0.86].forEach((o) => {
+      f.vis(Assets.cylGeo(0.022, 0.022, H - 0.16, 6), M.steel, ex + 0.05, y + H / 2, o, { tint: 0x8d939a });
+      [0.5, 1.3, 2.1].forEach((cy) => f.vis(Assets.boxGeo(0.06, 0.07, 0.1), M.steel, ex + 0.03, y + cy, o, { ...c0, tint: 0x6b7178 }));
+      f.vis(Assets.boxGeo(0.03, 0.04, 0.34), M.steel, ex + 0.08, y + 1.12, o + (o > 0 ? -0.15 : 0.15), { ...c0, tint: 0x8d939a });
+    });
+    label(B, f, i % 2 ? 'LISU 402 118 9' : 'LISU 158 704 2', ex + 0.035, y + 2.3, 0.6, 0.47, { ry: Math.PI / 2 });
+    label(B, f, i % 2 ? 'LISU 402 118 9' : 'LISU 158 704 2', -1.6, y + 2.2, W / 2 + 0.05, 2.2);
   });
 }
 
 /** A mobile light tower: a trailer with a generator, a mast and a bank of four lamps. */
 function lightTower(B, M, x, z, ry) {
   const f = B.frame(x, z, ry);
-  f.box(0, 0.75, 0, 1.4, 1.0, 2.6, M.paint, { tint: 0xe9b422, surface: 'metal', bevel: 0.06 });
-  [-1, 1].forEach((s) => f.vis(Assets.cylGeo(0.3, 0.3, 0.2, 12), M.rubber, s * 0.8, 0.3, 0, { rz: Math.PI / 2 }));
-  f.vis(Assets.cylGeo(0.06, 0.08, 6.5, 8), M.steel, 0, 4.4, -0.9, { tint: 0x8d939a });
-  f.vis(Assets.boxGeo(1.6, 0.6, 0.25), M.dark, 0, 7.6, -0.9);
-  f.vis(Assets.boxGeo(1.5, 0.5, 0.04), M.lightPanel, 0, 7.6, -0.76, c0);
+  const P = kitMats().paint, dark = { tint: 0x3b4046 };
+  f.col(0, 0.75, 0, 1.4, 1.0, 2.6, { surface: 'metal' });
+  genset(f, M, { key: 'tower', w: 1.36, len: 2.5, y0: 0.32, y1: 1.24, tint: 0xd9a520, band: 0x2c3035 });
+  [-1, 1].forEach((s) => {
+    wheel(f, M, s * 0.78, 0, 0.3, 0.18);
+    f.vis(Assets.boxGeo(0.24, 0.05, 0.76), P, s * 0.78, 0.63, 0, dark);   // mudguard
+    [-1.05, 1.05].forEach((lz) => {   // outriggers down on their pads
+      f.vis(Assets.boxGeo(0.2, 0.08, 0.08), P, s * 0.74, 0.36, lz, dark);
+      f.vis(Assets.boxGeo(0.07, 0.42, 0.07), P, s * 0.82, 0.23, lz, { tint: 0xd9a520 });
+      f.vis(Assets.boxGeo(0.2, 0.03, 0.2), P, s * 0.82, 0.02, lz, dark);
+    });
+  });
+  bar(f, [0, 0.36, 1.2], [0, 0.3, 1.95], 0.08, P, dark);
+  // The mast in three lengths, its cable, and four lamps on a crossbar
+  [[0.1, 1.0, 3.6], [0.075, 3.5, 5.7], [0.055, 5.6, 7.7]].forEach(([t, y0, y1]) => f.vis(Assets.boxGeo(t * 2, y1 - y0, t * 2), P, 0, (y0 + y1) / 2, -0.9, { tint: 0x9aa0a6 }));
+  [3.6, 5.7].forEach((y) => f.vis(Assets.boxGeo(0.26, 0.08, 0.26), P, 0, y, -0.9, dark));
+  f.vis(Assets.boxGeo(1.7, 0.08, 0.08), P, 0, 7.6, -0.9, dark);
+  [-0.6, 0.6].forEach((lx) => [7.38, 7.84].forEach((y) => {
+    f.vis(Assets.chamferBox(0.6, 0.4, 0.18, 0.04), M.dark, lx, y, -0.84);
+    f.vis(Assets.boxGeo(0.52, 0.32, 0.02), M.lightPanel, lx, y, -0.745, c0);
+  }));
   f.col(0, 4.4, -0.9, 0.2, 6.5, 0.2, { surface: 'metal', map: false });
 }
 
 // ---------------------------------------------------------------------------
-// Vehicles, luggage, chocks
+// Luggage, chocks
 // ---------------------------------------------------------------------------
-function waterTruck(B, M, x, z, ry) {
-  const f = B.props.vehicle(x, z, ry, 6.4, 2.3, 0.6, 0xe9ebee, { cab: 1.6, wheel: 0.45 });
-  const tank = Assets.getGeo('waterTank', () => latheX([[0.01, 0], [0.9, 0.05], [0.95, 0.3], [0.95, 3.7], [0.9, 3.95], [0.01, 4.0]], 16, 1));
-  f.vis(tank, M.paint, 0, 1.95, -1.3, { ry: -Math.PI / 2, tint: 0x3a7cc0 });
-  f.col(0, 1.95, 0.7, 1.9, 1.9, 4.0, { surface: 'metal' });
-  f.vis(Assets.boxGeo(2.32, 0.12, 6.0), M.paint, 0, 1.0, 0, { tint: 0x1d4f91, cast: false });
-}
-
-function followMe(B, M, x, z, ry) {
-  const f = B.props.vehicle(x, z, ry, 4.4, 1.8, 0.75, 0xf2c200, { cab: 2.2, wheel: 0.34 });
-  // The checkered "FOLLOW ME" board on the roof, the beacon
-  f.vis(Assets.boxGeo(1.4, 0.5, 0.08), checkerMat(B), 0, 2.55, -0.6, { keepUV: true, ...c0 });
-  f.vis(Assets.cylGeo(0.1, 0.1, 0.15, 8), M.paint, 0.5, 2.3, -0.2, { tint: 0xff8a00 });
-}
-
-let checker = null;
-function checkerMat(B) {
-  if (!checker) {
-    checker = B.decalMat(B.signTex([{ text: 'FOLLOW ME', y: 0.52, size: 0.42 }], { bg: '#f2c200', fg: '#111', w: 512, h: 160 }));
-    checker.transparent = false; checker.depthWrite = true;
-  }
-  return checker;
-}
-
 /** Suitcases and bags dumped in a heap (low cover). */
-function luggagePile(B, M, x, z, ry, seed) {
-  const f = B.frame(x, z, ry);
+function luggagePile(B, M, x, z, fry, seed) {
+  const f = B.frame(x, z, fry);
   for (let i = 0; i < 9; i++) {
     const h = (k) => Assets.hash(i, k, seed + 11);
     const w = 0.4 + h(1) * 0.3, d = 0.25 + h(2) * 0.15, t = 0.55 + h(3) * 0.25, layer = i < 5 ? 0 : 1;
@@ -258,7 +194,14 @@ function luggagePile(B, M, x, z, ry, seed) {
   // Cases left standing round the heap, out to the edge of what it blocks
   [[-0.62, -0.36], [0.6, -0.34], [0.64, 0.3], [-0.6, 0.36], [0.02, 0.4], [0.05, -0.42]].forEach(([lx, lz], i) => {
     const h = 0.6 + Assets.hash(i, 8, seed) * 0.14, ry = (Assets.hash(i, 9, seed) - 0.5) * 0.5;
-    f.vis(Assets.chamferBox(0.44, h, 0.24, 0.03), M.fabric, lx, h / 2, lz, { ry, tint: [0x34465a, 0x2b2f36, 0x6b6f75, 0x7a2c2c, 0x2f5d3a, 0x5a4a32][(i + seed) % 6] });
+    const g = B.frame(...f.pt(lx, lz), fry + ry), P = kitMats().paint, hard = (i + seed) % 2;
+    g.vis(Assets.chamferBox(0.44, h - 0.05, 0.24, 0.03), hard ? P : M.fabric, 0, h / 2 + 0.025, 0, { tint: [0x34465a, 0x2b2f36, 0x6b6f75, 0x7a2c2c, 0x2f5d3a, 0x5a4a32][(i + seed) % 6] });
+    // Ribs or a pocket, the pulled-out handle, the wheels
+    if (hard) [-0.12, 0, 0.12].forEach((dx) => g.vis(Assets.boxGeo(0.03, h - 0.16, 0.256), P, dx, h / 2 + 0.02, 0, { ...c0, tint: 0x1f2226 }));
+    else g.vis(Assets.chamferBox(0.32, h * 0.4, 0.27, 0.02), M.fabric, 0, h * 0.36, 0, { ...c0, tint: 0x3a3f46 });
+    [-0.09, 0.09].forEach((dx) => g.vis(Assets.boxGeo(0.016, 0.3, 0.016), M.steel, dx, h + 0.13, 0.07, c0));
+    g.vis(Assets.boxGeo(0.22, 0.03, 0.03), M.dark, 0, h + 0.28, 0.07, c0);
+    [-0.16, 0.16].forEach((dx) => g.vis(Assets.cylGeo(0.035, 0.035, 0.05, 8), M.rubber, dx, 0.035, 0.07, { ...c0, rz: Math.PI / 2 }));
   });
   f.col(0, 0.35, 0, 1.6, 0.7, 1.1, { surface: 'fabric' });
 }

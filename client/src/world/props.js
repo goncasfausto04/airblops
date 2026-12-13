@@ -1,5 +1,5 @@
 /**
- * Prop library shared by maps: a generic wheeled vehicle, pallets, crates,
+ * Prop library shared by maps (vehicles: vehicle-kit.js): pallets, crates,
  * tool chests, cones and post-war dressing (sandbags, rubble, signs,
  * concertina wire, scorch marks).
  */
@@ -10,18 +10,6 @@ import { box, collider, frame } from './builders.js';
 import { mats } from './materials.js';
 
 export const props = {
-  /** Generic wheeled ground-support vehicle; returns its local frame. */
-  vehicle(x, z, ry, len, wid, h, tint, o = {}) {
-    const f = frame(x, z, ry);
-    f.box(0, 0.35 + h / 2, 0, wid, h, len, mats.paint, { tint, surface: 'metal', bevel: 0.08 });
-    const wr = o.wheel || 0.38;
-    [[-1, 1], [1, 1], [-1, -1], [1, -1]].forEach(([sx, sz]) => f.vis(Assets.cylGeo(wr, wr, 0.26, 14), mats.rubber, sx * (wid / 2 + 0.02), wr, sz * (len / 2 - wr - 0.15), { rz: Math.PI / 2 }));
-    if (o.cab) {
-      f.box(0, 0.35 + h + 0.55, -len / 2 + o.cab / 2 + 0.1, wid - 0.1, 1.1, o.cab, mats.paint, { tint, surface: 'metal', bevel: 0.06 });
-      f.vis(Assets.boxGeo(wid - 0.2, 0.55, 0.04), mats.glass, 0, 0.35 + h + 0.65, -len / 2 + 0.08, { cast: false });
-    }
-    return f;
-  },
   /** Flat cargo pallet with a netted load. */
   pallet(x, z, ry, h) {
     const f = frame(x, z, ry);
