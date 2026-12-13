@@ -24,6 +24,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `ui/tour.mjs [outdir] [w] [h]` | a screenshot of every menu screen, panel and in-match state (HUD, aiming, scores, pause, death, results, zombies) |
 | `ui/keys.mjs [outdir]` | the key editor (the Controls card): binding keys and mouse buttons, taken and refused keys, Reset, saving, the prompts' key names, and the new keys in a match and in zombies; exits 1 on a failure |
 | `characters/studio.mjs [shots] [outdir]` | pictures of the soldiers in a neutral studio: every side, colours, guns, gaits, deaths, the distant version; draw calls and triangles |
+| `characters/holes.mjs [outdir]` | looks for holes in the soldiers: draws them from all round in ten poses, near and far versions, and finds where you see the inside of the mesh (exit 1 on any) |
 | `OLD_URL=... characters/hitboxes.mjs [gun]` | compares the soldiers' hit areas with another version of the game (exit 1 if the head or body moved) |
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
 | `world/slice.mjs [map]` | compares what you see with what blocks you over the play area: things you walk into, invisible walls, floating objects (exit 1 on any not in its `ALLOW` list; `SELFTEST=1` plants one of each and checks they are found) |
