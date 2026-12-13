@@ -12,7 +12,7 @@ const QUALITIES = ['AUTO', 'HIGH', 'MEDIUM', 'LOW'];
 /** User settings (persisted). */
 const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true, invertY: false, showFps: false };
 /** Profile and last menu choices (persisted). mode: 'FFA' (multiplayer) | 'ZM' (zombies). */
-const profile = { name: 'Airbus_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
+const profile = { name: 'Player_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
 
 /** Physics & movement tuning shared by the player and bots. */
 const PHYS = {

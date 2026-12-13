@@ -401,7 +401,7 @@ function wireMatchOptions() {
   segmented('opt-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); showRoom(); });
   const name = U.$('opt-name');
   name.value = prof.name;
-  name.oninput = () => { if (name.readOnly) return; prof.name = (name.value.trim() || 'Airbus_01').slice(0, 16); save(); };
+  name.oninput = () => { if (name.readOnly) return; prof.name = (name.value.trim() || 'Player_01').slice(0, 16); save(); };
 }
 
 function wireButtons() {

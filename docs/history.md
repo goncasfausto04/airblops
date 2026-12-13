@@ -566,7 +566,7 @@ explains them). Add a round here after each piece of work.
    - Checked after the helicopter: `colliders.mjs aeroporto` 1 added (the bullets-only box), 0 removed of 710; `slice.mjs aeroporto` 0/0/0; `routes.mjs` (both routes both ways); `escape.mjs` (nobody out); `botmatch.mjs aeroporto` FFA 16 kills at 60 fps, zombies for 40 s (round 1 only), no page errors; views by day, night and LOW; `npm run check` (39 pass, 2 skipped); `build:single` 1,381 kB. Before it: bridge colliders 0/0 of 469, bridge bot matches 24 and 18 kills, render medians 2.81 ms against the old map's 2.64 (7 alternating runs). Not checked: long zombies games, a weak GPU.
 57. **Round 56.** The game is the user's own project now, not going into a Google app ("the single file version is out the window", "its only from me").
    - **Single-file build removed:** the `build:single` script, its `single` mode in `client/vite.config.js`, `vite-plugin-singlefile`, and the rule that kept it working. Only the Google app needed it. Earlier rounds' mentions of it are history.
-   - **Words:** the README says "made for fun by me"; the menus and the server list say "friends" instead of "colleagues". The aircraft, the README's "not an Airbus product" line and the default player name (`Airbus_01`) stayed.
+   - **Words:** the README says "made for fun by me"; the menus and the server list say "friends" instead of "colleagues". The aircraft and the README's "not an Airbus product" line stayed. The default player name is `Player_01` instead of `Airbus_01`; a name already saved in a browser is kept.
    - Checked: `npm run check` (39 pass, 2 skipped, production build). Not looked at in a browser: only words changed on the page.
 
 ## Verified, by round
