@@ -577,6 +577,14 @@ explains them). Add a round here after each piece of work.
    - **Windows painted on solid walls:** the jet bridge's cab and rotunda (`jetbridge.js`) and the hangar's annexes (`hangar.js`) used the same glass over a wall; clear, the jet bridge's faded into it. They use `buildingMats().glass` tinted `0x2b3944`, like the other buildings.
    - Breaking is unchanged (`world/glass.js` only lost its texture scale).
    - Checked (dev build, headless Firefox): before/after pictures of a command post (front, close, from upstairs) and of the jet bridge (inside and out), and the hangar's annex after, no page errors. A segment through a bridge window breaks one pane, and `resetGlass` restores it. `npm run check` (39 pass, 2 skipped). Not checked: a full match, the airport at night, the bridge at night with the final tint, LOW.
+60. **Round 59.** The user asked for customizable keybinds, and the README to say so.
+   - **One list of actions** (`core/keybinds.js`): 22 actions with their default keys, up to two each. Before, key codes were read in `controls.js`, `player.js` and `zombies/index.js`, and key names were typed into the prompts. Now held keys are `Input.held(action)` (it replaces `Input.down(code)`), one-off ones are `ACTIONS` in `controls.js`, and every text takes the key's name from `Keybinds.name`. Fire and aim are actions too, so they can go on keys, and anything can go on a mouse button.
+   - **The editor** (`app/keys.js`) is the Controls card, from the menu or the pause menu. Esc cancels and Backspace clears. A key already in use moves to the new action, and a note says which one lost it. The left button binds only on the box itself, so Close and Reset still work while it waits. Refused: Esc, Backspace, ` (admin), F5, F11, F12 and the system key.
+   - **Saved** in `Config.settings` in the browser, not on the account (singleplayer needs none): `keys` holds only the actions that differ from the defaults, `keyNames` what the player's keyboard prints on the keys they picked (codes are places on the keyboard, so a key on a Portuguese or French layout would be named wrongly).
+   - The zombies use prompt carries a `use` flag: `interact()` used to look for the letter F in its text.
+   - Melee and use stay on one key, and the typed "ninja" still works.
+   - New harness: `tools/ui/keys.mjs`.
+   - Checked (headless Firefox): `ui/keys.mjs` 27 of 27, pictures of the card looked at; `ui/tour.mjs` 18 shots and a bridge bot match (14 kills, 60 fps), no page errors; `npm run check` (39 pass, 2 skipped, build). Not checked: side mouse buttons (4 and 5) on a real mouse, where the page blocks the browser's back and forward; other browsers; reviving a teammate with a changed key (needs two players).
 
 ## Verified, by round
 

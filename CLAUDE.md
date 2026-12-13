@@ -4,7 +4,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
-- **`docs/history.md`:** every round (one request each; rounds 1 to 58 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
+- **`docs/history.md`:** every round (one request each; rounds 1 to 59 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
 - **Skills (`.claude/skills/`):** `record-round` (after every piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
 - **Agent (`.claude/agents/test-runner.md`):** runs the long browser harnesses and reports only the results. Use it when the user asks for subagents or a run would flood the context.
 
@@ -31,7 +31,8 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 - **Lint:** ESLint `no-undef` is the safety net for missing imports; run `npm run lint` after moving code. `.github/**` is ignored.
 - **Multiplayer model:** gameplay is client-authoritative (the shooter decides hits). The server validates and relays; the only state it keeps is the records (kills/deaths, zombies runs). Shared simulations have one host client (bots: `bots/`; the horde: `zombies/`).
 - **Protocol changes:** a change to messages, `SERVER_MAPS` or anything both sides must agree on bumps `PROTOCOL_VERSION` in `shared/protocol.js`, and both Render and Vercel must be redeployed (until then joins fail with "Game and server versions differ").
-- **Pause on a server doesn't stop the world:** `sharedPause()` keeps `Match.update` running whenever the player is on a server (even alone). Gameplay code that reads keys goes through `Input.down` (nothing while paused) or checks `isLive()`.
+- **Pause on a server doesn't stop the world:** `sharedPause()` keeps `Match.update` running whenever the player is on a server (even alone). Gameplay code that reads keys goes through `Input.held(action)` (nothing while paused) or checks `isLive()`.
+- **Keys belong to the player:** never read a key code or write a key's name in gameplay code or on-screen text. Add the action to `core/keybinds.js` and use `Input.held(action)`, `ACTIONS` in `app/controls.js` and `Keybinds.name(action)`.
 - **Graphics presets:** anything that costs GPU time (sky effects, particles, post-processing, lights) follows `PRESETS` (`app/renderer.js`) through `World.setGraphics`. LOW has no shadows and no flashlight, so gameplay never depends on either. Add or remove lights only there: a change in the number of lights recompiles every material.
 - **No coplanar faces:** two faces in the same plane facing the same way, with different materials or colours, flicker. Keep them at least 2 mm apart or end one inside the other (same material and colour may touch).
 - **Canvas text:** never assume a font's width ("Arial Narrow" is often missing): pass `fillText` a max width, as `signTex` does.

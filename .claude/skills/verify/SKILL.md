@@ -29,6 +29,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | A viewmodel animation or pose | `viewmodel/states.mjs` (real keys), `viewmodel/phases.mjs` (frozen frames) |
 | Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`); after a change to the A350's flight deck or `world/physics.js`, `world/escape.mjs` |
 | Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger) |
+| Keys, mouse buttons, the Controls card | `ui/keys.mjs` (27 checks) |
 | Performance | `match/profile.mjs` |
 | Accounts, server, protocol | `npm test`; a local server (`npm run dev`, or the server with `ACCOUNTS_FILE` set to a scratch file and a test-only `GAME_PASSWORD`) and a real login |
 
