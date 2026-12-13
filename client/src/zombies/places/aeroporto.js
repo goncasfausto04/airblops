@@ -1,7 +1,7 @@
 /**
  * Zombies places at the airport (north = -Z, the terminal; the A350 points east along z = 0).
  *
- * Players start on the apron in front of the TAP hangar. Zombies climb over the jersey barriers
+ * Players start on the apron in front of the TAP hangar. Zombies climb over the blast walls
  * on the south and east edges, and stagger out of the terminal's service doors and the hangar's
  * annexes. Two paid areas: the jet bridge (debris in the rotunda's stairs door), and the A350
  * itself (debris in each of its open doors: from the jet bridge, the slide, the stairs truck and
@@ -15,13 +15,13 @@ const F = AC.floor;
 const start = [{ x: -32, z: 0 }, { x: -32, z: -2.2 }, { x: -32, z: 2.2 }, { x: -30.4, z: 0 }, { x: -33.6, z: -3.4 }, { x: -34.2, z: 1.6 }, { x: -30.4, z: -1.8 }, { x: -30.4, z: 1.8 }];
 
 /**
- * Entries (see places/ponte.js): over the barriers, out of service doors. Each lands on free
+ * Entries (see places/ponte.js): over the walls, out of service doors. Each lands on free
  * apron, clear of the parked equipment along the edges (the south annex's door opens into the
  * gap beside the container stack).
  */
 const entries = [
-  ...[-28, -9.5, 10.5, 24, 38].map((x) => ({ kind: 'climb', x0: x, z0: 37, x1: x, z1: 31.2, top: 1.9 })),
-  ...[-24, -2, 14, 31.5].map((z) => ({ kind: 'climb', x0: 49, z0: z, x1: 43.2, z1: z, top: 1.9 })),
+  ...[-28, -12.5, 10.5, 24, 38].map((x) => ({ kind: 'climb', x0: x, z0: 37, x1: x, z1: 31.2, top: 2.85 })),
+  ...[-24, -2, 14, 31.5].map((z) => ({ kind: 'climb', x0: 49, z0: z, x1: 43.2, z1: z, top: 2.85 })),
   ...[-31.5, -13.5, 4.5, 40.5].map((x) => ({ kind: 'walk', x0: x, z0: -34.1, x1: x, z1: -31.4 })),
   { kind: 'walk', x0: -40.6, z0: -30, x1: -37.4, z1: -30 },
   { kind: 'walk', x0: -40.6, z0: 30, x1: -39.1, z1: 30 }
@@ -70,7 +70,7 @@ const doors = [
   { id: 'a350', name: 'the A350', price: 1250, piles: [door(0, -1, 3.75), door(2, -1, 3.75), door(3, 1, 3.6), door(1, 1, 3.75)] }
 ];
 
-const intro = 'They are coming over the barriers';   // the round 1 banner
+const intro = 'They are coming over the walls';   // the round 1 banner
 
 /** The briefing's lines for this map (menu): where the overhaul bench is, what zombies climb. */
 const brief = { bench: "in the A350's cabin", climb: 'Wings, trucks, containers, the jet bridge' };

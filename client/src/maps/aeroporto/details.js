@@ -1,7 +1,7 @@
 /**
  * Small things that make the apron look used, where players can see them: on the ground (hydrant pits, manholes,
  * drains, mended slabs, tyre marks, the walkway), on the terminal's and the hangar's walls (signs, clocks, cameras,
- * lamps, hose reels, air units on the canopy, ladders, the roof's rail and aerials) and on the barriers.
+ * lamps, hose reels, air units on the canopy, ladders, the roof's rail and aerials) and on the edge walls.
  *
  * Looks only: flat on the ground, or within 12 cm of a wall below 4 m, so nothing needs a collider. All the
  * pictures are on one sheet (`sheet`): one draw call.
@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { kitMats } from '../../world/vehicle-kit.js';
+import { EDGE } from './apron.js';
 import { buildingMats } from './building-parts.js';
 import { HANGAR } from './hangar.js';
 import { HALF_X, HALF_Z, JET } from './layout.js';
@@ -70,19 +71,19 @@ function onWall(B, name, x, y, z, w, ry = 0) {
 }
 
 // ---------------------------------------------------------------------------
-export function details(B, M) {
+export function details(B) {
   ground(B);
   terminalWall(B);
   hangarWall(B);
-  barriers(B, M);
+  walls(B);
   masts(B);
 }
 
-/** On the concrete, inside the barriers and just past them. */
+/** On the concrete, inside the walls and just past them. */
 function ground(B) {
   [[-12, -10.5], [14.5, 10.6], [-13.5, 11.8], [40, 12]].forEach(([x, z]) => onGround(B, 'pit', x, z, 1.5));
   [[-30, 8], [3, -25], [32, -20], [34, 27], [-22, -26], [16, 24.6]].forEach(([x, z], i) => onGround(B, 'manhole', x, z, 0.95, 0.95, i));
-  [[-27, -17.5, 4.6, 3.4], [30.5, 8.6, 3, 4.8], [-3, 18.5, 4.8, 2.6], [17, -18.6, 3.6, 3.6], [-34, 22.5, 3, 4.4], [60, 45, 5, 4], [-18, 60, 4.6, 4.6]].forEach(([x, z, w, d]) => onGround(B, 'patch', x, z, w, d));
+  [[-27, -17.5, 4.6, 3.4], [27.5, -11.5, 3, 4.8], [-3, 18.5, 4.8, 2.6], [17, -18.6, 3.6, 3.6], [-34, 22.5, 3, 4.4], [60, 45, 5, 4], [-18, 60, 4.6, 4.6]].forEach(([x, z, w, d]) => onGround(B, 'patch', x, z, w, d));
   [[-31, -4, 0.4], [8, -14, 2.1], [26, 16, 1.2], [-8, 27, 3.4], [41, -20, 0.9], [-17, 8, 4.4]].forEach(([x, z, r]) => onGround(B, 'crack', x, z, 3.2, 3.2, r));
   // Tyre marks: turns off the service road, the tugs' straight runs
   [[-27, 24, 11, 0], [15, 20, 12, Math.PI / 2], [33, -8, 11, Math.PI], [-25, -13, 12, -Math.PI / 2], [38, 22, 10, 0.3], [56, 30, 14, 2.6]].forEach(([x, z, s, r]) => onGround(B, 'arc', x, z, s, s, r));
@@ -142,20 +143,14 @@ function hangarWall(B) {
   });
 }
 
-/** Signs on the barriers facing the apron, stripes and reflectors along them. */
-function barriers(B, M) {
-  const P = kitMats().paint, X = HALF_X + 0.4, Z = HALF_Z + 0.4;
-  [[-30, 'army'], [-14, 'danger'], [4, 'army'], [22, 'danger'], [38, 'army']].forEach(([x, t]) => onWall(B, t, x, 0.66, Z - 0.165, 0.46, Math.PI));
-  [[-26, 'danger'], [-3, 'army'], [12, 'danger'], [27, 'army']].forEach(([z, t]) => onWall(B, t, X - 0.165, 0.66, z, 0.46, -Math.PI / 2));
-  for (let i = 0; i < 29; i++) {
-    const x = -38.5 + i * 3, z = -31.9 + i * 2.95;
-    B.vis(Assets.boxGeo(0.14, 0.08, 0.03), P, x, 0.86, Z - 0.15, { ...c, tint: i % 2 ? 0xd8541c : 0xe6e8e6 });
-    if (i < 23) B.vis(Assets.boxGeo(0.03, 0.08, 0.14), P, X - 0.15, 0.86, z, { ...c, tint: i % 2 ? 0xd8541c : 0xe6e8e6 });
-    if (i % 6 === 2) B.vis(Assets.boxGeo(2.5, 0.14, 0.02), M.hazard, x, 0.4, Z - 0.165, { ...c, uv: 0.9 });
-  }
+/** Signs on the edge walls, facing the apron. */
+function walls(B) {
+  const X = HALF_X + 0.4 - EDGE.stem - 0.005, Z = HALF_Z + 0.4 - EDGE.stem - 0.005;
+  [[-29.2, 'army'], [-2.8, 'danger'], [21.2, 'army']].forEach(([x, t]) => onWall(B, t, x, 1.6, Z, 0.8, Math.PI));
+  [[-20.3, 'danger'], [3.7, 'army'], [25.2, 'danger']].forEach(([z, t]) => onWall(B, t, X, 1.6, z, 0.8, -Math.PI / 2));
 }
 
-/** The floodlight masts by the barriers (apron.js): rungs up them, a switch box. */
+/** The floodlight masts by the walls (apron.js): rungs up them, a switch box. */
 function masts(B) {
   const P = kitMats().paint;
   [[-33, 31.2], [8, 31.4], [40, 31.2], [43.4, -12]].forEach(([x, z]) => {

@@ -1,12 +1,13 @@
 /**
  * The apron round gate 21 and its edges: concrete slabs with the stand's
  * markings (the yellow lead-in line, the stop bar, the stand number, the red
- * equipment restraint line, service roads), jersey barriers with wire along the
- * east and south edges, and floodlight masts. The terminal along the north edge
- * is in terminal.js.
+ * equipment restraint line, service roads), concrete blast walls along the east
+ * and south edges, and floodlight masts. The terminal along the north edge is in
+ * terminal.js.
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { buildingMats } from './building-parts.js';
 import { AC, HALF_X, HALF_Z, JET } from './layout.js';
 import { APRONS } from './site.js';
 
@@ -62,7 +63,7 @@ export function apron(B, M) {
     B.vis(Assets.getGeo('stain', () => new THREE.CircleGeometry(1, 14).rotateX(-Math.PI / 2)), stainMat(), x, 0.008, z, { ...c, sx: 0.6 + Assets.hash(i, 3, 9) * 1.4, sz: 0.5 + Assets.hash(i, 4, 9), keepUV: true });
   }
 
-  edges(B, M);
+  edges(B);
   floodlights(B, M);
 }
 
@@ -77,27 +78,35 @@ function hatch(B, x, z, w, d) {
 }
 
 // ---------------------------------------------------------------------------
-// Edges: jersey barriers with wire (east and south), floodlight masts
+// Edges: precast concrete blast walls (east and south), floodlight masts
 // ---------------------------------------------------------------------------
-function edges(B, M) {
-  const jersey = Assets.getGeo('aeroJersey', () => {
+/** The wall's height, and half the thickness of its stem and its foot (details.js hangs signs on the stem). */
+export const EDGE = { h: 2.5, stem: 0.16, foot: 0.3 };
+
+function edges(B) {
+  const { h, stem, foot } = EDGE, X = HALF_X + 0.4, Z = HALF_Z + 0.4, { plain } = buildingMats();
+  // One metre of wall: a foot sloping up into the stem, its top edges taken off
+  const unit = Assets.getGeo('aeroWall', () => {
     const s = new THREE.Shape();
-    s.moveTo(-0.3, 0); s.lineTo(0.3, 0); s.lineTo(0.3, 0.08); s.lineTo(0.12, 0.3); s.lineTo(0.1, 0.95); s.lineTo(-0.1, 0.95); s.lineTo(-0.12, 0.3); s.lineTo(-0.3, 0.08); s.closePath();
-    const g = new THREE.ExtrudeGeometry(s, { depth: 2.9, bevelEnabled: false });
-    g.translate(0, 0, -1.45);
+    [[-foot, 0], [foot, 0], [foot, 0.16], [stem, 0.42], [stem, h - 0.04], [stem - 0.04, h], [0.04 - stem, h], [-stem, h - 0.04], [-stem, 0.42], [-foot, 0.16]].forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    s.closePath();
+    const g = new THREE.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false });
+    g.translate(0, 0, -0.5);
     return g;
   });
   const run = (xa, za, xb, zb) => {
-    const len = Math.hypot(xb - xa, zb - za), n = Math.ceil(len / 3), ry = Math.atan2(xb - xa, zb - za);
+    const len = Math.hypot(xb - xa, zb - za), n = Math.round(len / 2.4), w = len / n, f = B.frame((xa + xb) / 2, (za + zb) / 2, Math.atan2(xb - xa, zb - za));
     for (let i = 0; i < n; i++) {
-      const t = (i + 0.5) / n, k = Assets.hash(i, Math.round(xa), 5);
-      B.vis(jersey, M.concPlain, xa + (xb - xa) * t, 0, za + (zb - za) * t, { ry: ry + (k - 0.5) * 0.05, tint: new THREE.Color(0xc6c3bb).multiplyScalar(0.94 + k * 0.12) });
+      const at = (i + 0.5) * w - len / 2, k = Assets.hash(i, Math.round(xa), 5);
+      f.vis(unit, plain, 0, 0, at, { sz: w - 0.03, tint: new THREE.Color(0xbab7af).multiplyScalar(0.94 + k * 0.1) });
+      // The joint is closed a little behind the face
+      if (i) f.vis(Assets.boxGeo(0.2, h - 0.06, 0.08), plain, 0, (h - 0.06) / 2, at - w / 2, { cast: false, tint: 0x6f6c66 });
     }
-    B.props.wire(xa, za, xb, zb, 1.3);
-    B.collider((xa + xb) / 2, 0.8, (za + zb) / 2, 0.6, 1.6, len, ry, { surface: 'concrete' });
+    f.col(0, 0.2, 0, foot * 2, 0.4, len, { surface: 'concrete' });
+    f.col(0, h / 2, 0, stem * 2, h, len, { surface: 'concrete' });
   };
-  run(HALF_X + 0.4, -33.4, HALF_X + 0.4, HALF_Z + 0.4);
-  run(-40, HALF_Z + 0.4, HALF_X + 0.4, HALF_Z + 0.4);
+  run(-40, Z, X + stem, Z);
+  run(X, -33.6, X, Z - stem);   // (ends against the south one's face)
 }
 
 function floodlights(B, M) {

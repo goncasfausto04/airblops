@@ -42,13 +42,12 @@ export const BUILDINGS = [
 export const TOWER = { x: -375, z: 191, h: 33 };
 /** The airport's radar. */
 export const RADAR = { x: 472, z: 114, h: 24 };
-/** The remote stands with an airliner on them (ry: a half turn apart), two rows. */
+/** The remote stands with an airliner on them (ry: a half turn apart). */
 export const REMOTES = [
-  [62, 180, 1, 'tap'], [104, 180, -1, 'iberia'], [206, 180, 1, 'easyjet'], [248, 180, 1, 'tap'], [290, 182, -1, 'lufthansa'],
-  [84, 131, -1, 'tap'], [128, 131, -1, 'azul'], [222, 131, -1, 'tap'], [264, 131, 1, 'iberia']
+  [62, 180, 1, 'tap'], [206, 180, 1, 'easyjet'], [290, 182, -1, 'lufthansa'], [128, 131, -1, 'azul']
 ].map(([x, z, s, livery]) => ({ x, z, ry: s * Math.PI / 2, livery }));
-/** The airlift's two transports on the open concrete south of gate 21, their ramps toward each other (nose to +X at ry 0). */
-export const TRANSPORTS = [{ x: 4, z: 57, ry: Math.PI, number: '16805' }, { x: 78, z: 57, ry: 0, number: '16802' }];
+/** The airlift's transport on the open concrete south-east of gate 21 (nose to +X at ry 0). */
+export const TRANSPORTS = [{ x: 78, z: 57, ry: 0, number: '16802' }];
 
 /** Terminal 1 past the parked A321s: a pier whose front (z) steps back, as the real west face does. Its back wall: back. */
 export const PIER = { back: -74, steps: [{ x0: 216.5, x1: 254, z: -40 }, { x0: 254, x1: 292, z: -48 }, { x0: 292, x1: 330, z: -56 }] };

@@ -43,8 +43,7 @@ export function groundEquipment(B, M) {
   // Loose ULDs and dollies by the hold doors, a pallet row behind the terminal lane
   [[12.4, 13.6, 0.1], [14.8, 14.2, -0.05], [-31.6, 13.4, 0.3]].forEach(([x, z, ry]) => uldOnDolly(B, M, x, z, ry));
   [[12.4, -18.4], [-14.4, -27.4], [40.5, -29.6]].forEach(([x, z], i) => B.props.pallet(x, z, 0.2 * i - 0.2, 1.1 + 0.2 * i));
-  [[-37.2, 22.2], [-36, 24], [-36.9, -10.4], [33.5, -16.8], [3.2, 27.4]].forEach(([x, z], i) => B.props.crate(x, z, 1.1 + (i % 2) * 0.2, 0, i * 0.4));
-  [[2.4, 13], [-4.2, 9.5], [27, -3], [-26, 6], [-12, -18.6], [16.2, 23.4]].forEach(([x, z]) => B.props.cone(x, z));
+  [[-37.2, 22.2], [-36, 24]].forEach(([x, z], i) => B.props.crate(x, z, 1.1 + (i % 2) * 0.2, 0, i * 0.4));
 
   // The army on the apron: sandbag nests, trucks, a follow-me car and an airport police car
   sandbagNest(B, 37.6, 17.6, 0.3);

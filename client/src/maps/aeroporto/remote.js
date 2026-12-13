@@ -1,6 +1,6 @@
 /**
  * The far side of the apron and the airfield's fittings, where the real ones are: the remote stands (aprons 40 to
- * 60) with their rows of light masts, coaches and stairs, the two arched hangars, the airport's radar, the runway's
+ * 60) with a few light masts, the two arched hangars, the airport's radar, the runway's
  * signs and slope antenna, the fence. The airliners on the stands are in a321.js (site.js REMOTES).
  *
  * Scenery only, like the airlift: nothing moves, casts a shadow or has a collider.
@@ -10,7 +10,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { buildingMats } from './building-parts.js';
-import { cartTrain, coach, fuelLorry, mast, van } from './far-props.js';
+import { mast } from './far-props.js';
 import { BUILDINGS, LINKS, RADAR, REMOTES, RUNWAY, TAXIWAY } from './site.js';
 
 const c = { cast: false };
@@ -33,13 +33,8 @@ function arched(B, { x0, x1, z0, z1, h }) {
 }
 
 function stands(B, M) {
-  REMOTES.forEach(({ x, z, ry }, i) => {
-    const s = ry > 0 ? 1 : -1;                              // nose toward gate 21 (-Z) or away
-    B.line(x, z - 26, x, z + 24, 0.2, M.yellow, 0.02);
-    if (i % 3 === 0) coach(B, x - 13, z - s * 8, 0.1); else if (i % 3 === 1) fuelLorry(B, x + 12, z + 4, 0.08); else cartTrain(B, x - 9, z - 6, 0, 2, 'uld');
-    if (i % 2) van(B, x + 9, z - s * 17, 0.6);
-  });
-  for (let x = 50; x <= 340; x += 41.5) { mast(B, x, 103.5); if (x < 150 || x > 190) mast(B, x + 20, 212, 0.4); }
+  REMOTES.forEach(({ x, z }) => B.line(x, z - 26, x, z + 24, 0.2, M.yellow, 0.02));
+  [91.5, 216, 340].forEach((x) => mast(B, x, 103.5));
 }
 
 /** The approach radar: a lattice tower in red and white, the antenna's curved net on top. */

@@ -9,8 +9,11 @@
  *   - a field hospital tent with a red cross, stretchers and supply cases
  *     south-west of the tail
  *   - a stack of shipping containers in the south-west corner
- *   - mobile light towers, a water truck, a follow-me car, piles of luggage
- *     left by the evacuees, chocks at the A350's wheels and cones round it
+ *   - mobile light towers, a water truck, a follow-me car, chocks at the A350's
+ *     wheels and cones round it
+ *
+ * The pieces that fill the open ground between them are in cover.js, which uses
+ * hesco() and container() from here.
  *
  * Spawns, patrol points, doorways, stair feet and the slide's foot are kept
  * clear (see gameplay.js).
@@ -26,7 +29,7 @@ const c0 = { cast: false };
 const OLIVE = 0x5d6450, KHAKI = 0xa89a74;
 
 let mats = null;
-function materials() {
+export function militaryMats() {
   if (mats) return mats;
   const hesco = Assets.canvasTex(128, (ctx, w, h) => {
     ctx.fillStyle = '#b3a37c'; ctx.fillRect(0, 0, w, h);
@@ -46,7 +49,7 @@ function materials() {
 }
 
 export function military(B, M) {
-  const m = materials();
+  const m = militaryMats();
   helicopter(B, M, 19.6, 17.6, 0);
   checkpoint(B, M, m);
   fieldHospital(B, M, m, -24.5, 22.8);
@@ -55,7 +58,6 @@ export function military(B, M) {
   lightTower(B, M, 36.4, 4.6, -0.3);
   waterTruck(B, M, -28.6, -9.4, Math.PI / 2);
   followMe(B, M, 6.4, 30.2, Math.PI / 2 - 0.2);
-  [[-18.6, -23.2, 0.4], [8.4, -21.2, -0.3], [-2.4, 25.2, 1.1], [27.2, -7.6, 0.2]].forEach(([x, z, ry], i) => luggagePile(B, M, x, z, ry, i));
   chocksAndCones(B, M);
 }
 
@@ -63,7 +65,7 @@ export function military(B, M) {
 // Checkpoint, tents, containers
 // ---------------------------------------------------------------------------
 /** HESCO gabion wall from (x0, z0) to (x1, z1), h high, 1.1 m thick. */
-function hesco(B, m, x0, z0, x1, z1, h = 1.6) {
+export function hesco(B, m, x0, z0, x1, z1, h = 1.6) {
   const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
   B.box((x0 + x1) / 2, h / 2, (z0 + z1) / 2, 1.1, h, len, m.hesco, { rotY: ry, surface: 'concrete' });
 }
@@ -126,30 +128,36 @@ function fieldHospital(B, M, m, x, z) {
   [[4.9, -1.6], [5.2, -0.5], [4.9, 0.6]].forEach(([dx, dz], i) => B.box(x + dx, 0.3, z + dz, 0.9, 0.6, 0.6, M.paint, { tint: i % 2 ? 0x3e4a3a : 0x6b6f62, surface: 'metal', bevel: 0.04 }));
 }
 
-/** Two 20 ft containers side by side and one on top (corrugated, faded colours). */
+/** Two 20 ft containers side by side and one on top. */
 function containers(B, M, x, z) {
-  const L = 6.06, W = 2.44, H = 2.59, tints = [0x8a3b2a, 0x2f5d7c, 0x6d7a3a];
-  [[0, 0, 0], [0, -W - 0.05, 1], [0.4, 0, 2, H]].forEach(([dx, dz, i, y = 0]) => {
-    B.box(x + dx, y + H / 2, z + dz, L, H, W, M.corr, { tint: tints[i], surface: 'metal' });
-    // Corner posts and castings, the rails along the edges, and the doors at the east end
-    const P = kitMats().paint, post = { tint: new THREE.Color(tints[i]).multiplyScalar(0.82) }, f = B.frame(x + dx, z + dz, 0), ex = L / 2;
-    [-1, 1].forEach((sz) => {
-      [-1, 1].forEach((sx) => {
-        f.vis(Assets.boxGeo(0.14, H - 0.02, 0.14), P, sx * (ex - 0.06), y + H / 2, sz * (W / 2 - 0.06), post);
-        [0.07, H - 0.07].forEach((cy) => f.vis(Assets.boxGeo(0.2, 0.13, 0.18), P, sx * (ex - 0.085), y + cy, sz * (W / 2 - 0.07), { tint: 0x55595e }));
-      });
-      [0.07, H - 0.07].forEach((cy) => f.vis(Assets.boxGeo(L - 0.3, 0.11, 0.05), P, 0, y + cy, sz * (W / 2 + 0.002), post));
+  container(B, M, x, 0, z, 0, 0);
+  container(B, M, x, 0, z - CONTAINER.w - 0.05, 0, 1);
+  container(B, M, x + 0.4, CONTAINER.h, z, 0, 2);
+}
+
+const CONTAINER = { l: 6.06, w: 2.44, h: 2.59 };
+/** A 20 ft container along local X, standing at height y (corrugated, one of three faded colours). */
+export function container(B, M, x, y, z, ry, i) {
+  const { l: L, w: W, h: H } = CONTAINER, tints = [0x8a3b2a, 0x2f5d7c, 0x6d7a3a], f = B.frame(x, z, ry);
+  f.box(0, y + H / 2, 0, L, H, W, M.corr, { tint: tints[i], surface: 'metal' });
+  // Corner posts and castings, the rails along the edges, and the doors at the east end
+  const P = kitMats().paint, post = { tint: new THREE.Color(tints[i]).multiplyScalar(0.82) }, ex = L / 2;
+  [-1, 1].forEach((sz) => {
+    [-1, 1].forEach((sx) => {
+      f.vis(Assets.boxGeo(0.14, H - 0.02, 0.14), P, sx * (ex - 0.06), y + H / 2, sz * (W / 2 - 0.06), post);
+      [0.07, H - 0.07].forEach((cy) => f.vis(Assets.boxGeo(0.2, 0.13, 0.18), P, sx * (ex - 0.085), y + cy, sz * (W / 2 - 0.07), { tint: 0x55595e }));
     });
-    [0.08, H - 0.08].forEach((cy) => f.vis(Assets.boxGeo(0.06, 0.12, W - 0.24), P, ex + 0.004, y + cy, 0, post));
-    f.vis(Assets.boxGeo(0.02, H - 0.3, 0.03), M.dark, ex + 0.004, y + H / 2, 0, c0);
-    [-0.86, -0.34, 0.34, 0.86].forEach((o) => {
-      f.vis(Assets.cylGeo(0.022, 0.022, H - 0.16, 6), M.steel, ex + 0.05, y + H / 2, o, { tint: 0x8d939a });
-      [0.5, 1.3, 2.1].forEach((cy) => f.vis(Assets.boxGeo(0.06, 0.07, 0.1), M.steel, ex + 0.03, y + cy, o, { ...c0, tint: 0x6b7178 }));
-      f.vis(Assets.boxGeo(0.03, 0.04, 0.34), M.steel, ex + 0.08, y + 1.12, o + (o > 0 ? -0.15 : 0.15), { ...c0, tint: 0x8d939a });
-    });
-    label(B, f, i % 2 ? 'LISU 402 118 9' : 'LISU 158 704 2', ex + 0.035, y + 2.3, 0.6, 0.47, { ry: Math.PI / 2 });
-    label(B, f, i % 2 ? 'LISU 402 118 9' : 'LISU 158 704 2', -1.6, y + 2.2, W / 2 + 0.05, 2.2);
+    [0.07, H - 0.07].forEach((cy) => f.vis(Assets.boxGeo(L - 0.3, 0.11, 0.05), P, 0, y + cy, sz * (W / 2 + 0.002), post));
   });
+  [0.08, H - 0.08].forEach((cy) => f.vis(Assets.boxGeo(0.06, 0.12, W - 0.24), P, ex + 0.004, y + cy, 0, post));
+  f.vis(Assets.boxGeo(0.02, H - 0.3, 0.03), M.dark, ex + 0.004, y + H / 2, 0, c0);
+  [-0.86, -0.34, 0.34, 0.86].forEach((o) => {
+    f.vis(Assets.cylGeo(0.022, 0.022, H - 0.16, 6), M.steel, ex + 0.05, y + H / 2, o, { tint: 0x8d939a });
+    [0.5, 1.3, 2.1].forEach((cy) => f.vis(Assets.boxGeo(0.06, 0.07, 0.1), M.steel, ex + 0.03, y + cy, o, { ...c0, tint: 0x6b7178 }));
+    f.vis(Assets.boxGeo(0.03, 0.04, 0.34), M.steel, ex + 0.08, y + 1.12, o + (o > 0 ? -0.15 : 0.15), { ...c0, tint: 0x8d939a });
+  });
+  label(B, f, i % 2 ? 'LISU 402 118 9' : 'LISU 158 704 2', ex + 0.035, y + 2.3, 0.6, 0.47, { ry: Math.PI / 2 });
+  label(B, f, i % 2 ? 'LISU 402 118 9' : 'LISU 158 704 2', -1.6, y + 2.2, W / 2 + 0.05, 2.2);
 }
 
 /** A mobile light tower: a trailer with a generator, a mast and a bank of four lamps. */
@@ -180,32 +188,8 @@ function lightTower(B, M, x, z, ry) {
 }
 
 // ---------------------------------------------------------------------------
-// Luggage, chocks
+// Chocks, cones
 // ---------------------------------------------------------------------------
-/** Suitcases and bags dumped in a heap (low cover). */
-function luggagePile(B, M, x, z, fry, seed) {
-  const f = B.frame(x, z, fry);
-  for (let i = 0; i < 9; i++) {
-    const h = (k) => Assets.hash(i, k, seed + 11);
-    const w = 0.4 + h(1) * 0.3, d = 0.25 + h(2) * 0.15, t = 0.55 + h(3) * 0.25, layer = i < 5 ? 0 : 1;
-    const tint = [0x2b2f36, 0x7a2c2c, 0x34465a, 0x5a4a32, 0x6b6f75, 0x2f5d3a][i % 6];
-    f.vis(Assets.chamferBox(t, d, w, 0.03), M.fabric, (h(4) - 0.5) * 1.4, d / 2 + layer * 0.3, (h(5) - 0.5) * 0.9, { ry: h(6) * Math.PI, rx: layer ? (h(7) - 0.5) * 0.4 : 0, tint });
-  }
-  // Cases left standing round the heap, out to the edge of what it blocks
-  [[-0.62, -0.36], [0.6, -0.34], [0.64, 0.3], [-0.6, 0.36], [0.02, 0.4], [0.05, -0.42]].forEach(([lx, lz], i) => {
-    const h = 0.6 + Assets.hash(i, 8, seed) * 0.14, ry = (Assets.hash(i, 9, seed) - 0.5) * 0.5;
-    const g = B.frame(...f.pt(lx, lz), fry + ry), P = kitMats().paint, hard = (i + seed) % 2;
-    g.vis(Assets.chamferBox(0.44, h - 0.05, 0.24, 0.03), hard ? P : M.fabric, 0, h / 2 + 0.025, 0, { tint: [0x34465a, 0x2b2f36, 0x6b6f75, 0x7a2c2c, 0x2f5d3a, 0x5a4a32][(i + seed) % 6] });
-    // Ribs or a pocket, the pulled-out handle, the wheels
-    if (hard) [-0.12, 0, 0.12].forEach((dx) => g.vis(Assets.boxGeo(0.03, h - 0.16, 0.256), P, dx, h / 2 + 0.02, 0, { ...c0, tint: 0x1f2226 }));
-    else g.vis(Assets.chamferBox(0.32, h * 0.4, 0.27, 0.02), M.fabric, 0, h * 0.36, 0, { ...c0, tint: 0x3a3f46 });
-    [-0.09, 0.09].forEach((dx) => g.vis(Assets.boxGeo(0.016, 0.3, 0.016), M.steel, dx, h + 0.13, 0.07, c0));
-    g.vis(Assets.boxGeo(0.22, 0.03, 0.03), M.dark, 0, h + 0.28, 0.07, c0);
-    [-0.16, 0.16].forEach((dx) => g.vis(Assets.cylGeo(0.035, 0.035, 0.05, 8), M.rubber, dx, 0.035, 0.07, { ...c0, rz: Math.PI / 2 }));
-  });
-  f.col(0, 0.35, 0, 1.6, 0.7, 1.1, { surface: 'fabric' });
-}
-
 /** Chocks at the A350's wheels, cones at its wing tips, engines and tail. */
 function chocksAndCones(B, M) {
   const chock = Assets.getGeo('chock', () => Assets.profileGeo('chockProfile', [[-0.18, 0], [0.18, 0], [0, 0.2]], 1, 0));

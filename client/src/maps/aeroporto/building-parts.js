@@ -3,7 +3,7 @@
  * walls), upright picture planes, number plates from one sheet, and roof gear. Everything is scenery: no
  * colliders, no shadows unless the caller says so.
  *
- * API: buildingMats() -> { clad, cast, smooth, glass, lamp, red }, upright(w, h) (a plane facing +Z, its picture once),
+ * API: buildingMats() -> { clad, cast, plain, smooth, glass, lamp, red }, upright(w, h) (a plane facing +Z, its picture once),
  *      plate(B, text, x, y, z, w, h, o) (a yellow number plate facing +Z; texts in PLATES only),
  *      roofGear(B, M, x0, x1, z0, z1, y, seed)
  */
@@ -13,7 +13,7 @@ import { Assets } from '../../assets/index.js';
 const c = { cast: false };
 
 let shared = null;
-/** clad: ribbed metal cladding, cast: precast concrete panels, smooth: paint, glass: dark windows, lamp / red: lit lamps. Tinted per piece. */
+/** clad: ribbed metal cladding, cast: precast concrete panels, plain: concrete without joints, smooth: paint, glass: dark windows, lamp / red: lit lamps. Tinted per piece. */
 export function buildingMats() {
   if (shared) return shared;
   const ribs = Assets.canvasTex(128, (ctx, w) => {
@@ -32,10 +32,17 @@ export function buildingMats() {
     ctx.fillStyle = 'rgba(50,46,40,0.55)'; ctx.fillRect(0, 0, w, 2); ctx.fillRect(0, 0, 2, w);
     ctx.fillStyle = 'rgba(50,46,40,0.3)'; ctx.fillRect(0, w / 2, w, 2);
   });
+  // Plain concrete, no joints: soft blotches, pores, faint streaks (the edge walls and the blocks on the apron)
+  const plain = Assets.pixelTex(256, (u, v) => {
+    const n = Assets.fbm(u * 4, v * 4, 4, 41, 4), streak = Assets.vnoise(u * 32, v * 2, 32, 7), fine = Assets.vnoise(u * 64, v * 64, 64, 5);
+    const g = 200 + (n - 0.5) * 46 + (streak - 0.5) * 14 + (fine - 0.5) * 16 - (fine > 0.93 ? 40 : 0);
+    return [g, g - 2, g - 8];
+  });
   const mk = (o, uv, env = 0.5) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); m.userData.uv = uv; m.envMapIntensity = env; return m; };
   shared = {
     clad: mk({ map: ribs, roughness: 0.6, metalness: 0.15 }, 3.2),
     cast: mk({ map: cast, roughness: 0.9 }, 3),
+    plain: mk({ map: plain, roughness: 0.95 }, 2.6, 0.35),
     smooth: mk({ roughness: 0.5, metalness: 0.05 }, 2),
     glass: mk({ roughness: 0.12, metalness: 0.6, emissive: 0x080d12 }, 2, 1),
     lamp: mk({ emissive: 0xffdcae, emissiveIntensity: 0.9 }, 1),

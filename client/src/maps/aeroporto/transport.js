@@ -1,6 +1,6 @@
 /**
  * The airlift's transport aircraft: a grey military freighter of our own design (high wing, four eight-bladed
- * turboprops, a T-tail, the cargo ramp down), seen from behind the barriers. Looks only: no shadow, no collider.
+ * turboprops, a T-tail, the cargo ramp down), seen from behind the edge walls. Looks only: no shadow, no collider.
  *
  * A three.js group: nose toward +X, wheels on y = 0, 40 m long, 38 m across, the fin's tip at 13.4 m. Only its
  * skin has a texture of its own (drawn in metres on the hull's loft); the rest is the vehicle kit's paint.

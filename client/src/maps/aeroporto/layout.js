@@ -19,9 +19,9 @@
  *   (line  │ bay  │   tail ════════ A350 ═══════════════ nose   pushback tug
  *   bay)   │      │           ╱ right wing    ▼slide door 3 (other side)
  *          └──────┘  stairs truck    catering truck   cargo loader
- *   z=+34  ═════ jersey barriers and wire; the taxiway, the runway and the city beyond ═════
+ *   z=+34  ═════ concrete blast walls; the taxiway, the runway and the city beyond ═════
  *
- *   x=-48 (hangar back wall) ... x=+46 (jersey barriers; the next stands beyond)
+ *   x=-48 (hangar back wall) ... x=+46 (concrete blast walls; the next stands beyond)
  *
  * Routes and sightlines:
  *   - the cabin: in by the jet bridge (stairs at the rotunda) at door 1 left, by the
