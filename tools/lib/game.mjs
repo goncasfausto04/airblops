@@ -31,7 +31,8 @@ export async function openGame({ width = 1280, height = 720, map = 'ponte', mode
     await page.evaluate((o) => {
       const A = window.airblops;
       Object.assign(A.Config.profile, { players: o.players, mode: o.mode, map: o.map });
-      A.Config.settings.quality = o.quality;
+      // (the settings' own button: setting the value alone changes nothing until something applies it)
+      document.querySelector(`#set-quality [data-v="${o.quality}"]`).click();
       A.Match.start();
     }, { map, mode, players, quality });
     await sleep(1500);

@@ -23,6 +23,9 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `audio/render.mjs [names] [outdir]` | renders procedural sounds (`sfx.js` `play()` types, `shot:<kind>` for shots, `cry` for one runner's cry as the game plays it (fading in and out), `scream` the same voice held at full level, `:shrill` the sprinter's; default the zombies set) through an offline copy of the game's audio chain: a WAV and a spectrogram PNG each, with peak and loudness |
 | `ui/tour.mjs [outdir] [w] [h]` | a screenshot of every menu screen, panel and in-match state (HUD, aiming, scores, pause, death, results, zombies) |
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
+| `world/slice.mjs [map]` | compares what you see with what blocks you over the play area: things you walk into, invisible walls, floating objects (exit 1 on any not in its `ALLOW` list; `SELFTEST=1` plants one of each and checks they are found) |
+| `world/colliders.mjs <map> save\|compare <file>` | proves a visual change left the play area alone: lists every collider that came, went or moved since the save (exit 1 if any) |
+| `node --test world/site.test.mjs` | checks the airport's site plan (`maps/aeroporto/site.js`): paving that overlaps, buildings on it, the moving airliners' round. No browser |
 | `world/routes.mjs [map]` | walks every elevated route there and back with the real movement resolver, and checks spawns and patrol points are free (exit 1 on a failure) |
 | `world/escape.mjs [visits]` | tries to get out of the A350's flight deck with random walks, sprints and jumps through the real movement resolver (exit 1 if anyone does) |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |

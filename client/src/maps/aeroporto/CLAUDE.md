@@ -1,6 +1,6 @@
 # Aeroporto de Lisboa — rules for this map
 
-Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles and holes), `a350.js` (its skin, windows, hull colliders and slide), `doors.js` (the eight door panels, the bellows' curved sides), `airframe.js` (wings, engines and `turbofan`, gear, tail, antennas), `livery.js` (its materials and canvases), `cabin.js` (the cabin's shell, bins and ceiling), `seats.js`, `monuments.js` (galley, lavatories, exit signs), `cabin-materials.js` (its materials, canvases and night dimming), `cockpit.js`, `jetbridge.js`, `apron.js` (ground, markings, terminal facade, edges, floodlights), `gse.js` (ground equipment, trucks, sandbags), `hangar.js`, `a321.js` (A321neos in five liveries, parked and moving), `a321-shape.js` (their numbers), `a321-livery.js` (their paint), `military.js` (helicopter, checkpoint, tents, containers, light towers, luggage), `scenery.js` (terminal wings, taxiway and runway, tower, city), `gameplay.js`, `index.js` (`MapAeroporto`). History: rounds 17–20 and 27 (the map), 39 (the flight deck patch), 49 (the outside, the livery and the doors), 50 (the cabin, the way out through the flight deck).
+Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles and holes), `a350.js` (its skin, windows, hull colliders and slide), `doors.js` (the eight door panels, the bellows' curved sides), `airframe.js` (wings, engines and `turbofan`, gear, tail, antennas), `livery.js` (its materials and canvases), `cabin.js` (the cabin's shell, bins and ceiling), `seats.js`, `monuments.js` (galley, lavatories, exit signs), `cabin-materials.js` (its materials, canvases and night dimming), `cockpit.js`, `jetbridge.js`, `apron.js` (ground, markings, edges, floodlights), `terminal.js` (Terminal 1: gate 21's wall, the pier, the stands' jet bridges, the departures hall, the car park), `building-parts.js` (the buildings' materials and shared parts), `gse.js` (ground equipment, sandbags), `trucks.js` (stairs, catering, hydrant, fire and water trucks, bus, follow-me car), `labels.js` (the vehicles' lettering), `hangar.js`, `a321.js` (A321neos in five liveries, parked and moving), `a321-shape.js` (their numbers), `a321-livery.js` (their paint), `helicopter.js`, `military.js` (checkpoint, tents, containers, light towers, luggage), `site.js` (the site plan: where the real runway, taxiways, aprons and buildings stand), `tower.js` (the control tower and the fire station), `sheds.js` (the far hangars and Terminal 2), `scenery.js` (taxiways and runway, and calls the two before), `city.js` (Lisbon round the airport, from the generated `geo-data.js`), `gameplay.js`, `index.js` (`MapAeroporto`). History: rounds 17–20 and 27 (the map), 39 (the flight deck patch), 49 (the outside, the livery and the doors), 50 (the cabin, the way out through the flight deck).
 
 ## The A350
 - Keep the door holes (`OPEN_DOORS`), the hull's open-door side walls (header only), the slide's 16 steps, and the stairs-truck and catering platforms overlapping the hull a little (no gap at the sill).
@@ -24,3 +24,26 @@ Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles an
 - **Turbofans:** use `turbofan` from `airframe.js` for any new engine (closed rear, bladed fan, its own UVs); world-mapped materials blotch on curved cowls.
 - **A321neo shape:** `a321-shape.js` is measured from Airbus's drawings, in metres aft of the nose (`d`; x is `X(d)`). Change numbers there, not in the model. `STATIONS` must run tail to nose (x ascending), or the skin faces inward and the titles mirror.
 - **A321 liveries:** a new one is an entry in `LIVERIES` (`a321-livery.js`: its door layout, `body`, `fin`, `sharklet`, `nacelle`) and a `PARKED` slot (`a321.js`). Place everything in (d, y) metres from photographs; titles go through `word()` (never assume a font's width); emblems that face forward take `side`, text never mirrors. Keep the designs hand-drawn approximations, not traced logos. History: round 51.
+
+## Site and city (round 53)
+- **`site.js` is surveyed:** real bearings, distances × 0.43; +X is the real south. Positions of the airfield change there only, then run `node --test world/site.test.mjs` from `tools/`. A change to the paving or `FIELDS` needs the bake run again.
+- **Never edit `geo-data.js` by hand:** run `node scripts/bake-airport.js <cache-folder>` (a folder of its own, not the bridge's: file names repeat).
+- The land starts at the edges of `FIELDS`, which are grid lines of the bake, so the lawn and the land meet without a gap. Keep light land colours out: the daylight blows them out.
+- Map data needs its credit (`CREDIT` in `index.js`).
+
+## Buildings (round 54)
+- **Gate 21's wall is the play area's edge:** nothing on it below 4 m sticks out more than 12 cm, so it needs no collider of its own. The wall's plane and height are `TERMINAL` (`terminal.js`).
+- **Materials come from `buildingMats()`** (`building-parts.js`): the world's `concPlain` and `paint` textures look grimy and blotchy on a whole building.
+- The pier, the departures hall and the land side are numbers in `site.js` (`PIER`, `DEPARTURES`, `LANDSIDE`), checked by `site.test.mjs`.
+- The tower, the fire station and the TAP hangar follow photographs; Terminal 1's outside is our own design (no usable photograph found).
+- **A change of looks keeps the fight:** save the colliders before, compare after (`tools/world/colliders.mjs`): 0 added, 0 removed.
+
+## Vehicles (round 55)
+- **Build them from the vehicle kit** (`world/vehicle-kit.js`), after photographs, with lettering from `labels.js` (a new text is an entry in `LABELS`; no real makers' names).
+- **Colliders are separate from looks:** they are cover and routes. Change a vehicle's looks inside them, then run `colliders.mjs` (0 added, 0 removed) and `slice.mjs aeroporto` (0/0/0).
+- **The helicopter** has its looks in `STATIONS` and its colliders in `COLLIDE`: a wider nose or tail taper pokes out of the colliders and can be walked into. The box with `move: false` stops bullets at the flat sides' corners; widen it with the body.
+- **Budget:** at most 757,000 triangles a frame (about 712,000 now); a vehicle costs up to about 6,600. Wheels and bevels are where they go.
+
+## Ground
+- **No grass under paving:** anything paved outdoors goes in `site.js` `paved()`, which `grassAround` leaves out (`scenery.js`), and paved pieces meet edge to edge. Surfaces a few centimetres apart swap places seen from afar.
+- The daylight blows out light ground: keep the slab's base grey near 100.
