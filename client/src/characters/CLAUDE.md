@@ -1,6 +1,6 @@
 # Characters — rules for this area
 
-The soldiers: bots, other players' avatars and the menu's operators. `characters.js` (the API, rig, hitboxes, level of detail), `body.js` (clothed body, head, boots, the bind pose's joints), `gear.js` (carrier, pouches, belt, helmet, goggles), `parts.js` (shapes and the merging `Collector`), `soldier-material.js` (colour schemes, camouflage, cloth), `held-gun.js` (the gun and the gloves on it), `motion.js` (gait, IK, deaths).
+The soldiers: bots, other players' avatars and the menu's operators. `characters.js` (the API, rig, hitboxes, level of detail), `body.js` (clothed body, head, boots, the bind pose's joints), `gear.js` (carrier, pouches, belt, helmet, goggles), `parts.js` (shapes and the merging `Collector`), `soldier-material.js` (colour schemes, camouflage, cloth), `held-gun.js` (the gun and the gloves on it), `motion.js` (gait, IK, deaths). History: round 60.
 
 - **Meshes are shared:** every soldier uses the same body and gear geometry, and every soldier with the same gun the same gloves and gun. They are never disposed; `Characters.dispose(group)` frees only the skeleton. Always remove a soldier with it, never just `scene.remove`.
 - **Colours are in the material:** a vertex carries a palette slot (`PAL`), so a colour scheme is a material. Never bake a scheme's colour into the mesh.

@@ -19,6 +19,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 ## Which harnesses (in `tools/`; details in `tools/README.md`)
 | Change | Run |
 |---|---|
+| The soldiers (`characters/`) | `characters/studio.mjs` and look at the pictures; `characters/hitboxes.mjs` against the version before if the rig or `motion.js` changed |
 | Anything in a match | `match/botmatch.mjs ponte` and `aeroporto` (no page errors; draw calls); `MODE=ZM` for zombies |
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |

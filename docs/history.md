@@ -585,6 +585,18 @@ explains them). Add a round here after each piece of work.
    - Melee and use stay on one key, and the typed "ninja" still works.
    - New harness: `tools/ui/keys.mjs`.
    - Checked (headless Firefox): `ui/keys.mjs` 27 of 27, pictures of the card looked at; `ui/tour.mjs` 18 shots and a bridge bot match (14 kills, 60 fps), no page errors; `npm run check` (39 pass, 2 skipped, build). Not checked: side mouse buttons (4 and 5) on a real mouse, where the page blocks the browser's back and forward; other browsers; reviving a teammate with a changed key (needs two players).
+61. **Round 60.** The user asked to "focus on the player model, lets make it as good as we can". They approved a modern special-forces soldier modelled in code (over importing a model: bigger download, a licence, a refit to every gun), and the result ("perfect"). Design and plan: `docs/superpowers/` (2026-12-13).
+   - **Before:** boxes and tubes rigid on their bones, a gap under the vest, goggles sunk into the helmet so only their corners showed, lumps for hands, no ankles, feet that slid.
+   - **Body (`characters/body.js`):** one distance shape (`weapons/sdf.js`) with smooth bone weights, meshed at 16.5 mm near and 30 mm far, with folds in the shape where cloth bunches. Its bind pose is close to aiming a rifle, so joints bend little from it. Triangles hidden under the gear are dropped.
+   - **Gear (`gear.js`, `parts.js`):** plate carrier, magazines, radio, pack, belt, holster, knee pads, helmet, headset, goggles. Shading between the pieces is baked from rough volumes of them. The face is fully covered: skin showing round the goggles looked wrong, so `tone` hardly shows now.
+   - **Colours (`soldier-material.js`):** a palette in the material, so the five schemes share one mesh; an original camouflage, weave and fine folds are drawn per pixel. The armband is thinner and barely glows.
+   - **Hands (`held-gun.js`):** the first-person gloves at a coarser step (5.5 mm), placed by each gun's `info.hands`. `gloveMaterial(true)` is their skinned twin.
+   - **Movement (`motion.js`):** two-bone IK for arms and legs every frame. A foot carrying weight goes back at the body's speed; sideways steps are shorter and quicker (at the forward cadence the legs did the splits). Crouching kneels, the soldier breathes, and in a death the support hand lets go.
+   - **Cost:** meshes are built once (about 250 ms at boot) and shared; before, each soldier baked its own. 61,000 triangles near, 18,000 past 18 m (14 on MEDIUM, 9 on LOW), by distance and FOV so a scope shows the detailed one. About 6 draw calls each, as before. `Characters.prewarm()` builds the rest while the menu idles.
+   - The hitboxes are the same boxes on the same bones. The limbs' follow the new poses (the kneeling leg's moved up to 27 cm).
+   - New harnesses: `tools/characters/studio.mjs` (pictures) and `characters/hitboxes.mjs` (hit areas against another version).
+   - Checked (headless Firefox): pictures of every gun and colour, gaits, crouches and deaths, the class screen and a match; `hitboxes.mjs` with the M4 (head and body within 3 cm still, 6 cm moving); `profile.mjs` on the airport, before and after: render 3.31 and 3.45 ms, 714,000 and 746,000 triangles; bot matches on both maps and zombies without page errors; `ui/tour.mjs` 18 shots; `npm run check` (39 pass, 2 skipped, build). Not checked: a weak graphics card, and other players' avatars over a real server.
+   - Not done: the guns the soldiers carry are still the old low-detail models, plain next to them.
 
 ## Verified, by round
 
