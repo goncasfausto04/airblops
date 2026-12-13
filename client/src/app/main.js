@@ -31,6 +31,7 @@ import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
+import { Characters } from '../characters/characters.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
@@ -144,6 +145,7 @@ function boot() {
   const buildRest = () => { if (S.game.phase === 'menu') World.buildPending(); else setTimeout(buildRest, 1200); };
   setTimeout(buildRest, 1200);
   Weapons.prewarm();          // the first-person gloves, in idle slices
+  Characters.prewarm();       // the soldiers' distant meshes and every gun's gloves, one piece per idle moment
 }
 
 export const Main = { boot, onMatchStart, onMatchEnd };

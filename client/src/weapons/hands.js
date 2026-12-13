@@ -286,9 +286,9 @@ function gloveFields(s, side, pose) {
 }
 
 /** Meshing a glove, as steps (see meshSDFSteps); returns the geometry. */
-function* gloveSteps(side, poseName) {
+function* gloveSteps(side, poseName, h) {
   const pose = POSES[poseName] || POSES.wrap, s = gloveDist(gloveShape(side, pose));
-  return yield* meshShape(s, gloveFields(s, side, pose));
+  return yield* meshShape(s, gloveFields(s, side, pose), h);
 }
 
 /**
@@ -296,7 +296,7 @@ function* gloveSteps(side, poseName) {
  * cuff): a band from just inside the hand's wrist to under the sleeve, with its hook-and-loop strap, or
  * on the left wrist the watch's band. Meshed along Z like the hand, then turned to run up the forearm (+Y).
  */
-function* cuffSteps(side, watch) {
+function* cuffSteps(side, watch, h) {
   const s = new SDF();
   s.band(V(0.0006, 0, 0.033), 0.0236, 0.0306, 0.031, 0.005, { zone: 'cuff', taper: 0.06 });
   if (watch) s.band(V(0.0006, 0, 0.02), 0.025, 0.032, 0.0072, 0.0025, { k: 0.0012, zone: 'band' });
@@ -312,15 +312,15 @@ function* cuffSteps(side, watch) {
     const tab = p.x > 0 ? 0.002 - Math.hypot(Math.max(ty, 0), Math.max(tz, 0)) - Math.min(Math.max(ty, tz), 0) : -0.02;
     return Math.max(0.0088 - z, tab);
   };
-  const geo = yield* meshShape(s, (p, n, ao) => [-0.02, -0.02, 0, ao, 0, 0, strap(p), 1]);
+  const geo = yield* meshShape(s, (p, n, ao) => [-0.02, -0.02, 0, ao, 0, 0, strap(p), 1], h);
   return geo.rotateX(-Math.PI / 2);
 }
 
-function* meshShape(s, fields) {
+function* meshShape(s, fields, h = 0.0024) {
   const min = V(1, 1, 1), max = V(-1, -1, -1);
   s.p.forEach((q) => { const b = q.bound; min.min(V(b.c.x - b.r, b.c.y - b.r, b.c.z - b.r)); max.max(V(b.c.x + b.r, b.c.y + b.r, b.c.z + b.r)); });
-  min.subScalar(0.004); max.addScalar(0.004);
-  return yield* meshSDFSteps(s, min, max, 0.0024, fields);
+  min.subScalar(h * 1.7); max.addScalar(h * 1.7);
+  return yield* meshSDFSteps(s, min, max, h, fields);
 }
 
 /** Meshes by key ('hand|side|pose', 'cuff|side|watch'): built once, by an idle-time job or on first use. */
@@ -338,6 +338,18 @@ function meshFor(key) {
   jobs.delete(key);
   geoCache.set(key, (g = r.value));
   return g;
+}
+
+/**
+ * A glove or its cuff (the gauntlet up the forearm, along +Y) meshed at a coarser step, for the soldiers
+ * others see (characters/). Not cached: the caller keeps it.
+ */
+export function gloveGeometry(side, poseName, h) { return run(gloveSteps(side, poseName, h)); }
+export function cuffGeometry(side, h) { return run(cuffSteps(side, false, h)); }
+function run(it) {
+  let r = it.next();
+  while (!r.done) r = it.next();
+  return r.value;
 }
 
 /** Watch head on the back of the left wrist (on the forearm's cuff): steel case, bezel, crown, a dark dial with lume. */
@@ -410,7 +422,7 @@ export function prewarmHands() {
 
 const _bx = new THREE.Vector3(), _by = new THREE.Vector3(), _bz = new THREE.Vector3(), _bm = new THREE.Matrix4();
 /** Orient a hand from world-space palm-normal and finger directions. */
-function orientHand(hand, palm, fingers) {
+export function orientHand(hand, palm, fingers) {
   _bx.set(-palm[0], -palm[1], -palm[2]).normalize();
   _bz.set(-fingers[0], -fingers[1], -fingers[2]);
   _bz.addScaledVector(_bx, -_bz.dot(_bx)).normalize();

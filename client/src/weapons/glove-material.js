@@ -1,7 +1,7 @@
 /**
  * The gloves' material: panels, seams, stitches, weave, leather grain and creases, drawn per pixel.
  *
- *   gloveMaterial()    the one MeshStandardMaterial every glove and cuff shares
+ *   gloveMaterial(skinning)    the one MeshStandardMaterial every glove and cuff shares (and its skinned twin)
  *
  * The meshes (weapons/hands.js) carry no colours. Each vertex stores smooth distances in metres, so a
  * panel's edge is a sharp line between the vertices instead of following the mesh's triangles:
@@ -110,15 +110,17 @@ const NORMAL = /* glsl */`
 }
 `;
 
-let mat = null;
-export function gloveMaterial() {
-  if (mat) return mat;
-  mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0 });
+const mats = {};
+let grain = null;
+/** skinning: the twin for the soldiers' hands (characters/). */
+export function gloveMaterial(skinning = false) {
+  if (mats[skinning]) return mats[skinning];
+  const mat = mats[skinning] = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, skinning });
   mat.envMapIntensity = 0.45;
   mat.extensions = { derivatives: true };
   const colour = (hex) => ({ value: new THREE.Color(hex) });
   const uniforms = {
-    gGrain: { value: grainTexture() },
+    gGrain: { value: (grain = grain || grainTexture()) },
     gFabric: colour(0x7d705b), gLeather: colour(0x493f36), gGuard: colour(0x37322b), gCuff: colour(0x5d523f), gStrap: colour(0x2a2a2b), gThread: colour(0x85775d)
   };
   mat.onBeforeCompile = (sh) => {

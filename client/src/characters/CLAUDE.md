@@ -1,8 +1,13 @@
 # Characters — rules for this area
 
-`characters.js` builds the soldiers (bots and other players' avatars) as `SkinnedMesh`es (round 23).
+The soldiers: bots, other players' avatars and the menu's operators. `characters.js` (the API, rig, hitboxes, level of detail), `body.js` (clothed body, head, boots, the bind pose's joints), `gear.js` (carrier, pouches, belt, helmet, goggles), `parts.js` (shapes and the merging `Collector`), `soldier-material.js` (colour schemes, camouflage, cloth), `held-gun.js` (the gun and the gloves on it), `motion.js` (gait, IK, deaths).
 
-- **Materials:** `bake` merges body parts into the shared `bodyMats` (`plain`, `fabric`, `metal`) with their colour as a vertex colour. A part that must keep its own material needs to be textured, transparent, emissive, glossy (roughness < 0.6) or slightly metallic (0.1 ≤ metalness < 0.3); it is drawn through a skinned clone (`skinned(m)`). A material used on a character needs `skinning: true`, which only the clones and `bodyMats` have.
-- **Bones:** every part hangs under a bone (hips, thighs, knees, spine, head, arms, gun), and anything animated moves a bone, not a mesh: meshes are merged per material.
-- **Free them:** bots are rebuilt every match and avatars come and go, and `Characters.create` bakes new geometry each time. Remove them with `Characters.dispose(group)` (which also frees the skeleton), never just `scene.remove`.
+- **Meshes are shared:** every soldier uses the same body and gear geometry, and every soldier with the same gun the same gloves and gun. They are never disposed; `Characters.dispose(group)` frees only the skeleton. Always remove a soldier with it, never just `scene.remove`.
+- **Colours are in the material:** a vertex carries a palette slot (`PAL`), so a colour scheme is a material. Never bake a scheme's colour into the mesh.
+- **Hit areas are gameplay:** the hitboxes are fixed boxes on the bones. After any change to the rig or `motion.js`, run `tools/characters/hitboxes.mjs` against the version before: the head and body must stay where they were.
+- **Hands come from the first person:** `info.hands` and the glove poses place them, so refitting a gun's grip (the `fit-hand` skill) changes the soldiers too.
+- **Bind pose:** it is close to aiming a rifle, so joints bend little from it. A limb's bending axis in `boneInverses` must match what `solve` (`motion.js`) gives, or the shoulder twists by half a turn.
+- **Feet:** a foot carrying weight moves back at exactly the body's speed. Change the steps through `cadence`, not the stride, or the feet slide.
+- **Level of detail:** `pickLevel` uses the distance and the camera's FOV, so a scope shows the detailed soldier. About 61,000 triangles near, 18,000 far: keep the grid steps (`STEP`) unless you measure again.
+- **Materials need `skinning: true`** (r128), and `soldier-material.js` replaces r128 shader chunks.
 - Zombies are not characters: they are instanced bodies in `zombies/model.js`.

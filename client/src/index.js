@@ -10,7 +10,7 @@
  *                the zombies night's ambience, the zombies announcer (speech synthesis)
  *   assets/      geometry kit, procedural textures, gun materials, effect sprites
  *   weapons/     gun models (one file per gun in models/), optics, hands, flash
- *   characters/  operator models (IK-posed arms) and procedural animation
+ *   characters/  the soldiers: body, gear, held gun and procedural animation
  *   world/       batching, colliders & builders, materials, sky, falling ash,
  *                breakable glass, props, aircraft lofts, physics queries, navigation, and
  *                one slot per built map — facade in world/index.js
