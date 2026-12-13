@@ -36,7 +36,7 @@ OPEN
 
 NOT CHECKED (may be fine)
 
-- The airport on a weak graphics card: rounds 50 to 55 made each frame about a third heavier in
-  triangles (538,000 -> 712,000). Frame times were about the same on the development computer.
+- The airport on a weak graphics card: never tried. Round 63 brought a frame down to about
+  633,000 triangles (538,000 before round 50, about 740,000 before round 63).
 - Getting out of the A350's cockpit by hand, with the keyboard: only tested by tools/world/escape.mjs.
 - Zombies finding their way round the A350's new wings and engines (changed in round 49).

@@ -610,6 +610,17 @@ explains them). Add a round here after each piece of work.
    - **`?admin=0`** (dev server only) goes by the account again, to test as a normal player. `openGame({ admin: false })` in `tools/lib/game.mjs` opens the page with it.
    - `tools/match/admin.mjs`: free-for-all opens with `?admin=0`, so the "not an admin" checks still mean something; a new check opens the panel with nobody logged in.
    - Checked (headless Firefox, a clean copy without other unfinished work): `match/admin.mjs` 40 of 40 stubbed, and 42 of 42 against a local server with throwaway accounts (a plain one refused, a flagged one let in, both with `?admin=0`); the shortcut is absent from the built bundle; `npm run check` (39 pass, 2 skipped, build). Not checked: the live site.
+64. **Round 63.** The user said the airport "looks good already inside the map, although outside feels very empty". They asked for it "to also not be heavy on the pc, so not much moving content", then for "a little bit more detail" but to "remove detail from what cant be seen in the arena".
+   - **The airlift (`airlift.js`):** chosen over a plain busy airport and an abandoned one. South of the barriers, two military transports (`transport.js`, our own design; `TRANSPORTS` in `site.js`) with ramps down and the loading between them, and an army camp toward the hangar. East, equipment at the stands and coaches on a marked service road. Masts, models only. Two more A321s at the pier. Nothing moves.
+   - **Cheap vehicles (`far-props.js`):** side outlines run through the width, a few hundred triangles each, no shadow pass; a soft dark patch grounds them.
+   - **Details (`details.js`):** ground markings and wear, signs, clocks, cameras, air units, ladders, the roof's rail and aerials, signs on the barriers. All pictures share one sheet (one draw call).
+   - **What nobody sees:** measured by drawing every triangle's number from 1,555 places in the arena and 24 on the results screen's orbit (a throwaway script with a patched `batching.js`, not kept). Of 674,000 opaque triangles, 224,000 never showed.
+     - `VIEW` (a map's camera space): `flush` (`batching.js`) leaves out triangles facing away from all of it, 53,000 here; the count of visible ones stayed exactly 433,781. Not on shadow casters (the shadow pass draws back faces).
+     - `deck` / `DECK`: seat triangles under F + 0.72 (84,500) are meshes of their own, hidden while the camera is under 3.6 m. Over 574 views from the ground, 9 changed, by 214 pixels of 921,600 at most.
+     - A321s more than 110 m off, and the moving ones, use a far version (14,300 -> 6,500 triangles). Gone: the car park's cars, the departures hall's kerb side, the cabin lining under the floor.
+   - Side effect: from outside `VIEW` (only the admin's noclip gets there) scenery looks hollow from behind.
+   - `slice.mjs` counts what `DECK` hides (seats without legs "floated"); `site.test.mjs` checks the transports' places.
+   - Checked (headless Firefox, a separate copy of the code while the soldiers were being changed): `profile.mjs`, 3 runs each in turn: about 740,000 -> 633,000 triangles, draw calls 192 -> 204, render 2.6 -> 2.7 ms (noise); `colliders.mjs` 0 added, 0 removed of 711; `slice.mjs aeroporto` 0/0/0 and its self-test; `routes.mjs` clean; pictures by day, night and LOW; a zombies start (round 1 only). With round 61's soldiers: bot matches on both maps (11 and 15 kills, 60 fps, no page errors), `npm run check` (39 pass, 2 skipped, build). Not checked: a weak graphics card, long zombies games.
 
 ## Verified, by round
 

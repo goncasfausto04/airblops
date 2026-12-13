@@ -9,4 +9,5 @@ Files: `index.js` (the `World` facade and the map slots), `batching.js` (static 
 - **Ceilings stop a jump, they don't push:** a box the head rose into this frame is skipped by `resolveMovement`'s sideways push and left to the vertical clamp. Without that, jumping indoors shoved players through walls (round 50).
 - **`lineClear`** is what melee and zombie swipes use to stay on their side of a wall (see `player/` and `zombies/`).
 - **Lofts:** the rules for openings cut in a loft and patched with `loftPatch` are in `maps/aeroporto/CLAUDE.md` (the A350 is their user).
+- **What nobody can see isn't drawn (round 63):** with a map's `VIEW`, `flush()` drops triangles that face away from the whole box, except on shadow casters and double-sided materials. Parts queued with `deck` (a height) are split there, and what's below is hidden while the camera is under the map's `DECK`. A tool that walks the map's meshes must count those hidden ones too.
 - **Maps are slots:** everything a map builds lives in its slot; game code reads the active map through `World`. Switch maps only with `World.useMap` (never mid-match outside `Match.start`/`leave`).
