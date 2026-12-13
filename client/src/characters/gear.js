@@ -63,7 +63,6 @@ function carrier(c, lo) {
   // shoulder straps, padded
   for (const x of [-1, 1]) {
     c.add(ribbon([[x * 0.088, 1.44, -0.152], [x * 0.098, 1.512, -0.112], [x * 0.104, 1.549, -0.02], [x * 0.1, 1.526, 0.07], [x * 0.088, 1.44, 0.148]], 0.056, 0.016, () => V(1, 0, 0), lo ? 6 : 16, (p) => V(0, p.y - 1.4, p.z * 1.5)), VEST, spine);
-    if (!lo) c.add(at(rbox(0.05, 0.02, 0.012, 0.004), x * 0.09, 1.452, -0.166, -0.35), HARD, spine);   // buckle
   }
   // three rifle magazines in open pouches
   for (const x of [-0.083, 0, 0.083]) {
@@ -72,33 +71,21 @@ function carrier(c, lo) {
     c.add(at(rbox(0.06, 0.06, 0.022, 0.005), x, 1.262, z + 0.001, 0, ry), HARD, spine);
     if (lo) continue;
     c.add(at(rbox(0.078, 0.016, 0.0405, 0.004), x, 1.236, z, 0, ry), STRAP, spine);                  // retention band
-    c.add(at(rbox(0.016, 0.034, 0.006, 0.0025), x, 1.212, z - 0.0205, 0, ry), STRAP, spine);         // pull tab
-    c.add(at(rbox(0.05, 0.005, 0.026, 0.002), x, 1.293, z + 0.001, 0, ry), PAD, spine);              // magazine base plate
   }
-  // admin pouch with its zip and a name strip
+  // admin pouch
   c.add(at(rbox(0.15, 0.075, 0.026, 0.009, [2, 1, 1]), 0, 1.372, front(0) - 0.004, -0.06), GEAR, spine);
-  if (!lo) {
-    c.add(at(rbox(0.142, 0.004, 0.004, 0.0015), 0, 1.396, front(0) - 0.0165, -0.06), HARD, spine);
-    c.add(at(rbox(0.1, 0.026, 0.003, 0.001), 0, 1.368, front(0) - 0.0178, -0.06), STRAP, spine);
-    // push-to-talk and its cable up to the headset
-    c.add(at(rbox(0.03, 0.045, 0.018, 0.006), -0.112, 1.385, -0.155, 0, 0.3), HARD, spine);
-    c.add(tube([[-0.112, 1.408, -0.158], [-0.128, 1.46, -0.145], [-0.118, 1.535, -0.07], [-0.1, 1.5, 0.06], [-0.118, 1.43, 0.14]], 0.0028, 22, 5), PAD, spine);
-  }
   // radio in its pouch on the left side, with a folded whip antenna; a first-aid pouch on the right
   c.add(at(rbox(0.045, 0.13, 0.072, 0.01), -0.205, 1.2, 0.035, 0, 0, 0.03), GEAR, spine);
   c.add(at(rbox(0.034, 0.05, 0.055, 0.006), -0.204, 1.278, 0.035), HARD, spine);
   c.add(tube([[-0.2, 1.29, 0.052], [-0.197, 1.39, 0.085], [-0.17, 1.52, 0.135], [-0.152, 1.63, 0.16]], 0.0045, lo ? 4 : 12, lo ? 4 : 6), PAD, spine);
   c.add(at(rbox(0.04, 0.1, 0.11, 0.014), 0.203, 1.185, 0.03), GEAR, spine);
-  if (!lo) c.add(at(rbox(0.005, 0.1, 0.022, 0.002), 0.224, 1.185, 0.03), STRAP, spine);
   // a slim assault pack
   const pack = (p) => { p.z += -p.x * p.x * 0.9 - 0.016 * ss(0.05, 0.16, p.y); p.x *= 1 - 0.14 * ss(0.06, 0.16, p.y); p.y += 1.315; p.z += 0.212; };
   c.add(rbox(0.235, 0.32, 0.082, 0.03, lo ? [2, 2, 1] : [4, 5, 1]), GEAR, spine, pack);
   c.add(rbox(0.17, 0.15, 0.03, 0.012, lo ? [1, 1, 1] : [4, 2, 1]), GEAR, spine, (p) => { p.y -= 0.065; p.z += 0.05; pack(p); });
   if (!lo) {
     for (const x of [-0.085, 0.085]) c.add(rbox(0.022, 0.326, 0.006, 0.002, [1, 8, 1]), STRAP, spine, (p) => { p.x += x; p.z += 0.0425 - 0.02 * ss(0.12, 0.16, Math.abs(p.y)); pack(p); });
-    c.add(rbox(0.16, 0.005, 0.005, 0.002, [4, 1, 1]), HARD, spine, (p) => { p.y -= 0.004; p.z += 0.065; pack(p); });   // zip
     c.add(tube([[-0.03, 1.472, 0.185], [-0.025, 1.505, 0.2], [0.025, 1.505, 0.2], [0.03, 1.472, 0.185]], 0.006, 10, 6), STRAP, spine);
-    for (const y of [1.36, 1.385, 1.41]) c.add(rbox(0.14, 0.018, 0.003, 0.001, [4, 1, 1]), STRAP, spine, (p) => { p.y += y - 1.315; p.z += 0.0415; pack(p); });
   }
   c.add(rbox(0.062, 0.032, 0.005, 0.002, [2, 1, 1]), ACCENT, spine, (p) => { p.y += 0.135; p.z += 0.042; pack(p); });   // recognition patch
 }
@@ -191,6 +178,25 @@ function helmetShell(lo) {
   for (let i = 0; i <= NA; i++) N.setXYZ(i * rows, 0, 1, 0);
   return g;
 }
+/** The padding inside: from the shell's rolled edge in to the skull, so nobody sees into the shell from below. */
+function helmetLining(lo) {
+  const NA = lo ? 18 : 40, pos = [], idx = [], rows = [[0.07, -0.0095], [0.1, -0.022], [0.2, -0.05]], m = rows.length;
+  for (let i = 0; i <= NA; i++) {
+    const az = (i / NA) * Math.PI * 2 - Math.PI, end = rim(az);
+    rows.forEach(([up, off], j) => {
+      pos.push(...onHelmet(az, end - up, off).p.toArray());
+      if (i && j) { const a = (i - 1) * m + j - 1, b = a + 1, d = i * m + j - 1, e = d + 1; idx.push(a, d, b, b, d, e); }
+    });
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+/** Across a strap that lies flat on the shell at p: up its slope. */
+const upShell = (p) => {
+  const n = V((p.x - HC.x) / HR.x ** 2, (p.y - HC.y) / HR.y ** 2, (p.z - HC.z) / HR.z ** 2).normalize();
+  return V(0, 1, 0).addScaledVector(n, -n.y).normalize();
+};
 /** A part sitting flat on the shell. */
 function stuck(g, az, t, out, roll = 0) {
   const { p, n } = onHelmet(az, t, out), up = V(0, 1, 0).addScaledVector(n, -n.y);
@@ -203,32 +209,26 @@ function stuck(g, az, t, out, roll = 0) {
 function helmet(c, lo) {
   const head = on('head');
   c.add(helmetShell(lo), HELMET, head);
+  c.add(helmetLining(lo), STRAP, head);
   // mount on the brow, side rails, the pouch that balances night vision at the back
   c.add(stuck(rbox(0.04, 0.044, 0.012, 0.004), 0, 1.02, 0.004), HARD, head);
   for (const s of [-1, 1]) {
-    const path = []; for (let i = 0; i <= 6; i++) { const a = 0.95 + i * 0.2, q = onHelmet(s * a, rim(a) - 0.15, 0.001).p; path.push([q.x, q.y, q.z]); }
-    c.add(ribbon(path, 0.022, 0.009, () => V(0, 1, 0), lo ? 4 : 12, (p) => V(p.x, 0, 0)), HARD, head);
+    const path = []; for (let i = 0; i <= 6; i++) { const a = 1.12 + i * 0.17, q = onHelmet(s * a, rim(a) - 0.15, 0.001).p; path.push([q.x, q.y, q.z]); }
+    c.add(ribbon(path, 0.022, 0.009, upShell, lo ? 4 : 12, (p) => V(p.x, 0, 0)), HARD, head);
   }
   c.add(stuck(rbox(0.07, 0.045, 0.024, 0.009), Math.PI, 1.42, 0.008), GEAR, head);
   c.add(stuck(rbox(0.026, 0.014, 0.006, 0.002), Math.PI, 1.02, 0.002), ACCENT, head);
   if (!lo) {
     c.add(stuck(rbox(0.026, 0.026, 0.014, 0.003), 0, 1.02, 0.008), PAD, head);
-    for (const s of [-1, 1]) {
-      c.add(stuck(rbox(0.05, 0.034, 0.003, 0.0012, [3, 2, 1]), s * 1.35, 0.78, 0.0006), STRAP, head);
-      c.add(stuck(rbox(0.012, 0.012, 0.005, 0.002), s * 0.62, 1.2, 0.002), { pal: 'steel', rough: 0.5, weave: 'smooth' }, head);
-    }
-    c.add(stuck(rbox(0.05, 0.07, 0.003, 0.0012, [3, 3, 1]), 0, 0.06, 0.0015), STRAP, head);
-    // a small strobe on top and a torch on the right rail
-    c.add(stuck(rbox(0.03, 0.04, 0.016, 0.005), 0.0, 0.42, 0.006), PAD, head);
+    // a torch on the right rail
     const q = onHelmet(1.0, rim(1) - 0.12, 0.018).p;
     c.add(at(new THREE.CylinderGeometry(0.0095, 0.0085, 0.052, 10), q.x, q.y, q.z, Math.PI / 2 - 0.05, 0, 0), PAD, head);
   }
-  // headset: cups on arms from the rails, a microphone at the mouth
+  // headset: cups, a microphone at the mouth
   for (const s of [-1, 1]) {
     const cup = rbox(0.034, 0.078, 0.06, 0.016, [1, 1, 1]);
     c.add(at(cup, s * 0.094, HY + 0.104, HZ + 0.004, 0.1, 0, s * 0.06), GEAR, head);
     c.add(at(rbox(0.018, 0.084, 0.066, 0.009), s * 0.08, HY + 0.104, HZ + 0.004, 0.1, 0, s * 0.06), PAD, head);
-    if (!lo) c.add(tube([[s * 0.11, HY + 0.12, HZ + 0.004], [s * 0.119, HY + 0.15, HZ + 0.004], [s * 0.113, HY + 0.185, HZ + 0.002]], 0.004, 6, 6), HARD, head);
     // chin strap
     c.add(ribbon([[s * 0.094, HY + 0.185, HZ - 0.05], [s * 0.078, HY + 0.1, HZ - 0.062], [s * 0.052, HY + 0.035, HZ - 0.07], [s * 0.016, HY + 0.004, HZ - 0.075]], 0.016, 0.003, () => V(0, 0, 1), lo ? 3 : 10, (p) => V(p.x, -0.02, 0)), STRAP, head);
   }
@@ -254,11 +254,11 @@ function goggles(c, lo) {
   const loop = (k, out) => Array.from({ length: N }, (_, i) => outlineAt((i / N) * Math.PI * 2, k, out).toArray());
   c.add(tube(loop(1.0, 0.007), 0.0062, lo ? 20 : 60, lo ? 4 : 7, true), HARD, head);
   c.add(tube(loop(1.01, -0.003), 0.0095, lo ? 20 : 60, lo ? 4 : 7, true), PAD, head);
-  // the strap goes back over the helmet
+  // the strap goes back over the helmet, rising past the temple (straight up from the goggles it would twist)
   for (const s of [-1, 1]) {
     const p0 = face(s * 1.02, 0.1, 0.001), path = [p0.toArray()];
-    for (const a of [1.25, 1.6, 2.1, 2.6, Math.PI]) { const q = onHelmet(s * a, Math.min(rim(a) - 0.1, 1.36), 0.004).p; path.push([q.x, q.y, q.z]); }
-    c.add(ribbon(path, 0.026, 0.004, () => V(0, 1, 0), lo ? 8 : 24, (p) => V(p.x, 0, p.z - HZ)), STRAP, head);
+    for (const a of [1.6, 1.85, 2.2, 2.65, Math.PI]) { const q = onHelmet(s * a, Math.min(rim(a) - 0.1, 1.36), 0.004).p; path.push([q.x, q.y, q.z]); }
+    c.add(ribbon(path, 0.026, 0.004, upShell, lo ? 8 : 24, (p) => V(p.x, 0, p.z - HZ)), STRAP, head);
   }
 }
 

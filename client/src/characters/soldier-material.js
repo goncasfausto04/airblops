@@ -77,11 +77,10 @@ vec3 sW = pow(abs(vSN), vec3(6.0)); sW /= sW.x + sW.y + sW.z;
 vec3 sG = sTri(uWeave, vSP / ${TILE.toFixed(4)}, sW), sF = sTri(uPrint, vSP / ${PRINT.toFixed(4)}, sW);
 vec3 sC = vSC;
 {
-  // an original four-colour print: the base, a lighter drift, a darker one over both and thin near-black flecks
-  vec3 light = vSC * 1.42 + vec3(0.012, 0.010, 0.004), dark = vSC * vec3(0.50, 0.53, 0.50), black = vSC * 0.24;
+  // an original three-colour print, kept quiet: the base, a lighter drift and a darker one over both
+  vec3 light = vSC * 1.25 + vec3(0.006, 0.005, 0.002), dark = vSC * vec3(0.64, 0.66, 0.64);
   vec3 camo = mix(vSC, light, smoothstep(0.535, 0.55, sF.r));
   camo = mix(camo, dark, smoothstep(0.525, 0.54, sF.g));
-  camo = mix(camo, black, smoothstep(0.60, 0.615, sF.g * 0.6 + (1.0 - sF.r) * 0.45));
   sC = mix(sC, camo, vSA.z);
 }
 sC *= mix(1.0, 0.72 + 0.5 * sG.r, sKind(0.0)) * mix(1.0, 0.62 + 0.6 * sG.g, sKind(1.0)) * mix(1.0, 0.75 + 0.5 * sG.b, sKind(3.0));

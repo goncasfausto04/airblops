@@ -3,7 +3,7 @@
  * the shapes the gear is made of.
  *
  *   const c = new Collector(occlusion);          occlusion: an SDF of the dressed soldier (baked shading)
- *   c.add(geo, style, weights, warp?, hidden?)   geo in the bind pose's space (metres, feet at y 0)
+ *   c.add(geo, style, weights, warp?)   geo in the bind pose's space (metres, feet at y 0)
  *     style    { pal, rough, print, weave, folds, glow, eye(p) } (see soldier-material.js)
  *     weights  [[bone, weight], ...], or a function (p) -> the same
  *     warp     (p) => moves a point in place; the normals follow
@@ -26,8 +26,7 @@ export class Collector {
     this.pos = []; this.nor = []; this.a = []; this.b = []; this.si = []; this.sw = []; this.idx = [];
   }
 
-  /** hidden(p): drop the triangles wholly out of sight (under the vest, inside the helmet). */
-  add(geo, style, weights, warp = null, hidden = null) {
+  add(geo, style, weights, warp = null) {
     const P = geo.attributes.position, N = geo.attributes.normal, base = this.pos.length / 3;
     const p = V(), n = V(), t = V(), u = V(), q = V(), r = V(), E = 0.0005;
     const pal = PAL[style.pal], weave = WEAVE[style.weave || 'cloth'];
@@ -47,11 +46,7 @@ export class Collector {
       const sum = w.reduce((s, x) => s + x[1], 0);
       for (let k = 0; k < 4; k++) { this.si.push(w[k] ? w[k][0] : 0); this.sw.push(w[k] ? w[k][1] / sum : 0); }
     }
-    const out = hidden && Array.from({ length: P.count }, (_, i) => hidden(p.fromArray(this.pos, (base + i) * 3)));
-    if (geo.index) for (let i = 0; i < geo.index.count; i += 3) {
-      const a = geo.index.getX(i), b = geo.index.getX(i + 1), d = geo.index.getX(i + 2);
-      if (!out || !(out[a] && out[b] && out[d])) this.idx.push(base + a, base + b, base + d);
-    }
+    if (geo.index) for (let i = 0; i < geo.index.count; i++) this.idx.push(base + geo.index.getX(i));
     else for (let i = 0; i < P.count; i++) this.idx.push(base + i);
     return this;
   }
@@ -107,6 +102,12 @@ function sweep(frames, section, closed) {
     const a = i * m + j, b = i * m + (j + 1) % m, c = ((i + 1) % n) * m + j, d = ((i + 1) % n) * m + (j + 1) % m;
     idx.push(a, b, c, b, d, c);
   }
+  // closed ends (with their own vertices, so the edge stays sharp)
+  if (!closed) for (const i of [0, n - 1]) {
+    const base = pos.length / 3;
+    for (let j = 0; j < m; j++) pos.push(...pos.slice((i * m + j) * 3, (i * m + j) * 3 + 3));
+    for (let j = 1; j < m - 1; j++) idx.push(base, base + (i ? j : j + 1), base + (i ? j + 1 : j));
+  }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
   return g;
@@ -120,19 +121,23 @@ export function ribbon(points, width, thick, side, seg = 12, out = radial) {
     const p = curve.getPointAt(i / seg), t = curve.getTangentAt(i / seg), s = side(p).clone();
     s.addScaledVector(t, -s.dot(t)).normalize();
     const n = V().crossVectors(s, t).normalize();
-    if (n.dot(out(p)) < 0) { s.negate(); n.negate(); }
+    // (each step faces the way the last one did: choosing afresh could turn the strap over halfway)
+    if (i && s.dot(frames[i - 1].s) < 0) { s.negate(); n.negate(); }
     frames.push({ p, s, n });
   }
+  if (frames.reduce((sum, f) => sum + f.n.dot(out(f.p)), 0) < 0) frames.forEach((f) => { f.s.negate(); f.n.negate(); });
   return sweep(frames, strapSection(width, thick), false);
 }
 
 export function ring(shape, y0, y1, thick, seg = 28) {
   const frames = [], y = (y0 + y1) / 2, up = V(0, 1, 0);
   const at = (a) => { const [x, z] = shape(a, y); return V(x, y, z); };
+  // outward is away from the ring's own middle (a leg's strap isn't round the body's axis)
+  const mid = V(); for (let i = 0; i < seg; i++) mid.addScaledVector(at((i / seg) * Math.PI * 2), 1 / seg);
   for (let i = 0; i < seg; i++) {
     const a = (i / seg) * Math.PI * 2, p = at(a), t = at(a + 0.02).sub(at(a - 0.02)).normalize();
     const n = V().crossVectors(up, t).normalize();
-    if (n.x * p.x + n.z * p.z < 0) n.negate();
+    if (n.x * (p.x - mid.x) + n.z * (p.z - mid.z) < 0) n.negate();
     frames.push({ p, s: up, n });
   }
   const g = sweep(frames, strapSection(y1 - y0, thick), true);
@@ -140,7 +145,20 @@ export function ring(shape, y0, y1, thick, seg = 28) {
 }
 
 export function tube(points, radius, seg = 12, radial = 6, closed = false) {
-  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => V(...p)), closed, 'centripetal'), seg, radius, radial, closed);
+  const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => V(...p)), closed, 'centripetal'), seg, radius, radial, closed);
+  if (closed) return g;
+  // closed ends
+  const pos = Array.from(g.attributes.position.array), nor = Array.from(g.attributes.normal.array), idx = Array.from(g.index.array);
+  for (const i of [0, seg]) {
+    const base = pos.length / 3, v = (j) => V().fromArray(pos, (i * (radial + 1) + j) * 3), other = V().fromArray(pos, (i ? i - 1 : 1) * (radial + 1) * 3);
+    const a = v(0), n = v(1).sub(a).cross(v(2).sub(a)).normalize(), turned = n.dot(other.sub(a)) > 0;
+    if (turned) n.negate();
+    for (let j = 0; j < radial; j++) { pos.push(...v(j).toArray()); nor.push(n.x, n.y, n.z); }
+    for (let j = 1; j < radial - 1; j++) idx.push(base, base + (turned ? j + 1 : j), base + (turned ? j : j + 1));
+  }
+  const capped = new THREE.BufferGeometry();
+  capped.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); capped.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); capped.setIndex(idx);
+  return capped;
 }
 
 /** Flip a ring's faces if they came out facing the axis. */

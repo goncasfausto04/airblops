@@ -38,7 +38,6 @@ import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { gloveMaterial } from '../weapons/glove-material.js';
 import { orientHand } from '../weapons/hands.js';
-import { SDF } from '../weapons/sdf.js';
 import { Weapons } from '../weapons/index.js';
 import { BONE, HIP_Y, JOINTS as J, addBody, bodyShape } from './body.js';
 import { addGear, gearProxies, lensPart } from './gear.js';
@@ -71,8 +70,7 @@ function soldierMeshes(level) {
   if (shared[level]) return shared[level];
   const lo = level === 1, shape = bodyShape(), occlusion = gearProxies(bodyShape());
   const body = new Collector(occlusion), lens = new Collector();
-  const covered = gearProxies(new SDF());
-  addBody(body, shape, STEP[level], (p) => covered.dist(p.x, p.y, p.z) < -0.012); addGear(body, lo); lensPart(lens, lo);
+  addBody(body, shape, STEP[level]); addGear(body, lo); lensPart(lens, lo);
   const out = { body: body.build(), lens: lens.build() };
   out.body.boundingSphere = out.lens.boundingSphere = CULL_SPHERE;
   return (shared[level] = out);

@@ -4,8 +4,8 @@
  *   JOINTS                 where every joint is in the bind pose (metres, feet at y 0, facing -Z, +X right)
  *   BONE                   bone indices, in skeleton order
  *   bodyShape()            distance shape of the clothed body (SDF): also what the gear's shading reads
- *   addBody(collector, shape, h, hidden)  mesh it at grid step h into a Collector (parts.js), with boots and
- *                          head, leaving out what hidden(p) says the gear covers
+ *   addBody(collector, shape, h)  mesh it at grid step h into a Collector (parts.js), with boots and head;
+ *                          whole, also under the gear (what's hidden in one pose shows in another)
  *   limbWeights(p, set)    smooth bone weights at a point, among the named bones
  *
  * Clothes are modelled as volume (weapons/sdf.js): blended cones and ellipsoids with real proportions,
@@ -94,7 +94,7 @@ export function bodyShape() {
   s.ellipsoid(V(0, 1.31, 0.004), V(0.168, 0.21, 0.122), { k: 0.07 });
   s.ellipsoid(V(0, 1.4, -0.03), V(0.14, 0.09, 0.095), { k: 0.05 });
   s.cone(V(-0.115, 1.47, -0.03), V(0.125, 1.475, 0.012), 0.07, 0.07, { k: 0.07 });
-  s.cone(V(0, 1.49, 0.022), V(0, 1.585, 0.008), 0.088, 0.069, { k: 0.06 });
+  s.cone(V(0, 1.49, 0.022), V(0, 1.585, 0.008), 0.088, 0.078, { k: 0.06 });
   for (const side of [1, -1]) {
     const L = side > 0 ? 'R' : 'L', hip = J['hip' + L], knee = J['knee' + L], ankle = J['ankle' + L];
     s.ellipsoid(V(side * 0.078, 0.905, 0.055), V(0.088, 0.1, 0.078), { k: 0.05 });         // seat
@@ -117,10 +117,12 @@ const CLOTH_STYLE = { pal: 'uniform', rough: 0.94, print: 1, weave: 'cloth', fol
 /** Mesh a distance function inside a box. */
 function mesh(dist, min, max, h) { return meshSDF({ compile() {}, dist }, min, max, h, () => [0, 0, 0, 0, 0, 0, 0, 0]); }
 
-export function addBody(c, shape, h, hidden) {
-  const g = mesh((x, y, z) => shape.dist(x, y, z) + folds(x, y, z), V(-0.36, 0.16, -0.66), V(0.4, 1.64, 0.2), h);
-  c.add(g, CLOTH_STYLE, (p) => (p.y > 1.5 && Math.abs(p.x) < 0.075 ? limbWeights(p, ['spine', 'head']) : limbWeights(p)), null, hidden);
-  addHead(c, h, hidden);
+export function addBody(c, shape, h) {
+  // the collar ends in a lip standing clear of the balaclava, cut a little lower at the front
+  const collar = (y, z) => y - 1.588 - z * 0.25;
+  const g = mesh((x, y, z) => Math.max(shape.dist(x, y, z) + folds(x, y, z), collar(y, z)), V(-0.36, 0.16, -0.66), V(0.4, 1.64, 0.2), h);
+  c.add(g, CLOTH_STYLE, (p) => (p.y > 1.5 && Math.abs(p.x) < 0.09 ? limbWeights(p, ['spine', 'head']) : limbWeights(p)));
+  addHead(c, h);
   addBoot(c, 1, h); addBoot(c, -1, h);
 }
 
@@ -140,13 +142,13 @@ function headShape() {
   s.cone(V(0, y - 0.07, z + 0.034), V(0, y + 0.05, z + 0.02), 0.068, 0.064, { k: 0.03 });          // neck
   return s;
 }
-function addHead(c, h, hidden) {
+function addHead(c, h) {
   const s = headShape(), y0 = J.head.y, g = mesh((x, y, z) => s.dist(x, y, z), V(-0.1, y0 - 0.1, -0.14), V(0.1, y0 + 0.27, 0.12), h * 0.58);
   const eye = (p) => (p.z > -0.04 ? -0.02 : 0.021 - Math.hypot(Math.max(0, Math.abs(p.x) - 0.035), (p.y - y0 - 0.121)));
   c.add(g, { pal: 'bala', rough: 0.95, weave: 'cloth', folds: (p) => ss(y0 + 0.05, y0 - 0.02, p.y) * 0.5, eye }, (p) => {
     const w = ss(y0 - 0.06, y0 + 0.03, p.y);
     return [[BONE.head, w], [BONE.spine, 1 - w]];
-  }, null, hidden);
+  });
 }
 
 // ---- boots -------------------------------------------------------------------------------------
