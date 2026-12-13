@@ -8,20 +8,20 @@
 ### [▶ Play now](https://airblops.vercel.app)
 Nothing to install: open the link and go.
 
-<img src="docs/ponte.jpg" width="49%" alt="The bridge map: command posts, a double-decker bus and the 25 de Abril bridge over the Tagus">
-<img src="docs/aeroporto.jpg" width="49%" alt="The airport map: an A350 at the gate, a helicopter, the TAP hangar and the control tower">
-<img src="docs/cabin.jpg" width="49%" alt="Inside the A350: economy seats along two aisles">
-<img src="docs/cockpit.jpg" width="49%" alt="The A350 flight deck">
+<img src="docs/ponte.jpg" width="49%" alt="The bridge map: command posts, a double-decker bus, a tank and the 25 de Abril bridge over the Tagus">
+<img src="docs/aeroporto.jpg" width="49%" alt="The airport map: an A350 at the gate, a helicopter, a fire truck, the TAP hangar and the terminal">
+<img src="docs/cabin.jpg" width="49%" alt="Inside the A350: economy seats with their screens on, under blue mood lighting">
+<img src="docs/cockpit.jpg" width="49%" alt="The A350 flight deck, with a TAP A321 through the windows">
 
 </div>
 
 ## 🗺️ Two maps
 - 🌉 **Ponte 25 de Abril:** fight on the bridge, 35 m over the Tagus, round a burnt-out double-decker bus. Real Lisbon is all around (built from OpenStreetMap), with Cristo Rei past the end and an A380 ditched in the river.
-- 🛫 **Aeroporto de Lisboa:** gate 21, round and *inside* an A350. Walk the aisles, hide in business class, slide down the evacuation slide, visit the flight deck. A321s in five liveries taxi and take off beyond the fence, with the real airfield and the real Lisbon around (from OpenStreetMap, distances squeezed).
+- 🛫 **Aeroporto de Lisboa:** gate 21, round and *inside* an A350. Walk the aisles, hide in business class, slide down the evacuation slide, visit the flight deck. Round it are the terminal, the TAP hangar, a helicopter and a ramp full of airport trucks. A321neos in five liveries park, taxi and take off beyond the fence, on the airport's real layout with the real Lisbon around it (from OpenStreetMap, distances squeezed).
 
 ## 🎮 What you can play
 - 🎯 **Free-for-all** against bots and friends: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, and an A400M airstrike at 7 kills.
-- 🧟 **Zombies**, on either map, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Buy guns off the wall, roll the loot crate, grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge or the A350, and revive your mates.
+- 🧟 **Zombies**, on either map, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Walkers come first, then runners, screaming sprinters and bloaters that burst when they die. Buy guns off the wall, roll the loot crate (it may hold the Zephyr, an ion pistol you won't find anywhere else), grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge or the A350, and revive your mates.
 - 🏆 **Records:** your best zombies run and your K/D, with leaderboards. Only real players count.
 - 🎵 An original menu tune made live in your browser, and windows you can shoot out.
 
@@ -32,7 +32,7 @@ Nothing to install: open the link and go.
 |---|---|
 | **WASD** · Shift · Space | move · sprint · jump |
 | **C** / Ctrl | crouch (slide while sprinting) |
-| **Mouse** | aim and fire · wheel switches weapon |
+| **Mouse** | aim and fire · wheel switches weapon · Shift steadies the scope |
 | **Q · E** | lean |
 | **R · Z · 1–3** | reload · last weapon · pick a weapon |
 | **F · G · X** | quick melee · grenade · airstrike |
@@ -68,13 +68,15 @@ Add `?server=` to the page URL for singleplayer with no server. To try multiplay
 
 The game runs in each player's browser: the server only checks accounts and relays messages. One player's browser runs the bots, or the horde in zombies, and another takes over if they leave. `client/src/index.js` has the full folder map, and every file starts with a comment on what it does.
 
+Also here: [`tools/`](tools/) (tests that play the game in a real browser), [`docs/history.md`](docs/history.md) (every change and why) and [`problems.txt`](problems.txt) (known bugs).
+
 </details>
 
 <details>
 <summary><b>Deploying</b></summary>
 
 1. **Supabase:** create a project in Frankfurt (database password: letters and digits only; untick **Enable Data API**). Under **Connect → Direct → Session pooler**, copy the URI and put your password in it. The server creates its tables itself.
-2. **Render:** **New → Blueprint**, pick this repo ([`render.yaml`](render.yaml)), and set `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the URI). `<server URL>/status` should then show `"protocol":8` and `"accounts":"ok"`.
+2. **Render:** **New → Blueprint**, pick this repo ([`render.yaml`](render.yaml)), and set `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the URI). `<server URL>/status` should then show `"protocol":9` and `"accounts":"ok"`.
 3. **Vercel:** import the repo with the preset **Other**, and set `VITE_SERVER_URL` to the Render URL (a build without it fails on purpose).
 
 After that, every push redeploys by itself.
