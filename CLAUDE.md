@@ -4,7 +4,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
-- **`docs/history.md`:** every round (one request each; rounds 1 to 55 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
+- **`docs/history.md`:** every round (one request each; rounds 1 to 56 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
 - **Skills (`.claude/skills/`):** `record-round` (after every piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
 - **Agent (`.claude/agents/test-runner.md`):** runs the long browser harnesses and reports only the results. Use it when the user asks for subagents or a run would flood the context.
 
@@ -21,10 +21,9 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 - `scripts/bake-lisbon.js`, `scripts/bake-airport.js`: regenerate the bridge's and the airport's Lisbon scenery data (shared code in `scripts/lib/`). `docs/`: screenshots and `history.md`.
 
 ## Commands (repo root)
-`npm run setup` · `npm run dev` (server on :8787 + Vite on :5173; needs `GAME_PASSWORD` in `server/.env`) · `npm run lint` · `npm test` · `npm run check` (lint, server tests, production build) · `npm run build --prefix client` · `npm run build:single --prefix client`
+`npm run setup` · `npm run dev` (server on :8787 + Vite on :5173; needs `GAME_PASSWORD` in `server/.env`) · `npm run lint` · `npm test` · `npm run check` (lint, server tests, production build) · `npm run build --prefix client`
 
 ## Rules for everything
-- **Single-file build:** `npm run build:single --prefix client` must keep working: it makes the whole game one HTML file (an extra; the live game doesn't use it).
 - **three.js is pinned to `0.128.0`** (r128 APIs such as `outputEncoding` and `sRGBEncoding`). Don't upgrade it casually; `weapons/glove-material.js` patches r128 shader chunks.
 - **Colour patch:** `import './core/color.js'` stays the first import in `client/src/index.js` (it makes `THREE.Color.setHex` treat hex colours as sRGB).
 - **Conventions:** metres, +Y up, yaw 0 faces −Z.
@@ -36,7 +35,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 - **Graphics presets:** anything that costs GPU time (sky effects, particles, post-processing, lights) follows `PRESETS` (`app/renderer.js`) through `World.setGraphics`. LOW has no shadows and no flashlight, so gameplay never depends on either. Add or remove lights only there: a change in the number of lights recompiles every material.
 - **No coplanar faces:** two faces in the same plane facing the same way, with different materials or colours, flicker. Keep them at least 2 mm apart or end one inside the other (same material and colour may touch).
 - **Canvas text:** never assume a font's width ("Arial Narrow" is often missing): pass `fillText` a max width, as `signTex` does.
-- **Fonts:** only `ui/fonts.js` loads the display face (woff2, Latin only, to keep the single file small); use `var(--font-display)`, never a web font from a CDN (singleplayer must work offline).
+- **Fonts:** only `ui/fonts.js` loads the display face (woff2, Latin only, to keep the download small); use `var(--font-display)`, never a web font from a CDN (singleplayer must work offline).
 - **Original designs:** don't recreate specific existing games' levels, characters, art or weapons; build original designs (simplified approximations of real things such as airline liveries, never traced logos).
 - **Secrets:** never commit the team password (only the server knows it, as `GAME_PASSWORD`) or `DATABASE_URL` (it holds the Supabase password): not in `render.yaml`, docs, tests or the client. More in `server/CLAUDE.md`.
 - **Never call `/health` from the page:** EasyPrivacy (on by default in uBlock Origin) blocks `||onrender.com/health`. The page uses `/status` (`STATUS_PATH`, same JSON); `/health` is only for Render's health check. Check any new endpoint the page calls against EasyList/EasyPrivacy.

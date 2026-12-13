@@ -564,6 +564,10 @@ explains them). Add a round here after each piece of work.
    - Found on the way: ten spots on the bridge where looks and colliders differ, older than this round (`problems.txt`, 3).
    - **Final review of rounds 52 to 55** (the whole branch): a scan for faces in the same plane, compared with the map before round 52, found overlaps these rounds had added, now fixed: the terminal roof's edge, the baggage doors' feet, the gate lane's hatching over the red line, the far jet bridges' trim, the generators' ends, the bus's stripes. The bus's name was hidden behind its blue stripe. Left: pieces of 3 cm or less, and gate 21's jet bridge, whose two panels differ by a shade. The scan also lists the A350's seat screens and the bridge's bus and command post, older than this work.
    - Checked after the helicopter: `colliders.mjs aeroporto` 1 added (the bullets-only box), 0 removed of 710; `slice.mjs aeroporto` 0/0/0; `routes.mjs` (both routes both ways); `escape.mjs` (nobody out); `botmatch.mjs aeroporto` FFA 16 kills at 60 fps, zombies for 40 s (round 1 only), no page errors; views by day, night and LOW; `npm run check` (39 pass, 2 skipped); `build:single` 1,381 kB. Before it: bridge colliders 0/0 of 469, bridge bot matches 24 and 18 kills, render medians 2.81 ms against the old map's 2.64 (7 alternating runs). Not checked: long zombies games, a weak GPU.
+57. **Round 56.** The game is the user's own project now, not going into a Google app ("the single file version is out the window", "its only from me").
+   - **Single-file build removed:** the `build:single` script, its `single` mode in `client/vite.config.js`, `vite-plugin-singlefile`, and the rule that kept it working. Only the Google app needed it. Earlier rounds' mentions of it are history.
+   - **Words:** the README says "made for fun by me"; the menus and the server list say "friends" instead of "colleagues". The aircraft, the README's "not an Airbus product" line and the default player name (`Airbus_01`) stayed.
+   - Checked: `npm run check` (39 pass, 2 skipped, production build). Not looked at in a browser: only words changed on the page.
 
 ## Verified, by round
 
