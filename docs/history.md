@@ -568,6 +568,10 @@ explains them). Add a round here after each piece of work.
    - **Single-file build removed:** the `build:single` script, its `single` mode in `client/vite.config.js`, `vite-plugin-singlefile`, and the rule that kept it working. Only the Google app needed it. Earlier rounds' mentions of it are history.
    - **Words:** the README says "made for fun by me"; the menus and the server list say "friends" instead of "colleagues". The aircraft and the README's "not an Airbus product" line stayed. The default player name is `Player_01` instead of `Airbus_01`; a name already saved in a browser is kept.
    - Checked: `npm run check` (39 pass, 2 skipped, production build). Not looked at in a browser: only words changed on the page.
+58. **Round 57.** The user asked for the README "to be more up to date".
+   - **Screenshots:** the four in `docs/` were from 7 December, before the A350, the airport and the vehicles were rebuilt (rounds 49 to 55). Retaken with `tools/world/views.mjs` (day, HIGH, 1280x720, scaled to 960x540 JPEG). Eye, look, fov, to take them again: `ponte` (-34, 11, 19), (8, 1, -4), 70; `aeroporto` (44, 9, 26), (2, 4, -4), 75; `cabin` (-14, 6, 1.1), (10, 5.3, 0.6), 80; `cockpit` (24.9, 5.75, 0), (33, 4.9, 0), 80.
+   - **Text:** the airport's surroundings and real layout, the four zombie kinds, the Zephyr, Shift to steady the scope, links to `tools/`, this file and `problems.txt`. The deploy steps said protocol 8; it is 9, so a `PROTOCOL_VERSION` bump has to change the README too.
+   - Checked: controls, weapons, classes and zombies details against the code; the README's links to files exist; no page errors while taking the pictures. Not checked: the Supabase, Render and Vercel setup steps. `npm run check` not run (no code changed).
 
 ## Verified, by round
 
