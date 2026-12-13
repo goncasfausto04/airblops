@@ -5,7 +5,7 @@
  */
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { APRONS, BUILDINGS, CYCLE, DEPARTURES, FIELDS, LANE, LANDSIDE, LINKS, PIER, REMOTE, RUNWAY, SCALE, TAXIWAY, TOWER, movement, paved } from '../../client/src/maps/aeroporto/site.js';
+import { APRONS, BUILDINGS, CYCLE, DEPARTURES, FIELDS, LANE, LANDSIDE, LINKS, PIER, REMOTE, RUNWAY, SCALE, TAXIWAY, TOWER, TRANSPORTS, movement, paved } from '../../client/src/maps/aeroporto/site.js';
 import { BOUNDS } from '../../client/src/maps/aeroporto/layout.js';
 
 const hit = (a, b) => a[0] < b[1] && b[0] < a[1] && a[2] < b[3] && b[2] < a[3];
@@ -40,6 +40,15 @@ test('the pier and the land side stand on the lawn\'s field, clear of the stands
     solids.forEach(([id, q]) => assert.ok(!hit(r, q), `${r} in ${id}`));
   });
   PIER.steps.forEach((p, i) => { assert.ok(p.z < (i ? PIER.steps[i - 1].z : -33.7), 'steps back'); if (i) assert.equal(p.x0, PIER.steps[i - 1].x1); });
+});
+test('the airlift\'s transports stand on the apron, clear of the barriers, the taxi lane and each other', () => {
+  // (40 m long, 38 m across: transport.js TRANSPORT, parked along X)
+  const at = TRANSPORTS.map(({ x, z }) => [x - 20.2, x + 20.2, z - 19, z + 19]);
+  at.forEach((r, i) => {
+    assert.ok(r[0] >= APRONS[0][0] && r[1] <= APRONS[0][1] && r[3] <= LANE[2], `${r} off the apron`);
+    assert.ok(r[2] > BOUNDS.maxZ + 2, `${r} over the barriers`);
+    at.slice(i + 1).forEach((q) => assert.ok(!hit(r, q), `${r} in ${q}`));
+  });
 });
 test('paving meets edge to edge: no overlaps, and all of it is joined to the apron', () => {
   const all = paved(), seen = new Set([0]), todo = [0];

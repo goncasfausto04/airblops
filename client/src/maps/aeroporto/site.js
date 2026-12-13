@@ -8,7 +8,7 @@
  * runway and its parallel taxiway keep their real lengths (a take-off needs them; their ends are in the haze).
  * Rectangles are [x0, x1, z0, z1]. The paved ones never overlap (they would flicker): they meet edge to edge.
  *
- * API: SCALE, RUNWAY, TAXIWAY, LANE, LINKS, APRONS, FIELDS, BUILDINGS, TOWER, REMOTE, PIER, DEPARTURES, LANDSIDE, paved(), movement(t), CYCLE
+ * API: SCALE, RUNWAY, TAXIWAY, LANE, LINKS, APRONS, FIELDS, BUILDINGS, TOWER, REMOTE, TRANSPORTS, PIER, DEPARTURES, LANDSIDE, paved(), movement(t), CYCLE
  */
 export const SCALE = 0.43;
 /** Runway 02/20 (45 m wide, 60 with its shoulders) and the taxiway beside it: centre line z, ends, width. */
@@ -40,6 +40,8 @@ export const BUILDINGS = [
 export const TOWER = { x: -375, z: 191, h: 33 };
 /** The remote stand with a parked airliner on it. */
 export const REMOTE = { x: 118, z: 178 };
+/** The airlift's two transports on the open concrete south of gate 21, their ramps toward each other (nose to +X at ry 0). */
+export const TRANSPORTS = [{ x: 4, z: 57, ry: Math.PI, number: '16805' }, { x: 78, z: 57, ry: 0, number: '16802' }];
 
 /** Terminal 1 past the parked A321s: a pier whose front (z) steps back, as the real west face does. Its back wall: back. */
 export const PIER = { back: -74, steps: [{ x0: 216.5, x1: 254, z: -40 }, { x0: 254, x1: 292, z: -48 }, { x0: 292, x1: 330, z: -56 }] };

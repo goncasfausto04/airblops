@@ -14,8 +14,10 @@
  */
 import { a350 } from './a350.js';
 import { movingA321s, parkedA321s, updateA321s } from './a321.js';
+import { airlift } from './airlift.js';
 import { apron } from './apron.js';
 import { cabinNight, updateCabin } from './cabin.js';
+import { details } from './details.js';
 import { gameplayData } from './gameplay.js';
 import { groundEquipment } from './gse.js';
 import { hangar } from './hangar.js';
@@ -36,6 +38,8 @@ function build(B) {
   military(B, M);
   hangar(B, M);
   scenery(B, M);
+  airlift(B, M);
+  details(B, M);
   parkedA321s(B);
   movingA321s(B);
   gameplayData(B);
@@ -45,6 +49,8 @@ export const MapAeroporto = {
   ID: 'aeroporto', NAME, SHORT: 'Aeroporto', build, LABELS,
   DESC: 'Gate 21 at Lisbon airport: fight through an A350 left at the jet bridge, under its wings and in the TAP hangar.',
   CREDIT: 'Scenery from map data © OpenStreetMap contributors',
+  // (the results screen's orbit is the widest and highest the camera goes)
+  VIEW: [-58, 58, 0, 27, -46, 46], DECK: 3.6,
   SHADOW: [64, 60], ORBIT: { rx: 52, rz: 40, h: 24 },
   MENU_SPOT: { x: 4, z: 20, yaw: Math.PI - 0.62 },
   ZM_MENU: { cam: [-0.5, 1.5, 23.5], look: [4.4, 1.25, 16.4], poses: [[4.7, 19.3, 0], [6.3, 18.8, 1], [6.6, 16.5, 0], [8.1, 17.9, 0], [4.1, 17.1, 2], [9.1, 16.1, 0]] },

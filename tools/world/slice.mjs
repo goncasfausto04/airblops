@@ -40,7 +40,8 @@ const found = await page.evaluate(async ({ map, selftest, threeUrl }) => {
   const tris = [], v = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   group.updateMatrixWorld(true);
   group.traverse((m) => {
-    if (!m.isMesh || !m.visible) return;
+    const below = !m.visible && !m.matrixAutoUpdate && m.parent === group;   // (what the map hides while the camera is low: World's DECK)
+    if (!m.isMesh || (!m.visible && !below)) return;
     const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count;
     for (let i = 0; i < n; i += 3) {
       for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld);

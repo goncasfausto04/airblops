@@ -1,7 +1,7 @@
 /**
  * Terminal 1: the concourse along the stands (gate 21's piece is the play area's north wall), the pier past the
- * parked A321s whose front steps back (site.js PIER), the departures hall behind with its kerb road and car
- * park, and a jet bridge at each stand. One facade runs along all of it: baggage doors, strip curtains and
+ * parked A321s whose front steps back (site.js PIER), the departures hall behind (its roof is what shows), and a jet
+ * bridge at each stand. One facade runs along all of it: baggage doors, strip curtains and
  * offices below, the glazed lounge above, a projecting roof.
  *
  * The plan is the real one; the elevations are our own design (no usable photograph of the outside was found).
@@ -14,7 +14,7 @@ import { Assets } from '../../assets/index.js';
 import { STANDS_X } from './a321.js';
 import { buildingMats, plate, roofGear, upright } from './building-parts.js';
 import { AC, HALF_X, JET } from './layout.js';
-import { DEPARTURES, LANDSIDE, PIER } from './site.js';
+import { DEPARTURES, PIER } from './site.js';
 
 /** The terminal's facade (its apron face) and height. */
 export const TERMINAL = { z: -33.7, h: 14 };
@@ -36,7 +36,6 @@ export function terminal(B, M) {
     standBridge(B, M, (s.x0 + s.x1) / 2 + 3.4, s.z, String(26 + i));
   });
   departures(B);
-  carPark(B);
 }
 
 // ---------------------------------------------------------------------------
@@ -169,34 +168,17 @@ function standBridge(B, M, x, z, number) {
 }
 
 // ---------------------------------------------------------------------------
-// The land side: departures hall, kerb, car park
+// The land side: the departures hall (only its roof shows over the terminal, so its kerb and car park stay bare)
 // ---------------------------------------------------------------------------
 /** Half a cylinder of unit size lying along X, its flat side down. */
 const vault = () => Assets.getGeo('vault', () => new THREE.CylinderGeometry(0.5, 0.5, 1, 28, 1, false, 0, Math.PI).rotateZ(Math.PI / 2));
 function departures(B) {
   const m = buildingMats(), { x0, x1, z0, z1, h } = DEPARTURES, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
   B.vis(Assets.boxGeo(w, h - 4, d), m.clad, cx, (h - 4) / 2, cz, { ...c, tint: 0xcbc9c2 });
-  B.vis(Assets.boxGeo(w - 6, 9, 0.3), m.glass, cx, 8, z0 - 0.1, { ...c, tint: 0x40566a });
   B.vis(Assets.boxGeo(w - 3, 2.6, 0.2), m.glass, cx, h - 5.6, z1 + 0.06, { ...c, tint: 0x40566a });   // clerestory over the concourse's roof
   // A shallow vault over the hall, seen above the concourse
   B.vis(vault(), m.smooth, cx, h - 4, cz, { ...c, sx: w + 3, sy: 8.4, sz: d + 5, tint: 0xc3c8cc });
   for (let x = x0 + 8; x < x1; x += 13) B.vis(vault(), m.smooth, x, h - 3.92, cz, { ...c, sx: 0.5, sy: 8.5, sz: d + 5.2, tint: 0x9299a0 });
-  // Canopy over the kerb
-  B.vis(Assets.boxGeo(w - 10, 0.35, 9), m.smooth, cx, 6, z0 - 4.4, { ...c, tint: 0xdcdedd });
-  for (let x = x0 + 10; x < x1 - 5; x += 14) B.vis(Assets.cylGeo(0.25, 0.25, 5.9, 8), m.smooth, x, 2.95, z0 - 2.4, { ...c, tint: 0xdcdedd });
-}
-
-const CARS = [0xd9dbdc, 0x2a2d31, 0x8a9097, 0x8f1f1c, 0x24406b, 0xb9bec2, 0x5c6268];
-function carPark(B) {
-  const m = buildingMats(), [x0, x1, z0, z1] = LANDSIDE[1];
-  for (let row = 0; row < 4; row++) for (let x = x0 + 6; x < x1 - 5; x += 3) {
-    const z = z0 + 4.2 + row * 5.6 + (row > 1 ? 1 : 0), k = Assets.hash(Math.round(x), row, 12);
-    B.line(x - 1.5, z - 2.4, x - 1.5, z + 2.4, 0.12, B.mats.whiteLine, 0.06);
-    if (k < 0.45 || z > z1 - 3) continue;
-    const tint = CARS[Math.floor(k * 97) % CARS.length];
-    B.vis(Assets.boxGeo(1.75, 0.75, 4.2), m.smooth, x, 0.72, z, { ...c, tint });
-    B.vis(Assets.boxGeo(1.5, 0.55, 2.2), m.glass, x, 1.35, z - 0.2, { ...c, tint: 0x27313a });
-  }
 }
 
 // ---------------------------------------------------------------------------

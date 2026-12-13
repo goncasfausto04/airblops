@@ -22,12 +22,14 @@
  *   World.mapId(), World.map()    the active map's id and module
  *   World.mapInfo(id)             { map, footprints, bounds } of any built map (menu previews)
  * A map module: { ID, NAME, build(B), LABELS, DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
+ *                 VIEW?: [x0, x1, y0, y1, z0, z1] (the space its cameras stay in: faces turned away from all of it
+ *                 are left out), DECK?: the camera height under which what was queued below o.deck is hidden,
  *                 update?(dt) } (see maps/index.js).
  *
  * Builder (World.B)
  *   mats                          shared world materials (most are vertex-coloured)
  *   vis(geo, mat, x,y,z, o)       visual only. o: rx,ry,rz, sx,sy,sz, tint, uv (world-UV scale),
- *                                 keepUV, cast, ao, order
+ *                                 keepUV, cast, ao, order, deck (a height: what lies below it can be hidden, see DECK)
  *   group(object3D, o)            batch every mesh of a posed three.js group (options per mesh
  *                                 in mesh.userData) — for large scenery pieces
  *   mesh(object3D)                add a ready-made mesh (own vertex colours, e.g. terrain) or a
@@ -92,15 +94,16 @@ function init(scene, r) {
 }
 
 /** Merge batches, then derive navigation and minimap data from the colliders. */
-function finish(parent) {
+function finish(parent, map) {
   colliders.forEach((c) => {
     if (!c.map || !c.move || c.maxY < 0.9 || c.minY > 1.5 || c.hx * c.hz < 0.04) return;
     footprints.push({ cx: c.cx, cz: c.cz, hx: c.hx, hz: c.hz, rotY: c.rotY, h: c.maxY });
   });
-  flush(parent);
+  const lows = flush(parent, map.VIEW);
   buildPanes(parent);
   buildNav();
   routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });
+  return lows;
 }
 
 // ---- Maps: each built map keeps its group and a snapshot of its data ----
@@ -127,8 +130,8 @@ function buildMap(id, map, scene) {
   group.name = `map-${id}`;
   scene.add(group);
   map.build(B);
-  finish(group);
-  slots.set(id, { map, group, state: null, nav: null, glass: null });
+  const lows = finish(group, map);
+  slots.set(id, { map, group, lows, state: null, nav: null, glass: null });
   active = id;
   applyLook(map);
   map.setMood?.(getMood());
@@ -184,7 +187,9 @@ function mapInfo(id) {
 function update(dt, camera) {
   updateEnvironment(dt, camera);
   const s = slots.get(active);
-  if (s && s.map.update) s.map.update(dt);
+  if (!s) return;
+  if (s.map.update) s.map.update(dt);
+  s.lows.forEach((m) => { m.visible = camera.position.y > s.map.DECK; });
 }
 
 /** Builder API handed to map modules. */

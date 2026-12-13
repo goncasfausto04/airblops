@@ -26,6 +26,8 @@ import { ECONOMY, PREMIUM, rows, suites } from './seats.js';
 export { cabinNight, updateCabin } from './cabin-materials.js';
 
 const inner = { groundY: F, cast: false, ao: false };
+/** The lining under the cabin's floor, where nobody gets to: left out. */
+const underFloor = (x, t) => { const [, hh, cy] = sec(x); return cy + (hh - INSET) * Math.cos(t) < F - 0.35; };
 /** Door zones (cross-aisles): no seats within this distance of a door. */
 const DOOR_ZONE = 1.2;
 const nearDoor = (x, d = DOOR_ZONE) => AC.doors.some((dx) => Math.abs(x - dx) < d);
@@ -37,7 +39,7 @@ export function cabin(B, M) {
   const { aft, cockpit } = AC.cabin;
   // Lining: the skin's loft shrunk by INSET, with the same holes, from the aft bulkhead to the cockpit
   // door; u counts wall panels (two windows each, their joints midway between windows)
-  const lining = fuselageLoft(HULL.filter(([x]) => x >= aft - 1e-3 && x <= cockpit + 1e-3), { ts: TS, inset: INSET, skip: inHole });
+  const lining = fuselageLoft(HULL.filter(([x]) => x >= aft - 1e-3 && x <= cockpit + 1e-3), { ts: TS, inset: INSET, skip: (x, t) => inHole(x, t) || underFloor(x, t) });
   const p = lining.attributes.position, uv = lining.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setX(i, (p.getX(i) - WINDOWS.from + WINDOWS.pitch / 2) / PANEL);
   B.vis(lining, m.wall, 0, 0, 0, { ...inner, keepUV: true });

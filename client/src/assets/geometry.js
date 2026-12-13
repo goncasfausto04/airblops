@@ -137,7 +137,8 @@ function sourceIndex(g) {
 
 /**
  * Merge geometries (baked matrices) into one indexed BufferGeometry.
- * item: { geo, matrix, color?: THREE.Color, uvScale?: number, ao?: bool, groundY?: number }
+ * item: { geo, matrix, color?: THREE.Color, uvScale?: number, ao?: bool, groundY?: number, keep?: (a, b, c) => bool }
+ * keep (its corners in world space) leaves out the triangles it returns false for.
  * uvScale > 0 gives world-space UVs (metres per repeat), projected along the axis the triangle faces
  * most: chosen per triangle, so a curved surface never mixes two projections inside one triangle
  * (that smeared the texture into streaks); a vertex shared by triangles projected differently is split.
@@ -171,6 +172,7 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
     for (let t = 0; t < tris; t++) {
       const i0 = src ? src[t * 3] : t * 3, i1 = src ? src[t * 3 + 1] : t * 3 + 1, i2 = src ? src[t * 3 + 2] : t * 3 + 2;
       let axis = 0;
+      if (it.keep && !it.keep(_a.fromBufferAttribute(P, i0).applyMatrix4(it.matrix), _b.fromBufferAttribute(P, i1).applyMatrix4(it.matrix), _c.fromBufferAttribute(P, i2).applyMatrix4(it.matrix))) continue;
       if (it.uvScale) {
         // the triangle's world normal picks the projection (its vertex normals if it has no area)
         _a.fromBufferAttribute(P, i0).applyMatrix4(it.matrix);

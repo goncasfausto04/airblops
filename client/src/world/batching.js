@@ -2,6 +2,11 @@
  * Static-mesh batching: every static mesh is queued in a batch (one per material
  * and shadow flag) and merged into a single mesh by flush(), so a whole map costs
  * a few dozen draw calls.
+ *
+ * What nobody can see isn't kept: given the space the camera stays in (a map's VIEW), flush() leaves out every
+ * triangle that faces away from all of it (the far sides and undersides of the scenery), except on what casts a
+ * shadow (the shadow pass draws the back faces) or shows both faces. Parts queued with o.deck, a height, are split
+ * there: the triangles below it go to meshes of their own, hidden while the camera is low (a map's DECK).
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
@@ -11,10 +16,12 @@ const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Eule
 
 export function addGeo(geo, mat, matrix, o = {}) {
   const cast = o.cast !== false && !mat.transparent;
-  const key = mat.uuid + (cast ? '|c' : '|n');
+  if (o.deck !== undefined && !o.part) { addGeo(geo, mat, matrix, { ...o, part: 'low' }); o = { ...o, part: 'high' }; }
+  const low = o.part === 'low', key = mat.uuid + (cast ? '|c' : '|n') + (low ? '|low' : '');
   let b = batches.get(key);
-  if (!b) { b = { mat, cast, items: [] }; batches.set(key, b); }
+  if (!b) { b = { mat, cast, low, items: [] }; batches.set(key, b); }
   b.items.push({
+    deck: o.deck, low,
     geo, matrix: matrix.clone(),
     uvScale: o.keepUV ? 0 : (o.uv ?? mat.userData.uv ?? 0),
     color: o.tint ? (o.tint.isColor ? o.tint : new THREE.Color(o.tint)) : null,
@@ -31,15 +38,35 @@ export function vis(geo, mat, x, y, z, o = {}) {
 /** Queue a ready-made mesh (one with its own vertex attributes, e.g. terrain) to be added at flush. */
 const loose = [];
 export function addMesh(mesh) { loose.push(mesh); }
-/** Merge every batch into a mesh and add it (and the loose meshes) to `parent` (the map's group). */
-export function flush(parent) {
+const _ab = new THREE.Vector3(), _ac = new THREE.Vector3(), _n = new THREE.Vector3();
+/** Whether triangle abc shows its front to any point of the box v: [x0, x1, y0, y1, z0, z1]. */
+function faces(v, a, b, c) {
+  _n.crossVectors(_ab.subVectors(b, a), _ac.subVectors(c, a));
+  const x = _n.x > 0 ? v[1] : v[0], y = _n.y > 0 ? v[3] : v[2], z = _n.z > 0 ? v[5] : v[4];   // (the corner furthest along its normal)
+  return _n.x * (x - a.x) + _n.y * (y - a.y) + _n.z * (z - a.z) > 0;
+}
+/**
+ * Merge every batch into a mesh and add it (and the loose meshes) to `parent` (the map's group). view: the box the
+ * camera stays in, or nothing to keep every triangle. Returns the meshes of what lies below a deck.
+ */
+export function flush(parent, view = null) {
+  const lows = [];
   loose.forEach((m) => parent.add(m));
   loose.length = 0;
   batches.forEach((b) => {
-    const mesh = new THREE.Mesh(Assets.mergeGeometries(b.items, !!b.mat.vertexColors), b.mat);
+    const cull = view && !b.cast && b.mat.side === THREE.FrontSide;
+    b.items.forEach((it) => {
+      if (!cull && it.deck === undefined) return;
+      it.keep = (p, q, r) => (it.deck === undefined || (Math.max(p.y, q.y, r.y) <= it.deck) === it.low) && (!cull || faces(view, p, q, r));
+    });
+    const geo = Assets.mergeGeometries(b.items, !!b.mat.vertexColors);
+    if (!geo.index.count) return;
+    const mesh = new THREE.Mesh(geo, b.mat);
     mesh.castShadow = b.cast; mesh.receiveShadow = !b.mat.transparent && !b.mat.userData.noShadow;
     mesh.matrixAutoUpdate = false; mesh.updateMatrix();
     parent.add(mesh);
+    if (b.low) lows.push(mesh);
   });
   batches.clear();
+  return lows;
 }

@@ -10,7 +10,9 @@ import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { F, liningHalf } from './hull.js';
 
-const inner = { groundY: F, cast: false, ao: false };
+/** Seen from the apron (a low camera) only what stands above this shows, over the windows' sills and the floor: the rest is hidden then (`deck`). */
+const LAP = F + 0.72;
+const inner = { groundY: F, cast: false, ao: false, deck: LAP };
 
 /**
  * A cushion: a rounded rectangle a x b, t thick, its edges softened. axis 'x': thin along x (a back:

@@ -11,23 +11,30 @@
  * so a copy can be batched with the scenery (B.group) or baked into its own
  * meshes to move (Assets.bakeGroup).
  *
- * API: a321(livery), parkedA321s(B), movingA321s(B), updateA321s(dt), STANDS_X
+ * Aircraft over 100 m from the play area use a far version with about a third of the triangles.
+ *
+ * API: a321(livery, distant), parkedA321s(B), movingA321s(B), updateA321s(dt), STANDS_X
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { fuselageLoft, latheX, wingLoft } from '../../world/aircraft.js';
 import { finUV, materials, sharkletUV, wingUV } from './a321-livery.js';
 import { angleAt, ENGINE, FIN, GEAR, LEN, SHARKLET, STAB, STATIONS, WING, X } from './a321-shape.js';
+import { HALF_X } from './layout.js';
 import { CYCLE, movement, REMOTE } from './site.js';
 
-const geo = (key, make) => Assets.getGeo(`a321${key}`, make);
+/** The far version (the same shape and paint, rounder things with fewer sides): set by a321() while it builds. */
+let far = false;
+const geo = (key, make) => Assets.getGeo(`a321${far ? 'Far' : ''}${key}`, make);
+/** Sides or steps of a round part: n close up, under half of that on the far version. */
+const sides = (n) => (far ? Math.max(6, 2 * Math.round(n * 0.22)) : n);
 
 // ---------------------------------------------------------------------------
 // Geometry
 // ---------------------------------------------------------------------------
 /** The fuselage, its crown's seam smoothed over (the loft's first and last columns are the same line). */
 function body() {
-  const seg = 48, g = fuselageLoft(STATIONS, { seg, x0: X(LEN), length: LEN }), n = g.attributes.normal;
+  const seg = sides(48), g = fuselageLoft(STATIONS, { seg, x0: X(LEN), length: LEN }), n = g.attributes.normal;
   STATIONS.forEach((_, i) => {
     const a = i * (seg + 1), b = a + seg, v = new THREE.Vector3(n.getX(a) + n.getX(b), n.getY(a) + n.getY(b), n.getZ(a) + n.getZ(b)).normalize();
     n.setXYZ(a, v.x, v.y, v.z); n.setXYZ(b, v.x, v.y, v.z);
@@ -40,7 +47,7 @@ function body() {
  * (only its sides and floor stand outside the hull). Its UVs are the fuselage's at the same x and height.
  */
 function fairing() {
-  const rows = 26, seg = 36, pos = [], uv = [], idx = [], pw = (v) => Math.sign(v) * Math.abs(v) ** 0.55;
+  const rows = sides(26), seg = sides(36), pos = [], uv = [], idx = [], pw = (v) => Math.sign(v) * Math.abs(v) ** 0.55;
   for (let i = 0; i <= rows; i++) {
     const u = i / rows, d = 14.75 + 11.5 * u, k = Math.max(0.02, Math.min(1, u / 0.14, (1 - u) / 0.4)), full = Math.sqrt(1 - (1 - k) ** 2);
     const hw = 0.9 + 1.2 * full, keel = 2.35 - 0.67 * full, top = 2.9 + 0.65 * full;
@@ -60,7 +67,7 @@ function fairing() {
 
 /** A cowl's lathe with UVs in metres: u aft along it, v round it (the left side's middle at 0.5). */
 function cowl(pts) {
-  const g = latheX(pts, 40, -1), p = g.attributes.position, uv = g.attributes.uv;
+  const g = latheX(pts, sides(40), -1), p = g.attributes.position, uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, -p.getX(i) / ENGINE.len, 1 - uv.getX(i));
   return g;
 }
@@ -74,8 +81,9 @@ function plate(pts, t) {
 // ---------------------------------------------------------------------------
 // The aircraft
 // ---------------------------------------------------------------------------
-/** A new A321neo group in a livery (a key of LIVERIES; shared geometries and materials). */
-export function a321(livery = 'tap') {
+/** A new A321neo group in a livery (a key of LIVERIES; shared geometries and materials). distant: the version for over 100 m away. */
+export function a321(livery = 'tap', distant = false) {
+  far = distant;
   const m = materials(livery), root = new THREE.Group();
   const add = (g, mat, x = 0, y = 0, z = 0, r = [0, 0, 0], s = null) => {
     const mesh = new THREE.Mesh(g, mat);
@@ -86,15 +94,15 @@ export function a321(livery = 'tap') {
   };
   add(geo('Body', body), m.skin);
   add(geo('Fairing', fairing), m.skin);
-  add(geo('Fin', () => wingLoft(FIN, { n: 12, vertical: true, uv: finUV })), m.fin);
+  add(geo('Fin', () => wingLoft(FIN, { n: sides(12), vertical: true, uv: finUV })), m.fin);
   add(Assets.cylGeo(0.2, 0.22, 0.2, 16), m.dark, X(LEN), 5.01, 0, [0, 0, Math.PI / 2]);   // the APU's exhaust
   [[7.4, 5.94], [15.2, 5.94], [31, 5.94]].forEach(([d, y]) => add(geo('Blade', () => plate([[0.2, 0], [-0.22, 0], [-0.26, 0.34], [-0.06, 0.34]], 0.03)), m.white, X(d), y, 0));
   [-1, 1].forEach((s) => {
-    add(geo(`Wing${s}`, () => wingLoft(WING, { n: 12, side: s, uv: wingUV })), m.wing);
-    add(geo(`Sharklet${s}`, () => wingLoft(SHARKLET, { n: 8, side: s, uv: sharkletUV })), m.sharklet);
-    add(geo(`Stab${s}`, () => wingLoft(STAB, { n: 8, side: s })), m.grey);
+    add(geo(`Wing${s}`, () => wingLoft(WING, { n: sides(12), side: s, uv: wingUV })), m.wing);
+    add(geo(`Sharklet${s}`, () => wingLoft(SHARKLET, { n: sides(8), side: s, uv: sharkletUV })), m.sharklet);
+    add(geo(`Stab${s}`, () => wingLoft(STAB, { n: sides(8), side: s })), m.grey);
     // Flap track fairings (the manual's three a side)
-    [[4.87, 22.15, 3.02], [8.3, 22.6, 3.38], [11.91, 23.5, 3.75]].forEach(([z, d, y]) => add(geo('Track', () => new THREE.SphereGeometry(1, 12, 8)), m.grey, X(d), y, s * z, [0, 0, -0.1], [1.35, 0.24, 0.17]));
+    [[4.87, 22.15, 3.02], [8.3, 22.6, 3.38], [11.91, 23.5, 3.75]].forEach(([z, d, y]) => add(geo('Track', () => new THREE.SphereGeometry(1, sides(12), sides(8))), m.grey, X(d), y, s * z, [0, 0, -0.1], [1.35, 0.24, 0.17]));
     engine(add, m, s);
     mainGear(add, m, s);
   });
@@ -105,16 +113,16 @@ export function a321(livery = 'tap') {
 /** LEAP-1A: lip, cowl, intake, fan and spinner, the fan's nozzle, the core and its plug, the pylon, a strake. */
 function engine(add, m, s) {
   const x = X(ENGINE.d), { y, len } = ENGINE, z = s * ENGINE.z;
-  const lathe = (key, pts, seg = 32) => geo(key, () => latheX(pts, seg, -1));   // [radius, aft of the lip]; run aft to front they face inward
+  const lathe = (key, pts, seg = 32) => geo(key, () => latheX(pts, sides(seg), -1));   // [radius, aft of the lip]; run aft to front they face inward
   add(lathe('Lip', [[1.0, 0.42], [1.02, 0.2], [1.08, 0.04], [1.15, 0], [1.22, 0.05], [1.28, 0.18], [1.315, 0.32]], 40), m.metal, x, y, z);
   add(geo('Cowl', () => cowl([[1.315, 0.32], [1.36, 0.7], [1.39, 1.2], [1.385, 1.8], [1.34, 2.5], [1.25, 3.1], [1.13, len]])), m.nacelle, x, y, z);
   add(lathe('Intake', [[1.05, 1.1], [1.02, 0.75], [1.0, 0.42]]), m.grey, x, y, z);
-  add(geo('Fan', () => new THREE.CircleGeometry(1.06, 32).rotateY(Math.PI / 2)), m.fan, x - 1.05, y, z);
+  add(geo('Fan', () => new THREE.CircleGeometry(1.06, sides(32)).rotateY(Math.PI / 2)), m.fan, x - 1.05, y, z);
   add(lathe('Spinner', [[0.01, 0.58], [0.1, 0.64], [0.22, 0.84], [0.31, 1.06]], 18), m.spinner, x, y, z);
   add(lathe('FanDuct', [[1.11, len], [1.16, 3.1]]), m.dark, x, y, z);
-  add(geo('FanDuctEnd', () => new THREE.CircleGeometry(1.17, 32).rotateY(-Math.PI / 2)), m.dark, x - 3.12, y, z);
+  add(geo('FanDuctEnd', () => new THREE.CircleGeometry(1.17, sides(32)).rotateY(-Math.PI / 2)), m.dark, x - 3.12, y, z);
   add(lathe('Core', [[0.82, 3.1], [0.8, 3.7], [0.66, 4.3], [0.52, 4.6]]), m.hot, x, y, z);
-  add(geo('CoreEnd', () => new THREE.CircleGeometry(0.52, 24).rotateY(-Math.PI / 2)), m.dark, x - 4.56, y, z);
+  add(geo('CoreEnd', () => new THREE.CircleGeometry(0.52, sides(24)).rotateY(-Math.PI / 2)), m.dark, x - 4.56, y, z);
   add(lathe('Plug', [[0.34, 4.5], [0.3, 4.8], [0.14, 5.25], [0.01, 5.42]], 18), m.hot, x, y, z);
   // Pylon: from the top of the cowl back into the wing's underside
   add(geo('Pylon', () => plate([[16.5, 3.1], [17.1, 3.3], [18, 3.42], [19.4, 3.36], [22, 3.2], [22.3, 3.05], [20.9, 2.6], [19.1, 2.4], [17.8, 2.75]].map(([d, h]) => [X(d), h]), 0.34)), m.white, 0, 0, z);
@@ -123,16 +131,16 @@ function engine(add, m, s) {
 
 /** A wheel: the tyre and a light rim on both faces. */
 function wheel(add, m, x, z, r, w) {
-  add(geo(`Tyre${r}`, () => new THREE.LatheGeometry([[0.5, -0.46], [0.86, -0.5], [1, -0.3], [1, 0.3], [0.86, 0.5], [0.5, 0.46]].map(([a, b]) => new THREE.Vector2(a * r, b * w)), 22).rotateX(Math.PI / 2)), m.dark, x, r, z);
-  add(Assets.cylGeo(r * 0.52, r * 0.52, w * 0.84, 16), m.white, x, r, z, [Math.PI / 2, 0, 0]);
-  add(Assets.cylGeo(r * 0.2, r * 0.2, w * 0.95, 10), m.hot, x, r, z, [Math.PI / 2, 0, 0]);
+  add(geo(`Tyre${r}`, () => new THREE.LatheGeometry([[0.5, -0.46], [0.86, -0.5], [1, -0.3], [1, 0.3], [0.86, 0.5], [0.5, 0.46]].map(([a, b]) => new THREE.Vector2(a * r, b * w)), sides(22)).rotateX(Math.PI / 2)), m.dark, x, r, z);
+  add(Assets.cylGeo(r * 0.52, r * 0.52, w * 0.84, sides(16)), m.white, x, r, z, [Math.PI / 2, 0, 0]);
+  add(Assets.cylGeo(r * 0.2, r * 0.2, w * 0.95, sides(10)), m.hot, x, r, z, [Math.PI / 2, 0, 0]);
 }
 
 /** A round bar between two points. */
 function bar(add, mat, a, b, r) {
   const A = new THREE.Vector3(...a), d = new THREE.Vector3(...b).sub(A), len = d.length(), mid = A.clone().addScaledVector(d, 0.5);
   const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
-  add(Assets.cylGeo(r, r, 1, 10), mat, mid.x, mid.y, mid.z, [e.x, e.y, e.z], [1, len, 1]);
+  add(Assets.cylGeo(r, r, 1, sides(10)), mat, mid.x, mid.y, mid.z, [e.x, e.y, e.z], [1, len, 1]);
 }
 
 function mainGear(add, m, s) {
@@ -160,17 +168,19 @@ function noseGear(add, m) {
 // ---------------------------------------------------------------------------
 // Placement and motion
 // ---------------------------------------------------------------------------
-/** Static aircraft, batched with the scenery: [x, z, heading (rotation about Y), livery]. */
+/** Static aircraft, batched with the scenery: [x, z, heading (rotation about Y), livery]. The far version past FAR metres. */
+const FAR = 110;
 const PARKED = [
   [78, -5.5, Math.PI / 2, 'tap'], [118, -5.5, Math.PI / 2, 'lufthansa'], [158, -5.5, Math.PI / 2, 'easyjet'], [198, -5.5, Math.PI / 2, 'azul'],
+  [238.65, -11.8, Math.PI / 2, 'iberia'], [276.4, -19.8, Math.PI / 2, 'tap'],   // (at the pier)
   [REMOTE.x, REMOTE.z, -Math.PI / 2 + 0.25, 'iberia']
 ];
-/** The stands' x (scenery.js puts a jet bridge at each). */
-export const STANDS_X = PARKED.filter(([, z]) => z < 0).map(([x]) => x);
+/** The x of the stands along the terminal (terminal.js puts a jet bridge at each; the pier's are its own). */
+export const STANDS_X = PARKED.filter(([, z]) => z === -5.5).map(([x]) => x);
 
 export function parkedA321s(B) {
   PARKED.forEach(([x, z, ry, livery]) => {
-    const g = a321(livery);
+    const g = a321(livery, Math.hypot(x - HALF_X, z) > FAR);
     g.position.set(x, 0, z); g.rotation.y = ry;
     B.group(g, { cast: false });
   });
@@ -180,7 +190,7 @@ export function parkedA321s(B) {
 let moving = [], clock = 0;
 
 export function movingA321s(B) {
-  moving = ['iberia', 'tap'].map((livery) => Assets.bakeGroup(a321(livery), false));
+  moving = ['iberia', 'tap'].map((livery) => Assets.bakeGroup(a321(livery, true), false));
   moving.forEach((g) => { g.matrixAutoUpdate = true; B.mesh(g); });
   clock = 100;   // (one taxiing into view, the other about to turn onto the runway)
   updateA321s(0);
