@@ -64,7 +64,7 @@ export function hangar(B, M) {
   [-1, 1].forEach((s) => {
     const z0 = s * end, z1 = s * (BOUNDS.maxZ + 0.6), ah = 7.5;
     B.boxMM(back - 0.6, 0, Math.min(z0, z1), x, ah, Math.max(z0, z1), m.cast, { tint: 0xc4beb0, surface: 'concrete' });
-    for (let k = 0; k < 2; k++) B.vis(Assets.boxGeo(0.05, 1.3, 2.4), M.glass, x + 0.03, 4.6, s * (end + 2.2 + k * 3.6), c);
+    for (let k = 0; k < 2; k++) B.vis(Assets.boxGeo(0.05, 1.3, 2.4), m.glass, x + 0.03, 4.6, s * (end + 2.2 + k * 3.6), { ...c, tint: 0x2b3944 });
     B.vis(Assets.boxGeo(0.05, 2.2, 1.2), M.paint, x + 0.03, 1.1, s * (end + 4.0), { tint: 0x46505a, ...c });
     B.vis(Assets.boxGeo(0.06, 0.12, Math.abs(z1 - z0)), M.steel, x + 0.05, ah - 0.4, (z0 + z1) / 2, { tint: 0x5f656c });
   });

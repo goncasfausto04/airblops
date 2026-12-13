@@ -1,6 +1,6 @@
 /**
  * Procedural world textures, lightly weathered (concrete, cladding, panels,
- * grating, fabric, cracked glass, water, ...) plus
+ * grating, fabric, water, ...) plus
  * helpers for signs and decals drawn on canvases.
  */
 import { Assets } from '../assets/index.js';
@@ -110,24 +110,6 @@ export function makeTextures() {
     [[f / 2, f / 2], [w - f / 2, f / 2], [f / 2, w - f / 2], [w - f / 2, w - f / 2], [w / 2, f / 2], [w / 2, w - f / 2], [f / 2, w / 2], [w - f / 2, w / 2]]
       .forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill(); });
   });
-  // Sooty glass, cracked around a few impacts (alpha in the texture)
-  T.glass = Assets.canvasTex(256, (ctx, w) => {
-    const g = ctx.createLinearGradient(0, 0, 0, w);
-    g.addColorStop(0, 'rgba(120,128,130,0.30)'); g.addColorStop(1, 'rgba(60,52,46,0.62)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, w);
-    ctx.strokeStyle = 'rgba(225,222,212,0.42)'; ctx.lineWidth = 1;
-    [[0.3, 0.35], [0.75, 0.7]].forEach(([cx, cy], k) => {
-      const x0 = cx * w, y0 = cy * w;
-      for (let i = 0; i < 9; i++) {
-        let a = (i / 9) * Math.PI * 2 + k, x = x0, y = y0;
-        ctx.beginPath(); ctx.moveTo(x, y);
-        for (let j = 0; j < 6; j++) { a += (hash(i, j, k) - 0.5) * 0.7; x += Math.cos(a) * 14; y += Math.sin(a) * 14; ctx.lineTo(x, y); }
-        ctx.stroke();
-      }
-      [10, 22].forEach((r) => { ctx.beginPath(); ctx.arc(x0, y0, r + k * 3, 0, Math.PI * 2); ctx.stroke(); });
-      ctx.clearRect(x0 - 4, y0 - 4, 8, 8);
-    });
-  }, { aniso: false });
   // Slow swell on the river (bump map)
   T.waves = Assets.pixelTex(256, (u, v) => { const g = 128 + (fbm(u * 8, v * 4, 8, 91, 4) - 0.5) * 220; return [g, g, g]; }, { srgb: false });
   return T;

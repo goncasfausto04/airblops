@@ -31,7 +31,7 @@ export function jetBridge(B, mats) {
   B.box(x, F + H + 0.12, cz, cw * 2 + 0.1, 0.24, Math.abs(cl) + 0.1, M.paint, { ...paint, ao: false });
   [-1, 1].forEach((s) => {
     B.box(x + s * (cw + 0.07), F + H / 2, cz, 0.14, H, Math.abs(cl), M.paint, paint);
-    B.vis(Assets.boxGeo(0.02, 0.8, Math.abs(cl) - 0.6), M.glass, x + s * (cw + 0.15), F + 1.6, cz, { cast: false });
+    B.vis(Assets.boxGeo(0.02, 0.8, Math.abs(cl) - 0.6), buildingMats().glass, x + s * (cw + 0.15), F + 1.6, cz, { cast: false, tint: 0x2b3944 });
     // Front wall beside the door, and the step down from the cab's width to the tunnel's at its back
     B.box(x + s * (dw + cw) / 2, F + H / 2, cabFront + 0.07, cw - dw, H, 0.14, M.paint, paint);
     B.box(x + s * (w + cw + 0.14) / 2, F + H / 2, cabBack - 0.07, cw - w + 0.14, H, 0.14, M.paint, paint);
@@ -67,7 +67,7 @@ export function jetBridge(B, mats) {
   const sw = 0.65;   // half width of the stairs door
   [-1, 1].forEach((s) => B.box(x + r, F + H / 2, rz + s * (sw + r) / 2, 0.16, H, r - sw, M.paint, paint));
   B.box(x + r, F + 2.1 + (H - 2.1) / 2, rz, 0.16, H - 2.1, sw * 2, M.paint, paint);
-  B.vis(Assets.boxGeo(0.02, 0.9, 2.6), M.glass, x - r - 0.09, F + 1.5, rz, { cast: false });
+  B.vis(Assets.boxGeo(0.02, 0.9, 2.6), buildingMats().glass, x - r - 0.09, F + 1.5, rz, { cast: false, tint: 0x2b3944 });
 
   // Service stairs from the rotunda's east door down to the apron
   const steps = 16, run = 0.3;

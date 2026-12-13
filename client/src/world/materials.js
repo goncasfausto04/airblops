@@ -41,7 +41,8 @@ function makeMaterials(T) {
     hazard:    S({ map: T.hazard, roughness: 0.6 }),
     crate:     S({ map: T.crate, roughness: 0.82 }),
     lightPanel: S({ color: 0xffffff, emissive: 0xffdcae, emissiveIntensity: 1.3, roughness: 1 }),
-    glass:     new THREE.MeshStandardMaterial({ map: T.glass, roughness: 0.15, metalness: 0.4, transparent: true, depthWrite: false, side: THREE.DoubleSide, envMapIntensity: 1.2 }),
+    // Clear glass, no texture: a light blue tint and the sky's reflection. One face only, so a pane tints once
+    glass:     new THREE.MeshStandardMaterial({ color: 0x5d9ab5, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 1.2 }),
     water:     new THREE.MeshStandardMaterial({ color: 0x1f5468, roughness: 0.3, metalness: 0.1, bumpMap: T.waves, bumpScale: 0.6 }),
     deadLamp:  S({ color: 0x2a2c2e, roughness: 0.3, metalness: 0.6 }),
     net:       new THREE.MeshStandardMaterial({ map: T.net, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }),
@@ -51,7 +52,6 @@ function makeMaterials(T) {
   m.water.envMapIntensity = 0.75;
   m.water.userData.uv = 24;
   m.water.userData.noShadow = true;   // far below the deck: only the play area would cast on it
-  m.glass.userData.uv = 2.5;     // one crack pattern per 2.5 m of window
   m.yellow = markMat(0xe2b52c); m.red = markMat(0xc23b2c); m.whiteLine = markMat(0xe2e0da);
   return m;
 }
