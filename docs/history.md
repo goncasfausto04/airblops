@@ -548,6 +548,13 @@ explains them). Add a round here after each piece of work.
    - Known: roads stop at the lawn's edge and a few built-up patches are bare, both seen only from high up. The tower looks stumpy (step 3).
    - New: `tools/world/site.test.mjs`.
    - Checked: site tests 4/4; `slice.mjs` 0/0/0; `routes.mjs` (both routes both ways, 16 spawns, 30 places); `botmatch.mjs` on the airport (FFA, 19 and 17 kills over two runs; zombies for 40 s, round 1 only) and the bridge (12 kills), no page errors; views by day, night and LOW; `npm run check` (39 pass, 2 skipped); `build:single` 1,329 kB. Against the old map: about 620,000 triangles instead of 689,000, render time medians 2.5 and 2.35 ms (5 alternating runs each). Not checked: long zombies games, a weak GPU.
+55. **Round 54.** Step 3 of the airport plan: the buildings. Plan: `docs/superpowers/plans/2026-12-12-airport-site-steps-3-4.md`. Looks only: every collider in the play area stayed.
+   - **Terminal 1 (`terminal.js`, out of `apron.js` and `scenery.js`):** gate 21's wall has numbered baggage doors, offices, staff doors and a lounge painted behind the glass; nothing below 4 m sticks out over 12 cm. The blank blue slab to the south is the pier (`PIER` in `site.js`, stepping back twice) with jet bridges at stands 22–28. Behind: the departures hall and the car park. No usable photograph of its outside turned up, so the elevations are our own design.
+   - **TAP hangar (`hangar.js`):** ribbed cladding, door leaves with windows and a wicket door, a blue beam, roof trusses, pipes and cabinets inside, floor lines.
+   - **Tower and fire station (`tower.js`), the far hangars and Terminal 2 (`sheds.js`):** the tower redrawn from photographs (still 33 m); the fire station beside it, with its paved way out, is new.
+   - **Materials (`building-parts.js`):** `buildingMats()`, because the world's concrete and paint textures looked grimy on whole walls. Gate 21's jet bridge and the hangar's annexes took them too.
+   - New: `tools/world/colliders.mjs` (saves a map's colliders and lists what changed; a crate moved 5 cm is caught). `site.test.mjs` also checks the pier and the land side.
+   - Checked: `colliders.mjs` 0 added, 0 removed of 710; site tests 5/5; `slice.mjs` 0/0/0; `routes.mjs` (both routes both ways); `escape.mjs` (0 of 3,000 out, at 60 and at 30 fps); `botmatch.mjs` FFA 21 and 17 kills, zombies for 40 s (round 1 only), no page errors; 15 views by day, night and LOW; `npm run check` (39 pass, 2 skipped); `build:single` 1,344 kB. About 640,000 triangles; render time medians 2.49 ms against the old map's 2.22 (5 alternating runs each). Not checked: long zombies games, a weak GPU.
 
 ## Verified, by round
 
