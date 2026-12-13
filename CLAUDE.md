@@ -1,6 +1,6 @@
 # Airblops — project context for Claude
 
-Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war on the bridge, with Airbus touches; free-for-all and zombies) and "Aeroporto de Lisboa" (gate 21, round an enterable A350, A321s in airline liveries in the background; free-for-all and zombies). The menu asks Singleplayer (bots or solo zombies, no account) or Multiplayer (an account: username + password, created with the team password, then a server browser of named game servers; bots fill empty slots). The user's company runs it inside a Google app.
+Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war on the bridge, with Airbus touches; free-for-all and zombies) and "Aeroporto de Lisboa" (gate 21, round an enterable A350, A321s in airline liveries in the background; free-for-all and zombies). The menu asks Singleplayer (bots or solo zombies, no account) or Multiplayer (an account: username + password, created with the team password, then a server browser of named game servers; bots fill empty slots). It is the user's own project, made for fun (not an Airbus or company project), and runs as a normal web page (Vercel and Render).
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
@@ -11,7 +11,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 ## Status
 - **Live:** client https://airblops.vercel.app (Vercel), server https://airblops-server.onrender.com (Render, free), accounts and records in Supabase. Vercel deploys a push that touches `client/`, `shared/` or `vercel.json`; Render one that touches `server/`, `shared/` or `render.yaml`.
 - **Commits:** Claude commits a change only after the user approves it; the user pushes (no GitHub credentials on this machine). The style is in the `record-round` skill. Never commit `tools/out/` or anything with secrets.
-- **Not done yet:** never tested inside the Google app (pointer lock may be blocked in a sandboxed iframe, with drag-to-aim as the fallback; storage may be blocked, so logins wouldn't be remembered). Optionally set `ALLOWED_ORIGINS` on Render.
+- **Not done yet:** optionally set `ALLOWED_ORIGINS` on Render.
 
 ## Layout
 - `client/src/`: one component per folder (`core`, `world`, `maps`, `weapons`, `player`, `zombies`, `bots`, `match`, `net`, `audio`, `effects`, `characters`, `ui`, `app`, `assets`). Every file starts with a header comment saying what it owns and its API; `client/src/index.js` has the full folder map.
@@ -24,7 +24,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 `npm run setup` · `npm run dev` (server on :8787 + Vite on :5173; needs `GAME_PASSWORD` in `server/.env`) · `npm run lint` · `npm test` · `npm run check` (lint, server tests, production build) · `npm run build --prefix client` · `npm run build:single --prefix client`
 
 ## Rules for everything
-- **Single-file build:** `npm run build:single --prefix client` must keep working: the Google app may only accept one HTML file.
+- **Single-file build:** `npm run build:single --prefix client` must keep working: it makes the whole game one HTML file (an extra; the live game doesn't use it).
 - **three.js is pinned to `0.128.0`** (r128 APIs such as `outputEncoding` and `sRGBEncoding`). Don't upgrade it casually; `weapons/glove-material.js` patches r128 shader chunks.
 - **Colour patch:** `import './core/color.js'` stays the first import in `client/src/index.js` (it makes `THREE.Color.setHex` treat hex colours as sRGB).
 - **Conventions:** metres, +Y up, yaw 0 faces −Z.
@@ -36,7 +36,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 - **Graphics presets:** anything that costs GPU time (sky effects, particles, post-processing, lights) follows `PRESETS` (`app/renderer.js`) through `World.setGraphics`. LOW has no shadows and no flashlight, so gameplay never depends on either. Add or remove lights only there: a change in the number of lights recompiles every material.
 - **No coplanar faces:** two faces in the same plane facing the same way, with different materials or colours, flicker. Keep them at least 2 mm apart or end one inside the other (same material and colour may touch).
 - **Canvas text:** never assume a font's width ("Arial Narrow" is often missing): pass `fillText` a max width, as `signTex` does.
-- **Fonts:** only `ui/fonts.js` loads the display face (woff2, Latin only, to keep the single file small); use `var(--font-display)`, never a web font from a CDN (the game may run offline in the Google app).
+- **Fonts:** only `ui/fonts.js` loads the display face (woff2, Latin only, to keep the single file small); use `var(--font-display)`, never a web font from a CDN (singleplayer must work offline).
 - **Original designs:** don't recreate specific existing games' levels, characters, art or weapons; build original designs (simplified approximations of real things such as airline liveries, never traced logos).
 - **Secrets:** never commit the team password (only the server knows it, as `GAME_PASSWORD`) or `DATABASE_URL` (it holds the Supabase password): not in `render.yaml`, docs, tests or the client. More in `server/CLAUDE.md`.
 - **Never call `/health` from the page:** EasyPrivacy (on by default in uBlock Origin) blocks `||onrender.com/health`. The page uses `/status` (`STATUS_PATH`, same JSON); `/health` is only for Render's health check. Check any new endpoint the page calls against EasyList/EasyPrivacy.

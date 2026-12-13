@@ -7,7 +7,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 
 ## Always
 - `npm run check` from the repo root: ESLint, the server tests (39 pass, 2 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
-- `npm run build:single --prefix client` (the Google app may only take one HTML file).
+- `npm run build:single --prefix client` (the whole game as one HTML file).
 
 ## Running the browser harnesses
 - `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on a spare port so you don't clash with the user's `npm run dev`:

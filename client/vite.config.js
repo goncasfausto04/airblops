@@ -5,7 +5,7 @@
  *   npm run build          static site in dist/ (what Vercel serves)
  *   npm run build:single   everything inlined into dist-single/index.html — one
  *                          self-contained file for places that only accept a
- *                          single HTML file (e.g. an embed in a Google app)
+ *                          single HTML file (e.g. to play offline)
  *
  * `@shared` points at ../shared (the protocol shared with the server).
  *
