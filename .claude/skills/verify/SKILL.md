@@ -23,7 +23,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Anything in a match | `match/botmatch.mjs ponte` and `aeroporto` (no page errors; draw calls); `MODE=ZM` for zombies |
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
-| Admin panel, admin tools, guns | `match/admin.mjs` (39 checks stubbed; 41 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
+| Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Melee, walls, swipes | `match/melee.mjs` |
 | A sound | the `check-sound` skill |
 | A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |

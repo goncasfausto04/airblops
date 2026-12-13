@@ -53,7 +53,7 @@ You need Node.js 20.19+ or 22.13+.
 ```bash
 npm run setup                          # install everything
 cp server/.env.example server/.env     # then set GAME_PASSWORD in it
-npm run dev                            # server on :8787, game on http://localhost:5173
+npm run dev                            # server on :8787, game on http://localhost:5173 (you are always an admin there)
 ```
 
 Add `?server=` to the page URL for singleplayer with no server. To try multiplayer, use two different browsers (tabs of one browser share a login). Run `npm run check` (lint, tests, build) before pushing.

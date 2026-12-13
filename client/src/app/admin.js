@@ -1,6 +1,7 @@
 /**
  * The admin panel (testing tools), for accounts the server marks as admin: the `admin` flag set by
- * hand on the account in the database (Net.admin(); no code in the game unlocks it). It opens from
+ * hand on the account in the database (Net.admin(); no code in the game unlocks it). On the dev
+ * server everyone is one, logged in or not (?admin=0 to test as a normal player). It opens from
  * the pause menu's Admin button or the ` key (controls.js setAdmin, which pauses input like the
  * pause menu).
  *
@@ -17,7 +18,7 @@
  * API
  *   wireAdmin()        once, after the menus are wired
  *   syncAdmin()        show the switches and the mode's sections as they are (when the panel opens)
- *   adminAvailable()   may this player open it (a logged-in admin account)
+ *   adminAvailable()   may this player open it (a logged-in admin account, or anyone on the dev server)
  */
 import * as THREE from 'three';
 import { Sfx } from '../audio/sfx.js';

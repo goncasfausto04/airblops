@@ -3,7 +3,8 @@
  *
  *   node match/admin.mjs [outdir]          pictures in tools/out/admin
  *
- * Who may open it: the server's word (an account's admin flag in the database). With SERVER (a game
+ * Who may open it: the server's word (an account's admin flag in the database), except on the dev
+ * server, where everyone may (checked with the scream); free-for-all opens with ?admin=0. With SERVER (a game
  * server's URL) and ADMIN=user:password (an account flagged admin there) the page logs in for real;
  * PLAYER=user:password (not flagged) is checked first, if given. Without SERVER, Net.admin is stubbed
  * to say yes after checking that a page without an account can't open the panel. For a local server
@@ -68,7 +69,7 @@ async function start(page, mode) {
 
 // ---- free-for-all ----
 {
-  const { browser, page, errors } = await openGame({ mode: 'FFA', players: 4, start: !SERVER, server: SERVER });
+  const { browser, page, errors } = await openGame({ mode: 'FFA', players: 4, start: !SERVER, server: SERVER, admin: false });
   if (SERVER) {
     await page.waitForFunction(() => window.airblops.Net.awake(), { timeout: 90_000 });
     if (PLAYER) {
@@ -211,6 +212,8 @@ async function start(page, mode) {
 // ---- the scream (offline zombies) ----
 {
   const { browser, page, errors } = await openGame({ mode: 'ZM' });
+  check(await page.evaluate(() => !window.airblops.Net.username()) && await openPanel(page), 'the dev server without ?admin=0: ` opens the panel with nobody logged in');
+  await click(page, '#btn-admin-close');
   await page.evaluate(() => {
     const A = window.airblops;
     A.Player.setGod(true);

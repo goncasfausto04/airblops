@@ -50,7 +50,8 @@
  *   restore() -> username | null   take the session saved in this browser (no request)
  *   resume() -> Promise<'ok' | 'none' | 'expired'>   check it with the server
  *   logout(), username() -> name of the logged-in account | null
- *   admin() -> the logged-in account may open the admin panel (the server's word: the database's flag)
+ *   admin() -> may open the admin panel: the logged-in account's flag (the server's word, from the database).
+ *              The dev server (npm run dev) says yes to everyone, logged in or not; ?admin=0 there asks the account
  * ========================================================================== */
 import * as THREE from 'three';
 import { ERROR, MSG } from '@shared/protocol.js';
@@ -72,6 +73,8 @@ const AVATAR_TIMEOUT = 6;
 
 let transport = null;
 const baseUrl = serverUrl();
+/** Testing on the dev server: always an admin (?admin=0 turns it off). Production builds drop this: DEV is false there. */
+const LOCAL_ADMIN = import.meta.env.DEV && new URLSearchParams(location.search).get('admin') !== '0';
 let session = null;          // { token, username, admin } while logged in (admin from the server, never saved)
 let waking = null, awakeStatus = null, wakeStart = 0;
 let hostScene = null;
@@ -313,7 +316,7 @@ export const Net = {
   wake, awake: () => !!awakeStatus, accountsDown: () => awakeStatus?.accounts === 'unavailable', wakeStarted: () => wakeStart, wakeProgress: Account.wakeProgress,
   signup, login, restore, resume, logout,
   username: () => (session ? session.username : null),
-  admin: () => !!session?.admin,
+  admin: () => LOCAL_ADMIN || !!session?.admin,
   selfId: () => (target && transport ? transport.selfId() : null),
   records, reportZombies,
   inServer: () => !!target,
