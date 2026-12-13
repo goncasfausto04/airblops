@@ -10,7 +10,7 @@ const OLD_SETTINGS_KEY = 'airblops_settings_v2';
 const QUALITIES = ['AUTO', 'HIGH', 'MEDIUM', 'LOW'];
 
 /** User settings (persisted). */
-const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true, invertY: false, showFps: false };
+const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true, invertY: false, showFps: false, keys: {}, keyNames: {} };   // keys, keyNames: core/keybinds.js
 /** Profile and last menu choices (persisted). mode: 'FFA' (multiplayer) | 'ZM' (zombies). */
 const profile = { name: 'Player_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
 
@@ -147,6 +147,8 @@ const CLASSES = [
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage blocked */ } };
 
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
 (function restore() {
   const p = load(PROFILE_KEY);
   if (p) {
@@ -170,6 +172,8 @@ const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(va
     if (typeof s.music === 'boolean') settings.music = s.music;
     if (typeof s.invertY === 'boolean') settings.invertY = s.invertY;
     if (typeof s.showFps === 'boolean') settings.showFps = s.showFps;
+    if (isObject(s.keys)) settings.keys = s.keys;   // (Keybinds checks each one)
+    if (isObject(s.keyNames)) Object.entries(s.keyNames).forEach(([k, v]) => { if (typeof v === 'string' && v && v.length <= 2) settings.keyNames[k] = v; });
   }
 })();
 

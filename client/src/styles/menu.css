@@ -228,9 +228,21 @@
 .deploy kbd { color: rgba(23, 19, 10, 0.7); border-color: rgba(23, 19, 10, 0.35); }
 
 /* ---- Controls sheet ---- */
-.keys { display: grid; grid-template-columns: auto 1fr; gap: 9px 18px; font-size: 13px; align-items: center; }
-.keys kbd { justify-self: start; font-size: 12px; color: var(--text); }
-.keys span { color: var(--muted); }
+.keys-panel { max-height: 100%; overflow-y: auto; }
+.keys-btns { display: flex; gap: 8px; }
+.keys { columns: 2; column-gap: 28px; margin-top: 14px; }
+.key-row { display: grid; grid-template-columns: 1fr 92px 92px; gap: 6px; align-items: center; padding: 3px 0; font-size: 13px; break-inside: avoid; }
+.key-row span { color: var(--muted); }
+.key-row button {
+  font: 600 12px/1.2 var(--font); color: var(--text); background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--radius);
+  padding: 6px 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+}
+.key-row button:hover { background: var(--surface-3); border-color: rgba(255, 255, 255, 0.28); }
+.key-row button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.key-row button.empty { color: var(--faint); }
+.key-row button.waiting { color: var(--accent-ink); background: var(--accent); border-color: transparent; }
+.keys-note { min-height: 18px; margin: 10px 0 6px; color: var(--accent); }
+@media (max-width: 700px) { .keys { columns: 1; } }
 
 /* ---- Smaller windows ---- */
 @media (max-width: 1280px) {

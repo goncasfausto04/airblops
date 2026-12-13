@@ -4,7 +4,11 @@
  * picker opens from the pause menu, and the class it picks is equipped at the
  * next spawn (Player.chooseClass).
  *
- * Q / E lean (held keys, read by Player). Z switches to the last weapon.
+ * Which key does what is the player's choice (core/keybinds.js; changed in app/keys.js): this
+ * file turns key and button presses into actions (ACTIONS), and Player reads the held ones
+ * through Input.held. The keys named in comments are the defaults. Fixed: Esc, the mouse
+ * wheel, ` and the typed cheat.
+ *
  * Ctrl is also crouch: while playing, Ctrl shortcuts are swallowed, and closing or
  * reloading the page mid-match (Ctrl+W can't be blocked) asks for confirmation.
  *
@@ -27,6 +31,7 @@
  */
 import { Sfx } from '../audio/sfx.js';
 import { Input } from '../core/input.js';
+import { Keybinds } from '../core/keybinds.js';
 import { S, isLive } from '../core/state.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
@@ -96,29 +101,44 @@ export function setAdmin(open) {
   if (open) { syncAdmin(); releaseLock(); } else requestLock();
 }
 
-/** Keys that trigger an action once when pressed (held keys are read by Player through Input). */
-const KEY_ACTIONS = {
-  Digit1: () => Player.switchSlot(1),
-  Digit2: () => Player.switchSlot(2),
-  Digit3: () => Player.switchSlot(3),
-  Digit4: () => Player.switchSlot(4),
-  KeyZ: () => Player.switchSlot(S.player.lastSlot),
-  KeyR: () => Player.startReload(),
-  KeyG: () => Player.throwGrenade(),
-  KeyX: () => Match.callAirstrike(),
-  KeyV: () => Player.inspect(),
-  KeyF: () => { if (!(Zombies.active() && Zombies.interact())) Player.quickKnife(); }
+/** Actions that happen once when pressed (held ones are read by Player through Input). */
+const ACTIONS = {
+  fire: () => Player.setFiring(true),
+  aim: () => Player.setAds(true),
+  slot1: () => Player.switchSlot(1),
+  slot2: () => Player.switchSlot(2),
+  slot3: () => Player.switchSlot(3),
+  slot4: () => Player.switchSlot(4),
+  lastWeapon: () => Player.switchSlot(S.player.lastSlot),
+  reload: () => Player.startReload(),
+  grenade: () => Player.throwGrenade(),
+  airstrike: () => Match.callAirstrike(),
+  inspect: () => Player.inspect(),
+  use: () => { if (!(Zombies.active() && Zombies.interact())) Player.quickKnife(); }
 };
+
+/** What stops when an action's key or button is let go (unless its other key is still held). */
+function release(action) {
+  if (!action || Input.held(action)) return;
+  if (action === 'fire') Player.setFiring(false);
+  else if (action === 'aim') Player.setAds(false);
+  else if (action === 'scores') UI.scoreboard(false);
+}
+
+/** The scoreboard shows whenever the match runs, dead or paused included. True if the action was that. */
+function showScores(action) {
+  if (action !== 'scores') return false;
+  if (S.game.phase === 'playing') UI.scoreboard(true, Match.scoreboard());
+  return true;
+}
 
 function onKeyDown(e) {
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   Input.keys[e.code] = true;
   if (!inMatch()) return;
-  if (e.code === 'Tab') {
-    e.preventDefault();
-    if (S.game.phase === 'playing') UI.scoreboard(true, Match.scoreboard());
-    return;
-  }
+  const action = Keybinds.actionFor(Keybinds.codeOf(e));
+  if (e.code === 'Tab') e.preventDefault();   // it would move the focus out of the game
+  if (showScores(action)) { e.preventDefault(); return; }
   if (e.code === 'Escape') {
     if (performance.now() - lastUnlock < 450) return;   // this Esc just released pointer lock (already paused)
     const keys = document.getElementById('keys-help');
@@ -132,19 +152,20 @@ function onKeyDown(e) {
   if (!canPlay()) return;
   // Ctrl is crouch: keep Ctrl+S / D / F / P ... from opening browser dialogs mid-fight
   // (browsers don't let a page block Ctrl+W, hence the beforeunload guard in bindInput)
-  if (e.ctrlKey || e.metaKey) e.preventDefault();
+  // and a bound key from its browser use (Firefox's quick find on / and ', Alt's menu bar, F1)
+  if (e.ctrlKey || e.metaKey || action) e.preventDefault();
   if (e.repeat) return;
   if (e.key && /^[a-z0-9]$/i.test(e.key)) {
     typed = (typed + e.key.toLowerCase()).slice(-TYPED_MAX);
     const hit = Object.keys(CHEATS).find((c) => typed.endsWith(c));
     if (hit) { typed = ''; CHEATS[hit](); return; }
   }
-  KEY_ACTIONS[e.code]?.();
+  ACTIONS[action]?.();
 }
 
 function onKeyUp(e) {
   Input.keys[e.code] = false;
-  if (e.code === 'Tab') UI.scoreboard(false);
+  release(Keybinds.actionFor(Keybinds.codeOf(e)));
 }
 
 function onMouseMove(e) {
@@ -172,15 +193,20 @@ export function bindInput(target) {
   addEventListener('blur', () => { dropInput(); UI.scoreboard(false); });
 
   canvas.addEventListener('mousedown', (e) => {
-    if (!canPlay()) return;
+    if (!inMatch()) return;
+    if (e.button) e.preventDefault();   // middle: autoscroll; side buttons: back and forward
+    const code = Keybinds.codeOf(e), action = Keybinds.actionFor(code);
+    Input.keys[code] = true;
+    if (showScores(action) || !canPlay()) return;
     Sfx.unlock();
     if (document.pointerLockElement !== canvas) requestLock();
-    if (e.button === 0) Player.setFiring(true);
-    else if (e.button === 2) Player.setAds(true);
+    ACTIONS[action]?.();
   });
   addEventListener('mouseup', (e) => {
-    if (e.button === 0) Player.setFiring(false);
-    if (e.button === 2) Player.setAds(false);
+    if (inMatch() && e.button > 2) e.preventDefault();
+    const code = Keybinds.codeOf(e);
+    Input.keys[code] = false;
+    release(Keybinds.actionFor(code));
   });
   addEventListener('contextmenu', (e) => { if (inMatch()) e.preventDefault(); });
   // One weapon per wheel notch: trackpads and free-spinning wheels send bursts of events

@@ -44,6 +44,7 @@ import { Bots } from '../bots/bots.js';
 import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
+import { Keybinds } from '../core/keybinds.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
@@ -243,7 +244,7 @@ function rewardStreak() {
   const now = G.clock, ks = Config.MATCH.streaks;
   if (P.streak === ks.uav) { P.uavUntil = now + 20; UI.banner('AWACS online', 'Enemies show on the minimap'); Sfx.play('streak'); }
   else if (P.streak === ks.afterburner) { P.overdriveUntil = now + 15; UI.banner('Afterburner', 'Faster movement, handling and reloads'); Sfx.play('streak'); }
-  else if (P.streak === ks.airstrike) { P.airstrikeReady = true; UI.banner('A400M airstrike ready', 'Press X to call it in'); Sfx.play('streak'); }
+  else if (P.streak === ks.airstrike) { P.airstrikeReady = true; UI.banner('A400M airstrike ready', `Press ${Keybinds.name('airstrike')} to call it in`); Sfx.play('streak'); }
 }
 
 function onBotKill(killer, victim, weaponName, head) {

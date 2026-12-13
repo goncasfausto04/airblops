@@ -53,6 +53,7 @@ import { Announcer } from '../audio/announcer.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
+import { Keybinds } from '../core/keybinds.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
@@ -378,7 +379,7 @@ function updateLocal(dt, players) {
     });
   }
   const need = P.perks.has('wind') ? ZM.reviveTimeFast : ZM.reviveTime;
-  if (target && Input.down('KeyF')) {
+  if (target && Input.held('use')) {
     if (!Z.revive || Z.revive.id !== target.key) Z.revive = { id: target.key, t: 0 };
     Z.revive.t += dt;
     if (Z.revive.t >= need) {
@@ -392,12 +393,12 @@ function updateLocal(dt, players) {
 
   Z.station = null;
   if (!standing()) Z.prompt = null;
-  else if (target) Z.prompt = { text: `Hold F to revive ${target.name}`, progress: Z.revive ? Z.revive.t / need : 0 };
+  else if (target) Z.prompt = { use: true, text: `Hold ${useKey()} to revive ${target.name}`, progress: Z.revive ? Z.revive.t / need : 0 };
   else {
     _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
     Z.station = St.nearestStation(S.three.camera.position, _fwd);
     const text = Z.station && stationText(Z.station);
-    Z.prompt = text ? { text, progress: null } : null;
+    Z.prompt = text ? { use: text.startsWith(`${useKey()} · `), text, progress: null } : null;
   }
 }
 
@@ -606,33 +607,36 @@ const ammoPrice = (rack, slot) => (slot.up ? Math.max(2500, rack.price * 2) : Ma
 const perkPrice = (id) => (id === 'wind' && !solo() ? PERKS.wind.coopPrice : PERKS[id].price);
 const ownerName = (key) => (key === 'self' ? 'Your' : `${peerName(key)}'s`);
 
+/** The use key's name: a station's text that starts with it is something to use (Z.prompt.use). */
+const useKey = () => Keybinds.name('use');
+
 function stationText(st) {
   switch (st.kind) {
     case 'rack': {
       const r = st.rack, slot = Player.findWeapon(r.id);
-      if (!slot) return `F · Buy ${wname(r.id)} · ${r.price}`;
-      return Player.ammoFull(slot) ? `${wname(r.id)}: ammo full` : `F · Ammo for ${wname(r.id)} · ${ammoPrice(r, slot)}`;
+      if (!slot) return `${useKey()} · Buy ${wname(r.id)} · ${r.price}`;
+      return Player.ammoFull(slot) ? `${wname(r.id)}: ammo full` : `${useKey()} · Ammo for ${wname(r.id)} · ${ammoPrice(r, slot)}`;
     }
     case 'perk': {
       const m = st.machine;
-      return P.perks.has(m.id) ? `${m.perk.name}: you have it` : `F · ${m.perk.name} · ${perkPrice(m.id)} — ${m.perk.desc}`;
+      return P.perks.has(m.id) ? `${m.perk.name}: you have it` : `${useKey()} · ${m.perk.name} · ${perkPrice(m.id)} — ${m.perk.desc}`;
     }
     case 'crate': {
       const c = St.crate;
-      if (c.state === 'idle') return `F · Loot crate: a random weapon · ${ZM.boxPrice}`;
-      if (c.state === 'offer') return c.owner === 'self' ? `F · Take the ${wname(c.weaponId)}` : `${ownerName(c.owner)} weapon`;
+      if (c.state === 'idle') return `${useKey()} · Loot crate: a random weapon · ${ZM.boxPrice}`;
+      if (c.state === 'offer') return c.owner === 'self' ? `${useKey()} · Take the ${wname(c.weaponId)}` : `${ownerName(c.owner)} weapon`;
       return null;
     }
     case 'bench': {
       const b = St.bench;
       if (b.state === 'working') return 'Overhauling…';
-      if (b.state === 'ready') return `F · Take the ${wname(b.weaponId)} Mk II`;
+      if (b.state === 'ready') return `${useKey()} · Take the ${wname(b.weaponId)} Mk II`;
       const slot = Player.currentSlot(), w = Player.currentWeapon();
       if (!slot || w.isMelee || w.thrown) return `Hold a gun to overhaul it · ${ZM.upgradePrice}`;
       if (slot.up) return `This ${w.name} is already overhauled`;
-      return `F · Overhaul the ${w.name}: double damage, bigger magazine · ${ZM.upgradePrice}`;
+      return `${useKey()} · Overhaul the ${w.name}: double damage, bigger magazine · ${ZM.upgradePrice}`;
     }
-    case 'door': return `F · Clear the debris to ${st.door.name} · ${st.door.price}`;
+    case 'door': return `${useKey()} · Clear the debris to ${st.door.name} · ${st.door.price}`;
     default: return null;
   }
 }
@@ -641,7 +645,7 @@ function stationText(st) {
  * asks for F: a purchase, or a downed teammate to revive), so it doesn't also stab. Prompts that
  * only inform ("ammo full", "you have it") leave F as the knife. */
 function interact() {
-  if (!standing() || S.game.phase !== 'playing' || !/^(F ·|Hold F)/.test(Z.prompt?.text || '')) return false;
+  if (!standing() || S.game.phase !== 'playing' || !Z.prompt?.use) return false;
   const st = Z.station;
   if (!st) return true;   // the revive prompt: holding F is read in updateLocal
   if (st.kind === 'rack') buyRack(st.rack);

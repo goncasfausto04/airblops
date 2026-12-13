@@ -28,6 +28,8 @@ Nothing to install: open the link and go.
 **Singleplayer** needs nothing. **Multiplayer** needs an account (ask me for the team password), then you open a server or join one.
 
 ## ⌨️ Controls
+These are the defaults. To change them, open **Controls** (in the menu, or from the pause menu), click a key, then press the new key or mouse button. Each action can have two, and your browser remembers them.
+
 | | |
 |---|---|
 | **WASD** · Shift · Space | move · sprint · jump |
@@ -38,7 +40,7 @@ Nothing to install: open the link and go.
 | **F · G · X** | quick melee · grenade · airstrike |
 | **V · Tab · Esc** | inspect knife · scoreboard · pause / change class |
 
-In zombies, **F** also buys and revives wherever a prompt shows.
+In zombies, the melee key (**F**) also buys and revives wherever a prompt shows. Esc and the mouse wheel can't be changed.
 
 💻 **Older laptop?** Press Esc and look at **Graphics**. *Auto* picks a setting for your graphics card and lowers the resolution when a match runs slow. *Low* turns off shadows, clouds, the falling dust and the zombies flashlight (the night is a little brighter instead).
 

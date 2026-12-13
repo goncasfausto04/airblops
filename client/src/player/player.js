@@ -32,6 +32,7 @@ import { Bots } from '../bots/bots.js';
 import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
+import { Keybinds } from '../core/keybinds.js';
 import { S, isLive } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
@@ -605,10 +606,10 @@ function canStand() {
 }
 
 function updateMovement(dt, cls, wep) {
-  const fwdIn = (Input.down('KeyW') ? 1 : 0) - (Input.down('KeyS') ? 1 : 0);
-  const sideIn = (Input.down('KeyD') ? 1 : 0) - (Input.down('KeyA') ? 1 : 0);
-  const crouchKey = Input.down('KeyC') || Input.down('ControlLeft') || Input.down('ControlRight');
-  const shiftKey = Input.down('ShiftLeft') || Input.down('ShiftRight');
+  const fwdIn = (Input.held('forward') ? 1 : 0) - (Input.held('back') ? 1 : 0);
+  const sideIn = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
+  const crouchKey = Input.held('crouch');
+  const shiftKey = Input.held('sprint');
   if (P.noclip) return flyNoclip(dt, fwdIn, sideIn, crouchKey, shiftKey);
   const canSprint = fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0 && !P.down;
   const wantSprint = shiftKey && canSprint;
@@ -632,7 +633,7 @@ function updateMovement(dt, cls, wep) {
   else if (P.crouching && canStand()) P.crouching = false;
   P.sprinting = wantSprint && !P.sliding && !P.crouching;
   // Lean: Q left, E right (not while sprinting, sliding or down)
-  const leanIn = P.sprinting || P.sliding || P.down ? 0 : (Input.down('KeyE') ? 1 : 0) - (Input.down('KeyQ') ? 1 : 0);
+  const leanIn = P.sprinting || P.sliding || P.down ? 0 : (Input.held('leanRight') ? 1 : 0) - (Input.held('leanLeft') ? 1 : 0);
   P.lean = U.lerp(P.lean, leanIn, Math.min(1, dt * 9));
   if (Math.abs(P.lean) < 1e-3) P.lean = 0;
   P.crouchAmt = U.lerp(P.crouchAmt, P.crouching ? 1 : 0, Math.min(1, dt * 11));
@@ -653,11 +654,11 @@ function updateMovement(dt, cls, wep) {
     P.vel.x = U.lerp(P.vel.x, _wish.x * target, accel);
     P.vel.z = U.lerp(P.vel.z, _wish.z * target, accel);
   }
-  if (Input.down('Space') && P.grounded && !P.jumpHeld && !P.down) {
+  if (Input.held('jump') && P.grounded && !P.jumpHeld && !P.down) {
     if (P.crouching && canStand()) P.crouching = false;
     if (!P.crouching) { P.vel.y = PH.jumpSpeed; P.grounded = false; P.sliding = false; Sfx.play('jump'); }
   }
-  P.jumpHeld = Input.down('Space');
+  P.jumpHeld = Input.held('jump');
 
   // Integrate and collide
   const wasGrounded = P.grounded, prevVy = P.vel.y;
@@ -698,7 +699,7 @@ function flyNoclip(dt, fwdIn, sideIn, downKey, fast) {
   _fwd.set(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp);
   _right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
   _wish.set(0, 0, 0).addScaledVector(_fwd, fwdIn).addScaledVector(_right, sideIn);
-  _wish.y += (Input.down('Space') ? 1 : 0) - (downKey ? 1 : 0);
+  _wish.y += (Input.held('jump') ? 1 : 0) - (downKey ? 1 : 0);
   if (_wish.lengthSq() > 1) _wish.normalize();
   P.vel.lerp(_wish.multiplyScalar(fast ? 24 : 9), Math.min(1, dt * 10));
   P.pos.addScaledVector(P.vel, dt);
@@ -879,7 +880,7 @@ function updateCamera(dt, cls, wep, move, aim) {
 function updateFeedback(dt, wep, slot, move, aim) {
   const cam = camera();
   const scoped = wep.isSniper && P.adsProgress > 0.88;
-  UI.scope(scoped, aim.holding ? 'Holding breath' : P.breathOut > 0 ? 'Out of breath' : 'Hold Shift to steady');
+  UI.scope(scoped, aim.holding ? 'Holding breath' : P.breathOut > 0 ? 'Out of breath' : `Hold ${Keybinds.name('sprint')} to steady`);
   Viewmodel.setVisible(!scoped);
   const showCrosshair = !scoped && !wep.isMelee && P.adsProgress < 0.55 && P.throwT <= 0;
   if (showCrosshair) {
@@ -894,7 +895,7 @@ function updateFeedback(dt, wep, slot, move, aim) {
   const lowAmmo = !wep.isMelee && !wep.thrown && !P.reloading && slot.mag < size && slot.mag <= Math.ceil(size * 0.25);
   const empty = slot.reserve === 0 && slot.mag === 0;
   const racked = empty && placesFor(World.mapId()).wallBuys.some((w) => w.id === slot.id);
-  UI.hint(empty ? (racked ? 'No ammo: buy more at its wall rack' : 'No ammo: grab a Max Ammo or buy another gun') : lowAmmo ? (slot.mag === 0 ? 'Press R to reload' : slot.reserve === 0 ? 'Last magazine' : 'Low ammo') : null);
+  UI.hint(empty ? (racked ? 'No ammo: buy more at its wall rack' : 'No ammo: grab a Max Ammo or buy another gun') : lowAmmo ? (slot.mag === 0 ? `Press ${Keybinds.name('reload')} to reload` : slot.reserve === 0 ? 'Last magazine' : 'Low ammo') : null);
   Viewmodel.update(dt, P, wep, move.speed, cam);
 }
 
