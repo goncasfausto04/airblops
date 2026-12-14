@@ -14,6 +14,8 @@ With Vite running (see the `verify` skill), from `tools/`:
 - Positional sounds render 6 m in front of the listener. Render a reference with it: `z_groan` for zombie voices, `shot:pistol` for weapons.
 - It prints the peak, the RMS and the main frequency every 0.25 s, and writes a WAV and a spectrogram PNG (look at the PNG).
 
+- For a gun, reload or bolt: `node audio/compare.mjs` renders it before and after the change, prints both levels and writes a page where the user can play both.
+
 ## 2. Measure the loudness over time
 For each WAV, print the RMS in dB every 0.1 s (Python with numpy and the `wave` module, run with `python3 -I`). Check:
 - **The onset:** no burst louder than the body of the sound unless it's meant (a thump). A sound driven every frame must rise from silence (see the Firefox automation rule in `client/src/audio/CLAUDE.md`).
