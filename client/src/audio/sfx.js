@@ -1,8 +1,8 @@
 /* ==========================================================================
  * Sfx — procedural Web Audio
  * --------------------------------------------------------------------------
- * Every sound is synthesised from noise bursts and oscillators, so no audio
- * files are needed. Sounds with a world position are attenuated, low-passed
+ * Every sound is synthesised from noise bursts and oscillators (the gunshots in
+ * gunshots.js, played here as buffers), so no audio files are needed. Sounds with a world position are attenuated, low-passed
  * and panned relative to the listener (set every frame from the camera).
  *
  * API
@@ -20,20 +20,25 @@
  * pu_kaboom, pu_double, down, revive. All original, synthesised like the rest.
  * ========================================================================== */
 import { Config } from '../core/config.js';
+import { GUN_KINDS, renderShot } from './gunshots.js';
 
 let ctx = null, master = null, reverbIn = null, noiseBuffer = null;
 let voices = 0;
 const L = { x: 0, y: 1.6, z: 0, yaw: 0 };
 
+// Each gun's level, and how much of it goes to the shared reverb (its own tail is in the sound: gunshots.js)
 const SHOT = {
-  rifle:   { crack: [2700, 0.10, 0.85], body: [950, 0.17, 0.62], thump: [150, 44, 0.11, 0.95], tail: 0.34, vol: 0.52 },
-  smg:     { crack: [3300, 0.075, 0.8], body: [1150, 0.12, 0.5], thump: [175, 55, 0.08, 0.72], tail: 0.24, vol: 0.46 },
-  lmg:     { crack: [2300, 0.12, 0.92], body: [720, 0.21, 0.72], thump: [122, 40, 0.13, 1.05], tail: 0.42, vol: 0.56 },
-  sniper:  { crack: [1900, 0.22, 1.0], body: [520, 0.42, 0.95], thump: [88, 28, 0.26, 1.25], tail: 0.75, vol: 0.7 },
-  shotgun: { crack: [1600, 0.19, 1.0], body: [620, 0.32, 0.95], thump: [96, 32, 0.21, 1.25], tail: 0.6, vol: 0.68 },
-  pistol:  { crack: [3100, 0.07, 0.7], body: [1250, 0.1, 0.45], thump: [185, 62, 0.07, 0.62], tail: 0.2, vol: 0.42 },
-  magnum:  { crack: [2100, 0.14, 1.0], body: [720, 0.26, 0.82], thump: [108, 34, 0.17, 1.15], tail: 0.52, vol: 0.62 }
+  rifle:   { vol: 0.53, rev: 0.12 },
+  smg:     { vol: 0.46, rev: 0.08 },
+  lmg:     { vol: 0.56, rev: 0.12 },
+  sniper:  { vol: 0.75, rev: 0.26 },
+  shotgun: { vol: 0.70, rev: 0.20 },
+  pistol:  { vol: 0.44, rev: 0.08 },
+  magnum:  { vol: 0.65, rev: 0.17 }
 };
+const SUPPRESSED = 0.16;                  // a suppressed shot's level against its gun's
+const SHOT_TAKES = 4, FAR_TAKES = 2;      // variants rendered of each gun, near and far
+const takes = new Map();                  // 'rifle', 'rifle/s', 'rifle/far'... -> AudioBuffers
 
 /** Lazily create the audio graph: master gain -> compressor -> output, plus a convolution reverb send. */
 function unlock() {
@@ -43,7 +48,8 @@ function unlock() {
     try { ctx = new Ctx(); } catch (e) { return null; }
     const comp = ctx.createDynamicsCompressor();
     comp.threshold.value = -16; comp.knee.value = 14; comp.ratio.value = 5;
-    comp.attack.value = 0.002; comp.release.value = 0.2;
+    // (an attack slow enough to let a gunshot's snap through: at 2 ms it flattened every one)
+    comp.attack.value = 0.01; comp.release.value = 0.2;
     master = ctx.createGain(); master.gain.value = Config.settings.volume;
     master.connect(comp); comp.connect(ctx.destination);
 
@@ -65,6 +71,7 @@ function unlock() {
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const nd = noiseBuffer.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    warmShots();
   }
   // resume() is refused (and its promise may reject) until the page has had a user gesture
   if (ctx.state !== 'running' && ctx.state !== 'closed') { try { ctx.resume().catch(() => {}); } catch (e) {} }
@@ -262,6 +269,49 @@ function tone(dest, t, dur, o = {}) {
   voices++; osc.onended = () => { voices--; };
 }
 
+/** One more take of a gun's report, rendered and kept. */
+function addTake(kind, sup, far) {
+  const key = kind + (sup ? '/s' : '') + (far ? '/far' : '');
+  const data = renderShot(kind, { suppressed: sup, far, rate: ctx.sampleRate });
+  const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
+  buf.getChannelData(0).set(data);
+  if (!takes.has(key)) takes.set(key, []);
+  takes.get(key).push(buf);
+  return takes.get(key);
+}
+
+/** Render every gun's takes a few ms at a time, while the menu is up (a shot fired before its turn renders its own first take). */
+function warmShots() {
+  const jobs = [];
+  for (let i = 0; i < SHOT_TAKES; i++) for (const [kind, sup] of GUN_KINDS) {
+    jobs.push([kind, sup, false]);
+    if (i < FAR_TAKES) jobs.push([kind, sup, true]);
+  }
+  const next = () => { const j = jobs.shift(); if (j) { addTake(...j); setTimeout(next, 15); } };
+  setTimeout(next, 200);
+}
+
+/** Play one take of a gun's report, never the same twice running, at a slightly different speed. */
+function report(dest, t, kind, sup, far, vol) {
+  const list = takes.get(kind + (sup ? '/s' : '') + (far ? '/far' : '')) || addTake(kind, sup, far);
+  const i = list.length > 1 ? ((list.last ?? -1) + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length : 0;
+  list.last = i;
+  const src = ctx.createBufferSource(); src.buffer = list[i];
+  src.playbackRate.value = 0.97 + Math.random() * 0.06;
+  const g = ctx.createGain(); g.gain.value = vol;
+  src.connect(g); g.connect(dest);
+  src.start(t);
+  voices++; src.onended = () => { voices--; };
+}
+
+/** A gun part striking home: a dull knock, a broad metallic tick and two short modes over it. */
+function clack(dest, t, freq, vol = 0.8) {
+  noise(dest, t, 0.03, { type: 'bandpass', freq, q: 1.1, vol: vol * 0.9 });
+  tone(dest, t, 0.035, { type: 'sine', f0: 190, f1: 120, vol: vol * 0.45 });
+  tone(dest, t, 0.03, { type: 'sine', f0: freq * 1.13, f1: freq * 1.1, vol: vol * 0.13 });
+  tone(dest, t, 0.02, { type: 'sine', f0: freq * 1.87, f1: freq * 1.84, vol: vol * 0.08 });
+}
+
 function click(dest, t, freq, vol = 0.3, dur = 0.03) {
   noise(dest, t, dur, { type: 'bandpass', freq, q: 3.5, vol });
 }
@@ -334,22 +384,14 @@ function play(type, opts = {}) {
         tone(out, t + 0.09, 0.2, { type: 'triangle', f0: 520, f1: 1750, vol: 0.07, attack: 0.08 });
         break;
       }
-      const p = SHOT[opts.kind] || SHOT.rifle;
-      const sup = !!opts.suppressed;
-      const vol = (opts.volume ?? 1) * p.vol * (sup ? 0.42 : 1);
-      const out = chain(pos, vol, sup ? 0.08 : p.tail * (pos ? 0.6 : 0.45));
-      if (sup) {
-        noise(out, t, 0.07, { type: 'bandpass', freq: 650, q: 1.2, vol: 1.0 });
-        noise(out, t, 0.035, { type: 'highpass', freq: 3800, vol: 0.55 });
-        tone(out, t, 0.06, { type: 'sine', f0: 140, f1: 60, vol: 0.6 });
-        click(out, t + 0.012, 2600, 0.5);
-      } else {
-        const j = 0.93 + Math.random() * 0.14;
-        noise(out, t, p.crack[1], { type: 'lowpass', freq: p.crack[0] * j, freqEnd: p.crack[0] * 0.35, vol: p.crack[2] });
-        noise(out, t, p.body[1], { type: 'bandpass', freq: p.body[0] * j, freqEnd: p.body[0] * 0.5, q: 0.8, vol: p.body[2] });
-        tone(out, t, p.thump[2], { type: 'sine', f0: p.thump[0] * j, f1: p.thump[1], vol: p.thump[3] });
-        if (!pos) click(out, t + 0.004, 4200, 0.25, 0.02);
-      }
+      const kind = SHOT[opts.kind] ? opts.kind : 'rifle', p = SHOT[kind];
+      const sup = !!opts.suppressed && GUN_KINDS.some(([k, s]) => s && k === kind);
+      const out = chain(pos, (opts.volume ?? 1) * p.vol * (sup ? SUPPRESSED : 1), sup ? 0.05 : p.rev);
+      // with distance the near take gives way to the far one: from 12 m, all of it by 60 m
+      const d = pos ? Math.hypot(pos.x - L.x, pos.y - L.y, pos.z - L.z) : 0;
+      const k = Math.max(0, Math.min(1, (d - 12) / 48));
+      if (k < 1) report(out, t, kind, sup, false, 1 - k);
+      if (k > 0) report(out, t, kind, sup, true, k);
       break;
     }
     case 'footstep': {
@@ -367,20 +409,21 @@ function play(type, opts = {}) {
       for (let i = 0; i < 5; i++) click(out, t + 0.15 + Math.random() * 0.6, 1800 + Math.random() * 2500, 0.18, 0.04);
       break;
     }
-    case 'mag_out': { const out = chain(pos, 0.35, 0.05); click(out, t, 2200, 0.7); noise(out, t + 0.02, 0.09, { type: 'bandpass', freq: 1500, q: 1.5, vol: 0.35 }); break; }
-    case 'mag_in': { const out = chain(pos, 0.4, 0.05); noise(out, t, 0.05, { type: 'bandpass', freq: 1200, q: 1.5, vol: 0.4 }); click(out, t + 0.05, 2800, 0.9); click(out, t + 0.075, 1800, 0.5); break; }
-    case 'charge': { const out = chain(pos, 0.4, 0.05); noise(out, t, 0.12, { type: 'bandpass', freq: 1800, freqEnd: 3400, q: 2, vol: 0.5 }); click(out, t + 0.14, 2400, 0.9); break; }
-    case 'bolt_up': { const out = chain(pos, 0.4, 0.05); click(out, t, 3200, 0.8); break; }
-    case 'bolt_back': { const out = chain(pos, 0.4, 0.05); noise(out, t, 0.1, { type: 'bandpass', freq: 2600, freqEnd: 1600, q: 2.2, vol: 0.6 }); break; }
-    case 'bolt_fwd': { const out = chain(pos, 0.4, 0.05); noise(out, t, 0.08, { type: 'bandpass', freq: 1600, freqEnd: 2800, q: 2.2, vol: 0.6 }); click(out, t + 0.09, 2400, 0.9); break; }
+    // Handling: steel parts, so low broad knocks (clack) and dull scrapes rather than bright clicks
+    case 'mag_out': { const out = chain(pos, 0.23, 0.05); clack(out, t, 1300, 0.7); noise(out, t + 0.03, 0.1, { type: 'bandpass', freq: 900, freqEnd: 650, q: 1, vol: 0.4 }); break; }
+    case 'mag_in': { const out = chain(pos, 0.26, 0.05); noise(out, t, 0.06, { type: 'bandpass', freq: 750, q: 1, vol: 0.45 }); clack(out, t + 0.05, 1250, 1); clack(out, t + 0.078, 1700, 0.45); break; }
+    case 'charge': { const out = chain(pos, 0.26, 0.05); noise(out, t, 0.12, { type: 'bandpass', freq: 1100, freqEnd: 1700, q: 1.3, vol: 0.5 }); clack(out, t + 0.11, 1500, 0.5); clack(out, t + 0.17, 1350, 1); break; }
+    case 'bolt_up': { const out = chain(pos, 0.25, 0.05); clack(out, t, 1900, 0.8); break; }
+    case 'bolt_back': { const out = chain(pos, 0.25, 0.05); noise(out, t, 0.1, { type: 'bandpass', freq: 1700, freqEnd: 1000, q: 1.4, vol: 0.6 }); clack(out, t + 0.09, 1200, 0.8); break; }
+    case 'bolt_fwd': { const out = chain(pos, 0.25, 0.05); noise(out, t, 0.08, { type: 'bandpass', freq: 1000, freqEnd: 1700, q: 1.4, vol: 0.6 }); clack(out, t + 0.09, 1400, 1); break; }
     case 'pump': {
-      const out = chain(pos, 0.5, 0.06);
-      noise(out, t, 0.08, { type: 'bandpass', freq: 1300, freqEnd: 900, q: 2, vol: 0.8 }); click(out, t + 0.08, 2000, 0.8);
-      noise(out, t + 0.16, 0.08, { type: 'bandpass', freq: 900, freqEnd: 1500, q: 2, vol: 0.8 }); click(out, t + 0.24, 2600, 0.9);
+      const out = chain(pos, 0.31, 0.06);
+      noise(out, t, 0.08, { type: 'bandpass', freq: 950, freqEnd: 600, q: 1.3, vol: 0.8 }); clack(out, t + 0.08, 1000, 1);
+      noise(out, t + 0.16, 0.08, { type: 'bandpass', freq: 650, freqEnd: 1050, q: 1.3, vol: 0.8 }); clack(out, t + 0.24, 1250, 1.1);
       break;
     }
-    case 'shell_in': { const out = chain(pos, 0.35, 0.04); noise(out, t, 0.05, { type: 'bandpass', freq: 1100, q: 2, vol: 0.6 }); click(out, t + 0.05, 2300, 0.7); break; }
-    case 'slide_rel': { const out = chain(pos, 0.4, 0.05); click(out, t, 3000, 0.9); noise(out, t, 0.05, { type: 'bandpass', freq: 2400, q: 2, vol: 0.4 }); break; }
+    case 'shell_in': { const out = chain(pos, 0.23, 0.04); noise(out, t, 0.05, { type: 'bandpass', freq: 750, q: 1.3, vol: 0.6 }); clack(out, t + 0.05, 1300, 0.7); break; }
+    case 'slide_rel': { const out = chain(pos, 0.25, 0.05); noise(out, t, 0.04, { type: 'bandpass', freq: 1500, q: 1.3, vol: 0.4 }); clack(out, t + 0.025, 1600, 1); break; }
     case 'dry': { const out = chain(null, 0.3, 0); click(out, t, 3400, 0.9, 0.02); break; }
     case 'switch': { const out = chain(null, 0.28, 0.02); noise(out, t, 0.12, { type: 'bandpass', freq: 900, q: 0.9, vol: 0.4 }); click(out, t + 0.1, 2600, 0.6); break; }
     case 'shell_drop': {
