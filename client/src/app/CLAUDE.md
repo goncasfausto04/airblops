@@ -8,10 +8,11 @@ The player can change them (round 59): `core/keybinds.js` has the list of action
 Defaults: Q/E lean, Z last weapon, F quick melee (in zombies, the use/revive key wherever a prompt shows: `Zombies.interact()` returns true), V knife inspect, ` the admin panel (admins only). Don't bind E to an action. The pause menu's "Kill and respawn" (`Match.suicide`, free-for-all only; it works in god mode) is a normal self-death: no kill credit, the score penalty.
 
 ## Menu
-- The screens are `start` → `modes` → `servers` (multiplayer only) → `mp` (class) or `zm` (briefing). Keep anything new for a mode on its screen and account things on start; use the `.sp-only` / `.mp-only` / `.ffa-only` / `.zm-only` classes rather than new show/hide code.
+- The screens are `start` → `modes` → `servers` (multiplayer only) → `mp` (class), `zm` or `ar` (briefings). Keep anything new for a mode on its screen and account things on start; use the `.sp-only` / `.mp-only` / `.ffa-only` / `.zm-only` / `.ar-only` / `.no-ar` classes rather than new show/hide code.
 - Singleplayer never needs an account or the network, and leaves any server (`pickPlay('sp')` calls `Net.leave()`), because `Match.start` reads `Net.server()`.
 - Whatever the backdrop adds to the scene is hidden or removed in `syncBackdrop()` once a match starts, and a menu camera change leaves the match's FOV and exposure alone (`syncBackdrop` resets both).
 - The start, mode and server screens, the idle operators and the tile pictures are placed for the bridge (`MENU_MAP`); the class screen and the zombies briefing move to the chosen map (the server's, online), at its `MENU_SPOT` and `ZM_MENU` (the bridge's are the defaults in `backdrop.js`). The tile pictures come from the scene: if the bridge changes around (−8, 17) or (12, 16), check `SHOTS` in `menu-art.js` again (`window.__menuArt` in dev).
+- The arena tile's picture is taken in the office, which isn't built at boot: `paintArenaTile` (from `main.js`, after `World.buildPending`), through `onEmptyMap` so nothing of the menu is in it.
 - **Settings:** the controls live once, in the pause menu (`#settings-fields`); the top bar's Settings panel borrows them while it is open (`setSettings`). A new setting goes there, in `Config.settings` (defaults and the checks in its loader) and in `syncSettings`.
 
 ## Admin panel (round 43)
