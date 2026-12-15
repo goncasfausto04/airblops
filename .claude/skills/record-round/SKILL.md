@@ -1,14 +1,14 @@
 ---
 name: record-round
-description: Use after finishing any piece of work on Airblops (a feature, fix or tweak the user asked for), before telling the user it's done: records the round in docs/history.md, updates the CLAUDE.md files it touched, and commits in the house style.
+description: Use when the user has approved a finished piece of work on Airblops (a feature, fix or tweak): records the round in docs/history.md, updates the CLAUDE.md files it touched, and commits in the house style. Not before their yes.
 ---
 
 # Record a round
 
-Each user request is a round. When the work is done and checked:
+Each user request is a round. The order is: do the work, check it (`verify`), show the user what changed and what was checked, and wait. **Only after their yes** do the steps below. If they ask for changes instead, make them first: the round is recorded once, as it ended up.
 
 ## 1. The history entry
-- Open `docs/history.md` and find the last numbered entry before `## Verified, by round`. The new entry is the next list number, "**Round N.**" with N one more than the last round (the list number runs one ahead of the round: round 46 is item 47).
+- Don't read `docs/history.md` whole (over 190 KB). Find the end with `grep -n "Round [0-9]*\.\|^## Verified" docs/history.md | tail -3` and read only the last entry, for its shape. The new entry is the next list number, "**Round N.**" with N one more than the last round (the list number runs one ahead of the round: round 46 is item 47).
 - Insert it just before `\n## Verified, by round\n`. Shape:
   - First line: what the user asked, in their terms (quote a phrase when it carries the intent: "horrid and stupidly loud").
   - `-` bullets: what changed and why, naming the files, functions and numbers a later reader needs (old → new values when tuning).
@@ -31,5 +31,6 @@ Each user request is a round. When the work is done and checked:
 - Don't push: the user pushes.
 
 ## 4. Tell the user
-- What changed for them, what was checked and how, and what wasn't (a sound you couldn't hear, a deploy you didn't make).
+- That it is committed and ready to push, and anything still unchecked (a sound you couldn't hear, a deploy you didn't make). Don't repeat the summary they already approved.
 - Which services redeploy on push: Vercel for `client/`, `shared/`, `vercel.json`; Render for `server/`, `shared/`, `render.yaml`. A `PROTOCOL_VERSION` bump needs both before joins work again.
+- If the next request is a different piece of work, suggest `/clear` first: the history and the area files hold what it needs, and a long conversation is read again at every step.

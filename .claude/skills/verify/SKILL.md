@@ -13,8 +13,9 @@ description: Use before calling an Airblops change done, or when asked to test o
   `cd client && npx vite --port 5180 --strictPort` (in the background), then `AIRBLOPS_URL=http://localhost:5180 node <harness>` from `tools/`.
 - Stop only the Vite you started. `pkill -f "vite --port 5180"` also matches the shell running it and kills your own command; use `pkill -f "[v]ite --port 5180"` (the brackets stop it matching itself), or stop the background task by its id.
 - Don't edit client files while a harness runs (Vite reloads and the run dies).
-- Long runs flood the context: if the user agrees to subagents, hand them to the `test-runner` agent.
+- **Who runs them:** one short harness, run it yourself and keep only the end of its output (`| tail -20`). Two or more harnesses, a long one, or many screenshots to look at: hand them to the `test-runner` agent (the user has agreed to this; no need to ask).
 - Save outputs to the scratchpad or `tools/out/`, and look at the screenshots you take: a passing exit code doesn't show a model looks right.
+- **Pictures are costly and stay in the context:** open one sheet, at most 1400 px wide, not each full-size file: `magick montage a.png b.png c.png d.png -tile 2x -geometry 690x+4+4 <scratchpad>/sheet.png`. Open a single picture at full size only for a detail the sheet can't show.
 
 ## Which harnesses (in `tools/`; details in `tools/README.md`)
 | Change | Run |
@@ -24,6 +25,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
 | Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
+| Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Melee, walls, swipes | `match/melee.mjs` |
 | A sound | the `check-sound` skill |
 | A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |
