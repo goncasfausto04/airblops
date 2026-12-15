@@ -4,9 +4,18 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`; `maps/escritorio/` has none, its plan is in `layout.js`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
-- **`docs/history.md`:** every round (one request each; rounds 1 to 68 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
-- **Skills (`.claude/skills/`):** `record-round` (after every piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
-- **Agent (`.claude/agents/test-runner.md`):** runs the long browser harnesses and reports only the results. Use it when the user asks for subagents or a run would flood the context.
+- **`docs/history.md`:** every round (one request each; rounds 1 to 69 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
+- **Skills (`.claude/skills/`):** `record-round` (once the user approves a piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
+- **Agents (`.claude/agents/`):** `scout` (searches the code and returns a short map) and `test-runner` (runs the harnesses and reports only the results). See "Keeping sessions small".
+- **`.claude/settings.json`:** turns off, for this project only, the plugins and claude.ai connectors it doesn't use, and compacts at 200,000 tokens. Supabase stays on for `admin-account`. To check a deploy on Vercel or Render, use the live pages (`/status`) or ask the user.
+
+## Keeping sessions small
+Everything read stays in the conversation and is read again at every step, so bring in only what the task needs.
+- **Outline before reading:** `node scripts/outline.js <files or folders> [--short]` prints what each file owns and its functions with line ranges. Then read those ranges (`sed -n '120,180p'`), not whole files, unless the file is short or you are reworking most of it.
+- **Never read whole:** `docs/history.md` (over 190 KB; `grep -n "Round 42\." docs/history.md`, then those lines), the generated `geo-data.js` and `skyline-data.js`.
+- **Subagents, standing permission from the user:** use `scout` for a question across three or more folders, and `test-runner` for several harnesses or many screenshots, without asking. They cost tokens of their own: for a known file, a grep or one short check, do it yourself. Other agents only when the user asks.
+- **Long output** goes to a file in the scratchpad; print the end or the failing lines.
+- **One piece of work per session:** after a round is committed, suggest `/clear`.
 
 ## Status
 - **Live:** client https://airblops.vercel.app (Vercel), server https://airblops-server.onrender.com (Render, free), accounts and records in Supabase. Vercel deploys a push that touches `client/`, `shared/` or `vercel.json`; Render one that touches `server/`, `shared/` or `render.yaml`.
@@ -21,7 +30,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 - `scripts/bake-lisbon.js`, `scripts/bake-airport.js`, `scripts/bake-skyline.js`: regenerate the bridge's and the airport's Lisbon scenery data (shared code in `scripts/lib/`). `docs/`: screenshots and `history.md`.
 
 ## Commands (repo root)
-`npm run setup` · `npm run dev` (server on :8787 + Vite on :5173; needs `GAME_PASSWORD` in `server/.env`) · `npm run lint` · `npm test` · `npm run check` (lint, server tests, production build) · `npm run build --prefix client`
+`node scripts/outline.js <path>` (what is in a file) · `npm run setup` · `npm run dev` (server on :8787 + Vite on :5173; needs `GAME_PASSWORD` in `server/.env`) · `npm run lint` · `npm test` · `npm run check` (lint, server tests, production build) · `npm run build --prefix client`
 
 ## Rules for everything
 - **three.js is pinned to `0.128.0`** (r128 APIs such as `outputEncoding` and `sRGBEncoding`). Don't upgrade it casually; `weapons/glove-material.js` and `characters/soldier-material.js` patch r128 shader chunks.
