@@ -16,15 +16,16 @@
  * Net keeps two views of the server's players:
  *   members  everyone present
  *   peers    3D avatars of members that are in a match (created on their first state);
- *            an avatar shows only to players in the same mode (multiplayer or zombies)
+ *            an avatar shows only to players in the same mode (free-for-all, zombies or arena)
  *
  * API
- *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onBots, onNade, onPeerShot, onSessionExpired })
+ *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onBots, onNade, onArena, onPeerShot, onSessionExpired })
  *        onRoomChange()   anything about the server, its players or the connection changed
  *        onHit(dmg, peer, weaponName, head, blast)   blast: { x, y, z } for an explosion, else null
  *        onKillfeed(killer, victim, weaponName, head, killerId), onZombies(from, zstate | zevent)
  *        onBots(from, bstate | bevent)   multiplayer bots (bots/sync.js)
  *        onNade(from, nade, peer)        a grenade / airstrike from a player in our mode
+ *        onArena(from, aevent)           arena 1v1 rounds (match/arena.js)
  *        onPeerShot(peer, from, suppressed)   someone in our mode fired (the bot host lets its bots hear it)
  *        onSessionExpired()   the server refused our login
  *   Servers (logged in)
@@ -151,6 +152,9 @@ const handlers = {
       case MSG.BEVENT:
         callbacks.onBots?.(from, msg);
         break;
+      case MSG.AEVENT:
+        callbacks.onArena?.(from, msg);
+        break;
       case MSG.NADE: {
         const p = peers.get(from);
         if (p && p.inMatch && sameMode(p)) callbacks.onNade?.(from, msg, p);
@@ -160,8 +164,10 @@ const handlers = {
   }
 };
 
-/** Is this avatar's owner playing the same mode as we are (multiplayer or zombies)? */
-const sameMode = (p) => (p.mode === 'zm') === (S.game.mode === 'ZM');
+/** Our mode as the `state` message names it: 'mp' (free-for-all), 'zm' or 'ar'. */
+const modeKey = () => ({ ZM: 'zm', AR: 'ar' }[S.game.mode] || 'mp');
+/** Is this avatar's owner playing the same mode as we are? */
+const sameMode = (p) => p.mode === modeKey();
 
 const _dir = new THREE.Vector3();
 /** Another player's bullet: mark the wall it ended on (a hit on someone ends short of any wall). */
@@ -258,7 +264,7 @@ function enterServer(t) {
   changed();
 }
 
-/** Open a game server: spec { name, mode: 'ffa' | 'zm', players, skill } (the server cleans it). */
+/** Open a game server: spec { name, mode: 'ffa' | 'zm' | 'ar', map, players, skill } (the server cleans it). */
 const createServer = (spec) => enterServer({ create: spec });
 /** Join an open game server by id. */
 const joinServer = (id) => enterServer({ room: id });
@@ -282,7 +288,7 @@ function sendState() {
     type: MSG.STATE, name: player.name, team: player.team, weaponId: slot ? slot.id : 'm4a1',
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
     crouch: !!player.crouching, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
-    mode: S.game.mode === 'ZM' ? 'zm' : 'mp', down: !!player.down,
+    mode: modeKey(), down: !!player.down, hp: Math.max(0, Math.ceil(player.hp)),
     kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score))
   });
 }

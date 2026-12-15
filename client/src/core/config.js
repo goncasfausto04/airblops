@@ -11,7 +11,7 @@ const QUALITIES = ['AUTO', 'HIGH', 'MEDIUM', 'LOW'];
 
 /** User settings (persisted). */
 const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true, invertY: false, showFps: false, keys: {}, keyNames: {} };   // keys, keyNames: core/keybinds.js
-/** Profile and last menu choices (persisted). mode: 'FFA' (multiplayer) | 'ZM' (zombies). */
+/** Profile and last menu choices (persisted). mode: 'FFA' (free-for-all) | 'ZM' (zombies) | 'AR' (arena 1v1). */
 const profile = { name: 'Player_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
 
 /** Physics & movement tuning shared by the player and bots. */
@@ -156,7 +156,7 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     if (typeof name === 'string' && name.trim()) profile.name = name.trim().slice(0, 16);
     const cid = p.classId || p.selectedClassId;
     if (CLASSES.some((c) => c.id === cid)) profile.classId = cid;
-    if (p.mode === 'ZM') profile.mode = 'ZM';   // anything else (an old 'TDM' too) is free-for-all
+    if (p.mode === 'ZM' || p.mode === 'AR') profile.mode = p.mode;   // anything else (an old 'TDM' too) is free-for-all
     if ([4, 6, 8].includes(p.players)) profile.players = p.players;
     if ([0.75, 1, 1.3].includes(p.skill)) profile.skill = p.skill;
     if (p.map === 'aeroporto') profile.map = p.map;   // free-for-all map in singleplayer

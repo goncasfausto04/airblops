@@ -36,7 +36,7 @@
  * ('ffa' free-for-all or 'zm' zombies) and, for free-for-all, how many slots the
  * bots fill and how good they are. Its id is a 4-character code.
  *   SERVER_INFO  { id, name, mode, map, players, skill, owner, count, max }
- *                map: one of SERVER_MAPS (either mode),
+ *                map: one of SERVER_MAPS (ARENA_MAP in arena 1v1),
  *                players: slots filled with bots (free-for-all), count: people in it now
  *
  * Control messages
@@ -55,7 +55,7 @@
  * Game messages (client -> server -> the other clients in the room). A message
  * with a `to` field (a peer id) is delivered to that player only.
  *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, lean -1..1, mode
- *             'mp' | 'zm', downed flag, kills, deaths, points)
+ *             'mp' | 'zm' | 'ar', downed flag, health, kills, deaths, points)
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
  *   hit       damage dealt to one player (`to`)
  *   killfeed  kill notification. The victim sends it; `killerId` is set when the
@@ -77,6 +77,11 @@
  *   nade      grenades and the airstrike (see NADE_EVENTS): a throw (everyone flies
  *             the grenade), its explosion (the thrower decides where and whom it
  *             hurts), an airstrike flyover
+ *   aevent    arena 1v1 (see AEVENTS; the lower peer id of the two runs the rounds):
+ *             `ready` (waiting for a round: n, a, b say where our match stands), `round`
+ *             (number n, the gun both get, the receiver's side, the score), `down` (the
+ *             sender died in round n), `end` (round n's winner, '' for nobody, and the
+ *             score). a is the sender's rounds won, b the receiver's
  *
  * The server never trusts the shape of a game message: sanitizeGameMessage()
  * rebuilds it field by field (types checked, numbers clamped, strings cut and
@@ -89,8 +94,8 @@
  * friendly matches between colleagues but not cheat-proof.
  */
 
-/** v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 9;
+/** v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
+export const PROTOCOL_VERSION = 10;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -131,7 +136,8 @@ export const MSG = Object.freeze({
   ZEVENT: 'zevent',
   BSTATE: 'bstate',
   BEVENT: 'bevent',
-  NADE: 'nade'
+  NADE: 'nade',
+  AEVENT: 'aevent'
 });
 
 /** Co-op zombies: numbers per zombie in a zstate message (id, x, y, z, yaw, hp, flags), and the most zombies one carries. */
@@ -154,6 +160,9 @@ export const SHOT_FLAGS = Object.freeze({ wall: 1, body: 2, head: 4 });
 export const BEVENTS = Object.freeze(['hit', 'dmg', 'die', 'killed', 'bye']);
 /** Grenades and the airstrike: thrown (flies on every screen), exploded, airstrike flyover. */
 export const NADE_EVENTS = Object.freeze(['throw', 'boom', 'jet']);
+
+/** Arena 1v1: ready for a match, a round begins, a player died, a round is over. */
+export const AEVENTS = Object.freeze(['ready', 'round', 'down', 'end']);
 
 export const ERROR = Object.freeze({
   BAD_MESSAGE: 'bad-message',
@@ -197,11 +206,14 @@ export function randomRoomCode(random = Math.random) {
   return code;
 }
 
-/** Game server modes: free-for-all and zombies. */
-export const SERVER_MODES = Object.freeze(['ffa', 'zm']);
+/** Game server modes: free-for-all, zombies and arena 1v1. */
+export const SERVER_MODES = Object.freeze(['ffa', 'zm', 'ar']);
 export const SERVER_NAME_MAX_LENGTH = 24;
-/** Maps a server can run, in either mode: the bridge and the airport. */
+/** Maps a free-for-all or zombies server can run: the bridge and the airport. */
 export const SERVER_MAPS = Object.freeze(['ponte', 'aeroporto']);
+/** Arena 1v1 is always played in the office, by exactly two people (no bots on a server). */
+export const ARENA_MAP = 'escritorio';
+export const ARENA_PLAYERS = 2;
 /** Free-for-all slots the bots fill (people included), and their skill range. */
 const SERVER_SLOTS = { min: 2, max: MAX_PLAYERS_PER_ROOM, fallback: 6 };
 const BOT_SKILL = { min: 0.5, max: 1.5, fallback: 1 };
@@ -210,12 +222,12 @@ const BOT_SKILL = { min: 0.5, max: 1.5, fallback: 1 };
 export function cleanServerSpec(spec, owner = 'Player') {
   const s = spec && typeof spec === 'object' ? spec : {};
   const name = text(s.name, SERVER_NAME_MAX_LENGTH * 2).trim().replace(/\s+/g, ' ').slice(0, SERVER_NAME_MAX_LENGTH);
-  const mode = SERVER_MODES.includes(s.mode) ? s.mode : 'ffa';
+  const mode = SERVER_MODES.includes(s.mode) ? s.mode : 'ffa', arena = mode === 'ar';
   return {
     name: name || `${owner}'s server`.slice(0, SERVER_NAME_MAX_LENGTH),
     mode,
-    map: SERVER_MAPS.includes(s.map) ? s.map : 'ponte',
-    players: Number.isFinite(s.players) ? int(s.players, SERVER_SLOTS.min, SERVER_SLOTS.max) : SERVER_SLOTS.fallback,
+    map: arena ? ARENA_MAP : SERVER_MAPS.includes(s.map) ? s.map : 'ponte',
+    players: arena ? ARENA_PLAYERS : Number.isFinite(s.players) ? int(s.players, SERVER_SLOTS.min, SERVER_SLOTS.max) : SERVER_SLOTS.fallback,
     skill: Number.isFinite(s.skill) ? Math.round(num(s.skill, BOT_SKILL.min, BOT_SKILL.max) * 100) / 100 : BOT_SKILL.fallback
   };
 }
@@ -269,7 +281,7 @@ const GAME_MESSAGES = {
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
     crouch: flag(m.crouch), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),
-    mode: m.mode === 'zm' ? 'zm' : 'mp', down: flag(m.down),
+    mode: m.mode === 'zm' || m.mode === 'ar' ? m.mode : 'mp', down: flag(m.down), hp: int(m.hp, 0, 999),
     kills: int(m.kills, 0, 99999), deaths: int(m.deaths, 0, 9999), score: int(m.score, 0, 99999999)
   }),
   [MSG.SHOOT]: (m) => ({
@@ -330,6 +342,15 @@ const GAME_MESSAGES = {
     fuse: num(m.fuse, 0, 5),
     r: num(m.r, 0, 12, 7),
     kind: m.kind === 'air' ? 'air' : 'frag'
+  } : null),
+  [MSG.AEVENT]: (m) => (AEVENTS.includes(m.ev) ? {
+    ev: m.ev,
+    n: int(m.n, 0, 999),
+    a: int(m.a, 0, 99), b: int(m.b, 0, 99),
+    side: int(m.side, 0, 1),
+    gun: word(m.gun),
+    win: isPeerId(m.win) ? m.win : '',
+    ...(isPeerId(m.to) ? { to: m.to } : {})
   } : null)
 };
 

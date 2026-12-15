@@ -9,9 +9,10 @@
  *
  * Modes (S.game.mode): 'FFA' free-for-all against bots and the people on the
  * game server, or 'ZM' zombies (co-op, run by zombies/index.js; Match only
- * starts, ends and frames it). Singleplayer takes the mode and bot settings
+ * starts, ends and frames it), or 'AR' arena 1v1 (rounds run by arena.js, in the office;
+ * Match starts, ends and frames it too). Singleplayer takes the mode and bot settings
  * from the profile, a game server from its own settings (Net.server()); so does the map
- * (the bridge or the airport, in either mode; zombies plays at night). The world
+ * (the bridge or the airport, in those two modes; zombies plays at night). The world
  * switches to the match's map at start and back to the menu's map on leaving (World.useMap).
  * (Team deathmatch was removed in round 22; an old profile's 'TDM' loads as free-for-all.)
  *
@@ -37,7 +38,7 @@
  *   scoreboard()                     data for UI.scoreboard
  * ========================================================================== */
 import * as THREE from 'three';
-import { MSG } from '@shared/protocol.js';
+import { ARENA_MAP, MSG } from '@shared/protocol.js';
 import { Main } from '../app/main.js';
 import { Sfx } from '../audio/sfx.js';
 import { Bots } from '../bots/bots.js';
@@ -56,6 +57,8 @@ import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
+import { ARENA } from './arena-rules.js';
+import { Arena } from './arena.js';
 
 const P = S.player;
 const G = S.game;
@@ -77,6 +80,7 @@ function start() {
   const server = Net.server();
   const mapId = server ? server.map || 'ponte' : prof.map;
   if ((server ? server.mode === 'zm' : prof.mode === 'ZM')) { startZombies(mapId); return; }
+  if (server ? server.mode === 'ar' : prof.mode === 'AR') { startArena(server ? server.skill : prof.skill); return; }
   World.useMap(mapId);
   World.setMood('day');
   G.mode = 'FFA';
@@ -123,8 +127,29 @@ function startZombies(mapId) {
   Main.onMatchStart();
 }
 
+/** Arena 1v1 (the office, by day): Arena runs the rounds. */
+function startArena(skill) {
+  World.useMap(ARENA_MAP);
+  World.setMood('day');
+  Object.assign(G, { mode: 'AR', botSkill: skill, players: 2, scoreLimit: ARENA.wins, timeLeft: 0, paused: false });
+  Input.clear();
+  P.name = Config.profile.name;
+  Player.reset();
+  clearFlights();
+  Effects.clear();
+  World.resetGlass();
+  BotSync.stop();
+  G.phase = 'playing';
+  UI.setScreen('hud');
+  UI.death(null);
+  UI.zombiesMode(false);
+  Arena.start();
+  Main.onMatchStart();
+}
+
 function leave() {
   Zombies.leave();
+  Arena.stop();
   UI.zombiesMode(false);
   BotSync.stop();
   G.phase = 'menu'; G.paused = false;
@@ -176,6 +201,14 @@ function showResults() {
   Net.flushState();
   if (G.mode === 'ZM') {
     UI.results({ title: headline, sub, win, ...Zombies.results() });
+    UI.setScreen('results');
+    Main.onMatchEnd();
+    return;
+  }
+  if (G.mode === 'AR') {
+    UI.results({ title: headline, sub, win, draw, ...Arena.results() });
+    Arena.stop();
+    Bots.clear();
     UI.setScreen('results');
     Main.onMatchEnd();
     return;
@@ -241,6 +274,7 @@ function onPeerKill(victimName, weaponName, head) {
 }
 
 function rewardStreak() {
+  if (G.mode === 'AR') return;   // a duel: nothing but the gun
   const now = G.clock, ks = Config.MATCH.streaks;
   if (P.streak === ks.uav) { P.uavUntil = now + 20; UI.banner('AWACS online', 'Enemies show on the minimap'); Sfx.play('streak'); }
   else if (P.streak === ks.afterburner) { P.overdriveUntil = now + 15; UI.banner('Afterburner', 'Faster movement, handling and reloads'); Sfx.play('streak'); }
@@ -258,7 +292,7 @@ function onBotKill(killer, victim, weaponName, head) {
 function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   if (P.god) return;   // admin panel (testing)
   if (G.mode === 'ZM') { Zombies.hurt(amount, fromPos); return; }
-  if (P.dead || G.phase !== 'playing') return;
+  if (P.dead || G.phase !== 'playing' || (G.mode === 'AR' && !Arena.fighting())) return;
   P.hp = Math.max(0, P.hp - amount);
   P.lastDamageAt = G.clock;
   P.punchPitch += 0.018 + Math.random() * 0.02;
@@ -296,7 +330,7 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
 
 /** The pause menu's kill button (free-for-all): die now and respawn as after any death, even in god mode. */
 function suicide() {
-  if (G.mode === 'ZM' || P.dead || G.phase !== 'playing') return;
+  if (G.mode !== 'FFA' || P.dead || G.phase !== 'playing') return;
   const god = P.god;
   P.god = false;
   damagePlayer(P.hp + 1, P, 'Suicide');
@@ -415,7 +449,7 @@ function buildPlane() {
 }
 
 function callAirstrike() {
-  if (!P.airstrikeReady || P.dead || flights.some((f) => f.bombs) || G.phase !== 'playing' || G.mode === 'ZM') return;
+  if (!P.airstrikeReady || P.dead || flights.some((f) => f.bombs) || G.phase !== 'playing' || G.mode !== 'FFA') return;
   P.airstrikeReady = false;
   UI.banner('A400M inbound', 'Carpet run on enemy positions');
   const foes = [...Bots.list.filter((b) => !b.dead), ...Net.matchPeers().filter((p) => !p.dead)];
@@ -475,6 +509,7 @@ function update(dt) {
   G.clock += dt;
   if (G.phase === 'ending' && (endTimer -= dt) <= 0) { showResults(); return; }
   if (G.mode === 'ZM') { updateZombies(dt); return; }
+  if (G.mode === 'AR') { updateArena(dt); return; }
   if (G.phase === 'playing') G.timeLeft = Math.max(0, G.timeLeft - dt);
   Player.update(dt);
   if (P.dead && P.respawnTimer <= 0 && G.phase === 'playing') { Player.spawnAt(pickSpawn(P.team, P)); UI.death(null); }
@@ -499,6 +534,16 @@ function updateZombies(dt) {
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
 }
 
+function updateArena(dt) {
+  Player.update(dt);
+  Arena.update(dt, botContext());
+  Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
+  Net.update(dt);
+  UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot(), { ...Arena.score(), note: Arena.note() });
+  UI.minimap(P, G, Bots.list, Net.peers, false);
+  if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
+}
+
 /** All participants sorted by score. */
 function rows() {
   const list = [{ name: P.name, weapon: Player.currentWeapon().name, kills: P.kills, deaths: P.deaths, score: P.score, team: P.team, me: true }];
@@ -510,6 +555,7 @@ function rows() {
 
 function scoreboard() {
   if (G.mode === 'ZM') return Zombies.scoreboard();
+  if (G.mode === 'AR') return Arena.scoreboard();
   return {
     title: 'Free-for-all',
     timeLeft: G.timeLeft, mode: G.mode, rows: rows()

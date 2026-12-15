@@ -355,6 +355,33 @@ test('zombies runs keep the best per account and feed the leaderboard', async ()
   assert.equal((await post('/account/records', { token: 'bad' })).status, 401);
 });
 
+test('an arena server takes two people, then says it is full', async () => {
+  const opened = async (ws, prefix, extra) => { send(ws, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount(prefix), ...extra }); };
+  const a = await connect(), b = await connect(), c = await connect();
+  await opened(a, 'duela', { create: { name: 'Duel', mode: 'ar' } });
+  const { server, id } = await next(a, ofType('welcome'));
+  assert.deepEqual([server.mode, server.map, server.players, server.max], ['ar', 'escritorio', 2, 2]);
+  await opened(b, 'duelb', { room: server.id });
+  await next(b, ofType('welcome'));
+  await opened(c, 'duelc', { room: server.id });
+  assert.equal((await next(c, ofType('error'))).code, 'room-full');
+  send(b, { type: 'aevent', ev: 'ready', n: 0, to: id });
+  assert.equal((await next(a, ofType('aevent'))).ev, 'ready');
+  // The same account again (its old connection died without closing): it takes its own place, nobody else's
+  const back = await connect(), token = await newAccount('dueld');
+  b.close(); await settle();
+  const d = await connect();
+  send(d, { type: 'join', v: PROTOCOL_VERSION, token, room: server.id });
+  const old = await next(d, ofType('welcome'));
+  send(back, { type: 'join', v: PROTOCOL_VERSION, token, room: server.id });
+  const again = await next(back, ofType('welcome'));
+  assert.notEqual(again.id, old.id);
+  assert.deepEqual(again.peers.map((p) => p.id), [id], 'the old connection is gone');
+  assert.equal((await next(d, ofType('error'))).code, 'room-full', 'and knows it, so it does not come back');
+  a.close(); back.close(); c.close(); d.close();
+  await settle();
+});
+
 test('servers are opened with a spec, listed for logged-in players, joined by id and closed when empty', async () => {
   const token = await newAccount('owner');
   const list = async (t) => post('/account/servers', { token: t });

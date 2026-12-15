@@ -253,12 +253,12 @@
         <button id="play-sp" class="play-item">
           <span class="pi-key">1</span>
           <strong>Singleplayer</strong>
-          <span class="pi-desc">You against the bots, or alone against the horde. No account needed.</span>
+          <span class="pi-desc">You against the bots, one of them in a duel, or alone against the horde. No account needed.</span>
         </button>
         <button id="play-mp" class="play-item">
           <span class="pi-key">2</span>
           <strong>Multiplayer <em id="mp-lock" class="pi-lock" hidden>Account needed</em></strong>
-          <span class="pi-desc">Join a server with your friends, or open one. Free-for-all or co-op zombies.</span>
+          <span class="pi-desc">Join a server with your friends, or open one. Free-for-all, co-op zombies or 1v1.</span>
         </button>
       </nav>
       <aside class="start-side">
@@ -279,7 +279,7 @@
       </aside>
     </section>
 
-    <!-- Mode: free-for-all or zombies -->
+    <!-- Mode: free-for-all, zombies or arena 1v1 -->
     <section id="scr-modes" class="scr scr-modes" hidden>
       <div class="modes-head">
         <div class="eyebrow" id="modes-eyebrow">Singleplayer</div>
@@ -304,6 +304,15 @@
             <span class="mt-desc" id="mode-zm-desc"></span>
           </span>
         </button>
+        <button id="mode-ar" class="mode-tile ar">
+          <span class="mt-art"></span>
+          <span class="mt-key">3</span>
+          <span class="mt-body">
+            <span class="mt-eyebrow" id="mode-ar-eyebrow">Two players</span>
+            <strong>Arena 1v1</strong>
+            <span class="mt-desc" id="mode-ar-desc"></span>
+          </span>
+        </button>
       </div>
     </section>
 
@@ -324,11 +333,12 @@
       <aside class="srv-create block">
         <div class="block-head"><h3>Open a server</h3></div>
         <label class="field"><span class="label">Name</span><input id="srv-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" /></label>
-        <div class="field"><span class="label">Map</span><div id="srv-map" class="seg"></div></div>
+        <div class="field no-ar"><span class="label">Map</span><div id="srv-map" class="seg"></div></div>
         <div class="field ffa-only"><span class="label">Players</span><div id="srv-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div>
           <span class="small faint">Bots fill the slots nobody takes.</span></div>
         <div class="field ffa-only"><span class="label">Bots</span><div id="srv-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
         <p class="small faint zm-only">Everyone on the server plays the same zombies game. It stays open while anyone is on it.</p>
+        <p class="small faint ar-only">Two players, no bots, always in the office. You can wait there until someone joins.</p>
         <button id="srv-create" class="btn primary block">Open and join</button>
       </aside>
     </section>
@@ -370,7 +380,26 @@
       </div>
     </section>
 
-    <!-- Map, who you play with, and Deploy (class screen and briefing) -->
+    <!-- Arena 1v1: how it works -->
+    <section id="scr-ar" class="scr scr-ar" hidden>
+      <div class="col-left">
+        <div class="eyebrow" id="ar-eyebrow">Arena 1v1</div>
+        <h2 class="scr-title">One against one</h2>
+        <div class="block match-opts sp-only">
+          <div class="opt"><span class="label">Bot</span><div id="opt-ar-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
+        </div>
+        <ol class="briefing">
+          <li><b>Rounds</b><span>One life each. First to 10 rounds wins the match.</span></li>
+          <li><b>Guns</b><span>Every round draws a gun at random, and both of you get the same one, with a knife and one frag grenade.</span></li>
+          <li><b>Ends</b><span>You start at opposite ends of the floor and swap after every round.</span></li>
+          <li><b>Health</b><span>100 each, and it doesn't come back until the next round.</span></li>
+          <li><b>Time</b><span>90 seconds. When they run out, whoever has more health takes the round; if it's equal, nobody does.</span></li>
+          <li class="mp-only"><b>Leaving</b><span>If your opponent is gone for 5 seconds, you win the match.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Map, who you play with, and Deploy (class screen and briefings) -->
     <footer class="deploy-bar">
       <div class="map-card">
         <canvas id="map-preview" width="400" height="286"></canvas>

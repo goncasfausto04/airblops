@@ -3,11 +3,12 @@
  * pause menu, and in the Settings panel the top bar opens, which borrows them).
  *
  *   start    Singleplayer or Multiplayer, plus the account (guest card or records)
- *   modes    Free-for-all or Zombies (tile pictures from menu-art.js)
+ *   modes    Free-for-all, Zombies or Arena 1v1 (tile pictures from menu-art.js)
  *   servers  multiplayer only: the open servers of that mode, or open one (servers.js)
  *   mp       free-for-all class screen (singleplayer: also the map, players and bot skill)
  *   zm       zombies briefing
- * The class screen and the briefing end in the deploy bar (map, who you play
+ *   ar       arena 1v1 briefing (singleplayer: also the bot's skill); always in the office
+ * The class screen and the briefings end in the deploy bar (map, who you play
  * with, Deploy).
  *
  * Singleplayer needs no account and never touches the network. Multiplayer
@@ -19,7 +20,7 @@
  * After a match: singleplayer returns to the mode's screen; multiplayer leaves
  * the server and returns to the server list.
  *
- * Keys: 1 / 2 pick on the start and mode screens, Esc / Backspace go back (or
+ * Keys: 1 / 2 (/ 3) pick on the start and mode screens, Esc / Backspace go back (or
  * close the Settings or Controls panel), Enter deploys. The 3D backdrop behind
  * each screen lives in backdrop.js.
  *
@@ -29,8 +30,10 @@
  *   showRoom()         Net's onRoomChange: the server, its players or the connection changed
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
+ *   paintArenaTile()   once the office is built: the arena tile's picture
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
+import { ARENA_MAP, ARENA_PLAYERS } from '@shared/protocol.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
@@ -41,26 +44,29 @@ import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { setBackdrop, setBackdropMap } from './backdrop.js';
+import { onEmptyMap, setBackdrop, setBackdropMap } from './backdrop.js';
 import { adminAvailable, wireAdmin } from './admin.js';
 import { inMatch, setLoadoutPicker, setPause } from './controls.js';
 import { openKeys, wireKeys } from './keys.js';
 import { serverWait } from './loading.js';
 import { showLogin } from './login.js';
-import { renderModeArt } from './menu-art.js';
+import { renderArenaArt, renderModeArt } from './menu-art.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
-const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm'];
-const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm' };
+const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar'];
+const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar' };
+const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR' }, MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1' };
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
 let play = 'sp';      // 'sp' | 'mp'
-let mode = Config.profile.mode === 'ZM' ? 'zm' : 'ffa';
+let mode = Object.keys(PROFILE_MODE).find((m) => PROFILE_MODE[m] === Config.profile.mode) || 'ffa';
 
 const online = () => Net.mode() === 'online';
-const modeScreen = () => (mode === 'zm' ? 'zm' : 'mp');
+const modeScreen = () => (mode === 'ffa' ? 'mp' : mode);
+/** On a mode's last screen, the one with Deploy? */
+const onModeScreen = () => screen === 'mp' || screen === 'zm' || screen === 'ar';
 
 // ---------------------------------------------------------------------------
 // Navigation
@@ -98,7 +104,7 @@ function pickPlay(which) {
 /** Mode screen: singleplayer goes straight to the mode's screen, multiplayer to its servers. */
 function pickMode(which) {
   mode = which;
-  Config.profile.mode = which === 'zm' ? 'ZM' : 'FFA';
+  Config.profile.mode = PROFILE_MODE[which];
   Config.saveProfile();
   go(play === 'mp' ? 'servers' : modeScreen());
 }
@@ -106,7 +112,7 @@ function pickMode(which) {
 function back() {
   if (screen === 'modes') go('start');
   else if (screen === 'servers') go('modes');
-  else if (screen === 'mp' || screen === 'zm') {
+  else if (onModeScreen()) {
     if (play === 'mp') {
       const name = Net.server()?.name;
       go('servers');
@@ -148,11 +154,11 @@ function onMenuKey(e) {
     if (screen !== 'start') { e.preventDefault(); back(); }
     return;
   }
-  const one = e.code === 'Digit1' || e.code === 'Numpad1', two = e.code === 'Digit2' || e.code === 'Numpad2';
+  const one = e.code === 'Digit1' || e.code === 'Numpad1', two = e.code === 'Digit2' || e.code === 'Numpad2', three = e.code === 'Digit3' || e.code === 'Numpad3';
   // preventDefault: the key must not also type into the field the next screen focuses (the login)
   if (screen === 'start' && (one || two)) { e.preventDefault(); pickPlay(one ? 'sp' : 'mp'); }
-  else if (screen === 'modes' && (one || two)) { e.preventDefault(); pickMode(one ? 'ffa' : 'zm'); }
-  else if ((screen === 'mp' || screen === 'zm') && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); deploy(); }
+  else if (screen === 'modes' && (one || two || three)) { e.preventDefault(); pickMode(one ? 'ffa' : two ? 'zm' : 'ar'); }
+  else if (onModeScreen() && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); deploy(); }
 }
 
 // ---------------------------------------------------------------------------
@@ -162,12 +168,14 @@ const MODE_COPY = {
   sp: {
     eyebrow: 'Singleplayer',
     ffa: ['Against bots', 'Everyone for themselves, against bots, on the bridge or at the airport. First to 25 kills wins.'],
-    zm: ['Solo', 'Hold out alone against the horde, round after round. Earn points, buy guns, perks and a better gun.']
+    zm: ['Solo', 'Hold out alone against the horde, round after round. Earn points, buy guns, perks and a better gun.'],
+    ar: ['One bot', 'You against one bot in an office in Lisbon. The same random gun for both, a new one every round. First to 10.']
   },
   mp: {
     eyebrow: 'Multiplayer',
     ffa: ['Online', 'Everyone for themselves with your friends. First to 25 kills wins; bots fill the empty slots.'],
-    zm: ['Online co-op', 'Hold out together against the horde. Revive each other; the run ends when everyone is down.']
+    zm: ['Online co-op', 'Hold out together against the horde. Revive each other; the run ends when everyone is down.'],
+    ar: ['Two players', 'You against one friend, no bots, in an office in Lisbon. The same random gun for both, a new one every round. First to 10.']
   }
 };
 
@@ -176,13 +184,14 @@ function syncCopy() {
   U.$('modes-eyebrow').textContent = c.eyebrow;
   U.$('mode-mp-eyebrow').textContent = c.ffa[0]; U.$('mode-mp-desc').textContent = c.ffa[1];
   U.$('mode-zm-eyebrow').textContent = c.zm[0]; U.$('mode-zm-desc').textContent = c.zm[1];
-  U.$('srv-eyebrow').textContent = `Multiplayer · ${mode === 'zm' ? 'Zombies' : 'Free-for-all'}`;
+  U.$('mode-ar-eyebrow').textContent = c.ar[0]; U.$('mode-ar-desc').textContent = c.ar[1];
+  U.$('srv-eyebrow').textContent = `Multiplayer · ${MODE_NAME[mode]}`;
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The map the deploy bar is about: the server's, or (singleplayer) the profile's. */
-const chosenMap = () => (play === 'mp' ? Net.server()?.map || 'ponte' : Config.profile.map);
+/** The map the deploy bar is about: the arena's own, the server's, or (singleplayer) the profile's. */
+const chosenMap = () => (mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : Config.profile.map);
 let cardMap = null;
 
 /** The deploy bar's map card: plan, name, description and credit of the chosen map. */
@@ -206,6 +215,7 @@ function deployInfo() {
   const prof = Config.profile;
   if (play === 'sp') {
     return mode === 'zm' ? '<b>Singleplayer</b><span>Just you and the horde</span>'
+      : mode === 'ar' ? `<b>Singleplayer</b><span>You against one bot · ${SKILL[prof.skill] || 'Normal'}</span>`
       : `<b>Singleplayer</b><span>${prof.players} players · ${SKILL[prof.skill] || 'Normal'} bots</span>`;
   }
   const info = Net.server(), st = Net.status().state;
@@ -214,6 +224,7 @@ function deployInfo() {
     return `<b>${info ? U.esc(info.name) : 'Joining…'}</b><span>${U.esc(wait ? wait.text : st === 'reconnecting' ? 'Connection lost, reconnecting…' : 'Joining the server…')}</span>`;
   }
   const n = Net.count() + 1;
+  if (info.mode === 'ar') return `<b>${U.esc(info.name)}</b><span>${n < ARENA_PLAYERS ? 'No opponent yet: deploy and wait in the office' : 'Your opponent is here'} · ID ${U.esc(info.id)}</span>`;
   const bots = info.mode === 'ffa' ? ` · bots fill to ${info.players}` : '';
   return `<b>${U.esc(info.name)}</b><span>${plural(n, 'player')} on the server${bots} · ID ${U.esc(info.id)}</span>`;
 }
@@ -226,7 +237,7 @@ export function showRoom() {
   if (S.game.phase !== 'menu') return;
 
   // Dropped off the server (it refused us, or the connection gave up): back to the list
-  if (play === 'mp' && (screen === 'mp' || screen === 'zm') && !inServer) {
+  if (play === 'mp' && onModeScreen() && !inServer) {
     const { state, detail } = Net.status();
     if (state === 'error') UI.toast(detail || 'Could not join that server.');
     go(Net.username() ? 'servers' : 'start', false);
@@ -236,6 +247,7 @@ export function showRoom() {
   const where = play === 'mp' ? (info ? info.name : 'Joining…') : 'Singleplayer';
   U.$('mp-eyebrow').textContent = `${where} · Free-for-all`;
   U.$('zm-eyebrow').textContent = `${where} · Zombies`;
+  U.$('ar-eyebrow').textContent = `${where} · Arena 1v1`;
   U.$('deploy-info').innerHTML = deployInfo();
   syncMapCard();
   U.$('btn-play').disabled = play === 'mp' && !joined();
@@ -244,10 +256,12 @@ export function showRoom() {
 /** Put the rendered pictures on the mode tiles (plain tiles if the GPU couldn't read them back). */
 function paintTiles() {
   const art = renderModeArt();
-  [['mode-mp', art.mp], ['mode-zm', art.zm]].forEach(([id, url]) => {
-    if (url) U.$(id).querySelector('.mt-art').style.backgroundImage = `url(${url})`;
-  });
+  setTile('mode-mp', art.mp); setTile('mode-zm', art.zm);
 }
+const setTile = (id, url) => { if (url) U.$(id).querySelector('.mt-art').style.backgroundImage = `url(${url})`; };
+
+/** The arena tile's picture, once the office is built (Main, a moment after the menu shows). */
+export function paintArenaTile() { setTile('mode-ar', onEmptyMap(ARENA_MAP, renderArenaArt)); }
 
 // ---------------------------------------------------------------------------
 // Account: callsign, log in / out, the guest card, records
@@ -399,7 +413,10 @@ function wireMatchOptions() {
   const pickMap = (v) => { prof.map = v; save(); syncs.forEach((f) => f(v)); showRoom(); };
   syncs.push(segmented('opt-map', prof.map, pickMap), segmented('opt-zmap', prof.map, pickMap));
   segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
-  segmented('opt-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); showRoom(); });
+  // the bots' skill is one choice too (the class screen's and the arena briefing's)
+  const skills = [];
+  const pickSkill = (v) => { prof.skill = parseFloat(v); save(); skills.forEach((f) => f(v)); showRoom(); };
+  skills.push(segmented('opt-skill', prof.skill, pickSkill), segmented('opt-ar-skill', prof.skill, pickSkill));
   const name = U.$('opt-name');
   name.value = prof.name;
   name.oninput = () => { if (name.readOnly) return; prof.name = (name.value.trim() || 'Player_01').slice(0, 16); save(); };
@@ -410,6 +427,7 @@ function wireButtons() {
   U.$('play-mp').onclick = () => pickPlay('mp');
   U.$('mode-mp').onclick = () => pickMode('ffa');
   U.$('mode-zm').onclick = () => pickMode('zm');
+  U.$('mode-ar').onclick = () => pickMode('ar');
   U.$('btn-back').onclick = back;
   U.$('btn-login').onclick = () => askLogin('');
   U.$('guest-login').onclick = () => askLogin('');
@@ -443,6 +461,6 @@ export function wireMenus() {
   wireButtons();
   wireSettings();
   // Every second: the deploy bar's wake-up count while a server is being joined
-  setInterval(() => { if (screen === 'mp' || screen === 'zm') showRoom(); }, 1000);
+  setInterval(() => { if (onModeScreen()) showRoom(); }, 1000);
   go('start', false);
 }

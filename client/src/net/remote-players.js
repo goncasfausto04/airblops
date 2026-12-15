@@ -61,7 +61,7 @@ export function createRemotePlayer(scene, id, state) {
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
     yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: 0, lean: 0, targetLean: 0,
     dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
-    mode: state.mode, down: false, score: 0, inMatch: state.inMatch
+    mode: state.mode, down: false, hp: state.hp, score: 0, inMatch: state.inMatch
   };
   buildAvatar(p, scene, p.sprite);
   return p;
@@ -72,16 +72,19 @@ export function removeRemotePlayer(scene, p) {
   Characters.dispose(p.group);
 }
 
+/** Further than anyone gets between two snapshots (metres). */
+const SNAP = 6;
 /** Apply a (sanitised) state snapshot. */
 export function applyState(p, s) {
   p.lastSeen = U.now();
   p.targetPos.set(s.x, s.y, s.z);
+  if (p.pos.distanceTo(p.targetPos) > SNAP) { p.pos.copy(p.targetPos); p.yaw = s.yaw; }   // a spawn: don't slide across the map
   p.targetYaw = s.yaw; p.pitch = s.pitch; p.crouch = s.crouch ? 1 : 0; p.targetLean = s.lean || 0;
   if ((s.dead || s.down) && !(p.dead || p.down)) p.deathT = 0;
   p.dead = s.dead; p.down = s.down; p.team = s.team;
   p.name = s.name;
   p.kills = s.kills; p.deaths = s.deaths; p.score = s.score;
-  p.mode = s.mode; p.inMatch = s.inMatch;
+  p.mode = s.mode; p.inMatch = s.inMatch; p.hp = s.hp;
   const w = avatarWeapon(s.weaponId);
   if (w !== p.weaponId && p.group.parent) { p.weaponId = w; buildAvatar(p, p.group.parent, p.sprite); }
 }

@@ -17,7 +17,8 @@ export function initHud() {
   }
 }
 
-export function hud(player, game, cls, wep, slot) {
+/** arena: { round, wins, foeWins, note } in arena 1v1 (Arena.score), else left out. */
+export function hud(player, game, cls, wep, slot, arena = null) {
   text('hud-hp', String(Math.max(0, Math.ceil(player.hp))));
   const pct = `${Math.max(0, player.hp / player.maxHp * 100).toFixed(1)}%`;
   if (shown.hpPct !== pct) {
@@ -28,7 +29,8 @@ export function hud(player, game, cls, wep, slot) {
   const lowHp = !player.dead && player.hp < player.maxHp * 0.35;
   if (shown.lowHp !== lowHp) { shown.lowHp = lowHp; el['fx-lowhp'].style.opacity = lowHp ? '1' : '0'; }
   const zm = game.mode === 'ZM';
-  text('hud-class', zm ? '' : `${cls.name} · ${cls.perk}`);
+  document.body.classList.toggle('mode-ar', !!arena);   // (shades behind the text: the office is bright)
+  text('hud-class', zm ? '' : arena ? (arena.round ? `Round ${arena.round} · first to ${game.scoreLimit}` : 'Arena 1v1') : `${cls.name} · ${cls.perk}`);
 
   // Magazine / magazine size in multiplayer (endless reserve), magazine / reserve in zombies
   const size = slot.size || wep.magSize;
@@ -38,16 +40,18 @@ export function hud(player, game, cls, wep, slot) {
   const low = !wep.isMelee && !wep.thrown && slot.mag <= Math.ceil(size * 0.25);
   if (shown.ammoLow !== low) { shown.ammoLow = low; el['hud-ammo'].classList.toggle('low', low); }
   text('hud-weapon', slot.up ? `${wep.name} Mk II` : wep.name);
-  html('hud-slots', (player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === n ? 'on' : ''}">${n}</b>`).join(''));
+  html('hud-slots', (arena ? [1, 3] : player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === n ? 'on' : ''}">${n}</b>`).join(''));
   text('hud-nades', `Frag ×${player.grenades}`);
 
   if (zm) { text('hud-score', ''); text('hud-time', ''); }
+  else if (arena) text('hud-score', `${arena.wins} – ${arena.foeWins}`);
   else text('hud-score', `${player.kills} / ${game.scoreLimit}`);
-  if (!zm) text('hud-time', U.fmtTime(game.timeLeft));
+  if (!zm) text('hud-time', arena?.note ? '' : U.fmtTime(game.timeLeft));
 
   const now = game.clock, tags = [];
   if (now < player.uavUntil) tags.push(`AWACS ${Math.ceil(player.uavUntil - now)}s`);
   if (now < player.overdriveUntil) tags.push(`Afterburner ${Math.ceil(player.overdriveUntil - now)}s`);
+  if (arena?.note) tags.push(arena.note);
   if (player.airstrikeReady) tags.push('Airstrike ready · X');
   html('hud-tags', tags.map((t) => `<span>${U.esc(t)}</span>`).join(''));
 }

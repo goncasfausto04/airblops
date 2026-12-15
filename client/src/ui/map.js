@@ -47,7 +47,7 @@ export function minimap(player, game, bots, peers, uav, extra = null) {
   const now = U.now();
   if (now - lastMinimap < 0.05) return;
   lastMinimap = now;
-  const ctx = mapCtx, W = 168, cx = W / 2, cy = W / 2, S = 2.3;
+  const ctx = mapCtx, W = 168, cx = W / 2, cy = W / 2, S = World.map()?.MINIMAP || 2.3;   // pixels per metre
   const cs = Math.cos(player.yaw), sn = Math.sin(player.yaw);
   const a = S * cs, b = S * sn, c = -S * sn, d = S * cs;   // world (x, z) -> screen
   ctx.setTransform(1, 0, 0, 1, 0, 0);

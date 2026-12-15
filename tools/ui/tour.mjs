@@ -1,8 +1,8 @@
 /**
  * A screenshot of every menu screen and in-match state, to review the interface in one go:
- * start, modes, the class screen, the zombies briefing (on both maps), the controls and settings panels, the HUD (hip,
+ * start, modes, the class screen, the zombies briefing (on both maps), the arena briefing, the controls and settings panels, the HUD (hip,
  * aiming, scoreboard, pause, the controls from the pause menu, the FPS counter), the death card, the
- * results, and zombies' HUD.
+ * results, zombies' HUD and the arena's countdown.
  *
  *   node ui/tour.mjs [outdir] [width] [height]       defaults: tools/out/tour 1280 720
  *
@@ -30,6 +30,7 @@ await key('Escape'); await click('#mode-zm', 1500); await shot('zombies_briefing
 // the briefing on the airport (its own backdrop, map name and lines), then back to the bridge
 await click('#opt-zmap button[data-v="aeroporto"]', 2500); await shot('zombies_briefing_airport');
 await click('#opt-zmap button[data-v="ponte"]', 1500);
+await key('Escape'); await click('#mode-ar', 2500); await shot('arena_briefing');
 await key('Escape'); await key('Escape');
 await click('#btn-keys'); await shot('controls');
 await click('#btn-keys-close');
@@ -68,6 +69,11 @@ await page.evaluate(() => {
 });
 await sleep(3000); await shot('zombies_hud');
 await sleep(12000); await shot('zombies_round');
+
+// Arena 1v1
+await page.evaluate(() => { const A = window.airblops; A.Match.leave(); A.Config.profile.mode = 'AR'; A.Match.start(); });
+await sleep(900); await page.evaluate(() => document.getElementById('btn-resume').click());   // (headless: no pointer lock, so it pauses)
+await sleep(700); await shot('arena_countdown');
 
 fs.writeFileSync(`${dir}/errors.txt`, errors.join('\n'));
 console.log(`${n} shots in ${dir}`, errors.length ? { errors: errors.slice(0, 8) } : 'no page errors');

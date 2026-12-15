@@ -14,7 +14,6 @@ export function zombiesMode(on) {
   document.body.classList.toggle('mode-zm', on);
   if (!on) document.body.classList.remove('zm-downed');
   show('zm', on);
-  el['btn-loadout'].hidden = on;
 }
 
 export function zombies(d) {

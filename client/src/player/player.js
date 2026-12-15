@@ -36,6 +36,7 @@ import { Keybinds } from '../core/keybinds.js';
 import { S, isLive } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
+import { ARENA } from '../match/arena-rules.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
@@ -80,6 +81,8 @@ function createState() {
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false,
     // zombies mode
     perks: new Set(), down: false,
+    // arena 1v1: the countdown (no moving) and whenever a round isn't on (no shooting)
+    frozen: false, ceasefire: false,
     // lean (Q / E): input -1..1 smoothed, and the part the walls allow (sent to the other players)
     lean: 0, leanAmt: 0,
     // admin panel (testing): god mode, noclip, infinite ammo; `cheated` keeps a zombies run out of the records
@@ -104,7 +107,7 @@ function reset() {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
     crouching: false, sliding: false, team: 'A', nextClass: null, down: false,
-    lean: 0, leanAmt: 0, god: false, noclip: false, infAmmo: false, cheated: false
+    lean: 0, leanAmt: 0, god: false, noclip: false, infAmmo: false, cheated: false, frozen: false, ceasefire: false
   });
   P.perks.clear();
   P.slots[4] = null;
@@ -203,6 +206,16 @@ function setupZombies() {
   equipCurrent();
 }
 
+/** Arena 1v1: the round's gun, the knife and the frags, the same for both players; no class, so no perk. */
+function setupArena(gunId) {
+  P.classId = 'ar'; P.nextClass = null;
+  P.maxHp = ARENA.hp; P.hp = P.maxHp;
+  P.slots[1] = { id: gunId, mag: Config.WEAPONS[gunId].magSize }; P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 }; P.slots[4] = null;
+  P.activeSlot = 1; P.lastSlot = 3;
+  P.maxGrenades = ARENA.grenades; P.grenades = ARENA.grenades;
+  equipCurrent();
+}
+
 const findWeapon = (id) => [1, 2].map((n) => P.slots[n]).find((s) => s && s.id === id) || null;
 const ownedWeapons = () => [1, 2].map((n) => P.slots[n]?.id).filter(Boolean);
 const ammoFull = (slot) => slot.reserve >= maxReserve(Config.WEAPONS[slot.id], slot.up) && slot.mag >= slotSize(slot);
@@ -267,7 +280,7 @@ function inspect() {
 }
 /** F: a quick stab, then straight back to the gun (as in the genre). */
 function quickKnife() {
-  if (P.down || P.dead || P.throwT > 0) return;
+  if (P.down || P.dead || P.ceasefire || P.throwT > 0) return;
   if (currentWeapon().isMelee) { melee(false); return; }
   const prev = P.activeSlot;
   switchSlot(3);
@@ -313,7 +326,7 @@ function currentSpread(wep) {
 
 /** One shot (or knife swing / star). `carry`: seconds the shot is late by (auto fire), taken off the cooldown. */
 function fire(carry = 0) {
-  if (P.dead || !isLive() || P.drawTimer > 0.1 || P.throwT > 0) return;
+  if (P.dead || P.ceasefire || !isLive() || P.drawTimer > 0.1 || P.throwT > 0) return;
   const slot = currentSlot(), wep = currentWeapon();
   if (wep.thrown) { throwStar(wep); return; }
   if (wep.isMelee) { melee(false); return; }
@@ -516,7 +529,7 @@ function starHit(hit, wep, dir) {
 
 /** Cheat: typing "ninja" during a match gives a shuriken in slot 4 until the match ends. */
 function ninja() {
-  if (P.dead) return;
+  if (P.dead || S.game.mode === 'AR') return;   // (a duel is the same gun for both)
   const fresh = !P.slots[4];
   P.slots[4] = { id: 'shuriken', mag: 0 };
   if (P.activeSlot !== 4) switchSlot(4);
@@ -527,7 +540,7 @@ function startAction(kind, duration) { P.action = kind; P.actionT = 0; P.actionD
 
 function melee(heavy) {
   const wep = Config.WEAPONS.m9;
-  if (P.dead || P.down || P.meleeTimer > 0 || P.fireCooldown > 0) return;
+  if (P.dead || P.down || P.ceasefire || P.meleeTimer > 0 || P.fireCooldown > 0) return;
   P.meleeHeavy = heavy;
   // quick slashes alternate forehand and backhand; after a pause the next one is a forehand again
   if (!heavy) { const now = U.now(); P.meleeSide = now - (P.meleeLast || 0) < 0.9 && P.meleeSide === 1 ? -1 : 1; P.meleeLast = now; }
@@ -581,7 +594,7 @@ function resolveMelee() {
 }
 
 function throwGrenade() {
-  if (P.dead || P.down || P.grenades <= 0 || P.throwT > 0 || !isLive()) return;
+  if (P.dead || P.down || P.ceasefire || P.grenades <= 0 || P.throwT > 0 || !isLive()) return;
   if (!P.infAmmo) P.grenades--;
   P.throwT = THROW_TIME; P.nadeSpawned = false;
   stopActions();
@@ -606,8 +619,9 @@ function canStand() {
 }
 
 function updateMovement(dt, cls, wep) {
-  const fwdIn = (Input.held('forward') ? 1 : 0) - (Input.held('back') ? 1 : 0);
-  const sideIn = (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0);
+  const go = !P.frozen;
+  const fwdIn = go ? (Input.held('forward') ? 1 : 0) - (Input.held('back') ? 1 : 0) : 0;
+  const sideIn = go ? (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0) : 0;
   const crouchKey = Input.held('crouch');
   const shiftKey = Input.held('sprint');
   if (P.noclip) return flyNoclip(dt, fwdIn, sideIn, crouchKey, shiftKey);
@@ -654,7 +668,7 @@ function updateMovement(dt, cls, wep) {
     P.vel.x = U.lerp(P.vel.x, _wish.x * target, accel);
     P.vel.z = U.lerp(P.vel.z, _wish.z * target, accel);
   }
-  if (Input.held('jump') && P.grounded && !P.jumpHeld && !P.down) {
+  if (go && Input.held('jump') && P.grounded && !P.jumpHeld && !P.down) {
     if (P.crouching && canStand()) P.crouching = false;
     if (!P.crouching) { P.vel.y = PH.jumpSpeed; P.grounded = false; P.sliding = false; Sfx.play('jump'); }
   }
@@ -904,6 +918,7 @@ function updateDeathCam(dt) {
   const cam = camera();
   P.respawnTimer -= dt;
   if (S.game.mode === 'ZM') UI.deathTimer(null, null, 'Waiting for the next round');
+  else if (S.game.mode === 'AR') UI.deathTimer(null, null, 'The next round is a moment away');
   else UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
   cam.position.lerp(_v1.set(P.pos.x, P.smoothY + 0.35, P.pos.z), Math.min(1, dt * 4));
   if (P.killer && P.killer.pos) {
@@ -916,7 +931,7 @@ function updateDeathCam(dt) {
 function update(dt) {
   if (P.dead) { updateDeathCam(dt); return; }
   if (P.god) P.hp = P.maxHp;
-  if (!P.down && P.hp < P.maxHp && S.game.clock - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
+  if (!P.down && S.game.mode !== 'AR' && P.hp < P.maxHp && S.game.clock - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
   const cls = currentClass(), slot = currentSlot(), wep = currentWeapon();
   const move = updateMovement(dt, cls, wep);
   const aim = updateWeapon(dt, cls, wep, slot, move.shiftKey);
@@ -927,6 +942,6 @@ function update(dt) {
 export const Player = {
   reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
-  setupZombies, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
+  setupZombies, setupArena, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive
 };

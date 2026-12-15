@@ -1,19 +1,19 @@
 /**
  * Game servers ("rooms"): groups of up to `maxPlayersPerRoom` connections that
  * relay game messages to each other. A player opens one with a name, a mode
- * ('ffa' | 'zm') and the free-for-all bot settings; it shows in the server
+ * ('ffa' | 'zm' | 'ar') and the free-for-all bot settings; it shows in the server
  * browser (list()) and closes once its last player leaves. Its id is a
- * 4-character code.
+ * 4-character code. An arena 1v1 server ('ar') holds two people, whatever the limit.
  *
  * Members are the client records created in connection.js:
- *   { id, name, room, send(obj), sendRaw(string) }
+ *   { id, name, key (the account), room, send(obj), sendRaw(string) }
  *
  * API
  *   has(code), create(client, spec, wantedCode?), join(client, code) -> null | ERROR code
  *   leave(client), broadcast(room, msg, except?), sendTo(room, id, msg)
  *   info(room) -> SERVER_INFO, list() -> [SERVER_INFO], stats() -> { rooms, players }
  */
-import { ERROR, MSG, randomRoomCode } from '../../shared/protocol.js';
+import { ARENA_PLAYERS, ERROR, MSG, randomRoomCode } from '../../shared/protocol.js';
 
 export class Rooms {
   constructor({ maxRooms, maxPlayersPerRoom }) {
@@ -22,6 +22,9 @@ export class Rooms {
     /** @type {Map<string, { code, name, mode, players, skill, owner, createdAt, members: Map<string, object> }>} */
     this.rooms = new Map();
   }
+
+  /** How many people fit on this server. */
+  capacity(room) { return room.mode === 'ar' ? Math.min(ARENA_PLAYERS, this.maxPlayersPerRoom) : this.maxPlayersPerRoom; }
 
   has(code) { return this.rooms.has(code); }
 
@@ -50,7 +53,14 @@ export class Rooms {
     const room = this.rooms.get(code);
     if (!room) return ERROR.NO_SERVER;
     if (client.room === room) return null;
-    if (room.members.size >= this.maxPlayersPerRoom) return ERROR.ROOM_FULL;
+    if (room.members.size >= this.capacity(room)) {
+      // Full, but one of them may be this account's own dead connection (the heartbeat needs up to 30 s to notice):
+      // a player coming back after a drop takes their old place
+      const old = [...room.members.values()].find((m) => m.key && m.key === client.key);
+      if (!old) return ERROR.ROOM_FULL;
+      old.send({ type: MSG.ERROR, code: ERROR.ROOM_FULL, message: 'You joined this server from somewhere else.' });
+      this.leave(old);
+    }
     if (client.room) this.leave(client);
 
     const peers = [...room.members.values()].map((m) => ({ id: m.id, name: m.name }));
@@ -89,7 +99,7 @@ export class Rooms {
   info(room) {
     return {
       id: room.code, name: room.name, mode: room.mode, map: room.map, players: room.players, skill: room.skill,
-      owner: room.owner, count: room.members.size, max: this.maxPlayersPerRoom
+      owner: room.owner, count: room.members.size, max: this.capacity(room)
     };
   }
 

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BSHOT_STRIDE, BSTATE_STRIDE, MAX_BOT_SHOTS, MAX_SYNCED_BOTS, MAX_SYNCED_ZOMBIES, ROOM_CODE_ALPHABET, ZSTATE_STRIDE,
-  cleanName, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
+  ARENA_MAP, cleanName, cleanServerSpec, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
 } from '../../shared/protocol.js';
 
 test('room codes are normalised and length-checked', () => {
@@ -31,10 +31,26 @@ test('state messages keep only known fields with clamped values', () => {
   });
   assert.deepEqual(m, {
     type: 'state', name: 'Bob', team: 'A', weaponId: '', x: 500, y: 0, z: -3, yaw: 0, pitch: 2,
-    crouch: true, lean: 1, dead: false, inMatch: true, mode: 'mp', down: false, kills: 4, deaths: 0, score: 99999999
+    crouch: true, lean: 1, dead: false, inMatch: true, mode: 'mp', down: false, hp: 0, kills: 4, deaths: 0, score: 99999999
   });
   assert.equal(sanitizeGameMessage({ type: 'state', mode: 'zm', down: true }).mode, 'zm');
   assert.equal(sanitizeGameMessage({ type: 'state', lean: -0.4 }).lean, -0.4);
+  const duel = sanitizeGameMessage({ type: 'state', mode: 'ar', hp: 63.2 });
+  assert.deepEqual([duel.mode, duel.hp], ['ar', 63]);
+});
+
+test('arena servers are always two people in the office', () => {
+  const s = cleanServerSpec({ mode: 'ar', map: 'ponte', players: 8 }, 'Ana');
+  assert.deepEqual([s.mode, s.map, s.players], ['ar', ARENA_MAP, 2]);
+  assert.equal(cleanServerSpec({ mode: 'ffa', map: ARENA_MAP }).map, 'ponte', 'the office is for the arena only');
+});
+
+test('arena events need a known name and keep only valid fields', () => {
+  assert.equal(sanitizeGameMessage({ type: 'aevent', ev: 'cheat' }), null);
+  assert.deepEqual(
+    sanitizeGameMessage({ type: 'aevent', ev: 'round', n: 3, a: 1, b: -4, side: 7, gun: 'awp', win: '<x>', to: 'p_1', more: 1 }),
+    { type: 'aevent', ev: 'round', n: 3, a: 1, b: 0, side: 1, gun: 'awp', win: '', to: 'p_1' }
+  );
 });
 
 test('killfeeds carry the killer id only when it is a valid peer id', () => {

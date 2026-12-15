@@ -10,6 +10,8 @@
  * city, and a flashlight on the camera (left out on the low preset, where the
  * night is a little lighter instead; adding or removing a light recompiles
  * every material, so it only changes with the preset).
+ *
+ * An indoor map has its own daylight (setLight, a map's LIGHT): more fill, as no lamp is a real light, and no dust.
  */
 import * as THREE from 'three';
 import { createAsh, setAsh, updateAsh } from './ash.js';
@@ -185,11 +187,23 @@ export function initEnvironment(scene, renderer) {
   flash.castShadow = false;
 }
 
+let indoor = null, ashOn = true;
+/**
+ * The active map's own daylight, or null: { hemi, hemiSky, hemiGround, sunI, unshadowed: { ... } } over the day's
+ * (unshadowed: without sun shadows, where the sun comes through the ceiling).
+ */
+export function setLight(light) {
+  if (light === indoor) return;
+  indoor = light;
+  setAsh(ashOn && !indoor);
+  setMood(mood);
+}
+
 /** Day or night ('day' | 'night'): sky, lights, fog, image-based lighting and the flashlight. */
 export function setMood(name) {
-  const m = MOODS[name] || MOODS.day;
   mood = MOODS[name] ? name : 'day';
   if (!hemiLight) return;
+  const m = indoor && mood === 'day' ? { ...MOODS.day, ...indoor, ...(sunLight.castShadow ? {} : indoor.unshadowed) } : MOODS[mood];
   const lit = m.lowLit && !flashOn ? m.lowLit : {};
   hemiLight.color.setHex(m.hemiSky); hemiLight.groundColor.setHex(m.hemiGround); hemiLight.intensity = lit.hemi ?? m.hemi;
   sunLight.color.setHex(m.sun); sunLight.intensity = lit.sunI ?? m.sunI;
@@ -218,7 +232,9 @@ export function setGraphics({ shadows, sky, ash, flashlight = true }) {
     if (sky === 'lite') skyMat.defines.LITE = ''; else delete skyMat.defines.LITE;
     skyMat.needsUpdate = true;
   }
-  setAsh(ash);
+  ashOn = ash;
+  setAsh(ashOn && !indoor);
+  if (indoor) setMood(mood);   // (its light depends on the shadows)
   if (flash && sceneRef && flashlight !== flashOn) {
     flashOn = flashlight;
     if (flashOn) sceneRef.add(flash, flash.target); else sceneRef.remove(flash, flash.target);

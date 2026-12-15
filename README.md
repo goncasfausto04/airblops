@@ -21,6 +21,7 @@ Nothing to install: open the link and go.
 
 ## 🎮 What you can play
 - 🎯 **Free-for-all** against bots and friends: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, and an A400M airstrike at 7 kills.
+- 🥊 **Arena 1v1** in a two-level fifth-floor office over Lisbon: one life a round, the same random gun for both, first to 10. Against a friend online, or a bot.
 - 🧟 **Zombies**, on either map, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Walkers come first, then runners, screaming sprinters and bloaters that burst when they die. Buy guns off the wall, roll the loot crate (it may hold the Zephyr, an ion pistol you won't find anywhere else), grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge or the A350, and revive your mates.
 - 🏆 **Records:** your best zombies run and your K/D, with leaderboards. Only real players count.
 - 🎵 An original menu tune made live in your browser, and windows you can shoot out.

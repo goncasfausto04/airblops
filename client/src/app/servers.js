@@ -9,11 +9,12 @@
  *
  * Opening a server takes a name (default "<username>'s server"), the map and,
  * for free-for-all, how many players the bots fill up to and how good they are.
+ * Arena 1v1 only takes the name: its map is the office and it holds two players, no bots.
  * Whoever is on a server plays its settings; it closes when its last player leaves.
  *
  * API
  *   wireServers(onEnter)   once; onEnter() runs after joining or opening a server was asked for
- *   openServers(mode)      'ffa' | 'zm': show that mode's servers and keep them fresh
+ *   openServers(mode)      'ffa' | 'zm' | 'ar': show that mode's servers and keep them fresh
  *   closeServers()         stop refreshing
  */
 import { Sfx } from '../audio/sfx.js';
@@ -27,7 +28,7 @@ import { segmented } from './menu.js';
 /** How often the open list refreshes itself (ms). */
 const REFRESH_MS = 4000;
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
-const MODE_NAME = { ffa: 'free-for-all', zm: 'zombies' };
+const MODE_NAME = { ffa: 'free-for-all', zm: 'zombies', ar: 'arena 1v1' };
 
 let mode = 'ffa', open = false, list = null, failed = false, fetching = false, lastFetch = 0, timer = 0;
 let onEnter = null, syncPlayers = null, syncSkill = null, syncMap = null;
@@ -38,7 +39,7 @@ const skillName = (v) => SKILL[v] || (v < 0.9 ? 'Easy' : v > 1.15 ? 'Hard' : 'No
 function row(s) {
   const full = s.count >= s.max;
   const match = s.mode === 'ffa' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · bots fill to ${s.players} · ${skillName(s.skill)}</span>`
-    : `<span class="sr-match zm-only"><b>${U.esc(mapFor(s.map).SHORT)}</b></span>`;
+    : s.mode === 'ar' ? '' : `<span class="sr-match zm-only"><b>${U.esc(mapFor(s.map).SHORT)}</b></span>`;
   return `<button class="srv-row${full ? ' full' : ''}" data-id="${U.esc(s.id)}" role="listitem"${full ? ' disabled' : ''}>` +
     `<span class="sr-name"><b>${U.esc(s.name)}</b><small>${full ? 'Full' : `ID ${U.esc(s.id)}`}</small></span>` +
     `<span class="sr-owner">${U.esc(s.owner)}</span>${match}` +

@@ -15,13 +15,14 @@
  *                breakable glass, props, aircraft lofts, physics queries, navigation, and
  *                one slot per built map — facade in world/index.js
  *   maps/        the list of maps (maps/index.js) and one folder per map, one file per area:
- *                ponte/ (the bridge), aeroporto/ (the airport); both play free-for-all and zombies
+ *                ponte/ (the bridge), aeroporto/ (the airport); both play free-for-all and zombies;
+ *                escritorio/ (the office) is for arena 1v1 only
  *   effects/     pooled tracers, impacts, decals, explosions, grenades, glass shards, shurikens
  *   bots/        bot AI (perception, navigation, combat); sync.js shares them on a server
  *   net/         multiplayer game servers (through the Airblops server), accounts, records
  *   ui/          DOM: HUD, menus, scoreboard, minimap; fonts.js registers the display face
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
- *   match/       match flow, scoring, spawns, killstreaks, explosions
+ *   match/       match flow, scoring, spawns, killstreaks, explosions; arena 1v1's rounds (arena.js)
  *   zombies/     co-op zombies mode: rules, horde (host simulation and mirror; climbs to
  *                campers), instanced zombie models, stations (racks, crate, perks, bench,
  *                debris), power-ups, and places/ (where all that goes on each map)

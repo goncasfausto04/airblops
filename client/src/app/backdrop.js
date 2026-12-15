@@ -10,6 +10,7 @@
  *   'zm'    the zombies briefing: a few zombies swaying in the dark (the
  *           exposure dims), on the map the game will be played on (in front
  *           of the bridge's Bravo post, or the map's ZM_MENU)
+ *   'ar'    the arena briefing: as 'mp', in the office, with the first of the arena's guns
  *
  * In a match none of it shows, and the match's own field of view and exposure
  * apply at once (syncBackdrop, called by Main when a match starts or ends).
@@ -20,7 +21,8 @@
  *
  * API
  *   placeMenuOperators(scene)   once at boot, after the mode tiles were rendered
- *   setBackdrop(kind)           'home' | 'mp' | 'zm'
+ *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar'
+ *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back
  *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)
  *   syncBackdrop()              show what the current backdrop needs (nothing in a match)
  *   menuCamera(ms)              per frame outside matches: move the camera, animate the subjects
@@ -29,6 +31,7 @@ import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
 import { MENU_MAP } from '../maps/index.js';
+import { ARENA } from '../match/arena-rules.js';
 import { S } from '../core/state.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
@@ -51,7 +54,7 @@ const spot = () => World.map()?.MENU_SPOT || MODEL_SPOT;
 const ZM_SPOT = { cam: [6.4, 1.5, 21.6], look: [10.9, 1.25, 14.7], poses: [[11.2, 17.4, 0], [12.8, 16.9, 1], [13.1, 14.6, 0], [14.6, 16.0, 0], [10.6, 15.2, 2], [15.6, 14.2, 0]] };
 const zmSpot = () => World.map()?.ZM_MENU || ZM_SPOT;
 const ZM_EXPOSURE = 0.55;
-/** Default orbit over a map: radii along X and Z, height (a map can set its own ORBIT). */
+/** Default orbit over a map: radii along X and Z, height, sway up and down (1.2 m; a map can set its own ORBIT). */
 const ORBIT = { rx: 31, rz: 23, h: 17 };
 
 /** Three idle operators south of the bus, shown behind the start, mode and server screens. */
@@ -74,7 +77,10 @@ function showModel(gunId) {
   S.three.scene.add(model);
 }
 
-/** Pick the backdrop ('home' | 'mp' | 'zm'); the camera glides there. */
+/** Screens with one operator in the middle. */
+const posed = () => kind === 'mp' || kind === 'ar';
+
+/** Pick the backdrop ('home' | 'mp' | 'zm' | 'ar'); the camera glides there. */
 export function setBackdrop(next) {
   kind = next;
   syncBackdrop();
@@ -87,18 +93,26 @@ export function setBackdropMap(id) {
   syncBackdrop();
 }
 
+/** Run fn with map `id` showing and nothing of the menu's on it (a tile's picture), then put everything back. */
+export function onEmptyMap(id, fn) {
+  menuOperators.forEach((o) => { o.visible = false; });
+  if (model) model.visible = false;
+  World.useMap(id);
+  try { return fn(); } finally { syncBackdrop(); }
+}
+
 /** Show what the current backdrop needs (nothing of it in a match). */
 export function syncBackdrop() {
   const menu = S.game.phase === 'menu';
   if (menu) {
-    World.useMap(kind === 'mp' || kind === 'zm' ? backdropMap : MENU_MAP);
+    World.useMap(kind === 'home' ? MENU_MAP : backdropMap);
     const sub = document.getElementById('brand-map');
     if (sub) sub.textContent = World.map().NAME;
   }
   menuOperators.forEach((o) => { o.visible = menu && kind === 'home'; });
-  if (menu && kind === 'mp') showModel(Config.classById(Config.profile.classId).primary);
+  if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : Config.classById(Config.profile.classId).primary);
   if (model) {
-    model.visible = menu && kind === 'mp';
+    model.visible = menu && posed();
     const p = spot();
     model.position.set(p.x, 0, p.z);
   }
@@ -114,7 +128,7 @@ export function syncBackdrop() {
 /** Where the camera wants to be for the current backdrop at time t (seconds). */
 function cameraTarget(t) {
   const menu = S.game.phase === 'menu';
-  if (menu && kind === 'mp') {
+  if (menu && posed()) {
     // In front of the operator, a little to its left, drifting slowly
     const s = Math.sin(t * 0.25), p = spot();
     _pos.set(p.x - 0.6 + s * 0.2, 1.3 + Math.sin(t * 0.19) * 0.03, p.z + 4.8);
@@ -128,7 +142,7 @@ function cameraTarget(t) {
   } else {
     // Slow orbit high above the map (the results screen orbits the map just played)
     const a = t * 0.11, o = World.map()?.ORBIT || ORBIT;
-    _pos.set(Math.cos(a) * o.rx, o.h + Math.sin(a * 1.7) * 1.2, Math.sin(a) * o.rz);
+    _pos.set(Math.cos(a) * o.rx, o.h + Math.sin(a * 1.7) * (o.sway ?? 1.2), Math.sin(a) * o.rz);
     _look.set(0, 1.2, 0);
     wantFov = Config.settings.fov;
   }

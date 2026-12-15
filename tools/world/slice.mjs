@@ -72,7 +72,7 @@ const found = await page.evaluate(async ({ map, selftest, threeUrl }) => {
     return out;
   };
   // A body fills 0.57 to 1.75 m (lower ledges are climbed): cut the meshes at several heights in it
-  const CUTS = [0.595, 0.77, 1.03, 1.27, 1.53, 1.72], body = colliders.filter((c) => c.move && c.minY < 1.7 && c.maxY > 0.57);
+  const CUTS = [0.595, 0.72, 0.77, 1.03, 1.27, 1.53, 1.72], body = colliders.filter((c) => c.move && c.minY < 1.7 && c.maxY > 0.57);
   const inside = (c, x, z, pad) => { const dx = x - c.cx, dz = z - c.cz; return Math.abs(dx * c.cos - dz * c.sin) < c.hx + pad && Math.abs(dx * c.sin + dz * c.cos) < c.hz + pad; };
   const solid = new Uint8Array(nx * nz), wt = new Uint8Array(nx * nz), inv = new Uint8Array(nx * nz);
   const by = {};   // cell -> the colliders whose side it is

@@ -77,8 +77,9 @@ export function setPause(open) {
   if (!open) document.getElementById('keys-help').hidden = true;
   // On a server the match doesn't stop (Main keeps it running): say so
   document.getElementById('pause-live').hidden = !Net.inServer();
-  // the kill button: free-for-all only (in zombies a death is a down, and a solo run would end)
-  document.getElementById('btn-kill').hidden = S.game.mode === 'ZM' || S.player.dead;
+  // the kill button: free-for-all only (in zombies a death is a down, and a solo run would end; in the arena it's a round)
+  document.getElementById('btn-kill').hidden = S.game.mode !== 'FFA' || S.player.dead;
+  document.getElementById('btn-loadout').hidden = S.game.mode !== 'FFA';   // (classes are for free-for-all)
   if (open) { syncSettings(); releaseLock(); } else requestLock();
 }
 

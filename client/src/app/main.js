@@ -26,6 +26,7 @@ import { Config } from '../core/config.js';
 import { S, isLive } from '../core/state.js';
 import { Effects } from '../effects/effects.js';
 import { MAPS, MENU_MAP } from '../maps/index.js';
+import { Arena } from '../match/arena.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -37,7 +38,7 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { menuCamera, placeMenuOperators, syncBackdrop } from './backdrop.js';
-import { afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
+import { paintArenaTile, afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
 import { adaptResolution, applyQuality, createRenderer, frameInfo, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
@@ -115,6 +116,7 @@ function boot() {
     onZombies: (from, msg) => Zombies.onNet(from, msg),
     onBots: (from, msg) => BotSync.onNet(from, msg),
     onNade: Match.onNade,
+    onArena: (from, msg) => Arena.onNet(from, msg),
     onPeerShot: (peer, from, suppressed) => BotSync.peerShot(peer, suppressed),
     onSessionExpired
   });
@@ -142,7 +144,13 @@ function boot() {
   }, 250);
   startMenu();
   // The other maps: built on the menu, never in the middle of a match (half a second's work)
-  const buildRest = () => { if (S.game.phase === 'menu') World.buildPending(); else setTimeout(buildRest, 1200); };
+  // (then the arena tile's picture, taken in the office; the menu's own view is drawn again at once, so nothing flickers)
+  const buildRest = () => {
+    if (S.game.phase !== 'menu') { setTimeout(buildRest, 1200); return; }
+    World.buildPending();
+    paintArenaTile();
+    render(false);
+  };
   setTimeout(buildRest, 1200);
   Weapons.prewarm();          // the first-person gloves, in idle slices
   Characters.prewarm();       // the soldiers' distant meshes and every gun's gloves, one piece per idle moment

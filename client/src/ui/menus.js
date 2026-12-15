@@ -1,6 +1,6 @@
 /**
  * Class lists (main menu and in-match picker), scoreboard and end-of-match results.
- * Zombies (mode 'ZM') shows other columns: status, kills and points.
+ * Zombies (mode 'ZM') shows other columns: status, kills and points; arena 1v1 ('AR') the rounds won.
  */
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
@@ -46,32 +46,32 @@ const head = (labels) => `<tr>${labels.map((l) => `<th>${l}</th>`).join('')}</tr
 export function scoreboard(visible, data) {
   show('scoreboard', visible);
   if (!visible || !data) return;
-  const zm = data.mode === 'ZM';
+  const zm = data.mode === 'ZM', ar = data.mode === 'AR';
   text('sb-title', data.title);
   text('sb-time', zm ? data.time : U.fmtTime(data.timeLeft));
   if (shown.sbMode !== data.mode) {
     shown.sbMode = data.mode;
-    el['sb-head'].innerHTML = zm ? head(['Player', 'Status', 'Kills', 'Points']) : head(['Player', 'Weapon', 'Kills', 'Deaths', 'K/D', 'Score']);
+    el['sb-head'].innerHTML = zm ? head(['Player', 'Status', 'Kills', 'Points']) : ar ? head(['Player', 'Weapon', 'Rounds', 'Kills', 'Deaths']) : head(['Player', 'Weapon', 'Kills', 'Deaths', 'K/D', 'Score']);
   }
   // Called every frame while Tab is held: html() only touches the DOM when a row changed
   html('sb-body', zm
     ? rowsHtml(data.rows, [(r) => r.state, (r) => r.kills, (r) => r.score.toLocaleString()])
-    : rowsHtml(data.rows, [
+    : ar ? rowsHtml(data.rows, [(r) => r.weapon, (r) => r.rounds, (r) => r.kills, (r) => r.deaths]) : rowsHtml(data.rows, [
       (r) => r.weapon, (r) => r.kills, (r) => r.deaths, (r) => (r.kills / Math.max(1, r.deaths)).toFixed(2), (r) => r.score
     ]));
 }
 
 export function results(d) {
-  const zm = d.mode === 'ZM';
+  const zm = d.mode === 'ZM', ar = d.mode === 'AR';
   el['res-title'].textContent = d.title;
   el['res-title'].className = d.win ? 'win' : d.draw ? '' : 'loss';
   el['res-sub'].textContent = d.sub;
   el['res-mode'].textContent = d.modeLabel;
   el['res-stats'].innerHTML = d.stats.map(([k, v]) => `<div><small>${U.esc(k)}</small><b>${U.esc(v)}</b></div>`).join('');
-  el['res-head'].innerHTML = zm ? head(['Player', 'Kills', 'Points']) : head(['Player', 'Kills', 'Deaths', 'Score']);
+  el['res-head'].innerHTML = zm ? head(['Player', 'Kills', 'Points']) : ar ? head(['Player', 'Rounds', 'Kills', 'Deaths']) : head(['Player', 'Kills', 'Deaths', 'Score']);
   el['res-body'].innerHTML = zm
     ? rowsHtml(d.rows, [(r) => r.kills, (r) => r.score.toLocaleString()])
-    : rowsHtml(d.rows, [(r) => r.kills, (r) => r.deaths, (r) => r.score]);
+    : ar ? rowsHtml(d.rows, [(r) => r.rounds, (r) => r.kills, (r) => r.deaths]) : rowsHtml(d.rows, [(r) => r.kills, (r) => r.deaths, (r) => r.score]);
   resultsNote(d.note || '');
 }
 

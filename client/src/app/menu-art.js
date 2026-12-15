@@ -8,8 +8,12 @@
  *   Zombies      the horde shambling at the camera in the dark, eyes glowing,
  *                graded green
  *
+ *   Arena 1v1    two operators either side of the office's desks, rendered after the menu shows
+ *                (the office isn't built at boot)
+ *
  * API
  *   renderModeArt() -> { mp, zm }   JPEG data URLs (null when the GPU can't read back)
+ *   renderArenaArt() -> url | null  with the office showing (backdrop.js onEmptyMap)
  */
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
@@ -30,6 +34,11 @@ const SHOTS = {
       ['D', 'awp', -10.6, 14.6, 2.4, 4.1, -0.18, 0.6]
     ],
     grade: { tint: 'rgba(255,170,80,0.10)', shadow: 'rgba(20,16,30,0.35)', vignette: 0.6 }
+  },
+  ar: {
+    cam: [8.7, 1.4, 0.5], look: [12.4, 1.25, 6], fov: 58, exposure: 1.9,
+    operators: [['A', 'm4a1', 9.9, 3.3, 3, 0.6, -0.1, 0.4], ['C', 'mp5k', 12.6, 4.0, 2.6, 2.4, -0.12, -0.3]],
+    grade: { tint: 'rgba(80,150,255,0.14)', shadow: 'rgba(8,18,44,0.35)', vignette: 0.6 }
   },
   zm: {
     cam: [6.4, 1.25, 21.6], look: [12.5, 1.05, 15.5], fov: 50, exposure: 0.42,
@@ -104,8 +113,9 @@ function grade({ canvas, ctx }, g) {
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
-function multiplayerArt() {
-  const shot = SHOTS.mp, scene = S.three.scene;
+/** A picture with operators posed on the map. */
+function operatorsArt(shot) {
+  const scene = S.three.scene;
   const ops = shot.operators.map(([skin, gun, x, z, speed, phase, pitch, turn = 0], i) => {
     const o = Characters.create(skin, gun, i);
     o.position.set(x, 0, z);
@@ -127,8 +137,13 @@ function zombiesArt() {
 /** Both tile pictures; a failure (no read-back on this GPU) leaves that tile on its plain background. */
 export function renderModeArt() {
   const safe = (fn) => { try { return fn(); } catch { return null; } };
-  return { mp: safe(multiplayerArt), zm: safe(zombiesArt) };
+  return { mp: safe(() => operatorsArt(SHOTS.mp)), zm: safe(zombiesArt) };
+}
+
+/** The arena tile's picture; the office has to be the map showing. */
+export function renderArenaArt() {
+  try { return operatorsArt(SHOTS.ar); } catch { return null; }
 }
 
 /** Testing aid (dev builds): tweak SHOTS from the console and re-render. */
-if (import.meta.env.DEV) window.__menuArt = { SHOTS, renderModeArt };
+if (import.meta.env.DEV) window.__menuArt = { SHOTS, renderModeArt, renderArenaArt };

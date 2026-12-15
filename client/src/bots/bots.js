@@ -25,6 +25,9 @@
  *
  * API
  *   spawn(scene, count, ctx, skill), add(scene, ctx), remove(bot), clear(), update(dt, ctx)
+ *   duel(scene, ctx, weaponId, name)   arena 1v1: the only bot, new, with this gun (ctx.noRespawn keeps a dead one down,
+ *                                      ctx.climb sends it up the routes after someone on an upper level)
+ *   randomName()
  *   damage(bot, dmg, attacker, dir, zone) -> killed?
  *   hearNoise(pos, radius)
  *   Mirrors (another player runs the bots):
@@ -99,6 +102,15 @@ function add(scene, ctx) {
   respawnBot(b, ctx, true);
   return b;
 }
+
+/** Arena 1v1: one bot alone, with the round's gun, at the spot ctx.pickSpawn gives. */
+function duel(scene, ctx, weaponId, name) {
+  clear();
+  const b = make(scene, { id: nextId++, name, weaponId, skin: FFA_SKINS[0], tone: 0, team: 'B' });
+  respawnBot(b, ctx);
+  return b;
+}
+const randomName = () => BOT_NAMES[Math.floor(Math.random() * BOT_NAMES.length)];
 
 /** One bot fewer (a real player took its slot). */
 function remove(b) {
@@ -258,6 +270,16 @@ function startRoute(b) {
   b.path = null;
 }
 
+/** Head for the elevated route that passes nearest to pos, from its closer end (the paths are only on the ground). */
+function climbTo(b, pos) {
+  let best = null, bd = Infinity;
+  World.routes.forEach((r) => r.vec.forEach((v) => { const d = v.y > 2 ? v.distanceTo(pos) : Infinity; if (d < bd) { bd = d; best = r; } }));
+  if (!best) return;
+  const last = best.vec.length - 1, start = !best.deadEnd && b.pos.distanceTo(best.vec[last]) < b.pos.distanceTo(best.vec[0]) ? last : 0;
+  b.pendingRoute = { r: best, start }; b.holdT = 0;
+  setPath(b, best.vec[start]);
+}
+
 /** Decide the bot's mode for this frame. */
 function think(b, dt, ctx, now) {
   // A real player who left the match (or the room) is no target any more
@@ -266,6 +288,11 @@ function think(b, dt, ctx, now) {
   if (b.targetVisible && !tgtAlive) b.targetVisible = false;
   if (b.route) { b.mode = 'route'; return; }
   const huntPos = b.investigate || (b.hasLastSeen && now - b.lastSeenT < 7 ? b.lastSeen : null);
+  if (ctx.climb && huntPos && huntPos.y > 2 && b.pos.y < 0.8) {   // they're on the upper level: go up the route that passes closest
+    climbTo(b, huntPos);
+    b.investigate = null; b.hasLastSeen = false; b.mode = 'patrol';
+    return;
+  }
   if (huntPos && b.pos.y < 0.8) {
     b.mode = 'hunt'; b.pendingRoute = null;
     if (!b.goal || b.goal.distanceTo(huntPos) > 3 || !b.path) setPath(b, huntPos);
@@ -422,7 +449,7 @@ function update(dt, ctx) {
       b.group.position.copy(b.pos);
       Characters.animate(b.rig, dt, { dead: true, deathT: b.deathT, deathStyle: b.deathStyle, side: b.side });
       b.respawn -= dt;
-      if (b.respawn <= 0) respawnBot(b, ctx);
+      if (b.respawn <= 0 && !ctx.noRespawn) respawnBot(b, ctx);
       continue;
     }
     b.flinch = Math.max(0, b.flinch - dt * 2.4);
@@ -650,6 +677,6 @@ function adopt() {
 function setSkill(skill) { botSkill = skill; }
 
 export const Bots = {
-  list: bots, spawn, add, remove, clear, update, damage, hearNoise, byId, setSkill,
+  list: bots, spawn, add, duel, randomName, remove, clear, update, damage, hearNoise, byId, setSkill,
   addMirror, rosterEntry, setMirrorState, updateMirror, showShot, adopt
 };
