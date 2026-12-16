@@ -1,21 +1,21 @@
 /**
- * The shell: floor, ceiling with its lights, the walls, the windows (which don't break: nobody falls out of the
- * fifth floor), the lifts' block, the meeting room (whose panes do break, and whose roof can be stood on), the
- * stepped seats, and the upper level: galleries, bridge, stairs, parapets.
+ * The shell: floor, ceiling with its beams and lights, the walls, the windows from floor to ceiling (which don't break:
+ * nobody falls out of the fifth floor), the lifts' block, the meeting room (whose panes do break, and whose roof can be
+ * stood on), the stepped seats, and the upper level: galleries, bridge, stairs, parapets.
  *
  * API: building(B, M)
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { BRIDGE, C, CEILING, CORE, GALLERY, HX, HZ, LOFT, ROOM, SEATS, SLAB, STAIRS } from './layout.js';
-import { letters, officeMats, sign } from './materials.js';
+import { face, letters, officeMats, sign } from './materials.js';
 import { placed } from './placed.js';
 
 const c = { cast: false };
 
 export function building(B, M) {
   const O = officeMats();
-  floors(B, M, O);
+  floors(B, O);
   ceiling(B, M, O);
   walls(B, O);
   windows(B, O);
@@ -26,105 +26,123 @@ export function building(B, M) {
   bridge(B, M, O);
 }
 
-/** Carpet, a blue path through it, boards in the kitchen. The physics' own ground is the floor. */
-function floors(B, M, O) {
-  const flat = (x0, z0, x1, z1, mat, tint, y) => B.vis(B.plane(x1 - x0, z1 - z0), mat, (x0 + x1) / 2, y, (z0 + z1) / 2, { ...c, tint });
-  flat(-HX - 0.3, -HZ - 0.3, HX + 0.3, HZ + 0.3, O.carpet, 0x6f7c8a, 0);
-  flat(-HX, -HZ, GALLERY.x, -9.6, M.wood, 0xd9b98c, 0.006);
-  flat(GALLERY.x, 8.9, HX + 0, 9.9, O.carpet, 0x2f6ea8, 0.006);      // round the south of the hall
-  flat(-HX, -9.2, -GALLERY.x, -8.2, O.carpet, 0x2f6ea8, 0.006);      // past the lifts
+/** Pale stone, with carpet only where people sit. The physics' own ground is the floor. */
+function floors(B, O) {
+  const flat = (P, x0, z0, x1, z1, mat, tint, y) => P.vis(B.plane(x1 - x0, z1 - z0), mat, (x0 + x1) / 2, y, (z0 + z1) / 2, { ...c, tint });
+  flat(B, -HX - 0.3, -HZ - 0.3, HX + 0.3, HZ + 0.3, O.stone, 0xcdbfa8, 0);
+  [false, true].forEach((turn) => {
+    const P = placed(B, { turn });
+    flat(P, -HX, -11, GALLERY.x, GALLERY.z, O.carpet, 0x8f969b, 0.006);     // under the gallery
+    flat(P, -15.8, 12.3, -6.4, HZ, O.carpet, 0x8f969b, 0.006);              // the desks at the windows
+    flat(P, -26.6, 12.4, -22.4, 16.6, O.carpet, 0xc2a98a, 0.006);           // the corner's rug
+  });
 }
 
-function lamp(B, M, O, x, y, z, along = 'x') {
+/** A long light: a slim dark housing, lit underneath. len along z, or along x. */
+function lamp(B, M, O, x, y, z, len = 2.4, along = 'x') {
   const size = (a, h, b) => (along === 'x' ? Assets.boxGeo(a, h, b) : Assets.boxGeo(b, h, a));
-  B.vis(size(2.4, 0.03, 0.18), M.lightPanel, x, y - 0.015, z, { ...c, tint: 0xfff6ea, ao: false });
-  B.vis(size(2.5, 0.02, 0.28), O.plain, x, y - 0.01, z, { ...c, tint: 0xc9ced3, ao: false });
+  B.vis(size(len, 0.03, 0.09), M.lightPanel, x, y - 0.045, z, { ...c, tint: 0xfff4e4, ao: false });
+  B.vis(size(len + 0.04, 0.05, 0.13), O.plain, x, y - 0.014, z, { ...c, tint: C.white, ao: false });
 }
 
 function ceiling(B, M, O) {
-  B.box(0, CEILING + 0.15, 0, HX * 2 + 0.8, 0.3, HZ * 2 + 0.8, O.ceiling, { tint: 0xffffff, ao: false });
-  for (let x = -21; x <= 21.1; x += 6) [-13.4, -8, -2.6, 2.6, 8, 13.4].forEach((z) => {
-    if (z < CORE.z && Math.abs(x) < CORE.x + 1.3) return;
-    lamp(B, M, O, x, CEILING, z);
-  });
-  // Two air ducts down the length of the hall, with their joints
-  [-5.3, 5.3].forEach((z) => {
-    for (let x = -22.5; x < 23; x += 3) B.vis(Assets.cylGeo(0.275, 0.275, 0.06, 16), O.plain, x, CEILING - 0.45, z, { ...c, rz: Math.PI / 2, tint: 0xb4bbc2, ao: false });
-    B.vis(Assets.cylGeo(0.26, 0.26, HX * 2, 16, true), O.plain, 0, CEILING - 0.45, z, { ...c, rz: Math.PI / 2, tint: 0xe6eaee, ao: false });
+  B.box(0, CEILING + 0.15, 0, HX * 2 + 0.8, 0.3, HZ * 2 + 0.8, O.plain, { tint: 0xf7f4ee, ao: false });
+  for (let k = 0; k < 8; k++) {
+    const x = -24.5 + k * 7;
+    B.vis(Assets.boxGeo(0.26, 0.5, HZ * 2), O.oak, x, CEILING - 0.25, 0, { ...c, tint: C.oak, ao: false });
+  }
+  for (let x = -21; x <= 21; x += 7) [-12, 0, 12].forEach((z) => {
+    if (z < 0 && Math.abs(x) <= CORE.x + 1.1) return;
+    lamp(B, M, O, x, CEILING - 0.5, z, 8.4, 'z');
+    [-3.6, 3.6].forEach((d) => B.vis(Assets.boxGeo(0.012, 0.5, 0.012), O.plain, x, CEILING - 0.25, z + d, { ...c, tint: C.dark, ao: false }));
   });
 }
 
 /** Where the ends stop being solid and the windows start. */
-const GLASS_FROM = -9.5;
+const GLASS_FROM = -10.5;
 
 function walls(B, O) {
   const T = 0.4;
-  // North: solid. A navy band runs round the solid walls at sitting height
-  B.boxMM(-HX - T, 0, -HZ - T, HX + T, CEILING, -HZ, O.plain, { tint: C.white });
-  [[-HX, -CORE.x], [CORE.x, HX]].forEach(([a, b]) => B.vis(Assets.boxGeo(b - a, 0.1, 0.02), O.plain, (a + b) / 2, 5.9, -HZ + 0.01, { cast: false, tint: C.navy }));
-  // The ends: solid beside the kitchen and the print corner, glazed along the desks (windows())
+  B.boxMM(-HX - T, 0, -HZ - T, HX + T, CEILING, -HZ, O.plain, { tint: C.white });                       // north: solid
+  // The ends: solid beside the kitchen and the archive, glazed along the desks (windows())
   [-1, 1].forEach((s) => {
     const x0 = s * HX, x1 = s * (HX + T);
-    B.boxMM(Math.min(x0, x1), 0, -HZ, Math.max(x0, x1), CEILING, GLASS_FROM, O.plain, { tint: s < 0 ? C.navy : C.white });
+    B.boxMM(Math.min(x0, x1), 0, -HZ, Math.max(x0, x1), CEILING, GLASS_FROM, O.plain, { tint: C.white });
     // the company's name in plain letters (no logo), on both ends
-    const name = letters([{ text: 'AIRBUS', y: 0.4, size: 0.5, weight: 800, color: s < 0 ? '#ffffff' : '#00205b' }, { text: 'Lisboa', y: 0.82, size: 0.2, weight: 400, color: s < 0 ? '#8fc7e8' : '#1f6fb5' }], 1024, 400);
-    B.vis(new THREE.PlaneGeometry(4.8, 1.875), name, s * (HX - 0.006), 4.9, -12.8, { cast: false, keepUV: true, ry: -s * Math.PI / 2 });
+    const name = letters([{ text: 'AIRBUS', y: 0.4, size: 0.5, weight: 800, color: '#1d3557' }, { text: 'Lisboa', y: 0.82, size: 0.2, weight: 400, color: '#34699a' }], 1024, 400);
+    B.vis(new THREE.PlaneGeometry(4.8, 1.875), name, s * (HX - 0.006), 6.5, -14.2, { cast: false, keepUV: true, ry: -s * Math.PI / 2 });
+    // prints on the north wall, over the galleries' ends and beside the lifts (the hall's are large)
+    [[20.2, 5.3, 1.0], [24.6, 5.3, 1.0], [9.4, 4.4, 2.3], [13.6, 4.4, 2.3]].forEach(([x, y, w], k) => print(B, O, s * x, y, -HZ, 0, w, (k + (s > 0 ? 2 : 0)) % 4));
   });
+  // a skirting board along the solid wall
+  [[-HX, -CORE.x], [CORE.x, HX]].forEach(([a, b]) => B.vis(Assets.boxGeo(b - a, 0.12, 0.03), O.plain, (a + b) / 2, 0.06, -HZ + 0.015, { ...c, tint: C.stone }));
 }
 
-/** One storey of glazed facade from y = base: sill, head, posts every couple of metres, clear glass that stops everything. */
-function glazed(B, O, base, axis, at, from, to, out) {
-  const T = 0.4, o = at + out * T, lo = Math.min(at, o), hi = Math.max(at, o), mid = (from + to) / 2, len = to - from;
-  const y0 = base + 0.5, y1 = base + 2.75, top = base + CEILING / 2;
-  const slab = (a, b, v0, v1, p0, p1, mat, opt) => (axis === 'x' ? B.boxMM(a, v0, p0, b, v1, p1, mat, opt) : B.boxMM(p0, v0, a, p1, v1, b, mat, opt));
-  slab(from, to, base, y0, lo, hi, O.plain, { tint: C.white });
-  slab(from, to, y1, top, lo, hi, O.plain, { tint: C.white });
-  const c0 = at + out * 0.14, c1 = at + out * 0.26, p0 = Math.min(c0, c1), p1 = Math.max(c0, c1), n = Math.round(len / 2.5);
-  for (let i = 0; i <= n; i++) {
-    const a = from + (len * i) / n;
-    slab(Math.max(from, a - 0.04), Math.min(to, a + 0.04), y0, y1, p0, p1, O.plain, { noCol: true, tint: C.dark });
-  }
-  const g = at + out * 0.2, h = y1 - y0, y = (y0 + y1) / 2;
-  // (one box the whole length; fainter than the inside glass, or the city would go blue)
-  if (axis === 'x') B.vis(Assets.boxGeo(len, h, 0.02), facadeGlass(), mid, y, g, { ...c, keepUV: true });
-  else B.vis(Assets.boxGeo(0.02, h, len), facadeGlass(), g, y, mid, { ...c, keepUV: true });
-  const f = at + out * 0.1;   // the collider starts just behind the sill's edge, so nobody stands in the window
-  if (axis === 'x') B.collider(mid, y, f + out * 0.1, len, h, 0.2, 0, { surface: 'glass' });
-  else B.collider(f + out * 0.1, y, mid, 0.2, h, len, 0, { surface: 'glass' });
-}
-
-let glass = null;
-const facadeGlass = () => (glass ||= new THREE.MeshStandardMaterial({ color: 0x9cc4d8, roughness: 0.04, metalness: 0.4, transparent: true, opacity: 0.12, depthWrite: false, envMapIntensity: 0.7 }));
-
-function windows(B, O) {
-  [0, CEILING / 2].forEach((base) => {
-    glazed(B, O, base, 'x', HZ, -HX, HX, 1);
-    glazed(B, O, base, 'z', -HX, GLASS_FROM, HZ, -1);
-    glazed(B, O, base, 'z', HX, GLASS_FROM, HZ, 1);
-  });
-}
-
-/** The lifts: a navy block with three doors, the floor number and the company's name. */
-function core(B, M, O) {
-  const z = CORE.z;
-  B.boxMM(-CORE.x, 0, -HZ, CORE.x, CEILING, z, O.plain, { tint: C.navy });
-  [-3.3, -1.4].forEach((x) => {
-    B.vis(Assets.boxGeo(1.36, 2.3, 0.05), O.plain, x, 1.15, z + 0.012, { cast: false, tint: 0x39424c });
-    [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.58, 2.2, 0.05), O.gloss, x + s * 0.295, 1.1, z + 0.025, { cast: false, tint: 0xb9c1c9 }));
-    B.vis(Assets.boxGeo(0.3, 0.12, 0.03), M.lightPanel, x, 2.46, z + 0.01, { cast: false, tint: 0xfff0d8 });
-  });
-  B.vis(Assets.boxGeo(0.12, 0.24, 0.03), O.gloss, -2.35, 1.15, z + 0.01, { cast: false, tint: 0xd0d5da });
-  const write = (lines, w, h, x, y, W) => B.vis(new THREE.PlaneGeometry(W, (W * h) / w), letters(lines, w, h), x, y, z + 0.006, { cast: false, keepUV: true });
-  write([{ text: '5', y: 0.54, size: 1.05, weight: 800 }], 512, 512, 1.5, 1.6, 2.1);
-  write([{ text: '5.º PISO', y: 0.34, size: 0.4 }, { text: 'Elevadores · Lifts', y: 0.74, size: 0.22, weight: 400, color: '#8fc7e8' }], 512, 256, 3.5, 1.8, 1.6);
-  write([{ text: 'AIRBUS', y: 0.42, size: 0.62, weight: 800 }, { text: 'Lisboa', y: 0.86, size: 0.2, weight: 400, color: '#8fc7e8' }], 1024, 400, 0, 4.7, 5.2);
-  // the way out, over the lifts (Europe's green sign)
-  const exit = sign([{ text: 'SAÍDA  →', y: 0.52, size: 0.6 }], { w: 512, h: 170, bg: '#0b7a3e', lit: true });
-  B.vis(new THREE.PlaneGeometry(0.75, 0.25), exit, 3.5, 2.6, z + 0.014, { cast: false, keepUV: true });
+/** A framed print w metres wide, its back at (x, z) and facing +Z turned by ry. */
+export function print(P, O, x, y, z, ry, w, k) {
+  const h = w * 1.5, nx = Math.sin(ry), nz = Math.cos(ry);
+  P.vis(Assets.boxGeo(w + 0.08, h + 0.08, 0.04), O.oak, x + nx * 0.02, y, z + nz * 0.02, { ...c, ry, tint: C.oak });
+  P.vis(face(w, h, k / 4, 0, (k + 1) / 4, 1), O.art, x + nx * 0.044, y, z + nz * 0.044, { ...c, keepUV: true, ry, tint: 0xffffff, ao: false });
 }
 
 /**
- * The meeting room: glass on all four sides in a dark frame, a door gap at each end, and one solid panel on each
+ * A facade two storeys high: a low sill, one line at the upper floor's height, a slim post every few metres, and clear
+ * glass from end to end that stops everything.
+ */
+function glazed(B, O, axis, at, from, to, out) {
+  const T = 0.4, o = at + out * T, lo = Math.min(at, o), hi = Math.max(at, o), mid = (from + to) / 2, len = to - from;
+  const y0 = 0.4, y1 = CEILING - 0.5;
+  const slab = (a, b, v0, v1, p0, p1, mat, opt) => (axis === 'x' ? B.boxMM(a, v0, p0, b, v1, p1, mat, opt) : B.boxMM(p0, v0, a, p1, v1, b, mat, opt));
+  slab(from, to, 0, y0, lo, hi, O.plain, { tint: C.white });
+  slab(from, to, y1, CEILING, lo, hi, O.plain, { tint: C.white });
+  const c0 = at + out * 0.14, c1 = at + out * 0.26, p0 = Math.min(c0, c1), p1 = Math.max(c0, c1), n = Math.round(len / 3.5);
+  for (let i = 0; i <= n; i++) { const a = from + (len * i) / n; slab(Math.max(from, a - 0.035), Math.min(to, a + 0.035), y0, y1, p0, p1, O.plain, { noCol: true, tint: C.dark }); }
+  slab(from, to, LOFT - SLAB, LOFT - 0.02, Math.min(at + out * 0.12, at + out * 0.28), Math.max(at + out * 0.12, at + out * 0.28), O.plain, { noCol: true, tint: C.dark, ao: false });
+  const g = at + out * 0.2, h = y1 - y0, y = (y0 + y1) / 2;
+  // (one sheet the whole length, and hardly any colour, or the city goes grey)
+  const sheet = axis === 'x' ? B.vis(Assets.boxGeo(len, h, 0.02), facadeGlass(), mid, y, g, { ...c, keepUV: true }) : B.vis(Assets.boxGeo(0.02, h, len), facadeGlass(), g, y, mid, { ...c, keepUV: true });
+  const f = at + out * 0.2;   // the collider starts just behind the sill's edge, so nobody stands in the window
+  if (axis === 'x') B.collider(mid, y, f, len, h, 0.2, 0, { surface: 'glass' }); else B.collider(f, y, mid, 0.2, h, len, 0, { surface: 'glass' });
+  return sheet;
+}
+
+// (unlit: it lies over most of the picture, so a lit material here would cost more than the whole city)
+let glass = null;
+const facadeGlass = () => (glass ||= new THREE.MeshBasicMaterial({ color: 0xd6ecf4, transparent: true, opacity: 0.045, depthWrite: false }));
+
+function windows(B, O) {
+  glazed(B, O, 'x', HZ, -HX, HX, 1);
+  glazed(B, O, 'z', -HX, GLASS_FROM, HZ, -1);
+  glazed(B, O, 'z', HX, GLASS_FROM, HZ, 1);
+}
+
+/** The lifts: a block clad in oak slats with two steel doors, the floor number, and plants growing down one side of it. */
+function core(B, M, O) {
+  const z = CORE.z, X = CORE.x, cut = 2.75;
+  B.boxMM(-X, 0, -HZ, X, CEILING, z, O.plain, { tint: C.pale });
+  B.vis(face(X * 2, CEILING - cut, 0, 0, (X * 2) / 0.8, 3), O.slats, 0, (CEILING + cut) / 2, z + 0.012, { ...c, keepUV: true, tint: 0xffffff });
+  B.vis(Assets.boxGeo(X * 2, 0.08, 0.06), O.plain, 0, cut, z + 0.03, { ...c, tint: C.dark });
+  [-1, 1].forEach((s) => B.vis(face(HZ + z, CEILING, 0, 0, (HZ + z) / 0.8, 3), O.slats, s * (X + 0.012), CEILING / 2, (z - HZ) / 2, { ...c, keepUV: true, ry: s * Math.PI / 2, tint: 0xffffff }));
+  [-3.9, -1.7].forEach((x) => {
+    B.vis(Assets.boxGeo(1.5, 2.36, 0.05), O.plain, x, 1.18, z + 0.012, { cast: false, tint: C.dark });
+    [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.62, 2.22, 0.05), O.gloss, x + s * 0.315, 1.11, z + 0.025, { cast: false, tint: 0xc4c5c4 }));
+    B.vis(Assets.boxGeo(0.3, 0.1, 0.03), M.lightPanel, x, 2.5, z + 0.01, { cast: false, tint: 0xfff0d8 });
+  });
+  B.vis(Assets.boxGeo(0.12, 0.24, 0.03), O.gloss, -2.8, 1.15, z + 0.01, { cast: false, tint: 0xd0d5da });
+  const write = (lines, w, h, x, y, W, off = 0.006) => B.vis(new THREE.PlaneGeometry(W, (W * h) / w), letters(lines, w, h), x, y, z + off, { cast: false, keepUV: true });
+  write([{ text: '5', y: 0.54, size: 1.05, weight: 800, color: '#1d3557' }], 512, 512, 0.9, 1.5, 2.0);
+  write([{ text: '5.º PISO', y: 0.34, size: 0.4, color: '#1d3557' }, { text: 'Elevadores · Lifts', y: 0.74, size: 0.22, weight: 400, color: '#34699a' }], 512, 256, 2.7, 1.7, 1.6);
+  write([{ text: 'AIRBUS', y: 0.42, size: 0.62, weight: 800 }, { text: 'Lisboa', y: 0.86, size: 0.2, weight: 400 }], 1024, 400, 0, 5.4, 5.4, 0.02);
+  // the way out (Europe's green sign)
+  const exit = sign([{ text: 'SAÍDA  →', y: 0.52, size: 0.6 }], { w: 512, h: 170, bg: '#0b7a3e', lit: true });
+  B.vis(new THREE.PlaneGeometry(0.75, 0.25), exit, 2.7, 2.45, z + 0.014, { cast: false, keepUV: true });
+  // the green wall: a moss panel with sprays of leaves over it
+  B.vis(Assets.boxGeo(1.7, 2.5, 0.06), O.plain, 4.95, 1.35, z + 0.03, { ...c, tint: 0x4d6a3c });
+  for (let k = 0; k < 35; k++) { const r = (q) => Assets.hash(k, q, 41); B.vis(face(0.75, 0.75, 0, 0, 1, 1), O.plant, 4.4 + (k % 5) * 0.275 + (r(1) - 0.5) * 0.12, 0.42 + Math.floor(k / 5) * 0.31 + (r(2) - 0.5) * 0.12, z + 0.08 + r(3) * 0.05, { ...c, keepUV: true, ry: (r(4) - 0.5) * 0.3, rx: (r(5) - 0.5) * 0.3, rz: r(4) * 6, tint: [C.green, 0x8aae62, 0x5b8046][k % 3], ao: false }); }
+}
+
+/**
+ * The meeting room: glass on all four sides in a slim frame, a door gap at each end, and one solid panel on each
  * long side (opposite corners), so the room is both a window across the floor and a place to hide.
  */
 function meetingRoom(B, M, O) {
@@ -132,9 +150,10 @@ function meetingRoom(B, M, O) {
   const rail = (x0, z0, x1, z1, y0, y1) => B.boxMM(Math.min(x0, x1) - t / 2, y0, Math.min(z0, z1) - t / 2, Math.max(x0, x1) + t / 2, y1, Math.max(z0, z1) + t / 2, O.plain, { noCol: true, tint: C.dark });
   const pane = (x, z, len, axis) => (axis === 'x' ? B.pane(x, 1.2, z, len, 2.24, 0.03) : B.pane(x, 1.2, z, 0.03, 2.24, len));
   [-1, 1].forEach((s) => {
-    // long side: the solid panel at one end, three panes
-    const z = s * Z, edge = s * X, inner = s * 1.7;
-    B.boxMM(Math.min(edge, inner), 0, z - t / 2, Math.max(edge, inner), H, z + t / 2, O.plain, { tint: s > 0 ? C.blue : C.white });
+    // long side: the solid panel at one end, slatted outside, and three panes
+    const z = s * Z, edge = s * X, inner = s * 1.7, w = X - 1.7 - 0.06;
+    B.boxMM(Math.min(edge, inner), 0, z - t / 2, Math.max(edge, inner), H, z + t / 2, O.plain, { tint: C.felt });
+    B.vis(face(w, H, 0, 0, w / 0.8, 1), O.slats, (edge + inner) / 2, H / 2, z + s * (t / 2 + 0.008), { ...c, keepUV: true, ry: s > 0 ? 0 : Math.PI, tint: 0xffffff });
     const a = -s * X, n = 3, len = (X + 1.7) / n;
     for (let i = 0; i < n; i++) pane(a + s * len * (i + 0.5), z, len - t, 'x');
     for (let i = 0; i < n; i++) post(a + s * len * i, z);
@@ -151,61 +170,83 @@ function meetingRoom(B, M, O) {
   });
   // The roof: somewhere to stand, down from the bridge or up from a planter beside it
   B.box(0, H + 0.1 + 0.06, 0, X * 2 + 0.3, 0.12, Z * 2 + 0.3, O.plain, { tint: C.white });
-  [-2.6, 2.6].forEach((x) => [-2.6, 2.6].forEach((z) => lamp(B, M, O, x, H + 0.1, z)));
-  B.vis(B.plane(X * 2 - 0.2, Z * 2 - 0.2), O.carpet, 0, 0.004, 0, { cast: false, tint: 0x33547c });
+  [-2.4, 2.4].forEach((z) => lamp(B, M, O, 0, H + 0.1, z, 6));
+  B.vis(B.plane(X * 2 - 0.2, Z * 2 - 0.2), O.carpet, 0, 0.004, 0, { cast: false, tint: 0x6f7c88 });
 }
 
 /** Four deep steps of seats facing the hall, with the windows behind. */
 function seats(B, O) {
   for (let i = 0; i < SEATS.n; i++) {
     const z0 = SEATS.z0 + i * SEATS.depth, h = (i + 1) * SEATS.rise;
-    B.boxMM(-SEATS.x, 0, z0, SEATS.x, h, i === SEATS.n - 1 ? HZ : z0 + SEATS.depth, O.plain, { tint: C.oak, surface: 'wood' });
-    for (let k = -3; k <= 3; k++) if ((k * 5 + i * 3) % 4) B.vis(Assets.chamferBox(0.9, 0.07, 0.6, 0.02), O.plain, k * 1.2, h + 0.035, z0 + 0.62, { ...c, tint: [C.blue, C.sky, C.navy][(k + i + 9) % 3] });
+    B.boxMM(-SEATS.x, 0, z0, SEATS.x, h, i === SEATS.n - 1 ? HZ : z0 + SEATS.depth, O.oak, { tint: C.oak, surface: 'wood' });
+    B.vis(Assets.boxGeo(SEATS.x * 2, 0.04, 0.02), O.plain, 0, h - 0.05, z0 - 0.008, { ...c, tint: 0x8f6f48 });        // each step's edge, so they read apart
+    for (let k = -3; k <= 3; k++) if ((k * 5 + i * 3) % 4 === 1) B.vis(Assets.chamferBox(0.9, 0.07, 0.6, 0.02), O.plain, k * 1.4, h + 0.035, z0 + 0.62, { ...c, tint: [C.felt, C.clay, C.pale][(k + i + 9) % 3] });
   }
 }
 
-/** A parapet along an edge: solid panels and glass ones in turn, a rail on top (solid: a broken pane is no way out but a jump). */
+/** A parapet along an edge: white panels, every third one glass, under one oak rail (solid: a broken pane is no way out but a jump). */
 function parapet(P, O, axis, at, from, to) {
   const n = Math.max(1, Math.round((to - from) / 2.2)), len = (to - from) / n, t = 0.08;
-  const bar = (a, b, y0, y1, w, o) => (axis === 'z' ? P.boxMM(at - w / 2, LOFT + y0, a, at + w / 2, LOFT + y1, b, O.plain, o) : P.boxMM(a, LOFT + y0, at - w / 2, b, LOFT + y1, at + w / 2, O.plain, o));
+  const bar = (a, b, y0, y1, w, o, mat = O.plain) => (axis === 'z' ? P.boxMM(at - w / 2, LOFT + y0, a, at + w / 2, LOFT + y1, b, mat, o) : P.boxMM(a, LOFT + y0, at - w / 2, b, LOFT + y1, at + w / 2, mat, o));
   for (let i = 0; i < n; i++) {
     const a = from + i * len, b = a + len, mid = (a + b) / 2;
-    if (i % 2) {
-      if (axis === 'z') P.pane(at, LOFT + 0.5, mid, 0.03, 0.9, len - 0.1); else P.pane(mid, LOFT + 0.5, at, len - 0.1, 0.9, 0.03);
-      bar(a, b, 0, 0.05, t, { noCol: true, tint: C.dark, map: false });
-    } else bar(a + 0.02, b - 0.02, 0, 0.98, t, { tint: i % 4 ? C.blue : C.white, map: false });
-    bar(a - 0.03, a + 0.03, 0, 0.98, 0.1, { noCol: true, tint: C.dark, map: false });
+    if (i % 3 === 1) {
+      if (axis === 'z') P.pane(at, LOFT + 0.5, mid, 0.03, 0.9, len); else P.pane(mid, LOFT + 0.5, at, len, 0.9, 0.03);
+      bar(a, b, 0, 0.05, t, { noCol: true, tint: C.white, map: false });
+    } else bar(a, b, 0, 0.98, t, { tint: C.white, map: false });
   }
-  bar(from, to, 0.98, 1.04, t + 0.02, { tint: C.dark, surface: 'metal', map: false });
+  bar(from, to, 0.98, 1.04, t + 0.05, { tint: C.oak, surface: 'wood', map: false }, O.oak);
 }
 
-/** A floor up there: carpet on top, ceiling tiles and lamps underneath. */
-function slab(P, M, O, x0, z0, x1, z1) {
+/** A floor up there: carpet on top, plain underneath. */
+function slab(P, O, x0, z0, x1, z1) {
   P.boxMM(x0, LOFT - SLAB, z0, x1, LOFT, z1, O.plain, { tint: C.white, map: false });
-  const x = (x0 + x1) / 2, z = (z0 + z1) / 2, w = x1 - x0, d = z1 - z0;
-  P.vis(P.plane(w, d), O.carpet, x, LOFT + 0.005, z, { ...c, tint: 0x5f7186, groundY: LOFT });
-  P.vis(Assets.boxGeo(w - 0.04, 0.01, d - 0.04), O.ceiling, x, LOFT - SLAB - 0.008, z, { ...c, tint: 0xffffff, ao: false });
+  P.vis(P.plane(x1 - x0, z1 - z0), O.carpet, (x0 + x1) / 2, LOFT + 0.005, (z0 + z1) / 2, { ...c, tint: 0x9a9c99, groundY: LOFT });
 }
+
+/**
+ * A light stair: oak treads, white strings, glass at the sides under an oak rail. The same solids as world/builders.js
+ * stairs (each step a slab as deep as its riser, side guards that shots pass), so it plays and is climbed the same.
+ */
+function stairs(P, O, x, z, dx, dz) {
+  const { width: W, steps, run } = STAIRS, f = P.frame(x, z, Math.atan2(dx, dz)), h = LOFT / steps, len = Math.hypot(steps * run, LOFT), rx = -Math.atan2(LOFT, steps * run), mid = steps * run / 2;
+  for (let i = 0; i < steps; i++) {
+    const top = h * (i + 1), lz = (i + 0.5) * run;
+    f.col(0, top - h / 2, lz, W, h, run, { surface: 'wood' });
+    f.vis(Assets.boxGeo(W, 0.05, run + 0.03), O.oak, 0, top - 0.025, lz - 0.015, { tint: C.oak });
+    f.vis(Assets.boxGeo(W, h - 0.05, 0.02), O.plain, 0, top - h / 2 - 0.025, lz - run / 2 + 0.012, { tint: C.pale });
+    [-1, 1].forEach((s) => f.col(s * (W / 2 + 0.06), top - h + (h + 1.2) / 2, lz, 0.06, h + 1.2, run, { shot: false, surface: 'glass', map: false }));
+  }
+  [-1, 1].forEach((s) => {
+    const X = s * (W / 2 + 0.05);
+    f.vis(Assets.boxGeo(0.07, 0.3, len), O.plain, X, LOFT / 2 - 0.05, mid, { rx, tint: C.white });
+    f.vis(Assets.boxGeo(0.07, 0.05, len), O.oak, X, LOFT / 2 + 0.98, mid, { rx, tint: C.oak });
+    f.vis(Assets.boxGeo(0.014, 0.86, len), stairGlass(), X, LOFT / 2 + 0.53, mid, { ...c, rx, keepUV: true });
+    [0.03, 0.97].forEach((t) => f.vis(Assets.boxGeo(0.05, 1.0, 0.05), O.plain, X, LOFT * t + 0.5, steps * run * t, { ...c, tint: C.dark }));
+  });
+}
+let guard = null;
+const stairGlass = () => (guard ||= new THREE.MeshStandardMaterial({ color: 0xa9ccd8, roughness: 0.05, transparent: true, opacity: 0.2, depthWrite: false }));
 
 /** The west gallery with its two stairs (P: turned, the east one). */
 function gallery(P, M, O) {
-  const { x: X, z: Z } = GALLERY, { width, steps, run, side, end } = STAIRS, under = LOFT - SLAB - 0.013, e = 0.05;
-  slab(P, M, O, -HX, -HZ, X, Z);
-  for (let z = -13.6; z < Z; z += 3.6) [-21, -16.4].forEach((x) => lamp(P, M, O, x, under, z));
-  P.stairs(side.x, side.z, -1, 0, width, LOFT, steps, run, C.navy);
-  P.stairs(end.x, end.z, 0, -1, width, LOFT, steps, run, C.navy);
+  const { x: X, z: Z } = GALLERY, { width, side, end } = STAIRS, under = LOFT - SLAB - 0.004, e = 0.05;
+  slab(P, O, -HX, -HZ, X, Z);
+  [-24.6, -19.4].forEach((x) => [-14.4, -7.6, 2.6].forEach((z) => lamp(P, M, O, x, under, z, 4.4, 'z')));
+  stairs(P, O, side.x, side.z, -1, 0);
+  stairs(P, O, end.x, end.z, 0, -1);
   const g = width / 2 + 0.1;
   [[-HZ, side.z - g], [side.z + g, -BRIDGE], [BRIDGE, Z]].forEach(([a, b]) => parapet(P, O, 'z', X - e, a, b));
   [[-HX, end.x - g], [end.x + g, X]].forEach(([a, b]) => parapet(P, O, 'x', Z - e, a, b));
-  // posts under the edge, and one of the hall's columns up to the ceiling
-  [[X - 0.35, -10.8], [X - 0.35, Z - 0.35]].forEach(([x, z]) => P.box(x, (LOFT - SLAB) / 2, z, 0.4, LOFT - SLAB, 0.4, O.plain, { tint: C.white }));
-  P.box(-7.6, CEILING / 2, 5.6, 0.55, CEILING, 0.55, O.plain, { tint: C.white });
-  P.vis(Assets.boxGeo(0.57, 0.14, 0.57), O.plain, -7.6, 1.5, 5.6, { ...c, tint: C.blue });
+  // posts under the edge, and one of the hall's columns up to the ceiling, oak round its foot
+  [[X - 0.35, -11.2], [X - 0.35, Z - 0.35]].forEach(([x, z]) => P.box(x, (LOFT - SLAB) / 2, z, 0.4, LOFT - SLAB, 0.4, O.plain, { tint: C.white }));
+  P.box(-14.2, CEILING / 2, 7.4, 0.6, CEILING, 0.6, O.plain, { tint: C.white });
+  [0, 1, 2, 3].forEach((k) => P.vis(face(0.62, 2.4, 0, 0, 0.625, 1), O.slats, -14.2 + Math.sin(k * Math.PI / 2) * 0.31, 1.2, 7.4 + Math.cos(k * Math.PI / 2) * 0.31, { ...c, keepUV: true, ry: k * Math.PI / 2, tint: 0xffffff }));
 }
 
 /** The bridge between the galleries, over the meeting room. */
 function bridge(B, M, O) {
-  slab(B, M, O, GALLERY.x, -BRIDGE, -GALLERY.x, BRIDGE);
-  [-11, -7.5, 7.5, 11].forEach((x) => lamp(B, M, O, x, LOFT - SLAB - 0.013, 0, 'z'));
+  slab(B, O, GALLERY.x, -BRIDGE, -GALLERY.x, BRIDGE);
+  [-11, 11].forEach((x) => lamp(B, M, O, x, LOFT - SLAB - 0.004, 0, 8));
   [-1, 1].forEach((s) => parapet(B, O, 'x', s * (BRIDGE - 0.05), GALLERY.x, -GALLERY.x));
 }

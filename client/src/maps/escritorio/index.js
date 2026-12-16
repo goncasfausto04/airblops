@@ -10,21 +10,26 @@ import { building } from './building.js';
 import { city } from './city.js';
 import { furniture } from './furniture.js';
 import { gameplayData } from './gameplay.js';
+import { skyline } from './skyline.js';
+import { traffic } from './traffic.js';
 import { CEILING, HX, HZ, LABELS, NAME } from './layout.js';
 
+let outside = [];
 function build(B) {
   B.setBounds(-HX, HX, -HZ, HZ);
   building(B, B.mats);
   furniture(B, B.mats);
-  city(B, B.mats);
+  city(B);
+  outside = [skyline(B), traffic(B)];
   gameplayData(B);
 }
 
 export const MapEscritorio = {
   ID: 'escritorio', NAME, SHORT: 'Escritório', build, LABELS,
-  DESC: 'An open-plan office five floors over Lisbon: two galleries and a bridge over the desks, and plenty of places to hide.',
+  update: (dt) => outside.forEach((f) => f(dt)),
+  DESC: 'An open-plan office five floors over Lisbon: two galleries and a bridge over the hall, plenty of cover, and the old town and the river outside.',
   VIEW: [-HX, HX, 0, CEILING, -HZ, HZ],
-  LIGHT: { hemi: 1.05, hemiSky: 0xf2f6ff, hemiGround: 0xb9b4aa, sunI: 1.9, unshadowed: { sunI: 0.55, hemi: 1.25 } },
-  SHADOW: [32, 25], MINIMAP: 3.2, ORBIT: { rx: 12.2, rz: 8.6, h: 4.9, sway: 0.3 },
-  MENU_SPOT: { x: -8.9, z: 2.6, yaw: Math.PI - 0.62 }
+  LIGHT: { ownSky: true, fog: 0xc3d9ec, fogD: 0.0007, hemi: 1.05, hemiSky: 0xf2f6ff, hemiGround: 0xb9b4aa, sunI: 1.9, unshadowed: { sunI: 0.55, hemi: 1.25 } },
+  SHADOW: [37, 29], MINIMAP: 2.8, ORBIT: { rx: 14.4, rz: 10.2, h: 5.9, sway: 0.3 },
+  MENU_SPOT: { x: 2.8, z: -10.4, yaw: Math.PI - 0.62 }
 };

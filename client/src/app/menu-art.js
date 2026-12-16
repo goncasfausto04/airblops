@@ -8,7 +8,7 @@
  *   Zombies      the horde shambling at the camera in the dark, eyes glowing,
  *                graded green
  *
- *   Arena 1v1    two operators either side of the office's desks, rendered after the menu shows
+ *   Arena 1v1    two operators in the office's hall, the city behind them, rendered after the menu shows
  *                (the office isn't built at boot)
  *
  * API
@@ -36,8 +36,8 @@ const SHOTS = {
     grade: { tint: 'rgba(255,170,80,0.10)', shadow: 'rgba(20,16,30,0.35)', vignette: 0.6 }
   },
   ar: {
-    cam: [8.7, 1.4, 0.5], look: [12.4, 1.25, 6], fov: 58, exposure: 1.9,
-    operators: [['A', 'm4a1', 9.9, 3.3, 3, 0.6, -0.1, 0.4], ['C', 'mp5k', 12.6, 4.0, 2.6, 2.4, -0.12, -0.3]],
+    cam: [-11.2, 1.4, 2.8], look: [-12.2, 1.4, 12], fov: 58, exposure: 1.9,
+    operators: [['A', 'm4a1', -11.5, 6.0, 3, 0.6, -0.1, 0.4], ['C', 'mp5k', -12.9, 7.9, 2.6, 2.4, -0.12, -0.3]],
     grade: { tint: 'rgba(80,150,255,0.14)', shadow: 'rgba(8,18,44,0.35)', vignette: 0.6 }
   },
   zm: {

@@ -190,11 +190,13 @@ export function initEnvironment(scene, renderer) {
 let indoor = null, ashOn = true;
 /**
  * The active map's own daylight, or null: { hemi, hemiSky, hemiGround, sunI, unshadowed: { ... } } over the day's
- * (unshadowed: without sun shadows, where the sun comes through the ceiling).
+ * (unshadowed: without sun shadows, where the sun comes through the ceiling). A haze of its own: fog, fogD.
+ * ownSky: the map brings its own sky, and the war's isn't drawn.
  */
 export function setLight(light) {
   if (light === indoor) return;
   indoor = light;
+  if (skyMesh) skyMesh.visible = !light?.ownSky;
   setAsh(ashOn && !indoor);
   setMood(mood);
 }

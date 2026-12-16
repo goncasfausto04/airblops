@@ -43,11 +43,14 @@ const found = await page.evaluate(async ({ map, selftest, threeUrl }) => {
     const below = !m.visible && !m.matrixAutoUpdate && m.parent === group;   // (what the map hides while the camera is low: World's DECK)
     if (!m.isMesh || (!m.visible && !below)) return;
     const p = m.geometry.attributes.position, ix = m.geometry.index, n = ix ? ix.count : p.count;
-    for (let i = 0; i < n; i += 3) {
-      for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(m.matrixWorld);
-      const lo = (a) => Math.min(v[0][a], v[1][a], v[2][a]), hi = (a) => Math.max(v[0][a], v[1][a], v[2][a]);
-      if (hi('x') < x0 || lo('x') > x0 + nx * C || hi('z') < z0 || lo('z') > z0 + nz * C || lo('y') > 14.5) continue;
-      tris.push([v[0].x, v[0].y, v[0].z, v[1].x, v[1].y, v[1].z, v[2].x, v[2].y, v[2].z, m.material.transparent ? 1 : 0]);
+    for (let c = 0; c < (m.isInstancedMesh ? m.count : 1); c++) {
+      const at = m.isInstancedMesh ? m.matrixWorld.clone().multiply(new THREE.Matrix4().fromArray(m.instanceMatrix.array, c * 16)) : m.matrixWorld;
+      for (let i = 0; i < n; i += 3) {
+        for (let k = 0; k < 3; k++) v[k].fromBufferAttribute(p, ix ? ix.getX(i + k) : i + k).applyMatrix4(at);
+        const lo = (a) => Math.min(v[0][a], v[1][a], v[2][a]), hi = (a) => Math.max(v[0][a], v[1][a], v[2][a]);
+        if (hi('x') < x0 || lo('x') > x0 + nx * C || hi('z') < z0 || lo('z') > z0 + nz * C || lo('y') > 14.5) continue;
+        tris.push([v[0].x, v[0].y, v[0].z, v[1].x, v[1].y, v[1].z, v[2].x, v[2].y, v[2].z, m.material.transparent ? 1 : 0]);
+      }
     }
   });
   const cell = (x, z) => { const i = Math.floor((x - x0) / C), j = Math.floor((z - z0) / C); return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i; };
