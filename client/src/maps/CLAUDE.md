@@ -1,6 +1,6 @@
 # Maps — rules for this area
 
-Files: `index.js` (`MAPS`, `MAP_IDS`, `MENU_MAP`, `mapFor`), `ponte/` (the bridge, with the generated Lisbon backdrop; `ponte/CLAUDE.md`), `aeroporto/` (the airport and the A350; `aeroporto/CLAUDE.md`), `escritorio/` (the arena's office). Building blocks are in `world/` (see `world/CLAUDE.md`). Zombies' places for each map are in `zombies/places/`.
+Files: `index.js` (`MAPS`, `MAP_IDS`, `MENU_MAP`, `mapFor`), `ponte/` (the bridge, with the generated Lisbon backdrop; `ponte/CLAUDE.md`), `aeroporto/` (the airport and the A350; `aeroporto/CLAUDE.md`), `escritorio/` (the arena's office), `hangar/` (the menu's own room, not a map to play: in `MAPS` but not in `SERVER_MAPS`). Building blocks are in `world/` (see `world/CLAUDE.md`). Zombies' places for each map are in `zombies/places/`.
 
 - **Original designs:** don't recreate specific existing games' levels or assets. The bus is a generic Lisbon double-decker, never a yellow school bus; liveries are simplified approximations, never traced logos.
 - **A new map:** a folder with a module like `MapAeroporto`, an entry in `index.js` and in `SERVER_MAPS` (`shared/protocol.js`: bump `PROTOCOL_VERSION`, redeploy both sides), and a `MENU_SPOT` and `ZM_MENU` for the class screen and the zombies briefing. For zombies, see `zombies/CLAUDE.md`.
@@ -11,4 +11,5 @@ Files: `index.js` (`MAPS`, `MAP_IDS`, `MENU_MAP`, `mapFor`), `ponte/` (the bridg
 - **Shadows and scenery:** the sun's shadow camera covers about ±42 m around the map, so scenery outside it is built with `cast: false` (a big caster there costs shadow-map time and casts nothing visible). The ditched A380 has a foam ring instead of a shadow.
 - **Cameras stay inside `VIEW`** (the airport has one): widen the box before letting a camera go further (an orbit, a cutscene), or scenery looks hollow from behind.
 - **Far-away art:** draw a big canvas texture at full size and store it smaller with `canvasTex(..., { res })` (`assets/textures.js`); keep the stored size a power of two.
-- **Menu pictures:** the menu's mode tiles are shot from the bridge; a change around (−8, 17) or (12, 16) there needs `SHOTS` in `app/menu-art.js` checked again.
+- **Menu pictures:** the menu's mode tiles are shot on the airport around (25, 12), the bridge around (12, 16) and the office around (-12, 6); a change there needs `SHOTS` in `app/menu-art.js` checked again.
+- **The hangar's wrecks** use the airport's A321neo (`a321Part`, `a321-shape.js`, the `works` livery, which is no airline's): a change to it shows in the menu (`tools/ui/home.mjs`).
