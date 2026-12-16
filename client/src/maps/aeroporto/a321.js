@@ -14,7 +14,8 @@
  * Aircraft over 100 m from the play area use a far version with under a third of the triangles (and no
  * small parts inside the engines and the gear).
  *
- * API: a321(livery, distant), parkedA321s(B), movingA321s(B), updateA321s(dt), STANDS_X
+ * API: a321(livery, distant), a321Part(kind, materials) (one engine, wing or main gear: the menu's wrecks),
+ *      parkedA321s(B), movingA321s(B), updateA321s(dt), STANDS_X
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -82,17 +83,32 @@ function plate(pts, t) {
 // ---------------------------------------------------------------------------
 // The aircraft
 // ---------------------------------------------------------------------------
+/** Adds a posed part to `root`. */
+const adder = (root) => (g, mat, x = 0, y = 0, z = 0, r = [0, 0, 0], s = null) => {
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.position.set(x, y, z); mesh.rotation.set(r[0], r[1], r[2]);
+  if (s) mesh.scale.set(s[0], s[1], s[2]);
+  mesh.userData = { keepUV: true, cast: false };
+  root.add(mesh);
+};
+
+/** One part on its own, where it sits on the aircraft: 'engine' (with its pylon), 'wing' (with its sharklet) or 'gear', the +Z side's. */
+export function a321Part(kind, m) {
+  far = false;
+  const root = new THREE.Group(), add = adder(root);
+  if (kind === 'engine') engine(add, m, 1);
+  else if (kind === 'gear') mainGear(add, m, 1);
+  else {
+    add(geo('Wing1', () => wingLoft(WING, { n: sides(12), side: 1, uv: wingUV })), m.wing);
+    add(geo('Sharklet1', () => wingLoft(SHARKLET, { n: sides(8), side: 1, uv: sharkletUV })), m.sharklet);
+  }
+  return root;
+}
+
 /** A new A321neo group in a livery (a key of LIVERIES; shared geometries and materials). distant: the version for over 100 m away. */
 export function a321(livery = 'tap', distant = false) {
   far = distant;
-  const m = materials(livery), root = new THREE.Group();
-  const add = (g, mat, x = 0, y = 0, z = 0, r = [0, 0, 0], s = null) => {
-    const mesh = new THREE.Mesh(g, mat);
-    mesh.position.set(x, y, z); mesh.rotation.set(r[0], r[1], r[2]);
-    if (s) mesh.scale.set(s[0], s[1], s[2]);
-    mesh.userData = { keepUV: true, cast: false };
-    root.add(mesh);
-  };
+  const m = materials(livery), root = new THREE.Group(), add = adder(root);
   add(geo('Body', body), m.skin);
   add(geo('Fairing', fairing), m.skin);
   add(geo('Fin', () => wingLoft(FIN, { n: sides(12), vertical: true, uv: finUV })), m.fin);

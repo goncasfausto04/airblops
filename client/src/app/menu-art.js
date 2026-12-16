@@ -1,19 +1,17 @@
 /**
- * Menu art: the pictures on the main menu's mode tiles, rendered from the
- * game's own scene once at boot (behind the loading screen), then graded on a
- * 2D canvas. No image files: the art is the map, the operators and the horde.
+ * Menu art: the pictures on the main menu's mode tiles, one from each map, rendered
+ * from the game's own scene a moment after the menu shows (Main builds the maps then),
+ * and graded on a 2D canvas. No image files: the art is the map, the operators and the horde.
  *
- *   Multiplayer  three operators pushing up a lane of the deck, the main cable
- *                and the tower behind them, in warm daylight
+ *   Free-for-all three operators on the airport's apron, the A350 behind them, in warm daylight
  *   Zombies      the horde shambling at the camera in the dark, eyes glowing,
- *                graded green
- *
- *   Arena 1v1    two operators in the office's hall, the city behind them, rendered after the menu shows
- *                (the office isn't built at boot)
+ *                graded green, on the bridge
+ *   Arena 1v1    two operators in the office's hall, the city behind them
  *
  * API
- *   renderModeArt() -> { mp, zm }   JPEG data URLs (null when the GPU can't read back)
- *   renderArenaArt() -> url | null  with the office showing (backdrop.js onEmptyMap)
+ *   MODE_ART              [{ mode, map }]: the pictures to take, in order
+ *   renderModeArt(mode)   -> a JPEG data URL, or null when the GPU can't read back;
+ *                         its map has to be the one showing (backdrop.js onEmptyMap)
  */
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
@@ -23,15 +21,15 @@ import { Zombies } from '../zombies/index.js';
 
 const W = 640, H = 800;   // picture size (the tiles are 4:5)
 
-/** Camera and subjects of each picture. Positions are on the deck (y = 0 is the road). */
+/** Camera and subjects of each picture, on the ground of its own map. */
 const SHOTS = {
   mp: {
-    cam: [-8.4, 1.25, 22.6], look: [-7.9, 0.9, 12], fov: 52, exposure: 1.02,
+    cam: [30, 1.25, 14], look: [14, -0.6, 4], fov: 55, exposure: 1.35,
     // [skin, gun, x, z, speed, phase, pitch, turn (radians off facing the camera)]
     operators: [
-      ['A', 'm4a1', -8.9, 18.6, 3.0, 0.6, -0.24, 0.5],
-      ['C', 'm249', -6.1, 16.0, 2.6, 2.4, -0.2, 0.35],
-      ['D', 'awp', -10.6, 14.6, 2.4, 4.1, -0.18, 0.6]
+      ['A', 'm4a1', 26.4, 12.1, 3.0, 0.6, -0.24, 0.5],
+      ['C', 'm249', 25.2, 9.2, 2.6, 2.4, -0.2, 0.35],
+      ['D', 'awp', 22.2, 11.4, 2.4, 4.1, -0.18, 0.6]
     ],
     grade: { tint: 'rgba(255,170,80,0.10)', shadow: 'rgba(20,16,30,0.35)', vignette: 0.6 }
   },
@@ -134,16 +132,13 @@ function zombiesArt() {
   try { return grade(capture(shot), shot.grade); } finally { Zombies.showcase(null); }
 }
 
-/** Both tile pictures; a failure (no read-back on this GPU) leaves that tile on its plain background. */
-export function renderModeArt() {
-  const safe = (fn) => { try { return fn(); } catch { return null; } };
-  return { mp: safe(() => operatorsArt(SHOTS.mp)), zm: safe(zombiesArt) };
-}
+/** The tiles' pictures, in the order they are taken (the first two modes first), each on its own map. */
+export const MODE_ART = [{ mode: 'mp', map: 'aeroporto' }, { mode: 'zm', map: 'ponte' }, { mode: 'ar', map: 'escritorio' }];
 
-/** The arena tile's picture; the office has to be the map showing. */
-export function renderArenaArt() {
-  try { return operatorsArt(SHOTS.ar); } catch { return null; }
+/** One tile's picture; a failure (no read-back on this GPU) leaves the tile on its plain background. */
+export function renderModeArt(mode) {
+  try { return mode === 'zm' ? zombiesArt() : operatorsArt(SHOTS[mode]); } catch { return null; }
 }
 
 /** Testing aid (dev builds): tweak SHOTS from the console and re-render. */
-if (import.meta.env.DEV) window.__menuArt = { SHOTS, renderModeArt, renderArenaArt };
+if (import.meta.env.DEV) window.__menuArt = { SHOTS, renderModeArt };

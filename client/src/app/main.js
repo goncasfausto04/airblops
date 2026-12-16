@@ -38,7 +38,7 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { menuCamera, placeMenuOperators, syncBackdrop } from './backdrop.js';
-import { paintArenaTile, afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
+import { paintNextTile, afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
 import { adaptResolution, applyQuality, createRenderer, frameInfo, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
@@ -98,7 +98,7 @@ function boot() {
   const canvas = document.getElementById('view');
   const { renderer, scene, vmScene, vmCamera } = createRenderer(canvas);
   World.init(scene, renderer);
-  // Every map is built once, each into its own group: the menu's map now, the others a moment after
+  // Every map is built once, each into its own group: the menu's own room now, the others a moment after
   // the menu shows (or as soon as a screen or a match needs one)
   World.buildMap(MENU_MAP, MAPS[MENU_MAP], scene);
   Object.entries(MAPS).forEach(([id, map]) => World.register(id, map, scene));
@@ -108,7 +108,6 @@ function boot() {
   Zombies.init(scene);
   Viewmodel.init(vmScene, vmCamera);
   UI.init();
-  UI.drawMapPreview();
   Net.init(scene, {
     onRoomChange: showRoom,
     onHit: Match.peerHit,
@@ -120,7 +119,7 @@ function boot() {
     onPeerShot: (peer, from, suppressed) => BotSync.peerShot(peer, suppressed),
     onSessionExpired
   });
-  wireMenus();                // renders the mode tiles' pictures, so before the menu's own operators appear
+  wireMenus();
   placeMenuOperators(scene);
   Player.loadout(Config.profile.classId);
   bindInput(canvas);
@@ -143,15 +142,15 @@ function boot() {
     last = now;
   }, 250);
   startMenu();
-  // The other maps: built on the menu, never in the middle of a match (half a second's work)
-  // (then the arena tile's picture, taken in the office; the menu's own view is drawn again at once, so nothing flickers)
-  const buildRest = () => {
-    if (S.game.phase !== 'menu') { setTimeout(buildRest, 1200); return; }
-    World.buildPending();
-    paintArenaTile();
+  // The maps to play: built on the menu one at a time, never in the middle of a match (up to half a second's work
+  // each), and each mode tile's picture taken on one (the menu's own view is drawn again at once, so nothing flickers)
+  const buildNext = () => {
+    if (S.game.phase !== 'menu') { setTimeout(buildNext, 1200); return; }
+    const more = paintNextTile();
     render(false);
+    if (more) setTimeout(buildNext, 250); else World.buildPending();
   };
-  setTimeout(buildRest, 1200);
+  setTimeout(buildNext, 600);
   Weapons.prewarm();          // the first-person gloves, in idle slices
   Characters.prewarm();       // the soldiers' distant meshes and every gun's gloves, one piece per idle moment
 }

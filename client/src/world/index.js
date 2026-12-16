@@ -51,7 +51,8 @@
  *
  * Graphics
  *   setGraphics({ shadows, sky, ash, flashlight })   sun shadows (map size, 0 = off), 'full' or 'lite' sky, dust,
- *                                     the flashlight (zombies' nights; off on the low preset)
+ *                                     the flashlight (zombies' nights; off on the low preset); each built
+ *                                     map's own setGraphics(preset) is called too
  *   setMood('day' | 'night'), mood()     zombies plays at night: sky, lights, fog, image-based lighting
  *                                        (and each built map's own setMood, e.g. the A350's cabin lights)
  *                                        on/off (app/renderer.js applyQuality passes a preset)
@@ -136,6 +137,15 @@ function buildMap(id, map, scene) {
   active = id;
   applyLook(map);
   map.setMood?.(getMood());
+  map.setGraphics?.(graphics);
+}
+
+let graphics = {};
+/** Apply a preset's world side (environment.js), and tell every built map (its own effects). */
+function setWorldGraphics(q) {
+  graphics = q;
+  setGraphics(q);
+  slots.forEach((s) => s.map.setGraphics?.(q));
 }
 
 /** Day or night, for the sky and lights and for every built map (its own lights). */
@@ -202,7 +212,7 @@ const B = {
 };
 
 export const World = {
-  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics, setMood, mood: getMood, B,
+  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
   resolveMovement, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,

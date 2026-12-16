@@ -30,7 +30,7 @@
  *   showRoom()         Net's onRoomChange: the server, its players or the connection changed
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
- *   paintArenaTile()   once the office is built: the arena tile's picture
+ *   paintNextTile()    builds the next map and takes its mode tile's picture (Main, after the menu shows); false when none are left
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
 import { ARENA_MAP, ARENA_PLAYERS } from '@shared/protocol.js';
@@ -50,7 +50,7 @@ import { inMatch, setLoadoutPicker, setPause } from './controls.js';
 import { openKeys, wireKeys } from './keys.js';
 import { serverWait } from './loading.js';
 import { showLogin } from './login.js';
-import { renderArenaArt, renderModeArt } from './menu-art.js';
+import { MODE_ART, renderModeArt } from './menu-art.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
@@ -82,6 +82,7 @@ function go(name, sound = true) {
   U.$('btn-back-label').textContent = play === 'mp' && onModeScreen() ? 'Leave server' : 'Back';
   syncCopy();
   if (name === 'servers') openServers(mode);
+  if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not build or show another map first)
   setBackdrop(BACKDROP[name]);
   showRoom();
   if (sound) Sfx.play('ui');
@@ -196,6 +197,7 @@ let cardMap = null;
 
 /** The deploy bar's map card: plan, name, description and credit of the chosen map. */
 function syncMapCard() {
+  if (!onModeScreen()) return;   // (the card isn't showing, and its plan needs the map built)
   const id = chosenMap();
   setBackdropMap(id);
   if (id === cardMap) return;
@@ -255,15 +257,18 @@ export function showRoom() {
   U.$('btn-play-label').textContent = wait ? 'Joining…' : 'Deploy';
 }
 
-/** Put the rendered pictures on the mode tiles (plain tiles if the GPU couldn't read them back). */
-function paintTiles() {
-  const art = renderModeArt();
-  setTile('mode-mp', art.mp); setTile('mode-zm', art.zm);
+/**
+ * Build the next map and take its mode tile's picture there. Main calls it a moment after the menu shows, once per
+ * map with a pause between (a map takes up to half a second), until it returns false: none left.
+ */
+const artLeft = [...MODE_ART];
+export function paintNextTile() {
+  const next = artLeft.shift();
+  if (!next) return false;
+  const url = onEmptyMap(next.map, () => renderModeArt(next.mode));
+  if (url) U.$(`mode-${next.mode}`).querySelector('.mt-art').style.backgroundImage = `url(${url})`;
+  return artLeft.length > 0;
 }
-const setTile = (id, url) => { if (url) U.$(id).querySelector('.mt-art').style.backgroundImage = `url(${url})`; };
-
-/** The arena tile's picture, once the office is built (Main, a moment after the menu shows). */
-export function paintArenaTile() { setTile('mode-ar', onEmptyMap(ARENA_MAP, renderArenaArt)); }
 
 // ---------------------------------------------------------------------------
 // Account: callsign, log in / out, the guest card, records
@@ -455,7 +460,6 @@ function wireButtons() {
 
 /** Wire every menu control and paint the mode tiles. Call once after UI.init() and Net.init(), before placeMenuOperators. */
 export function wireMenus() {
-  paintTiles();
   wireMusicToggle();
   wireLoadout();
   wireMatchOptions();

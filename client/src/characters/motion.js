@@ -156,9 +156,11 @@ export function animate(rig, dt, pose) {
   // Lean (pose.lean -1 left .. 1 right): the upper body tips sideways about the waist, as the player's camera does
   const kick = pose.kick || 0;
   rig.spine.rotation.set(pitch * 0.65 + crouch * 0.08 + run * m * 0.01 - flinch * 0.5 + breath * 0.006 + kick * 0.015, -rig.hips.rotation.y, flinch * 0.18 - (pose.lean || 0) * LEAN_ANGLE - rig.hips.rotation.z);
-  rig.head.rotation.set(pitch * 0.35 + rig.headTilt - breath * 0.004, 0, rig.headRoll);
+  // At ease (pose.low 0..1): the gun hangs across the body and the head comes off the stock
+  const low = pose.low || 0;
+  rig.head.rotation.set(pitch * 0.35 + rig.headTilt * (1 - low) - breath * 0.004, 0, rig.headRoll * (1 - low));
   // The gun breathes, sways with the steps and comes back into the shoulder when it fires
-  rig.arms.rotation.set(breath * 0.006, Math.sin(rig.phase) * 0.028 * m * run, Math.sin(rig.phase) * 0.02 * m);
+  rig.arms.rotation.set(breath * 0.006 - low * 0.62, Math.sin(rig.phase) * 0.028 * m * run, Math.sin(rig.phase) * 0.02 * m);
   rig.gun.position.set(rig.gunRest.x, rig.gunRest.y + breath * 0.0015 - step * 0.006 * m * run, rig.gunRest.z + kick * 0.05);
   poseArms(rig);
 }

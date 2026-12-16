@@ -2,8 +2,8 @@
  * The menu's 3D backdrop: what stands on the live map behind each menu screen,
  * and the camera that glides between them.
  *
- *   'home'  three idle operators south of the bus; the camera orbits high over
- *           the map (start, mode and server screens, and the results)
+ *   'home'  a squad in the menu's own room, the hangar (start, mode and server screens);
+ *           the camera stands in front of it and drifts (the hangar's HOME)
  *   'mp'    the class screen: an operator carrying the class's primary, framed
  *           close with a narrow lens, on the map the match will be played on
  *           (setBackdropMap; on the bridge in the wreck lane, or the map's MENU_SPOT)
@@ -14,13 +14,13 @@
  *
  * In a match none of it shows, and the match's own field of view and exposure
  * apply at once (syncBackdrop, called by Main when a match starts or ends).
- * The start, mode and server screens stand on the menu map (MENU_MAP): the
- * operators and the mode tiles' pictures are placed for it. The class screen
- * and the zombies briefing stand on the chosen map (round 40: the briefing
+ * The start, mode and server screens stand in the hangar (MENU_MAP), which is
+ * no map to play: no name shows beside the logo. The results orbit the map just
+ * played. The class screen and the briefings stand on the chosen map (round 40: the briefing
  * stayed on the bridge whatever the map, and so did the map name beside the logo).
  *
  * API
- *   placeMenuOperators(scene)   once at boot, after the mode tiles were rendered
+ *   placeMenuOperators(scene)   once at boot: the hangar's squad
  *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar'
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back
  *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)
@@ -30,7 +30,7 @@
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
-import { MENU_MAP } from '../maps/index.js';
+import { MAPS, MENU_MAP } from '../maps/index.js';
 import { ARENA } from '../match/arena-rules.js';
 import { S } from '../core/state.js';
 import { World } from '../world/index.js';
@@ -57,13 +57,16 @@ const ZM_EXPOSURE = 0.55;
 /** Default orbit over a map: radii along X and Z, height, sway up and down (1.2 m; a map can set its own ORBIT). */
 const ORBIT = { rx: 31, rz: 23, h: 17 };
 
-/** Three idle operators south of the bus, shown behind the start, mode and server screens. */
+/** Where the camera and the squad stand on the start, mode and server screens. */
+const HOME = MAPS[MENU_MAP].HOME;
+
+/** The hangar's squad, idle, shown behind the start, mode and server screens. */
 export function placeMenuOperators(scene) {
-  [['A', 'm4a1', -2.4, 12.6, 2.6], ['B', 'awp', 2.2, 12.2, -2.7], ['C', 'm249', 0.2, 13.6, 3.14]].forEach(([skin, w, x, z, yaw], i) => {
+  HOME.squad.forEach(([skin, w, x, z, yaw, pose], i) => {
     const o = Characters.create(skin, w, i);
     o.position.set(x, 0, z); o.rotation.y = yaw;
     scene.add(o);
-    Characters.animate(o.userData.rig, 0.016, { speed: 0, crouch: i === 2 ? 0.6 : 0, pitch: -0.1 });
+    Characters.animate(o.userData.rig, 0.016, { speed: 0, ...pose });
     menuOperators.push(o);
   });
 }
@@ -107,7 +110,7 @@ export function syncBackdrop() {
   if (menu) {
     World.useMap(kind === 'home' ? MENU_MAP : backdropMap);
     const sub = document.getElementById('brand-map');
-    if (sub) sub.textContent = World.map().NAME;
+    if (sub) sub.textContent = kind === 'home' ? '' : World.map().NAME;
   }
   menuOperators.forEach((o) => { o.visible = menu && kind === 'home'; });
   if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : Config.classById(Config.profile.classId).primary);
@@ -139,8 +142,14 @@ function cameraTarget(t) {
     _pos.set(z.cam[0] + Math.sin(t * 0.2) * 0.3, z.cam[1], z.cam[2] + Math.sin(t * 0.2) * 0.3);
     _look.set(...z.look);
     wantFov = 42;
+  } else if (menu) {
+    // In front of the squad, drifting slowly from side to side
+    const s = Math.sin(t * 0.16);
+    _pos.set(HOME.cam[0] + s * 0.55, HOME.cam[1] + Math.sin(t * 0.11) * 0.08, HOME.cam[2] + Math.cos(t * 0.13) * 0.2);
+    _look.set(HOME.look[0] + s * 0.15, HOME.look[1], HOME.look[2]);
+    wantFov = HOME.fov * Math.max(1, 1.6 / S.three.camera.aspect);   // (a narrow window still holds the whole squad)
   } else {
-    // Slow orbit high above the map (the results screen orbits the map just played)
+    // The results: a slow orbit high above the map just played
     const a = t * 0.11, o = World.map()?.ORBIT || ORBIT;
     _pos.set(Math.cos(a) * o.rx, o.h + Math.sin(a * 1.7) * (o.sway ?? 1.2), Math.sin(a) * o.rz);
     _look.set(0, 1.2, 0);

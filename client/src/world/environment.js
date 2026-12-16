@@ -32,7 +32,7 @@ const BOMB_DIR = new THREE.Vector2(0.24, -0.97).normalize();   // far up the est
 
 function makeSky() {
   skyMat = new THREE.ShaderMaterial({
-    uniforms: { sunDir: { value: SUN_DIR.clone() }, time: { value: 0 }, sunBoost: { value: 1 }, bombDir: { value: BOMB_DIR.clone() }, night: { value: 0 } },
+    uniforms: { sunDir: { value: SUN_DIR.clone() }, time: { value: 0 }, sunBoost: { value: 1 }, bombDir: { value: BOMB_DIR.clone() }, night: { value: 0 }, dusk: { value: 0 } },
     vertexShader: `
       varying vec3 vDir;
       void main() {
@@ -41,7 +41,7 @@ function makeSky() {
         gl_Position = p.xyww;
       }`,
     fragmentShader: `
-      uniform vec3 sunDir; uniform float time; uniform float sunBoost; uniform vec2 bombDir; uniform float night;
+      uniform vec3 sunDir; uniform float time; uniform float sunBoost; uniform vec2 bombDir; uniform float night; uniform float dusk;
       varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
       float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -124,12 +124,13 @@ function makeSky() {
           vec3 dark = col * vec3(0.045, 0.05, 0.085) + mix(vec3(0.055, 0.03, 0.026), vec3(0.004, 0.006, 0.014), pow(h, 0.3));
           if (d.y < 0.0) dark = vec3(0.012, 0.012, 0.016);
           dark += fire * 0.55;
+          if (dusk > 0.0) dark += (vec3(0.85, 0.26, 0.05) * exp(-max(el, 0.0) * 9.0) + vec3(0.16, 0.07, 0.09) * exp(-max(el, 0.0) * 2.2)) * dusk * (1.0 - cloudAmt * 0.5);
           dark += vec3(0.75, 0.8, 0.95) * smoothstep(0.99955, 0.99975, sd) * (1.0 - cloudAmt * 0.8);
           dark += vec3(0.2, 0.24, 0.32) * pow(sd, 400.0) * 0.6;
           #ifndef LITE
           vec2 sp = d.xz / (d.y + 0.35) * 220.0;
           float star = step(0.9965, hash(floor(sp))) * smoothstep(0.05, 0.35, d.y) * (1.0 - cloudAmt);
-          dark += vec3(0.55, 0.58, 0.65) * star * (0.5 + 0.5 * hash(floor(sp) + 7.0));
+          dark += vec3(0.55, 0.58, 0.65) * star * (1.0 - dusk * 0.75) * (0.5 + 0.5 * hash(floor(sp) + 7.0));
           #endif
           col = mix(col, dark, night);
         }
@@ -191,7 +192,8 @@ let indoor = null, ashOn = true;
 /**
  * The active map's own daylight, or null: { hemi, hemiSky, hemiGround, sunI, unshadowed: { ... } } over the day's
  * (unshadowed: without sun shadows, where the sun comes through the ceiling). A haze of its own: fog, fogD.
- * ownSky: the map brings its own sky, and the war's isn't drawn.
+ * ownSky: the map brings its own sky, and the war's isn't drawn. night (0..1): the war's sky that dark; dusk (0..1): its
+ * horizon still burning orange.
  */
 export function setLight(light) {
   if (light === indoor) return;
@@ -210,10 +212,10 @@ export function setMood(name) {
   hemiLight.color.setHex(m.hemiSky); hemiLight.groundColor.setHex(m.hemiGround); hemiLight.intensity = lit.hemi ?? m.hemi;
   sunLight.color.setHex(m.sun); sunLight.intensity = lit.sunI ?? m.sunI;
   sceneRef.fog.color.setHex(m.fog); sceneRef.fog.density = m.fogD;
-  skyMat.uniforms.night.value = m.night;
+  skyMat.uniforms.night.value = m.night; skyMat.uniforms.dusk.value = m.dusk || 0;
   if (m.night && !nightEnv && rendererRef) nightEnv = makeEnvironment(rendererRef, true);
   sceneRef.environment = m.night ? nightEnv || envTex : envTex;
-  if (flash) flash.intensity = m.night && flashOn ? 2.6 : 0;
+  if (flash) flash.intensity = mood === 'night' && flashOn ? 2.6 : 0;
 }
 export const getMood = () => mood;
 

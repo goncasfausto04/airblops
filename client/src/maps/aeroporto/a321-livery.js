@@ -144,6 +144,22 @@ const registration = (p, d, y, text, flags = []) => p.at(d, y, (c) => {
 });
 
 export const LIVERIES = {
+  /** No airline's: the wrecks in the menu's hangar (white, a navy tail with two bars). */
+  works: {
+    doors: 'classic',
+    body(p) {
+      p.poly('#14264d', rear([[33.4, 6.2], [34.6, 4.6], [36.4, 1.6]], [[44.6, 1.6], [44.6, 6.2]]));
+      p.at(9.6, 5.16, (c) => word(c, 'A321neo', { w: 420, cap: 62, color: '#14264d', font: `900 100px "Arial Black", ${SANS}` }));
+    },
+    fin(f) {
+      f.poly('#14264d', f.all);
+      f.poly('#2f6fb8', [[38.2, 5.4], [40.4, 5.4], [44, 9.6], [44, 11.4]]);
+      f.poly('#8fc1e8', [[40.9, 5.4], [41.8, 5.4], [44, 7.9], [44, 8.9]]);
+    },
+    sharklet(s) { s.poly('#14264d', s.all); },
+    nacelle: { bg: WHITE, rings: [[0.4, 0.16, '#14264d']] }
+  },
+
   tap: {
     doors: 'classic',
     /** The T-A-P logo wraps the whole fuselage; it reads left to right on both sides. */
