@@ -4,7 +4,10 @@
  *
  * The list comes from the Airblops server (Net.listServers) when the screen
  * opens, every few seconds while it stays open, and on Refresh. A full server
- * can't be picked. While the server is still waking up, the note under the list
+ * can't be picked; clicking any other joins it. The tabs above the list switch
+ * mode and say how many servers each has open, so a friend's server in another
+ * mode isn't missed. "Open and join" is the highlighted button only when there
+ * is nothing to join. While the server is still waking up, the note under the list
  * says so (loading.js serverWait) and the list waits for it.
  *
  * Opening a server takes a name (default "<username>'s server"), the map and,
@@ -13,7 +16,8 @@
  * Whoever is on a server plays its settings; it closes when its last player leaves.
  *
  * API
- *   wireServers(onEnter)   once; onEnter() runs after joining or opening a server was asked for
+ *   wireServers(onEnter, onMode)   once; onEnter() runs after joining or opening a server was asked for,
+ *                          onMode(mode) when a tab is picked (it should call openServers again)
  *   openServers(mode)      'ffa' | 'zm' | 'ar': show that mode's servers and keep them fresh
  *   closeServers()         stop refreshing
  */
@@ -28,11 +32,11 @@ import { segmented } from './menu.js';
 /** How often the open list refreshes itself (ms). */
 const REFRESH_MS = 4000;
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
-const MODE_NAME = { ffa: 'free-for-all', zm: 'zombies', ar: 'arena 1v1' };
+const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1' };
 
 let mode = 'ffa', open = false, list = null, failed = false, fetching = false, lastFetch = 0, timer = 0;
 let onEnter = null, syncPlayers = null, syncSkill = null, syncMap = null;
-let shownList = '', shownNote = '';
+let shownList = '', shownNote = '', shownTabs = '';
 
 const skillName = (v) => SKILL[v] || (v < 0.9 ? 'Easy' : v > 1.15 ? 'Hard' : 'Normal');
 
@@ -41,18 +45,27 @@ function row(s) {
   const match = s.mode === 'ffa' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · bots fill to ${s.players} · ${skillName(s.skill)}</span>`
     : s.mode === 'ar' ? '' : `<span class="sr-match zm-only"><b>${U.esc(mapFor(s.map).SHORT)}</b></span>`;
   return `<button class="srv-row${full ? ' full' : ''}" data-id="${U.esc(s.id)}" role="listitem"${full ? ' disabled' : ''}>` +
-    `<span class="sr-name"><b>${U.esc(s.name)}</b><small>${full ? 'Full' : `ID ${U.esc(s.id)}`}</small></span>` +
+    `<span class="sr-name"><b>${U.esc(s.name)}</b><small>ID ${U.esc(s.id)}</small></span>` +
     `<span class="sr-owner">${U.esc(s.owner)}</span>${match}` +
-    `<span class="sr-count"><b>${s.count}</b>/${s.max}</span></button>`;
+    `<span class="sr-count"><b>${s.count}</b>/${s.max}</span><span class="sr-join">${full ? 'Full' : 'Join'}</span></button>`;
+}
+
+/** The mode tabs, each with how many servers it has open (no number until the list is here, or for none). */
+function renderTabs() {
+  const markup = Object.keys(MODE_NAME).map((m) => {
+    const n = list ? list.filter((s) => s.mode === m).length : 0;
+    return `<button data-v="${m}" class="${m === mode ? 'on' : ''}" aria-pressed="${m === mode}">${MODE_NAME[m]}${n ? ` <b aria-label="${n} open">${n}</b>` : ''}</button>`;
+  }).join('');
+  if (markup !== shownTabs) { shownTabs = markup; U.$('srv-modes').innerHTML = markup; }
 }
 
 function renderList() {
   let markup;
+  const mine = list ? list.filter((s) => s.mode === mode) : [];
   const wait = serverWait();
   if (list) {
-    const mine = list.filter((s) => s.mode === mode);
     markup = mine.length ? mine.map(row).join('')
-      : `<div class="srv-empty"><b>No ${MODE_NAME[mode]} servers open</b><span>Open one with the form on the right: your friends will see it here.</span></div>`;
+      : `<div class="srv-empty"><b>No ${MODE_NAME[mode]} servers open</b><span>Open the first one: your friends will see it in this list.</span></div>`;
   } else if (wait) {
     markup = `<div class="srv-empty"><b>${U.esc(wait.text)}</b><span>${U.esc(wait.hint)}</span></div>`;
   } else {
@@ -60,11 +73,12 @@ function renderList() {
   }
   if (markup !== shownList) { shownList = markup; U.$('srv-list').innerHTML = markup; }
 
-  const n = list ? list.filter((s) => s.mode === mode).length : 0;
   const note = wait && list ? wait.text
     : failed && list ? 'Could not refresh the list. Trying again…'
-    : list ? `${n} open · the list refreshes by itself` : '';
+    : list ? `${mine.length} open · the list refreshes by itself` : '';
   if (note !== shownNote) { shownNote = note; U.$('srv-note').textContent = note; }
+  U.$('srv-create').classList.toggle('primary', !!list && !mine.some((s) => s.count < s.max));
+  renderTabs();
 }
 
 async function fetchList() {
@@ -95,7 +109,7 @@ function create() {
   enter(() => Net.createServer(spec));
 }
 
-export function wireServers(after) {
+export function wireServers(after, onMode) {
   onEnter = after;
   const prof = Config.profile, save = Config.saveProfile;
   syncPlayers = segmented('srv-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); });
@@ -109,12 +123,17 @@ export function wireServers(after) {
     const btn = e.target.closest('.srv-row');
     if (btn && !btn.disabled) enter(() => Net.joinServer(btn.dataset.id));
   };
+  U.$('srv-modes').onclick = (e) => {
+    const btn = e.target.closest('button');
+    if (btn && btn.dataset.v !== mode) onMode(btn.dataset.v);
+  };
 }
 
 export function openServers(next) {
   mode = next;
+  if (!open) list = null;   // (from another tab, the list has every mode's servers already)
   open = true;
-  list = null; failed = false; lastFetch = 0;
+  failed = false; lastFetch = 0;
   U.$('srv-name').placeholder = `${Net.username() || 'Player'}'s server`;
   syncPlayers?.(Config.profile.players);
   syncSkill?.(Config.profile.skill);

@@ -56,7 +56,7 @@ import { closeServers, openServers, wireServers } from './servers.js';
 
 const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar'];
 const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar' };
-const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR' }, MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1' };
+const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR' };
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
@@ -79,6 +79,7 @@ function go(name, sound = true) {
   Object.assign(lobby.dataset, { screen: name, play, mode });
   SCREENS.forEach((n) => { U.$(`scr-${n}`).hidden = n !== name; });
   U.$('btn-back').hidden = name === 'start';
+  U.$('btn-back-label').textContent = play === 'mp' && onModeScreen() ? 'Leave server' : 'Back';
   syncCopy();
   if (name === 'servers') openServers(mode);
   setBackdrop(BACKDROP[name]);
@@ -185,7 +186,6 @@ function syncCopy() {
   U.$('mode-mp-eyebrow').textContent = c.ffa[0]; U.$('mode-mp-desc').textContent = c.ffa[1];
   U.$('mode-zm-eyebrow').textContent = c.zm[0]; U.$('mode-zm-desc').textContent = c.zm[1];
   U.$('mode-ar-eyebrow').textContent = c.ar[0]; U.$('mode-ar-desc').textContent = c.ar[1];
-  U.$('srv-eyebrow').textContent = `Multiplayer · ${MODE_NAME[mode]}`;
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -250,7 +250,9 @@ export function showRoom() {
   U.$('ar-eyebrow').textContent = `${where} · Arena 1v1`;
   U.$('deploy-info').innerHTML = deployInfo();
   syncMapCard();
-  U.$('btn-play').disabled = play === 'mp' && !joined();
+  const wait = play === 'mp' && !joined();
+  U.$('btn-play').disabled = wait;
+  U.$('btn-play-label').textContent = wait ? 'Joining…' : 'Deploy';
 }
 
 /** Put the rendered pictures on the mode tiles (plain tiles if the GPU couldn't read them back). */
@@ -457,7 +459,7 @@ export function wireMenus() {
   wireMusicToggle();
   wireLoadout();
   wireMatchOptions();
-  wireServers(() => go(modeScreen()));
+  wireServers(() => go(modeScreen()), pickMode);
   wireButtons();
   wireSettings();
   // Every second: the deploy bar's wake-up count while a server is being joined

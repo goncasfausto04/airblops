@@ -40,7 +40,7 @@
 .wordmark span { font: 500 14px/1 var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
 .tb-back { appearance: none; background: none; border: 0; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 8px;
   font: 500 17px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; padding: 8px 14px 8px 0; margin-right: 6px; border-right: 1px solid var(--line-2); }
-.tb-back span { font-size: 26px; line-height: 0.6; color: var(--mode); }
+.tb-back span:not(.tb-label) { font-size: 26px; line-height: 0.6; color: var(--mode); }
 .tb-back:hover { color: var(--mode); }
 .tb-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
 .callsign { display: flex; flex-direction: column; align-items: flex-end; margin-right: 12px; }
@@ -116,11 +116,17 @@
 /* Server browser (multiplayer): the list on the left, "open a server" on the right */
 .scr-servers { display: flex; align-items: flex-start; gap: 32px; padding: 18px 0 48px; }
 .srv-main { flex: 1; max-width: 900px; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.srv-heading { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 8px 20px; margin-bottom: 4px; }
+.srv-heading .scr-title { margin-bottom: 0; }
+#srv-modes button { padding: 7px 14px; white-space: nowrap; }
+#srv-modes button.on { box-shadow: inset 0 -2px 0 var(--mode); }
+#srv-modes b { margin-left: 6px; color: var(--mode); }
 .srv-table { background: rgba(10, 11, 13, 0.88); border: 1px solid var(--line); border-top: 3px solid var(--mode); }
-.srv-head, .srv-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 250px 80px; gap: 16px; align-items: center; }
-.lobby:not([data-mode="ffa"]) .srv-head, .lobby:not([data-mode="ffa"]) .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 80px; }
+.srv-head, .srv-row { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 250px 70px 64px; gap: 16px; align-items: center; }
+.lobby:not([data-mode="ffa"]) .srv-head, .lobby:not([data-mode="ffa"]) .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 70px 64px; }
+.lobby[data-mode="zm"] .srv-head, .lobby[data-mode="zm"] .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 110px 70px 64px; }
 .srv-head { padding: 10px 18px 8px 21px; font: 500 12px/1 var(--font-display); letter-spacing: 0.16em; text-transform: uppercase; color: var(--faint); }
-.srv-head span:last-child, .sr-count { text-align: right; }
+.srv-head .sh-count, .sr-count { text-align: right; }
 .srv-list { max-height: calc(100vh - 380px); overflow-y: auto; }
 .srv-row { width: 100%; appearance: none; border: 0; border-top: 1px solid var(--line); border-left: 3px solid transparent; border-radius: 0;
   padding: 12px 18px; text-align: left; color: var(--text); background: transparent; cursor: pointer; font: inherit; transition: background 0.12s; }
@@ -134,6 +140,10 @@
 .sr-match b { color: var(--text); font-weight: 600; }
 .sr-count { font: 500 16px/1 var(--font-display); color: var(--muted); }
 .sr-count b { font-size: 24px; color: var(--text); }
+.sr-join { padding: 8px 0; text-align: center; font: 700 15px/1 var(--font-display); letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--mode); border: 1px solid rgba(var(--mode-rgb), 0.55); border-radius: var(--radius); }
+.srv-row:hover .sr-join, .srv-row:focus-visible .sr-join { color: var(--accent-ink); background: var(--mode); }
+.srv-row.full .sr-join, .srv-row.full:hover .sr-join { color: var(--muted); background: none; border-color: transparent; }
 .srv-empty { border-top: 1px solid var(--line); padding: 38px 24px; display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
 .srv-empty b { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; }
 .srv-empty span { font-size: 13px; color: var(--muted); max-width: 56ch; }
@@ -251,7 +261,7 @@
   .col-left, .col-right { width: 320px; }
   .scr-zm .col-left, .scr-ar .col-left { width: 410px; }
   .start-side, .srv-create { width: 300px; }
-  .srv-head, .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 210px 70px; }
+  .srv-head, .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 210px 70px 64px; }
   .scr-title { font-size: 48px; }
   .map-card .meta .muted { display: none; }
 }

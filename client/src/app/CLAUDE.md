@@ -9,6 +9,7 @@ Defaults: Q/E lean, Z last weapon, F quick melee (in zombies, the use/revive key
 
 ## Menu
 - The screens are `start` → `modes` → `servers` (multiplayer only) → `mp` (class), `zm` or `ar` (briefings). Keep anything new for a mode on its screen and account things on start; use the `.sp-only` / `.mp-only` / `.ffa-only` / `.zm-only` / `.ar-only` / `.no-ar` classes rather than new show/hide code.
+- Server list (round 71): one click on a row joins (no select-then-join step), and only one button is highlighted: "Open and join" only when there is nothing to join. A control that disconnects says so ("Leave server"). `tools/ui/servers.mjs` checks it.
 - Singleplayer never needs an account or the network, and leaves any server (`pickPlay('sp')` calls `Net.leave()`), because `Match.start` reads `Net.server()`.
 - Whatever the backdrop adds to the scene is hidden or removed in `syncBackdrop()` once a match starts, and a menu camera change leaves the match's FOV and exposure alone (`syncBackdrop` resets both).
 - The start, mode and server screens, the idle operators and the tile pictures are placed for the bridge (`MENU_MAP`); the class screen and the zombies briefing move to the chosen map (the server's, online), at its `MENU_SPOT` and `ZM_MENU` (the bridge's are the defaults in `backdrop.js`). The tile pictures come from the scene: if the bridge changes around (−8, 17) or (12, 16), check `SHOTS` in `menu-art.js` again (`window.__menuArt` in dev).
