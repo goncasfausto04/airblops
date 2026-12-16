@@ -8,7 +8,7 @@
 ### [▶ Play now](https://airblops.vercel.app)
 Nothing to install: open the link and go.
 
-<img src="docs/ponte.jpg" width="49%" alt="The bridge map: command posts, a double-decker bus, a tank and the 25 de Abril bridge over the Tagus">
+<img src="docs/ponte.jpg" width="49%" alt="The bridge map: show houses turned strongholds, a double-decker bus, a tank and the 25 de Abril bridge over the Tagus">
 <img src="docs/aeroporto.jpg" width="49%" alt="The airport map: an A350 at the gate, a helicopter, a fire truck, the TAP hangar and the terminal">
 <img src="docs/cabin.jpg" width="49%" alt="Inside the A350: economy seats with their screens on, under blue mood lighting">
 <img src="docs/cockpit.jpg" width="49%" alt="The A350 flight deck, with a TAP A321 through the windows">

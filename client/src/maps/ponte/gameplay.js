@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { BUS, OPS } from './layout.js';
 
 export function gameplayData(B) {
-  // Spawns: the yard + the rear of each command post + the far ends of both lanes
+  // Spawns: the yard + the rear of each show house + the far ends of both lanes
   [-1, 1].forEach((s) => {
     const team = s < 0 ? 'A' : 'B';
     [[33.2, -6], [33.2, 0], [33.2, 6], [OPS.front + 8, 3.5], [21.5, -15.5], [23.5, 16.8]].forEach(([x, z]) => B.spawns.push({ x: s * x, z, team }));

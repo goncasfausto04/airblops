@@ -1,20 +1,22 @@
 /**
  * The traffic left on the bridge (original generic designs): cars, an army
- * truck, a burnt-out tank, the oversize trailer carrying an aircraft wing,
- * and a bridge maintenance truck with its access ramp down. Each piece has
- * colliders matching its solid parts.
+ * truck, the oversize trailer carrying an aircraft wing, and a bridge
+ * maintenance truck with its access ramp down. Each piece has colliders
+ * matching its solid parts. (The tank is in tank.js.)
  *
  * Cars are built as a three.js group (so they can lie on their side or
  * roof) and batched with B.group(); the others are built with B.frame().
  *
- * API: car(B, M, x, z, ry, tint, o), armyTruck(B, M, x, z, ry), tank(B, M, x, z, ry, turret),
+ * API: car(B, M, x, z, ry, tint, o), armyTruck(B, M, x, z, ry),
  *      wingTrailer(B, M, x, z), rampTruck(B, M, x, z, ry), ammoBoxes(B, M, x, z, ry)
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { axle, bar, bodyGeo, cab, groupFrame, kitMats, lamp, louvres, mirror, plate, screen, seam, slab, wheel } from '../../world/vehicle-kit.js';
+import { ponteMats } from './materials.js';
+import { scorch } from './wreckage.js';
 
-const OLIVE = 0x56603f, SOOT = 0x2e2b28;
+const OLIVE = 0x56603f;
 
 /**
  * Hatchback or saloon along local Z (front toward -Z). o: len, wid, burnt, roll (0 upright, PI/2 on
@@ -22,7 +24,7 @@ const OLIVE = 0x56603f, SOOT = 0x2e2b28;
  */
 export function car(B, M, x, z, ry, tint, o = {}) {
   const len = o.len || 4.1, wid = o.wid || 1.75, roll = o.roll || 0, burnt = !!o.burnt;
-  const paint = burnt ? new THREE.Color(tint).lerp(new THREE.Color(SOOT), 0.7) : tint;
+  const paint = burnt ? new THREE.Color(0xffffff).lerp(new THREE.Color(tint), 0.3) : tint;   // (burnt: the rust and ash of its own texture)
   const root = new THREE.Group(), pose = new THREE.Group();
   root.position.set(x, 0, z); root.rotation.y = ry;
   pose.rotation.z = roll;
@@ -45,7 +47,7 @@ export function car(B, M, x, z, ry, tint, o = {}) {
     f.col(0, 0.47, 0, wid, 0.94, len, metal);
     f.col(0, 1.18, cz, cw, 0.52, cabin, { ...metal, map: false });
   }
-  if (burnt) B.props.scorch(x, z, len * 0.9, ry);
+  if (burnt) scorch(B, x, z, len * 0.9, ry);
 }
 
 /**
@@ -54,11 +56,16 @@ export function car(B, M, x, z, ry, tint, o = {}) {
  */
 function carBody(f, M, { len, wid, paint, burnt, c0, c1, saloon }) {
   const h = len / 2, r = 0.31, R = 0.37, yb = 0.26, az = h - 0.72, key = `car_${len}_${wid}_${saloon ? 's' : 'h'}`, P = kitMats().paint;
-  const taper = [0.9, 1.45, 0.17], ends = [h * 0.55, 0.05], skin = burnt ? M.paint : P, no = { cast: false }, BLACK = 0x17191c;
+  const taper = [0.9, 1.45, 0.17], ends = [h * 0.55, 0.05], skin = burnt ? ponteMats().burnt : P, no = { cast: false }, BLACK = 0x17191c;
   const tail = saloon ? [[c1 - 0.42, 1.43], [c1 + 0.04, 0.99], [h - 0.08, 0.95], [h, 0.84]] : [[c1 - 0.24, 1.43], [c1 + 0.1, 1.0], [h - 0.14, 0.92], [h - 0.02, 0.8]];
   f.vis(bodyGeo(key, wid, [[-h + 0.08, yb], [-h, 0.38], [-h + 0.02, 0.64], [-h + 0.14, 0.77], [c0 - 0.16, 0.93], [c0 + 0.42, 1.38], [c0 + 0.66, 1.45], ...tail, [h, 0.4], [h - 0.06, yb]], yb, [[-az, R, r], [az, R, r]], { bevel: 0.06, taper, ends }), skin, 0, 0, 0, { tint: paint });
   // Underneath (seen when the car lies on its side): the floor, the exhaust, the wheels on their axles
+  const iron = { tint: 0x4a4542, ...no };
   f.vis(Assets.boxGeo(wid - 0.3, 0.1, len - 0.4), M.rubber, 0, 0.27, 0);
+  f.vis(Assets.chamferBox(0.62, 0.16, 0.6, 0.04), M.steel, 0.05, 0.22, -az, { tint: 0x57524c, ...no });              // engine and gearbox
+  f.vis(Assets.chamferBox(0.9, 0.12, 0.5, 0.04), M.dark, -0.1, 0.2, az - 0.66, no);                                  // fuel tank
+  [-1, 1].forEach((s) => { f.vis(Assets.boxGeo(0.1, 0.05, len * 0.42), P, s * (wid / 2 - 0.3), 0.205, 0, { tint: 0x2c2d2f, ...no }); bar(f, [s * 0.3, 0.2, -az + 0.42], [s * (wid / 2 - 0.2), 0.26, -az], 0.055, M.steel, iron); });
+  bar(f, [-wid / 2 + 0.2, 0.25, az], [wid / 2 - 0.2, 0.25, az], 0.08, M.steel, iron);
   bar(f, [0.3, 0.21, -0.6], [0.4, 0.21, h - 0.1], 0.07, M.steel, { tint: 0x4a4542 });
   f.vis(Assets.boxGeo(0.34, 0.1, 0.7), M.steel, 0.36, 0.2, h - 1.35, { tint: 0x4a4542 });
   [-az, az].forEach((z) => axle(f, M, z, { x: wid / 2 - 0.015, r: burnt ? 0.25 : r, w: 0.2, arch: burnt ? R + 0.06 : R, yb, bare: burnt }));
@@ -157,26 +164,6 @@ function starMaterial() {
   }, { clamp: true });
   starMat = new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, roughness: 0.8, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   return starMat;
-}
-
-/** Burnt-out tank along local Z: hull and tracks, the turret turned by `turret` (radians), its gun drooping. */
-export function tank(B, M, x, z, ry, turret = 0) {
-  const f = B.frame(x, z, ry), burnt = { tint: 0x4a4a3c, surface: 'metal' };
-  f.box(0, 1.15, 0, 2.5, 1.2, 6.4, M.paint, { ...burnt, bevel: 0.12 });
-  f.vis(Assets.boxGeo(2.3, 0.5, 1.2), M.paint, 0, 1.5, -3.25, { rx: -0.5, tint: 0x4a4a3c });
-  f.col(0, 1.35, -3.48, 2.3, 0.8, 0.8, { surface: 'metal' });   // the plate's lower lip comes down to about 1 m
-  [-1, 1].forEach((s) => {
-    f.box(s * 1.42, 0.5, 0, 0.62, 1.0, 6.6, M.rubber, { surface: 'metal', bevel: 0.2 });
-    for (let k = -2.6; k <= 2.6; k += 1.04) f.vis(Assets.cylGeo(0.36, 0.36, 0.5, 12), M.steel, s * 1.42, 0.48, k, { rz: Math.PI / 2, tint: 0x3a3a34 });
-    f.vis(Assets.boxGeo(0.7, 0.08, 6.6), M.paint, s * 1.42, 1.04, 0, { tint: 0x3d3d32 });
-  });
-  // Turret (its own frame, turned), the gun drooping onto the hull
-  const t = B.frame(...f.pt(0, 0.4), ry + turret);
-  t.box(0, 2.15, 0, 2.2, 0.8, 2.8, M.paint, { ...burnt, bevel: 0.15 });
-  t.vis(Assets.cylGeo(0.52, 0.6, 0.35, 12), M.paint, 0.5, 2.7, 0.5, { tint: 0x3f3f33 });
-  t.vis(Assets.cylGeo(0.09, 0.12, 4.6, 10), M.steel, 0, 2.0, -3.6, { rx: Math.PI / 2 - 0.12, tint: 0x3a3a34 });
-  t.col(0, 1.95, -3.6, 0.3, 0.4, 4.4, { surface: 'metal', move: false, map: false });
-  B.props.scorch(x, z, 7.5, ry + 0.6);
 }
 
 /**
@@ -280,8 +267,8 @@ export function rampTruck(B, M, x, z, ry) {
 export function ammoBoxes(B, M, x, z, ry = 0) {
   const f = B.frame(x, z, ry);
   [[0, 0.17, 0], [0, 0.51, 0.02], [0.05, 0.85, -0.03]].forEach(([dx, y, dz], k) => {
-    f.vis(Assets.chamferBox(1.25, 0.32, 0.58, 0.03), M.paint, dx, y, dz, { tint: k % 2 ? 0x4d5838 : OLIVE, ry: (k - 1) * 0.06 });
-    f.vis(Assets.boxGeo(0.5, 0.06, 0.6), M.paint, dx, y + 0.08, dz, { tint: 0xd9c26a, cast: false });
+    f.vis(Assets.boxGeo(1.25, 0.32, 0.58), ponteMats().ammo, dx, y, dz, { tint: k % 2 ? 0x66704f : 0x737b5a, ry: (k - 1) * 0.06, keepUV: true });
+    f.vis(Assets.boxGeo(1.28, 0.025, 0.61), M.steel, dx, y + 0.1, dz, { tint: 0x4b4f45, ry: (k - 1) * 0.06, cast: false });
   });
   f.col(0, 0.5, 0, 1.3, 1.0, 0.62, { surface: 'wood' });
 }

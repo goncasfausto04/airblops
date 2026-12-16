@@ -1,14 +1,15 @@
 /**
- * Zombies places on the bridge (north = -Z). Command post depth d -> world x = s * (OPS.front + d).
+ * Zombies places on the bridge (north = -Z). Show house depth d -> world x = s * (OPS.front + d).
  *
  * Zombies climb in over the torn bays of the north and south railings (up the girders, along the
  * walkway outside) and crawl up through the blast holes in each yard's road. The upper floors of
- * both command posts and the bus's upper deck stay closed until someone pays: debris at the foot
+ * both show houses and the bus's upper deck stay closed until someone pays: debris at the foot
  * of each staircase (where you pay) and a lid of debris filling the stairwell at the top, so
  * jumping past the foot pile onto the steps leads nowhere.
  */
 import { BUS, HALF_X, HALF_Z, OPS } from '../../maps/ponte/layout.js';
-import { FENCE, FULL, RISE_HOLES } from '../../maps/ponte/site.js';
+import { FENCE, FULL } from '../../maps/ponte/site.js';
+import { HOLES } from '../../maps/ponte/wreckage.js';
 
 const X = (s, d) => s * (OPS.front + d);
 
@@ -24,7 +25,7 @@ const entries = [
     .map((h, i) => ({ x: -HALF_X + i * 4 + 2, h }))
     .filter((b) => b.h < FULL && Math.abs(b.x) < HALF_X - 3)
     .map((b) => ({ kind: 'climb', x0: b.x, z0: sz * (HALF_Z + 3), x1: b.x, z1: sz * (HALF_Z - 2.6), top: b.h + 0.45 }))),
-  ...RISE_HOLES.map(([x, z]) => ({ kind: 'rise', x, z }))
+  ...HOLES.map(([x, z]) => ({ kind: 'rise', x, z }))
 ];
 
 /** Weapons on wall racks: on a wall face at (x, z) facing direction (nx, nz). */

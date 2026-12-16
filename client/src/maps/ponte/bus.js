@@ -16,6 +16,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { BUS } from './layout.js';
+import { scorch } from './wreckage.js';
 
 const L = BUS.halfLen, W = BUS.halfW, I = BUS.inner;
 const BANDS = { skirt: 1.25, lowWin: 2.32, upWin: 2.95, roofBand: 3.95 };
@@ -105,8 +106,8 @@ export function bus(B, M) {
   [[-1, -5.35, -4.78], [-1, -0.5, 3.85], [1, -3.85, 0.5], [1, 4.78, 5.35]].forEach(([s, z0, z1]) => seatRow(B, M, s, z0, z1, 0.55, U));
 
   // ---- Soot and scorch around the bus on the road
-  B.props.scorch(-2.4, 2.6, 4.2, 0.5);
-  B.props.scorch(2.0, -3.4, 3.2, 1.9);
+  scorch(B, -2.4, 2.6, 4.2, 0.5);
+  scorch(B, 2.0, -3.4, 3.2, 1.9);
 }
 
 /**

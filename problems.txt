@@ -24,12 +24,11 @@ OPEN
    See:   the same command as 1.
    Where: client/src/maps/ponte/
 
-3. Bridge map: ten spots where what you see and what blocks you differ (found 2026-12-13)
-   What:  eight places with a surface you can walk into, near (+-24.9, -4.8), (-1.4, -0.6), (-1.4, 0.6),
-          (-1.4, 4.7), (-4.4, 21.3), (-10.1, 24.3) and (9.2, 24.4); two with something blocking that you
-          can't see, at (+-23, -5.5).
+3. Bridge map: seven spots where what you see and what blocks you differ (found 2026-12-13)
+   What:  five places with a surface you can walk into, near (+-24.9, -4.8), (-1.4, -0.6), (-1.4, 0.6) and
+          (-1.4, 4.7); two with something blocking that you can't see, at (+-23, -5.5).
    See:   cd tools; node world/slice.mjs ponte      (with the dev server running)
-   Notes: older than the vehicles of round 55 (the same ten before them). Not looked at one by one: some may
+   Notes: older than the vehicles of round 55 (the same ones before them). Not looked at one by one: some may
           be intended, like the airport's allowed cases.
    Where: client/src/maps/ponte/
 

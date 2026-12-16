@@ -10,38 +10,51 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { HALF_X, HALF_Z, OPS, RAIL } from './layout.js';
+import { ponteMats } from './materials.js';
+import { LAWN } from './show-house.js';
+import { cutHoles, HOLE_R, HOLES, sandWall, tornRail } from './wreckage.js';
 
 /** Where the deck slab ends on each side (the walkway runs from the railing to here). */
 export const DECK_EDGE = 30;
 
 export function ground(B, M) {
+  const P = ponteMats();
   // Road surface under the play area and a little beyond (bridge.js builds the deck past it)
-  B.vis(Assets.boxGeo(HALF_X * 2 + 3, 0.3, DECK_EDGE * 2), M.asphalt, 0, -0.15, 0, { cast: false });
+  // (one sheet, the blast holes cut out of it: wreckage.js builds what shows in them)
+  B.vis(cutHoles(HALF_X * 2 + 3, DECK_EDGE * 2), P.road, 0, 0, 0, { cast: false });
   // The real bridge's middle lanes are open steel grating: here the two lanes either side of the centre line
-  B.vis(B.plane(HALF_X * 2 + 3, 7.4), M.grating, 0, 0.006, 0, { cast: false, tint: 0x9aa0a4, uv: 0.3 });
+  B.vis(cutHoles(HALF_X * 2 + 3, 7.4), P.grate, 0, 0.006, 0, { cast: false });
+  const joint = B.markMat(0x2a2c2f);
   // Lane markings: double centre line, dashed lanes, solid edge lines; a kerb and the walkway beyond the railing
-  // (never under the command posts: their floors are 3 cm thick, and the lines' polygon offset showed
-  // them through it at a grazing angle)
+  // (never under the houses and their lawns: those are 1 to 3 cm thick, and the lines' polygon offset showed
+  // them through at a grazing angle)
+  const stripe = (x0, x1, z, width) => B.vis(B.plane(+(x1 - x0).toFixed(3), width), P.line, (x0 + x1) / 2, 0.012, z, { cast: false });
   const paint = (x0, x1, z, width) => {
-    const cuts = Math.abs(z) < OPS.halfZ + 0.1 ? [[-OPS.front - OPS.depth, -OPS.front], [OPS.front, OPS.front + OPS.depth]] : [];
+    const cuts = HOLES.filter(([, hz]) => Math.abs(hz - z) < HOLE_R).map(([hx]) => [hx - HOLE_R - 0.1, hx + HOLE_R + 0.1]);
+    if (Math.abs(z) < LAWN.edge + 0.1) cuts.push([-OPS.front - OPS.depth, -OPS.front], [OPS.front, OPS.front + OPS.depth]);
+    cuts.sort((p, q) => p[0] - q[0]);
     let a = x0;
     for (const [c0, c1] of cuts) {
       if (c1 <= a || c0 >= x1) continue;
-      if (c0 > a) B.line(a, z, c0, z, width, M.whiteLine, 0.012);
+      if (c0 > a) stripe(a, c0, z, width);
       a = Math.max(a, c1);
     }
-    if (x1 > a) B.line(a, z, x1, z, width, M.whiteLine, 0.012);
+    if (x1 > a) stripe(a, x1, z, width);
   };
   [-0.18, 0.18].forEach((z) => paint(-HALF_X - 1.5, HALF_X + 1.5, z, 0.12));
   [-3.7, 3.7, -7.6, 7.6, -11.5, 11.5, -15.4, 15.4, -19.3, 19.3].forEach((z) => {
     for (let x = -HALF_X - 1.5; x < HALF_X + 1.5; x += 9) paint(x, Math.min(x + 4, HALF_X + 1.5), z, 0.14);
   });
-  [-23.2, 23.2].forEach((z) => B.line(-HALF_X - 1.5, z, HALF_X + 1.5, z, 0.18, M.whiteLine, 0.012));
+  [-23.2, 23.2].forEach((z) => stripe(-HALF_X - 1.5, HALF_X + 1.5, z, 0.18));
   [-1, 1].forEach((sz) => {
-    B.vis(Assets.boxGeo(HALF_X * 2 + 3, 0.22, 0.35), M.concPlain, 0, 0.11, sz * (HALF_Z - 1.2), { tint: 0xa9a59c, cast: false });   // kerb
-    B.vis(Assets.boxGeo(HALF_X * 2 + 3, 0.12, DECK_EDGE - HALF_Z), M.grating, 0, 0.06, sz * (HALF_Z + DECK_EDGE) / 2, { tint: 0x8f969c, uv: 0.5, cast: false });
+    B.vis(Assets.boxGeo(HALF_X * 2 + 3, 0.22, 0.35), P.conc, 0, 0.11, sz * (HALF_Z - 1.2), { tint: 0xc9c3b7, cast: false });   // kerb
+    B.vis(Assets.boxGeo(HALF_X * 2 + 3, 0.12, DECK_EDGE - HALF_Z), P.grate, 0, 0.06, sz * (HALF_Z + DECK_EDGE) / 2, { cast: false });
   });
-  // Team-coloured hatching painted in front of each command post (white stripes, tinted per team)
+  // Sealed cracks, and the steel expansion joints across the road
+  [[-12.5, -13.2, 7, 0.4], [9.5, -24, 5, 2.1], [13.6, 11.8, 7, 3.3], [-5.5, 13.2, 6, 1.2], [-31, 16.5, 7, 2.6], [26.5, -15.5, 6, 5.2], [-17, 22.4, 5, 4.1], [3.5, 8.9, 5, 0.1], [-26.5, -22, 6, 3.6], [21, 23.2, 5, 5.9]]
+    .forEach(([x, z, size, ry]) => B.vis(B.plane(1, 1), P.crack, x, 0.013, z, { sx: size, sz: size, ry, cast: false, keepUV: true }));
+  [-15, 15].forEach((x) => [-1, 1].forEach((sz) => B.line(x, sz * 3.7, x, sz * (HALF_Z - 1.4), 0.3, joint, 0.016)));
+  // Team-coloured hatching painted in front of each house (white stripes, tinted per team)
   const stripes = B.decalTex((ctx, w, h) => {
     ctx.fillStyle = 'rgba(255,255,255,0.8)';
     for (let i = -w; i < w * 2; i += 64) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 24, 0); ctx.lineTo(i + 24 - h, h); ctx.lineTo(i - h, h); ctx.closePath(); ctx.fill(); }
@@ -59,13 +72,12 @@ export const FENCE = {
   [1]: [RAIL, RAIL, RAIL, 0.55, RAIL, 0.45, 0.35, RAIL, 0.35, 0.5, 0.4, RAIL, 0.5, RAIL, RAIL, RAIL, RAIL, RAIL]
 };
 export const FULL = RAIL;
-/** Blast holes in the road of the two yards, where zombies crawl up from the rail deck below. */
-export const RISE_HOLES = [[-33, -11.5], [-32.5, 9.5], [-30.5, 0], [33, -11.5], [32.5, 9.5], [30.5, 0]];
 /** Steel plates welded over the railing (x, side): the zombies wall racks hang on two of them. */
 export const PLATES = [[6, -1], [-20, -1], [-6.4, 1], [20, 1]];
 const plated = (x0, sz) => PLATES.some(([x, s]) => s === sz && x > x0 - 1.4 && x < x0 + 5.4);
 
 export function perimeter(B, M) {
+  const P = ponteMats();
   const steel = { tint: 0x8d949a, surface: 'metal' };
   // Railings: posts, three rails and a guard rail on the road side; torn bays keep bent stubs
   [-1, 1].forEach((sz) => {
@@ -75,11 +87,9 @@ export function perimeter(B, M) {
       B.vis(Assets.boxGeo(0.12, RAIL + 0.1, 0.12), M.steel, x0 + 0.06, (RAIL + 0.1) / 2, zr, steel);
       if (h >= RAIL) {
         [0.45, 0.85, RAIL].forEach((y) => B.vis(Assets.boxGeo(4, 0.07, 0.07), M.steel, xm, y, zr, steel));
-        for (let x = x0 + 0.5; x < x1; x += 0.5) B.vis(Assets.boxGeo(0.03, RAIL - 0.45, 0.03), M.steel, x, (RAIL + 0.45) / 2, zr, steel);
+        for (let x = x0 + 0.5; x < x1; x += 0.5) B.vis(Assets.boxGeo(0.03, RAIL - 0.45, 0.03), M.steel, x, (RAIL + 0.45) / 2, zr, { ...steel, cast: false });
       } else {
-        // Torn: the rails snapped and bent outward, a stub left at each end
-        [[x0 + 0.5, 0.7, 0.4], [x1 - 0.6, 0.9, -0.5]].forEach(([x, len, ry]) => B.vis(Assets.boxGeo(len, 0.07, 0.07), M.steel, x, h, zr + sz * 0.2, { ...steel, ry, rz: 0.3 * sz }));
-        B.vis(Assets.boxGeo(1.8, 0.07, 0.07), M.steel, xm, 0.25, zr + sz * 0.9, { ...steel, ry: 0.5, rx: 0.4 });
+        tornRail(B, M, x0, x1, zr, sz, [0.45, 0.85, RAIL], i * 2 + (sz > 0 ? 1 : 0));
       }
       B.collider(xm, h / 2, zr, 4, h, 0.2, 0, { surface: 'metal', shot: false, map: false });
     });
@@ -87,7 +97,7 @@ export function perimeter(B, M) {
     // Kerb (a collider you step onto)
     B.collider(0, 0.11, sz * (HALF_Z - 1.2), HALF_X * 2, 0.22, 0.35, 0, { shot: false, map: false });
     PLATES.filter(([, s]) => s === sz).forEach(([x]) => {
-      B.box(x, 1.25, sz * (HALF_Z + 0.25), 2.8, 2.5, 0.08, M.steel, { tint: 0x5d6166, surface: 'metal' });
+      B.box(x, 1.25, sz * (HALF_Z + 0.25), 2.8, 2.5, 0.08, P.steel, { tint: 0x8c8378, surface: 'metal' });
       [-1.3, 1.3].forEach((dx) => B.vis(Assets.boxGeo(0.1, 2.6, 0.12), M.steel, x + dx, 1.3, sz * (HALF_Z + 0.3), { tint: 0x3f4347 }));
     });
     // Guard rail (W-beam) on short posts along the kerb, broken where the railing is torn, and missing
@@ -138,7 +148,7 @@ function ends(B, M) {
       });
     });
     // Sandbags along the foot of the containers (clear of the rack, which hangs at z = -5)
-    [-18, -11, 7, 15].forEach((z) => B.props.sandbags(s * (HALF_X - 0.5), z, Math.PI / 2, 3.2, 3));
+    [-18, -11, 7, 15].forEach((z) => sandWall(B, M, s * (HALF_X - 0.5), z, Math.PI / 2, 3.2, 3, s));
     // Wire along the top of the low Bravo barricade
     if (s > 0) B.props.wire(HALF_X + 1.2, -HALF_Z - 1, HALF_X + 1.2, HALF_Z + 1, 2.95, 0.3);
     // Team colour band and a painted sign on the inner face
