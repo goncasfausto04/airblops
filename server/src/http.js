@@ -13,6 +13,8 @@
  *   POST /account/records   { token } -> 200 { username, me, zombies, players }   (stats.js)
  *   POST /account/zombies   { token, round, score, kills } -> 200 { best, improved }
  *   POST /account/progress  { token, report? } -> 200 { progress, paid, duplicate }   (progress.js)
+ *   POST /account/skin      { token, gun, skin } -> 200 { progress, bought }; 409 { error: 'level' | 'credits',
+ *                           message, progress }   buys a weapon skin (progress.js)
  *   POST /account/servers   { token } -> 200 { servers }   the server browser (rooms.js list())
  *                           errors: { error, message } with 400 / 401 / 409 / 429 / 503
  *                           (see accounts.js, stats.js and progress.js), 403 if the page origin is
@@ -99,7 +101,7 @@ function postRoutes(accounts, stats, progress, rooms, sessions) {
     [ACCOUNT_PATHS.session]: accounts.session,
     [ACCOUNT_PATHS.servers]: serverList(rooms, sessions),
     ...(stats ? { [ACCOUNT_PATHS.records]: stats.records, [ACCOUNT_PATHS.zombies]: stats.zombies } : {}),
-    ...(progress ? { [ACCOUNT_PATHS.progress]: progress.progress } : {})
+    ...(progress ? { [ACCOUNT_PATHS.progress]: progress.progress, [ACCOUNT_PATHS.skin]: progress.skin } : {})
   };
 }
 

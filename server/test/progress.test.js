@@ -82,7 +82,7 @@ after(() => server.close());
 
 test('route: starts empty, pays a report once, reads it back', async () => {
   const fresh = await post('/account/progress', { token });
-  assert.deepEqual(fresh, { status: 200, body: { progress: { xp: 0, level: 1, credits: 0, guns: {} }, paid: null } });
+  assert.deepEqual(fresh, { status: 200, body: { progress: { xp: 0, level: 1, credits: 0, guns: {}, skins: {} }, paid: null } });
   const r = report({ real: true, result: 'win', guns: { m4a1: [10, 0, 0, 0, 0, 0] }, xp: 1e9 });
   const first = await post('/account/progress', { token, report: r });
   assert.equal(first.status, 200);

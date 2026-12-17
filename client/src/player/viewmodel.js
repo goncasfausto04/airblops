@@ -26,6 +26,7 @@ import { Sfx } from '../audio/sfx.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
+import { Armoury } from '../match/armoury.js';
 import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
@@ -56,7 +57,7 @@ function init(vmScene, vmCamera) {
 
 function equip(weaponId) {
   if (model) root.remove(model);
-  model = Weapons.build(weaponId, true);
+  model = Weapons.build(weaponId, true, Armoury.look(weaponId));
   parts = model.userData.parts; info = model.userData.info;
   if (weaponId === 'm870' && parts.leftHand) {
     const shell = new THREE.Group();

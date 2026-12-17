@@ -1,0 +1,192 @@
+/**
+ * How weapon skins look: patterns drawn per pixel over a gun's painted parts (names, levels and prices are in
+ * shared/skins.js).
+ *
+ *   paintOf(gun, mesh)                        'hard' (metal) | 'soft' (polymer): this mesh takes the paint; null: it stays
+ *                                             as it is (sights, bores, glass, rubber, fabric, small steel parts)
+ *   skinMaterial(paint, skin, gun, skinned)   the shared material of a skin; its meshes need the rest attributes
+ *   setRest(geo, matrix?)                     gives a geometry `skP` / `skN`: where each vertex sits in the gun's frame
+ *                                             with nothing moving (matrix: from the geometry to that frame)
+ *   hasSkin(look)                             does this look ({ skin }) paint anything?
+ *
+ * The pattern is projected in the gun's frame at rest, so it runs on across parts, and a slide or a magazine carries its
+ * own piece of it along. A part is left out by putting it in a group with userData.plain (optics.js does).
+ * It replaces chunks of three r128's standard shader, so a three upgrade needs it checked.
+ */
+import * as THREE from 'three';
+import { SKINS } from '@shared/skins.js';
+import { Assets } from '../assets/index.js';
+
+const G = Assets.gun;
+const HARD = [G.alloy, G.cerakote, G.stainless, G.stainDark, G.blade], SOFT = [G.polymer, G.polymerTan, G.odGreen];
+/** Per gun: materials painted besides HARD and SOFT (or kept plain), and where it starts and ends along z (metres). */
+const GUNS = {
+  m4a1: { span: [-0.54, 0.27] },
+  m4a1s: { span: [-0.65, 0.27] },
+  mp5k: { also: [G.steelDark], span: [-0.32, 0.2] },
+  m249: { also: [G.steelDark], span: [-0.66, 0.34] },
+  awp: { also: [G.steelDark], span: [-0.73, 0.36] },
+  m870: { also: [G.steelDark], span: [-0.61, 0.33] },
+  deagle: { span: [-0.18, 0.09] },
+  usps: { also: [G.steel, G.steelDark], span: [-0.3, 0.07] },
+  m9: { not: [G.stainless], span: [-0.18, 0.02] }   // (the ground edge stays bright)
+};
+
+export const hasSkin = (look) => !!look?.skin && Object.hasOwn(SKINS, look.skin);
+
+export function paintOf(gun, mesh) {
+  const m = mesh.material, g = GUNS[gun];
+  if (!g || g.not?.includes(m)) return null;
+  const soft = SOFT.includes(m);
+  if (!soft && !HARD.includes(m) && !g.also?.includes(m)) return null;
+  for (let p = mesh.parent; p; p = p.parent) if (p.userData.plain) return null;
+  return soft ? 'soft' : 'hard';
+}
+
+export function setRest(geo, matrix = null) {
+  const { position, normal } = geo.attributes;
+  geo.setAttribute('skP', matrix ? position.clone().applyMatrix4(matrix) : position);
+  geo.setAttribute('skN', matrix ? normal.clone().applyNormalMatrix(new THREE.Matrix3().getNormalMatrix(matrix)) : normal);
+  return geo;
+}
+
+// ---------------------------------------------------------------- the patterns
+const TILE = 0.4;   // metres one tile of noise covers
+
+/** Red, green: two fields of soft blotches. Blue: fine grain. */
+const noiseTexture = () => Assets.pixelTex(256, (u, v) => {
+  const w = Assets.fbm(u * 5, v * 5, 5, 83, 2) - 0.5;
+  return [
+    Assets.fbm(u * 9 + w * 2.4, v * 9, 9, 17, 4) * 255,
+    Assets.fbm(u * 11, v * 11 + w * 2.4, 11, 41, 4) * 255,
+    Assets.fbm(u * 64, v * 64, 64, 5, 2) * 255
+  ];
+}, { srgb: false });
+
+const PARS = /* glsl */`
+uniform sampler2D uSkNoise;
+uniform vec3 uSkC[5];
+uniform vec2 uSkSpan;
+varying vec3 vSkP; varying vec3 vSkN;
+vec3 skTri(vec3 p, vec3 w) {
+  p /= ${TILE.toFixed(2)};
+  return texture2D(uSkNoise, p.zy).rgb * w.x + texture2D(uSkNoise, p.xz).rgb * w.y + texture2D(uSkNoise, p.xy).rgb * w.z;
+}
+/** 1 where v is over the edge, one pixel soft. */
+float skOver(float edge, float v) { float w = max(fwidth(v), 1e-5); return smoothstep(edge - w, edge + w, v); }
+vec2 skHash(vec2 p) { return fract(sin(vec2(dot(p, vec2(127.1, 311.7)), dot(p, vec2(269.5, 183.3)))) * 43758.5453); }
+`;
+
+/** Each writes skC (linear colour), skR (roughness) and skM (metalness) from skP, skN and the projection's weights skW. */
+const BLOTCHES = (stretch) => /* glsl */`
+vec3 q = skP * vec3(1.0, 1.0, ${stretch.toFixed(2)});
+vec3 f = skTri(q, skW), g = skTri(q * 1.15 + vec3(0.13, 0.21, 0.17), skW);
+skC = mix(uSkC[0], uSkC[1], skOver(0.515, f.r));
+skC = mix(skC, uSkC[2], skOver(0.565, f.g));
+skC = mix(skC, uSkC[3], skOver(0.575, g.r));
+skR = 0.7;
+`;
+const PATTERNS = {
+  woodland: { colors: [0x4c5a34, 0x5a4630, 0x8a8256, 0x1c1e1a], env: 0.6, glsl: BLOTCHES(1) },
+  desert: { colors: [0xb89f72, 0x94794f, 0xd6c6a0, 0x6f5a3c], env: 0.6, glsl: BLOTCHES(0.45) },
+  arctic: {
+    // splinters: flat shards, each one colour (the nearest of a jittered grid's points owns the pixel)
+    colors: [0xe2e6e8, 0x828e99, 0xa3bccd, 0x414c57], env: 0.6, glsl: /* glsl */`
+vec2 q = vec2(skP.z * 0.62 + skP.y * 0.5 + skP.x * 0.9, skP.y * 1.1 - skP.z * 0.35 + skP.x * 0.6) / 0.021;
+vec2 cell = floor(q), id1 = cell, id2 = cell; float d1 = 9.0, d2 = 9.0;
+for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+  vec2 c = cell + vec2(float(i), float(j)), o = c + 0.5 + 0.48 * (skHash(c) * 2.0 - 1.0) - q;
+  float d = dot(o, o);
+  if (d < d1) { d2 = d1; id2 = id1; d1 = d; id1 = c; } else if (d < d2) { d2 = d; id2 = c; }
+}
+float h1 = skHash(id1 + 7.0).x, h2 = skHash(id2 + 7.0).x;
+#define SK_SHARD(h) (h < 0.46 ? uSkC[0] : h < 0.7 ? uSkC[2] : h < 0.88 ? uSkC[1] : uSkC[3])
+float e = sqrt(d2) - sqrt(d1), w = max(length(fwidth(q)), 1e-4);
+skC = mix(SK_SHARD(h2), SK_SHARD(h1), 0.5 + 0.5 * smoothstep(0.0, w, e));
+skR = 0.62;
+` },
+  ramp: {
+    // safety orange; every so often a black and yellow hazard band with white edges
+    colors: [0xe8641b, 0x17181a, 0xf2b81c, 0xe9e7e0], env: 0.7, glsl: /* glsl */`
+float b = abs(mod(skP.z + 0.16 + 0.13, 0.26) - 0.13);
+float s = (skP.z + skP.y + skP.x * 0.8) / 0.02, t = abs(fract(s) - 0.5) * 2.0, w = max(fwidth(s) * 2.0, 1e-4);
+vec3 band = mix(uSkC[1], uSkC[2], smoothstep(0.5 - w, 0.5 + w, t));
+band = mix(band, uSkC[3], skOver(0.0185, b));
+skC = mix(band, uSkC[0], skOver(0.0215, b));
+skC *= 0.93 + 0.14 * skTri(skP, skW).r;
+skR = 0.42;
+` },
+  azulejo: {
+    // glazed tiles: a rosette and a lattice tile in turn, both with quarter rings that join at the corners
+    colors: [0xf1efe6, 0x1f4c9a, 0x5c8fd0, 0xa9a79c], env: 1, glsl: /* glsl */`
+vec3 a = abs(skN);
+vec2 q = (a.x >= a.y && a.x >= a.z ? skP.zy : a.y >= a.z ? skP.zx : skP.xy) / 0.03 + 0.5;
+vec2 id = floor(q), p = (fract(q) - 0.5) * 2.0;
+float px = max(max(length(dFdx(vSkP)), length(dFdy(vSkP))) / 0.015, 1e-4);   // (one pixel in p; no seam where the axis changes)
+#define SK_IN(d) (1.0 - smoothstep(-px, px, d))
+float r = length(p), an = atan(p.y, p.x), rc = length(1.0 - abs(p));
+float flower = r - (0.5 + 0.24 * cos(an * 4.0)), leaf = r - (0.38 + 0.26 * cos(an * 4.0 + 3.1416));
+float odd = mod(id.x + id.y, 2.0);
+skC = uSkC[0] * (0.94 + 0.08 * skHash(id).x);
+float ring = abs(rc - 0.48) - 0.085, ring2 = rc - 0.24;
+vec3 A = skC; A = mix(A, uSkC[2], SK_IN(leaf)); A = mix(A, uSkC[1], SK_IN(flower)); A = mix(A, uSkC[0], SK_IN(r - 0.2)); A = mix(A, uSkC[1], SK_IN(r - 0.1));
+float dia = abs(p.x) + abs(p.y);
+vec3 B = skC; B = mix(B, uSkC[1], SK_IN(abs(dia - 0.7) - 0.11)); B = mix(B, uSkC[2], SK_IN(dia - 0.4)); B = mix(B, uSkC[0], SK_IN(min(abs(p.x), abs(p.y)) - 0.05) * SK_IN(dia - 0.4));
+skC = mix(A, B, odd);
+skC = mix(skC, uSkC[1], SK_IN(ring)); skC = mix(skC, uSkC[2], SK_IN(ring2));
+float grout = SK_IN(min(1.0 - abs(p.x), 1.0 - abs(p.y)) - 0.045);
+skC = mix(skC, uSkC[3] * 0.7, grout);
+skR = mix(0.13, 0.8, grout);
+` },
+  titanium: {
+    // bare metal, hottest at the muzzle: teal, blue, violet, straw, then plain metal toward the back
+    colors: [0x4aa3b8, 0x2a4fb8, 0x7a3f8c, 0xc9a15a, 0xa9aeb5], env: 1, glsl: /* glsl */`
+vec3 f = skTri(skP * 0.8, skW), g = skTri(skP * vec3(6.0, 6.0, 0.35), skW);
+float t = clamp((skP.z - uSkSpan.x) / (uSkSpan.y - uSkSpan.x) + (f.r - 0.5) * 0.35, 0.0, 1.0) * 5.2;
+skC = mix(uSkC[0], uSkC[1], smoothstep(0.0, 0.9, t));
+skC = mix(skC, uSkC[2], smoothstep(1.0, 2.0, t));
+skC = mix(skC, uSkC[3], smoothstep(2.0, 2.9, t));
+skC = mix(skC, uSkC[4], smoothstep(3.0, 4.2, t));
+skC *= 0.86 + 0.28 * g.b;
+skR = 0.2 + 0.2 * g.b; skM = 1.0;
+` }
+};
+
+const COLOUR = (glsl) => /* glsl */`
+vec3 skC = vec3(1.0), skP = vSkP, skN = normalize(vSkN); float skR = 0.6, skM = 0.0;
+vec3 skW = pow(abs(skN), vec3(6.0)); skW /= skW.x + skW.y + skW.z;
+{
+${glsl}
+}
+diffuseColor.rgb *= skC;
+`;
+
+let noise = null;
+const cache = new Map();
+export function skinMaterial(paint, skin, gun, skinned = false) {
+  const key = `${paint}|${skin}|${gun}|${skinned}`;
+  let mat = cache.get(key);
+  if (mat) return mat;
+  noise = noise || noiseTexture();
+  const { colors, env, glsl } = PATTERNS[skin], { span } = GUNS[gun], soft = paint === 'soft';
+  const pal = [0, 1, 2, 3, 4].map((i) => new THREE.Color(colors[i] ?? 0));
+  // polymer takes the paint a little darker and duller than metal, so the gun's parts still read apart
+  mat = new THREE.MeshStandardMaterial({ color: soft ? 0xe4e4e4 : 0xffffff, roughness: 1, metalness: 1, skinning: skinned });
+  mat.envMapIntensity = env;
+  mat.extensions = { derivatives: true };
+  mat.userData.skin = { paint, skin, gun };
+  mat.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, { uSkNoise: { value: noise }, uSkC: { value: pal }, uSkSpan: { value: new THREE.Vector2(...span) } });
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec3 skP; attribute vec3 skN;\nvarying vec3 vSkP; varying vec3 vSkN;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = skP; vSkN = skN;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', `#include <common>\n${PARS}`)
+      .replace('#include <color_fragment>', COLOUR(glsl))
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * min(1.0, skR${soft ? ' * 1.15' : ''});`)
+      .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * skM;');
+  };
+  mat.customProgramCacheKey = () => `skin-${skin}-${paint}`;
+  cache.set(key, mat);
+  return mat;
+}

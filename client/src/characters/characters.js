@@ -23,7 +23,7 @@
  * The gloves sit where the first-person hands do on that gun (info.hands) and the arms reach them by IK.
  *
  * API
- *   Characters.create(skinKey, weaponId, tone) -> THREE.Group
+ *   Characters.create(skinKey, weaponId, tone, look) -> THREE.Group   (look: the gun's weapon skin, if any)
  *        group.userData.rig        bones + animation state
  *        group.userData.hitMeshes  hitboxes for raycasting
  *   Characters.dispose(group)      remove it and free its skeleton (the meshes are shared)
@@ -105,7 +105,7 @@ function buttZ(weaponId) {
 
 const hitMaterial = new THREE.MeshBasicMaterial();
 
-function create(skinKey, weaponId, tone = 0) {
+function create(skinKey, weaponId, tone = 0, look = null) {
   const root = new THREE.Group(), hitMeshes = [], bones = [];
   const bone = (name, parent, x = 0, y = 0, z = 0) => {
     const b = new THREE.Bone(); b.name = name; b.position.set(x, y, z);
@@ -180,7 +180,7 @@ function create(skinKey, weaponId, tone = 0) {
     mesh(s.lens, lensMaterial(skinKey), level);
     mesh(gloveMesh(weaponId, level === 1, boneInverses()), gloveMaterial(true), level);
   });
-  gunMeshes(weaponId).forEach(({ geo, mat }) => mesh(geo, mat));
+  gunMeshes(weaponId, look).forEach(({ geo, mat }) => mesh(geo, mat));
 
   root.userData.rig = rig;
   root.userData.hitMeshes = hitMeshes;

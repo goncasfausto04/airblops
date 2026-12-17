@@ -1,16 +1,26 @@
 /**
  * Optics and iron sights. `sy` is the optical centre height above the bore,
  * which must match Config.WEAPONS[id].sightY so aiming down sights lines up.
+ * Sights never take a weapon skin: each stands in a group marked plain (weapons/skins.js).
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { M, innerDark } from './kit.js';
 
+/** A group a weapon skin leaves alone. */
+function plain(parent) {
+  const g = new THREE.Group();
+  g.userData.plain = true;
+  parent.add(g);
+  return g;
+}
+
 /**
  * Holographic sight: a battery body on a rail clamp (cross-bolt and lever), a rounded hood round the
  * window, buttons at the back, windage and elevation turrets on the right, glass front and back.
  */
-export function holoSight(K, p, sy, z, railTop) {
+export function holoSight(K, parent, sy, z, railTop) {
+  const p = plain(parent);
   const bodyTop = sy - 0.0185, hl = 0.05, hz = z - 0.01;
   // clamp and body (its front stepped down over the battery compartment)
   K.box(p, 0.03, 0.007, 0.07, M.alloy, 0, railTop + 0.0035, z + 0.006, 0.0015);
@@ -40,7 +50,8 @@ export function holoSight(K, p, sy, z, railTop) {
   }
 }
 
-export function redDot(K, p, sy, z, railTop) {
+export function redDot(K, parent, sy, z, railTop) {
+  const p = plain(parent);
   const r = 0.0158, len = 0.044;
   K.box(p, 0.024, sy - r - railTop + 0.004, 0.034, M.alloy, 0, (railTop + sy - r + 0.004) / 2, z, 0.002);
   K.box(p, 0.032, 0.008, 0.03, M.steel, 0, railTop + 0.004, z, 0.0015);
@@ -57,7 +68,8 @@ export function redDot(K, p, sy, z, railTop) {
   }
 }
 
-export function scope(K, p, sy, z, railTop) {
+export function scope(K, parent, sy, z, railTop) {
+  const p = plain(parent);
   // z = centre of the main tube; objective toward -Z, ocular toward +Z
   const r = 0.0152;
   K.cylZ(p, r, r, 0.17, M.steelDark, 0, sy, z, 24);
@@ -81,7 +93,8 @@ export function scope(K, p, sy, z, railTop) {
   });
 }
 
-export function ironSights(K, p, sy, slideTop, rearZ, frontZ, fiber = false) {
+export function ironSights(K, parent, sy, slideTop, rearZ, frontZ, fiber = false) {
+  const p = plain(parent);
   const rb = (sy - 0.004) - slideTop;
   if (rb > 0.0005) K.box(p, 0.022, rb, 0.009, M.steelDark, 0, slideTop + rb / 2, rearZ, 0.0008);
   K.box(p, 0.0074, 0.0062, 0.009, M.steelDark, -0.0073, sy - 0.0009, rearZ, 0.0008);

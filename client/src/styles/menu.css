@@ -16,7 +16,7 @@
     linear-gradient(180deg, rgba(6, 7, 9, 0.75) 0, rgba(6, 7, 9, 0) 120px),
     linear-gradient(0deg, rgba(6, 7, 9, 0.9) 0, rgba(6, 7, 9, 0) 42%),
     linear-gradient(90deg, rgba(6, 7, 9, 0.55) 0, rgba(6, 7, 9, 0) 60%); }
-.lobby[data-screen="mp"] .lobby-scrim, .lobby[data-screen="ar"] .lobby-scrim {
+.lobby[data-screen="mp"] .lobby-scrim, .lobby[data-screen="ar"] .lobby-scrim, .lobby[data-screen="armoury"] .lobby-scrim {
   background:
     linear-gradient(180deg, rgba(6, 7, 9, 0.75) 0, rgba(6, 7, 9, 0) 120px),
     linear-gradient(0deg, rgba(6, 7, 9, 0.92) 0, rgba(6, 7, 9, 0) 30%),
@@ -77,6 +77,10 @@
 .pi-lock { font: 500 13px/1 var(--font-display); font-style: normal; letter-spacing: 0.14em; text-transform: uppercase;
   color: var(--accent); border: 1px solid rgba(242, 179, 61, 0.55); padding: 6px 9px; }
 .play-item.locked strong { color: rgba(236, 238, 241, 0.78); }
+/* (the Armoury: below the two ways to play, and smaller) */
+.play-item.small-item { padding-top: 12px; padding-bottom: 14px; }
+.play-item.small-item strong { font-size: clamp(28px, 2.8vw, 40px); }
+.play-item.small-item .pi-key { margin-top: 4px; }
 .start-side { margin-left: auto; width: 340px; display: flex; flex-direction: column; gap: 12px; max-height: 100%; overflow-y: auto; }
 .guest-card .btn { align-self: flex-start; }
 
@@ -166,7 +170,8 @@
 .rec-list li.empty { display: block; color: var(--faint); }
 
 /* Class screen and briefing: a column each side, the subject in the middle */
-.scr-mp, .scr-zm, .scr-ar { display: flex; justify-content: space-between; gap: 32px; padding: 18px 0 156px; }
+.scr-mp, .scr-zm, .scr-ar, .scr-armoury { display: flex; justify-content: space-between; gap: 32px; padding: 18px 0 156px; }
+.scr-armoury { padding-bottom: 40px; }
 .col-left { width: 360px; display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; }
 .col-right { width: 360px; display: flex; flex-direction: column; justify-content: flex-start; }
 .scr .eyebrow { color: var(--mode); }
@@ -225,6 +230,28 @@
 .cd-perk b { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 4px; }
 .cd-perk span:last-child { color: var(--muted); font-size: 13px; }
 .cd-extra { font-size: 12px; color: var(--faint); }
+
+/* The Armoury: the gun in the middle can be dragged round */
+.scr-armoury { cursor: grab; touch-action: none; }
+.scr-armoury.turning, .scr-armoury.turning * { cursor: grabbing; }
+.scr-armoury .col-left, .scr-armoury .col-right { cursor: default; }
+.scr-armoury .col-right { overflow-y: auto; }
+.arm-panel { gap: 12px; }
+.arm-skins { display: flex; flex-direction: column; gap: 3px; }
+.arm-skin { display: grid; grid-template-columns: 60px 1fr auto; gap: 12px; align-items: center; width: 100%; padding: 4px 12px 4px 4px; text-align: left; cursor: pointer;
+  color: var(--muted); background: rgba(10, 11, 13, 0.6); border: 0; border-left: 3px solid transparent; border-radius: 0; transition: background 0.12s, color 0.12s; }
+.arm-skin:hover { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.arm-skin:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.arm-skin.viewed { color: var(--text); border-left-color: var(--accent); background: linear-gradient(90deg, rgba(242, 179, 61, 0.24), rgba(242, 179, 61, 0.05)); }
+.as-art { height: 33px; background: linear-gradient(120deg, #35383c, #17181a) center / cover; }
+.as-name { font: 700 19px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
+.as-state { font: 500 14px/1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.arm-skin[data-state="buy"] .as-state, .arm-skin[data-state="equipped"] .as-state { color: var(--accent); }
+.arm-desc { margin: 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--muted); }
+.arm-note { margin: 0; font-size: 13px; color: #ff9a9d; }
+.arm-note:empty { display: none; }
+.arm-account { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.arm-account b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* The briefings (a wider column than the class list, so all seven tips fit above the deploy bar) */
 .scr-zm .col-left, .scr-ar .col-left { width: 440px; }
@@ -300,6 +327,8 @@
   .briefing b { font-size: 16px; }
   .briefing span { font-size: 12px; line-height: 1.35; }
   .scr-mp, .scr-zm, .scr-ar { padding: 10px 0 128px; }
+  .scr-armoury { padding: 10px 0 24px; }
+  .play-item.small-item { padding-top: 8px; padding-bottom: 10px; }
   .scr-start, .scr-modes { padding-bottom: 32px; }
   .play-item { padding-top: 14px; padding-bottom: 16px; }
   .scr-servers { padding-top: 10px; }
@@ -328,6 +357,8 @@
   .map-card .credit { margin-top: 2px; }
   .briefing span { font-size: 11px; }
   .scr-mp, .scr-zm, .scr-ar { padding-bottom: 108px; }
+  .as-art { height: 26px; }
+  .as-name { font-size: 17px; }
 }
 @media (max-width: 980px) {
   .topbar { padding: 0 20px; }
@@ -341,7 +372,8 @@
   .scr-servers { flex-direction: column; align-items: stretch; }
   .srv-create { width: auto; margin-top: 0; }
   .srv-list { max-height: none; }
-  .scr-mp, .scr-zm, .scr-ar { flex-direction: column; justify-content: flex-start; }
+  .scr-mp, .scr-zm, .scr-ar, .scr-armoury { flex-direction: column; justify-content: flex-start; }
+  .scr-armoury { touch-action: auto; }
   .col-left, .col-right, .scr-zm .col-left, .scr-ar .col-left { width: auto; overflow: visible; }
   .deploy-bar { left: 20px; right: 20px; bottom: 16px; }
   .map-card { display: none; }

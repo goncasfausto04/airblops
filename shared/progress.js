@@ -6,7 +6,8 @@
  *   LEVELS, XP                      top level; the XP table ([real players, bots])
  *   xpForNext(level) xpToReach(level) levelOf(xp)
  *   CLASS_LEVELS classUnlocked(id, level) classesOpenedAt(level)
- *   emptyProgress()                 { xp, credits, guns: { [gun]: [kills, heads, zombieKills, zombieHeads] } }
+ *   emptyProgress()                 { xp, credits, guns: { [gun]: [kills, heads, zombieKills, zombieHeads] },
+ *                                     skins: { [gun]: [skin, ...] } } (the bought skins: skins.js)
  *   cleanReport(input)              a match report made safe, or null if it isn't one
  *   rewardFor(report)               { xp, lines: [{ label, count, xp }] } of a clean report
  *   applyReport(progress, report)   { progress, paid: { xp, credits, lines, from, to } }
@@ -69,7 +70,7 @@ export function levelOf(xp) {
 export const classUnlocked = (id, level) => level >= (CLASS_LEVELS[id] ?? Infinity);
 export const classesOpenedAt = (level) => Object.keys(CLASS_LEVELS).filter((id) => CLASS_LEVELS[id] === level);
 
-export const emptyProgress = () => ({ xp: 0, credits: 0, guns: {} });
+export const emptyProgress = () => ({ xp: 0, credits: 0, guns: {}, skins: {} });
 
 // ---------------------------------------------------------------- match reports
 const count = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : 0);

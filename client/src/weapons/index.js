@@ -17,8 +17,10 @@
  * animated by Viewmodel.
  *
  * API
- *   Weapons.build(id, firstPerson)   firstPerson = full detail + hands + flash;
- *                                    otherwise a merged low-detail world model
+ *   Weapons.build(id, firstPerson, look)   firstPerson = full detail + hands + flash;
+ *                                    otherwise a merged low-detail world model.
+ *                                    look: { skin } (shared/skins.js) or nothing for the gun's own finish
+ *   Weapons.display(id, look)        full detail without hands or flash, to look at (the Armoury)
  *   Weapons.info(id)                 the info object for a weapon
  *   Weapons.prewarm()                mesh the usual first-person gloves while the page idles
  * ========================================================================== */
@@ -37,10 +39,12 @@ import { buildShuriken } from './models/shuriken.js';
 import { buildUSP } from './models/usp.js';
 import { buildZephyr } from './models/zephyr.js';
 import { addFlash } from './muzzle-flash.js';
+import { hasSkin, paintOf, setRest, skinMaterial } from './skins.js';
 
 const worldCache = new Map();
 
-function createModel(id, vm) {
+/** held: with the hands and the flash (first person); otherwise only the gun. */
+function createModel(id, vm, look, held = vm) {
   const R = new THREE.Group();
   const K = makeKit(!vm);
   const parts = {};
@@ -63,9 +67,9 @@ function createModel(id, vm) {
   R.add(muzzle); parts.muzzle = muzzle;
   if (vm) {
     const ej = new THREE.Object3D(); ej.name = 'ejector'; ej.position.fromArray(info.ejector); R.add(ej); parts.ejector = ej;
-    addHands(R, parts, info.hands);
-    if (info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale);
-    bakeStatic(id, R, parts);
+    if (held) addHands(R, parts, info.hands);
+    if (held && info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale);
+    bakeStatic(id, R, parts, look);
     // Store base transforms of animated parts
     ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => {
       if (parts[k]) parts[k].userData.base = { pos: parts[k].position.clone(), rot: parts[k].rotation.clone() };
@@ -80,52 +84,75 @@ function createModel(id, vm) {
  * Viewmodel: merge the meshes that never move on their own (every mesh outside the animated parts,
  * the hands, the arms and the flash; transparent ones keep their own sorting) into one mesh per
  * material. A gun is about a hundred small meshes otherwise, each a draw call. The merged geometry
- * is cached per weapon, so equipping again reuses it.
+ * is cached per weapon, so equipping again reuses it. With a skin the painted meshes become one mesh
+ * per kind of paint, in the animated parts too; that geometry is the same for every skin.
  */
 const staticCache = new Map();
-function bakeStatic(id, R, parts) {
+const PAINTED_PARTS = ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
+function bakeStatic(id, R, parts, look) {
+  const paint = hasSkin(look), key = `${id}|${paint}`;
   const moving = new Set(Object.values(parts).filter((o) => o && o.isObject3D));
+  const painted = new Set(paint ? PAINTED_PARTS.map((k) => parts[k]).filter(Boolean) : []);
   R.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(R.matrixWorld).invert();
   const found = [];
   R.traverse((o) => {
     if (!o.isMesh || o.material.transparent) return;
-    for (let p = o; p && p !== R; p = p.parent) if (moving.has(p) || !p.visible) return;
-    found.push(o);
+    let home = R;
+    for (let p = o; p && p !== R; p = p.parent) {
+      if (!p.visible) return;
+      if (home === R && moving.has(p)) home = p;
+    }
+    const coat = paint ? paintOf(id, o) : null;
+    if (home === R || (coat && painted.has(home))) found.push({ o, home, as: coat || o.material });
   });
-  let merged = staticCache.get(id);
+  let merged = staticCache.get(key);
   if (!merged) {
-    const byMat = new Map();
-    found.forEach((o) => {
-      if (!byMat.has(o.material)) byMat.set(o.material, []);
-      byMat.get(o.material).push({ geo: o.geometry, matrix: new THREE.Matrix4().multiplyMatrices(inv, o.matrixWorld) });
+    const groups = [];
+    found.forEach(({ o, home, as }) => {
+      let g = groups.find((e) => e.home === home && e.as === as);
+      if (!g) groups.push(g = { home, as, items: [], inv: home === R ? inv : new THREE.Matrix4().copy(home.matrixWorld).invert() });
+      g.items.push({ geo: o.geometry, matrix: new THREE.Matrix4().multiplyMatrices(g.inv, o.matrixWorld) });
     });
-    merged = [...byMat].map(([mat, items]) => ({ mat, geo: Assets.mergeGeometries(items) }));
-    staticCache.set(id, merged);
+    merged = groups.map(({ home, as, items }) => {
+      const geo = Assets.mergeGeometries(items), part = Object.keys(parts).find((k) => parts[k] === home) || null;
+      if (typeof as === 'string') setRest(geo, part && new THREE.Matrix4().multiplyMatrices(inv, home.matrixWorld));
+      return { as, part, geo };
+    });
+    staticCache.set(key, merged);
   }
-  found.forEach((o) => o.parent.remove(o));
-  merged.forEach(({ mat, geo }) => R.add(new THREE.Mesh(geo, mat)));
+  found.forEach(({ o }) => o.parent.remove(o));
+  merged.forEach(({ as, part, geo }) => (part ? parts[part] : R).add(new THREE.Mesh(geo, typeof as === 'string' ? skinMaterial(as, look.skin, id) : as)));
+}
+
+/** The merged low-detail model, in its own finish or a skin. */
+function worldModel(id, look) {
+  const model = createModel(id, false);
+  infoCache.set(id, model.userData.info);
+  if (!hasSkin(look)) return Assets.bakeGroup(model, true);
+  const meshes = [];
+  model.traverse((o) => { if (o.isMesh) meshes.push([o, paintOf(id, o)]); });
+  meshes.forEach(([o, coat]) => { if (coat) o.material = skinMaterial(coat, look.skin, id); });
+  const out = Assets.bakeGroup(model, true);
+  out.children.forEach((o) => { if (o.isMesh && o.material.userData.skin) setRest(o.geometry); });
+  return out;
 }
 
 const infoCache = new Map();
-function build(id, isViewmodel = false) {
+function build(id, isViewmodel = false, look = null) {
   if (!isViewmodel) {
-    let proto = worldCache.get(id);
-    if (!proto) {
-      const model = createModel(id, false);
-      infoCache.set(id, model.userData.info);
-      proto = Assets.bakeGroup(model, true);
-      worldCache.set(id, proto);
-    }
-    return proto.clone();
+    const key = hasSkin(look) ? `${id}|${look.skin}` : id;
+    if (!worldCache.has(key)) worldCache.set(key, worldModel(id, look));
+    return worldCache.get(key).clone();
   }
-  const m = createModel(id, true);
+  const m = createModel(id, true, look);
   infoCache.set(id, m.userData.info);
   return m;
 }
+const display = (id, look = null) => createModel(id, true, look, false);
 function info(id) {
   if (!infoCache.has(id)) build(id, false);
   return infoCache.get(id);
 }
 
-export const Weapons = { build, info, prewarm: prewarmHands };
+export const Weapons = { build, display, info, prewarm: prewarmHands };

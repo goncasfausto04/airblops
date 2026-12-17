@@ -11,17 +11,20 @@
  *           exposure dims), on the map the game will be played on (in front
  *           of the bridge's Bravo post, or the map's ZM_MENU)
  *   'ar'    the arena briefing: as 'mp', in the office, with the first of the arena's guns
+ *   'gun'   the Armoury: one gun in the hangar (without the squad), side on and swaying; the player can turn it
  *
  * In a match none of it shows, and the match's own field of view and exposure
  * apply at once (syncBackdrop, called by Main when a match starts or ends).
- * The start, mode and server screens stand in the hangar (MENU_MAP), which is
+ * The start, mode and server screens and the Armoury stand in the hangar (MENU_MAP), which is
  * no map to play: no name shows beside the logo. The results orbit the map just
  * played. The class screen and the briefings stand on the chosen map (round 40: the briefing
  * stayed on the bridge whatever the map, and so did the map name beside the logo).
  *
  * API
  *   placeMenuOperators(scene)   once at boot: the hangar's squad
- *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar'
+ *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gun'
+ *   setBackdropGun(gun, skin)   the gun the Armoury shows, and the skin on it (null: its own finish)
+ *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back
  *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)
  *   syncBackdrop()              show what the current backdrop needs (nothing in a match)
@@ -32,14 +35,19 @@ import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
 import { MAPS, MENU_MAP } from '../maps/index.js';
 import { ARENA } from '../match/arena-rules.js';
+import { Armoury } from '../match/armoury.js';
 import { S } from '../core/state.js';
+import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { inMatch } from './controls.js';
 
 let kind = 'home', backdropMap = MENU_MAP;
 const menuOperators = [];
-let model = null, modelGun = '';     // the class screen's operator and the gun it carries
+let model = null, modelGun = '';     // the class screen's operator, and the gun it carries with its skin
+let shownGun = null, gunId = 'm4a1', gunSkin = null, turned = 0;   // the Armoury's gun
+const guns = new Map();              // the Armoury's guns built so far, by gun and skin
+let veil = null;                     // the dark sheet between that gun and the room, so the gun stands out
 let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
 
@@ -71,23 +79,59 @@ export function placeMenuOperators(scene) {
   });
 }
 
-/** The class screen's operator, carrying `gunId` (rebuilt when the gun changes). */
-function showModel(gunId) {
-  if (model && modelGun === gunId) return;
+/** Where the Armoury's camera stands and looks, and how much of the window's width the gun takes (between the columns). */
+const GUN_SPOT = { cam: [0.3, 1.5, 6.4], look: [0.12, 1.62, 0], fov: 30, width: 0.4 };
+
+/** The Armoury's gun, hung before the camera by its middle, as far away as its length needs. */
+function showGun() {
+  const key = `${gunId}|${gunSkin}`;
+  let g = guns.get(key);
+  if (!g) {
+    const gun = Weapons.display(gunId, gunSkin && { skin: gunSkin });
+    const box = new THREE.Box3().setFromObject(gun);
+    g = new THREE.Group();
+    g.userData.length = box.max.z - box.min.z;
+    box.getCenter(gun.position).negate();
+    g.add(gun);
+    S.three.scene.add(g);
+    guns.set(key, g);
+  }
+  if (!veil) {
+    veil = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.MeshBasicMaterial({ color: 0x07080a, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+    S.three.scene.add(veil);
+  }
+  if (shownGun && shownGun !== g) shownGun.visible = false;
+  shownGun = g;
+}
+
+/** The class screen's operator, carrying `id` in the skin it wears (rebuilt when either changes). */
+function showModel(id) {
+  const look = Armoury.look(id), key = `${id}|${look?.skin}`;
+  if (model && modelGun === key) return;
   if (model) Characters.dispose(model);
-  model = Characters.create('A', gunId, 0);
-  modelGun = gunId;
+  model = Characters.create('A', id, 0, look);
+  modelGun = key;
   S.three.scene.add(model);
 }
 
 /** Screens with one operator in the middle. */
 const posed = () => kind === 'mp' || kind === 'ar';
+/** Screens in the menu's own room. */
+const inHangar = () => kind === 'home' || kind === 'gun';
 
-/** Pick the backdrop ('home' | 'mp' | 'zm' | 'ar'); the camera glides there. */
+/** Pick the backdrop ('home' | 'mp' | 'zm' | 'ar' | 'gun'); the camera glides there. */
 export function setBackdrop(next) {
   kind = next;
   syncBackdrop();
 }
+
+/** The gun the Armoury shows, and its skin. */
+export function setBackdropGun(gun, skin) {
+  if (gun !== gunId) turned = 0;
+  gunId = gun; gunSkin = skin;
+  syncBackdrop();
+}
+export function turnGun(radians) { turned += radians; }
 
 /** The map the class screen and the zombies briefing show. */
 export function setBackdropMap(id) {
@@ -100,6 +144,7 @@ export function setBackdropMap(id) {
 export function onEmptyMap(id, fn) {
   menuOperators.forEach((o) => { o.visible = false; });
   if (model) model.visible = false;
+  if (shownGun) shownGun.visible = veil.visible = false;
   World.useMap(id);
   try { return fn(); } finally { syncBackdrop(); }
 }
@@ -108,11 +153,16 @@ export function onEmptyMap(id, fn) {
 export function syncBackdrop() {
   const menu = S.game.phase === 'menu';
   if (menu) {
-    World.useMap(kind === 'home' ? MENU_MAP : backdropMap);
+    World.useMap(inHangar() ? MENU_MAP : backdropMap);
     const sub = document.getElementById('brand-map');
-    if (sub) sub.textContent = kind === 'home' ? '' : World.map().NAME;
+    if (sub) sub.textContent = inHangar() ? '' : World.map().NAME;
   }
   menuOperators.forEach((o) => { o.visible = menu && kind === 'home'; });
+  if (menu && kind === 'gun') showGun();
+  if (shownGun) {
+    shownGun.visible = menu && kind === 'gun';
+    if (veil.visible !== shownGun.visible) { veil.visible = shownGun.visible; veil.material.opacity = 0; }
+  }
   if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : Config.classById(Config.profile.classId).primary);
   if (model) {
     model.visible = menu && posed();
@@ -142,6 +192,9 @@ function cameraTarget(t) {
     _pos.set(z.cam[0] + Math.sin(t * 0.2) * 0.3, z.cam[1], z.cam[2] + Math.sin(t * 0.2) * 0.3);
     _look.set(...z.look);
     wantFov = 42;
+  } else if (menu && kind === 'gun') {
+    _pos.set(...GUN_SPOT.cam); _look.set(...GUN_SPOT.look);
+    wantFov = GUN_SPOT.fov;
   } else if (menu) {
     // In front of the squad, drifting slowly from side to side
     const s = Math.sin(t * 0.16);
@@ -186,6 +239,18 @@ export function menuCamera(ms) {
     Characters.animate(model.userData.rig, dt, { speed: 0, pitch: -0.12 + Math.sin(t * 0.7) * 0.015 });
     model.userData.rig.head.rotation.y = Math.sin(t * 0.37) * 0.25;
     model.rotation.y = spot().yaw + Math.sin(t * 0.21) * 0.06;
+  }
+  if (shownGun && shownGun.visible) {
+    // Side on, the muzzle to the right; where it hangs depends only on GUN_SPOT, so it stays put while the camera glides
+    turned *= Math.exp(-dt * (Math.abs(turned) > Math.PI ? 1 : 0.35));
+    const { cam, look, fov, width } = GUN_SPOT;
+    const away = shownGun.userData.length / (width * camera.aspect * 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+    _pos.set(...cam); _look.set(...look).sub(_pos).normalize();
+    shownGun.position.copy(_pos).addScaledVector(_look, away);
+    veil.position.copy(_pos).addScaledVector(_look, 4.2);   // (behind the longest gun, before everything in the room)
+    veil.lookAt(_pos);
+    veil.material.opacity += (0.58 - veil.material.opacity) * k;
+    shownGun.rotation.set(0.1, -Math.PI / 2 + 0.2 + Math.sin(t * 0.4) * 0.3 + turned, 0);
   }
   if (zm) {
     Zombies.showcase(zmSpot().poses.map(([x, z, tier], i) => ({

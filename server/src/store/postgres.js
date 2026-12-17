@@ -19,7 +19,7 @@
  *
  * Records live in airblops_stats, one row per account that has any (kills and
  * deaths against real players, the best zombies run), created on first use too.
- * Progress (XP, credits, kills per gun) is in airblops_progress, also one row per
+ * Progress (XP, credits, kills per gun, bought skins) is in airblops_progress, also one row per
  * account; airblops_payments holds the match reports already paid, so that none
  * is paid twice.
  */
@@ -59,6 +59,7 @@ create table if not exists airblops_progress (
   clock bigint not null default 0,
   updated_at timestamptz not null default now()
 );
+alter table airblops_progress add column if not exists skins jsonb not null default '{}';
 alter table airblops_progress enable row level security;
 create table if not exists airblops_payments (
   username_key text not null references airblops_accounts (username_key) on delete cascade,
@@ -89,8 +90,8 @@ on conflict (username_key) do update set
 returning zm_best_round, zm_best_score, zm_best_kills,
   (select zm_best_round from prev) as prev_round, (select zm_best_score from prev) as prev_score`;
 
-const progressRow = (r) => (r ? { xp: r.xp, credits: r.credits, guns: r.guns, clock: Number(r.clock) } : { ...emptyProgress(), clock: 0 });
-const READ_PROGRESS = 'select xp, credits, guns, clock from airblops_progress where username_key = $1';
+const progressRow = (r) => (r ? { xp: r.xp, credits: r.credits, guns: r.guns, skins: r.skins, clock: Number(r.clock) } : { ...emptyProgress(), clock: 0 });
+const READ_PROGRESS = 'select xp, credits, guns, skins, clock from airblops_progress where username_key = $1';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const SSL_PARAMS = ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat'];
@@ -121,6 +122,34 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
   let ready = null;
   const ensure = () => (ready ??= pool.query(SCHEMA).catch((err) => { ready = null; throw err; }));
   const row = (r) => (r ? { id: String(r.id), username: r.username, passwordHash: r.password_hash, admin: !!r.admin } : null);
+
+  /**
+   * Change an account's progress in one transaction. `work(db, before)` -> { after, result }; without an
+   * `after` everything is rolled back. The account's row is locked, so two changes run one after the other.
+   */
+  async function withProgress(key, work) {
+    await ensure();
+    const db = await pool.connect();
+    let broken;
+    try {
+      await db.query('begin');
+      await db.query('insert into airblops_progress (username_key) values ($1) on conflict do nothing', [key]);
+      const before = progressRow((await db.query(`${READ_PROGRESS} for update`, [key])).rows[0]);
+      const { after, result } = await work(db, before);
+      if (after) {
+        await db.query(
+          'update airblops_progress set xp = $2, credits = $3, guns = $4, skins = $5, clock = $6, updated_at = now() where username_key = $1',
+          [key, after.xp, after.credits, JSON.stringify(after.guns), JSON.stringify(after.skins), after.clock]);
+      }
+      await db.query(after ? 'commit' : 'rollback');
+      return result;
+    } catch (err) {
+      await db.query('rollback').catch((e) => { broken = e; });
+      throw err;
+    } finally {
+      db.release(broken);   // a connection that can't even roll back is thrown away
+    }
+  }
 
   return {
     kind: 'postgres',
@@ -180,36 +209,20 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
       await ensure();
       return progressRow((await pool.query(READ_PROGRESS, [key])).rows[0]);
     },
-    async pay(key, reportId, apply) {
-      await ensure();
-      const db = await pool.connect();
-      let broken;
-      try {
-        await db.query('begin');
-        await db.query('insert into airblops_progress (username_key) values ($1) on conflict do nothing', [key]);
-        // locks the account's row: two reports at once are paid one after the other
-        const before = progressRow((await db.query(`${READ_PROGRESS} for update`, [key])).rows[0]);
-        const { rowCount } = await db.query(
-          'insert into airblops_payments (username_key, report_id) values ($1, $2) on conflict do nothing', [key, reportId]);
-        const after = rowCount ? apply(before) : null;
-        if (!after) {
-          await db.query('rollback');
-          return rowCount ? null : { progress: before, duplicate: true };
-        }
-        await db.query(
-          'update airblops_progress set xp = $2, credits = $3, guns = $4, clock = $5, updated_at = now() where username_key = $1',
-          [key, after.xp, after.credits, JSON.stringify(after.guns), after.clock]);
-        await db.query(
-          'delete from airblops_payments where username_key = $1 and paid_at < now() - make_interval(days => $2)', [key, PAYMENT_DAYS]);
-        await db.query('commit');
-        return { progress: after, duplicate: false };
-      } catch (err) {
-        await db.query('rollback').catch((e) => { broken = e; });
-        throw err;
-      } finally {
-        db.release(broken);   // a connection that can't even roll back is thrown away
-      }
-    },
+    pay: (key, reportId, apply) => withProgress(key, async (db, before) => {
+      const { rowCount } = await db.query(
+        'insert into airblops_payments (username_key, report_id) values ($1, $2) on conflict do nothing', [key, reportId]);
+      if (!rowCount) return { result: { progress: before, duplicate: true } };
+      const after = apply(before);
+      if (!after) return { result: null };
+      await db.query(
+        'delete from airblops_payments where username_key = $1 and paid_at < now() - make_interval(days => $2)', [key, PAYMENT_DAYS]);
+      return { after, result: { progress: after, duplicate: false } };
+    }),
+    change: (key, apply) => withProgress(key, async (db, before) => {
+      const after = apply(before);
+      return { after, result: after ?? before };
+    }),
     close: () => pool.end()
   };
 }

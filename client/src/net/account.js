@@ -25,6 +25,8 @@
  *   reportZombies(httpBase, token, { round, score, kills }) -> Promise<{ best, improved } | null>
  *   progress(httpBase, token, report?) -> Promise<{ ok, status, data }>   XP, level, credits, kills per gun; with a
  *        report (shared/progress.js), pay it first. status 0: no answer
+ *   buySkin(httpBase, token, gun, skin) -> Promise<{ ok, status, data }>   data: { progress, bought }, or when the
+ *        account can't have it (409) { error, message, progress }
  *   servers(httpBase, token) -> Promise<{ ok: true, servers } | { ok: false, expired }>   the server browser
  *   savedSession() -> { token, username } | null
  *   saveSession({ token, username }, remember), clearSession()
@@ -103,18 +105,22 @@ async function postData(httpBase, path, body) {
 export const records = (httpBase, token) => postData(httpBase, ACCOUNT_PATHS.records, { token });
 export const reportZombies = (httpBase, token, run) => postData(httpBase, ACCOUNT_PATHS.zombies, { token, ...run });
 
-export async function progress(httpBase, token, report) {
+/** A request whose answer is the account's progress, also when the server says no and why. */
+async function progressPost(httpBase, path, body) {
   try {
-    const res = await fetch(httpBase + ACCOUNT_PATHS.progress, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, report }),
+    const res = await fetch(httpBase + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
       cache: 'no-store', signal: AbortSignal.timeout(20_000)
     });
-    const data = res.ok ? await res.json() : null;
-    return { ok: !!data?.progress, status: res.status, data };
+    const data = await res.json().catch(() => null);
+    return { ok: res.ok && !!data?.progress, status: res.status, data };
   } catch {
     return { ok: false, status: 0, data: null };
   }
 }
+
+export const progress = (httpBase, token, report) => progressPost(httpBase, ACCOUNT_PATHS.progress, { token, report });
+export const buySkin = (httpBase, token, gun, skin) => progressPost(httpBase, ACCOUNT_PATHS.skin, { token, gun, skin });
 
 /** The open game servers. `expired` when the server no longer accepts the login. */
 export async function servers(httpBase, token) {

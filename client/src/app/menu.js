@@ -8,6 +8,7 @@
  *   mp       free-for-all class screen (singleplayer: also the map, players and bot skill)
  *   zm       zombies briefing
  *   ar       arena 1v1 briefing (singleplayer: also the bot's skill); always in the office
+ *   armoury  the player's guns and their skins (armoury.js), from the start screen
  * The class screen and the briefings end in the deploy bar (map, who you play
  * with, Deploy).
  *
@@ -20,7 +21,7 @@
  * After a match: singleplayer returns to the mode's screen; multiplayer leaves
  * the server and returns to the server list.
  *
- * Keys: 1 / 2 (/ 3) pick on the start and mode screens, Esc / Backspace go back (or
+ * Keys: 1 / 2 / 3 pick on the start and mode screens, Esc / Backspace go back (or
  * close the Settings or Controls panel), Enter deploys. The 3D backdrop behind
  * each screen lives in backdrop.js.
  *
@@ -48,6 +49,7 @@ import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
 import { onEmptyMap, setBackdrop, setBackdropMap } from './backdrop.js';
 import { adminAvailable, wireAdmin } from './admin.js';
+import { openArmoury, syncArmoury, wireArmoury } from './armoury.js';
 import { inMatch, setLoadoutPicker, setPause } from './controls.js';
 import { openKeys, wireKeys } from './keys.js';
 import { serverWait } from './loading.js';
@@ -56,8 +58,8 @@ import { MODE_ART, renderModeArt } from './menu-art.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
-const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar'];
-const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar' };
+const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar', 'armoury'];
+const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', armoury: 'gun' };
 const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR' };
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
@@ -84,6 +86,7 @@ function go(name, sound = true) {
   U.$('btn-back-label').textContent = play === 'mp' && onModeScreen() ? 'Leave server' : 'Back';
   syncCopy();
   if (name === 'servers') openServers(mode);
+  if (name === 'armoury') openArmoury();   // (before the backdrop too: it says which gun hangs there)
   if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not build or show another map first)
   setBackdrop(BACKDROP[name]);
   if (viewedClass) { viewedClass = null; showClasses(); }
@@ -115,7 +118,7 @@ function pickMode(which) {
 }
 
 function back() {
-  if (screen === 'modes') go('start');
+  if (screen === 'modes' || screen === 'armoury') go('start');
   else if (screen === 'servers') go('modes');
   else if (onModeScreen()) {
     if (play === 'mp') {
@@ -162,7 +165,7 @@ function onMenuKey(e) {
   }
   const one = e.code === 'Digit1' || e.code === 'Numpad1', two = e.code === 'Digit2' || e.code === 'Numpad2', three = e.code === 'Digit3' || e.code === 'Numpad3';
   // preventDefault: the key must not also type into the field the next screen focuses (the login)
-  if (screen === 'start' && (one || two)) { e.preventDefault(); pickPlay(one ? 'sp' : 'mp'); }
+  if (screen === 'start' && (one || two || three)) { e.preventDefault(); if (three) go('armoury'); else pickPlay(one ? 'sp' : 'mp'); }
   else if (screen === 'modes' && (one || two || three)) { e.preventDefault(); pickMode(one ? 'ffa' : two ? 'zm' : 'ar'); }
   else if (onModeScreen() && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); deploy(); }
 }
@@ -305,8 +308,9 @@ function syncProgress() {
   // The saved class may be locked for this player (not while the account's level is still unknown)
   if (S.game.phase === 'menu' && (!user || Progress.current()) && !Progress.unlocked(prof.classId)) {
     Player.loadout(Progress.classFor(prof.classId));
-    setBackdrop(BACKDROP[screen]);   // (the operator on the class screen)
   }
+  if (screen === 'armoury') syncArmoury();
+  if (S.game.phase === 'menu') setBackdrop(BACKDROP[screen]);   // (the class screen's operator: its gun, and the skin on it)
   if (viewedClass && Progress.unlocked(viewedClass)) viewedClass = null;
   showClasses();
 }
@@ -455,6 +459,8 @@ function wireMatchOptions() {
 function wireButtons() {
   U.$('play-sp').onclick = () => pickPlay('sp');
   U.$('play-mp').onclick = () => pickPlay('mp');
+  U.$('play-armoury').onclick = () => go('armoury');
+  wireArmoury(() => askLogin(''));
   U.$('mode-mp').onclick = () => pickMode('ffa');
   U.$('mode-zm').onclick = () => pickMode('zm');
   U.$('mode-ar').onclick = () => pickMode('ar');

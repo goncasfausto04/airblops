@@ -107,7 +107,7 @@ export const STATUS_PATH = '/status';
 export const ACCOUNT_PATHS = Object.freeze({
   signup: '/account/signup', login: '/account/login', session: '/account/session',
   records: '/account/records', zombies: '/account/zombies', servers: '/account/servers',
-  progress: '/account/progress'
+  progress: '/account/progress', skin: '/account/skin'
 });
 
 /** Usernames: 3-16 letters, digits, _ or - (they are also the in-game callsign). */

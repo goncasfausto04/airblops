@@ -19,11 +19,13 @@
  *   last()                   the match that just ended, for the results screen:
  *                            { state: 'guest' | 'cheated' | 'sending' | 'waiting' | 'saved', paid, known } | null
  *                            (known: paid's levels are the account's real ones)
- *   current()                { xp, level, credits, guns } with the waiting reports counted in; null when
+ *   current()                { xp, level, credits, guns, skins } with the waiting reports counted in; null when
  *                            logged out, or when the server hasn't told this browser yet
  *   level()                  the account's level (1 for guests)
  *   refresh()                send what is waiting, or just read the account's progress
  *   unlocked(classId), classFor(classId)   classFor: the same class, or the first one if it is locked
+ *   buy(gun, skin)           -> Promise<{ ok, message }>: buy a weapon skin (shared/skins.js) with the account's credits.
+ *                            The waiting reports are sent first: the credits shown count them, the server's don't
  *   gunName(id)
  *   onChange(fn)             called when current() or last() may have changed
  */
@@ -32,7 +34,7 @@ import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { Net } from '../net/net.js';
 
-const SAVED_KEY = 'airblops.progress';    // { [account]: { xp, credits, guns } }, the server's last word
+const SAVED_KEY = 'airblops.progress';    // { [account]: { xp, credits, guns, skins } }, the server's last word
 const QUEUE_KEY = 'airblops.reports';     // [{ user, report, at }], not answered yet
 /** Reports older than this are given up (the server remembers paid ids for longer: PAYMENT_DAYS). */
 const KEEP_MS = 60 * 86_400_000;
@@ -50,6 +52,7 @@ const idByName = new Map([
 let tally = null;      // { user, seconds, real, rounds, guns, mode }
 let ended = null;      // last()
 let listener = null;
+let sending = null;    // the round of sending under way (a promise)
 let busy = false, again = false, retry = 0, retryMs = RETRY_MS;
 
 // ---------------------------------------------------------------- storage (kept in memory too: it may be blocked)
@@ -135,8 +138,8 @@ const gunName = (id) => Config.WEAPONS[id]?.name ?? EXTRA_GUNS[id] ?? id;
 function changed() { listener?.(); }
 
 /** Keep an answer of the server. */
-function keep(user, { xp, credits, guns }) {
-  store(SAVED_KEY, { ...load(SAVED_KEY, {}), [user]: { xp, credits, guns: guns ?? {} } });
+function keep(user, { xp, credits, guns, skins }) {
+  store(SAVED_KEY, { ...load(SAVED_KEY, {}), [user]: { xp, credits, guns: guns ?? {}, skins: skins ?? {} } });
 }
 
 const skipped = new Set();   // told to come back later, in this round of sending
@@ -162,10 +165,15 @@ async function exchange() {
   return r.status === 0 || r.status >= 500 ? 'retry' : 'stop';
 }
 
-async function refresh() {
-  if (Net.mode() !== 'online' || !Net.username()) return;
-  if (busy) { again = true; return; }
-  busy = true;
+/** Resolves when this round of sending is over (one at a time; asked for during one, it is done again after it). */
+function refresh() {
+  if (Net.mode() !== 'online' || !Net.username()) return Promise.resolve();
+  if (busy) again = true;
+  else { busy = true; sending = send(); }
+  return sending;
+}
+
+async function send() {
   clearTimeout(retry);
   skipped.clear();
   let state = 'next';
@@ -175,10 +183,34 @@ async function refresh() {
   if (again) { again = false; if (state !== 'retry') refresh(); }
 }
 
+let buying = false;
+const NO_ANSWER = 'The game server isn\'t answering. Nothing was bought; try again in a minute.';
+
+async function buy(gun, skin) {
+  const user = account();
+  if (!user || buying) return { ok: false, message: '' };
+  buying = true;
+  try {
+    refresh();
+    while (busy) await sending;
+    busy = true;   // (no reading meanwhile: an answer from before the purchase could arrive after it)
+    const r = await (sending = Net.buySkin(gun, skin));
+    busy = false;
+    if (r.data?.progress) keep(user, r.data.progress);
+    if (r.ok) return { ok: true, message: '' };
+    // (an older server doesn't know the shop yet: 404)
+    return { ok: false, message: r.status === 401 ? 'Your login has expired. Log in again.' : r.data?.message || NO_ANSWER };
+  } finally {
+    buying = false;
+    changed();
+    if (again) { again = false; refresh(); }
+  }
+}
+
 // Closing the page in the middle of a match keeps what was earned so far; it is sent next time
 addEventListener('pagehide', () => end('left'));
 
 export const Progress = {
-  begin, tick, kill, round, end, last: () => ended, current, level, refresh, unlocked, classFor, gunName,
+  begin, tick, kill, round, end, last: () => ended, current, level, refresh, buy, unlocked, classFor, gunName,
   onChange(fn) { listener = fn; }
 };

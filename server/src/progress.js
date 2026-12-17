@@ -1,8 +1,9 @@
 /**
- * Player progress: XP, credits and kills per gun, paid from match reports.
+ * Player progress: XP, credits and kills per gun, paid from match reports, and the skins bought with the credits.
  *
  *   createProgress({ store, sessions, now })
  *     .progress({ token, report? })  -> { status, body: { progress, paid, duplicate } }
+ *     .skin({ token, gun, skin })    -> { status, body: { progress, bought } }
  *
  * Without a `report` it only reads. With one, the rules of shared/progress.js
  * decide what it pays (the client never sends an amount), and a report id is
@@ -15,8 +16,14 @@
  * starts at most BACKLOG_MS behind it, so matches played offline can be sent
  * together later. A report beyond that answers 429 and can be sent again later.
  * 400: not a report (the client drops it). 401, 503: as in stats.js.
+ *
+ * Buying a skin (rules and prices: shared/skins.js) takes the credits and adds the
+ * skin in one step of the store. One that is already owned answers 200 with
+ * `bought: false` and costs nothing, so a purchase whose answer got lost can be
+ * sent again. 409 ('level' or 'credits') carries the progress it was judged by.
  */
 import { applyReport, cleanReport, levelOf } from '../../shared/progress.js';
+import { SKINS, buySkin } from '../../shared/skins.js';
 import { log } from './log.js';
 import { accountKey } from './stats.js';
 
@@ -31,7 +38,15 @@ const UNAVAILABLE = reply(503, 'database', 'The records database is not respondi
 const TOO_SOON = reply(429, 'too-soon', 'More matches than there was time for. Try again later.');
 const FOREIGN_KEY = '23503';   // Postgres: the account is gone
 
-const publicProgress = ({ xp, credits, guns }) => ({ xp, level: levelOf(xp), credits, guns });
+const publicProgress = ({ xp, credits, guns, skins }) => ({ xp, level: levelOf(xp), credits, guns, skins });
+
+const refusal = (error, { name, level, price }) => (error === 'level' ? `${name} opens at level ${level}.` : `${name} costs ${price} credits.`);
+
+function storeError(err, op) {
+  if (err.code === FOREIGN_KEY) return SESSION;
+  log.error('store-error', { op, message: err.message });
+  return UNAVAILABLE;
+}
 
 export function createProgress({ store, sessions, now = Date.now }) {
   async function progress(input) {
@@ -57,11 +72,25 @@ export function createProgress({ store, sessions, now = Date.now }) {
       }
       if (!result.duplicate) log.info('progress', { username: s.username, mode: report.mode, xp: paid.xp, credits: paid.credits, level: paid.to });
       return { status: 200, body: { progress: publicProgress(result.progress), paid: result.duplicate ? null : paid, duplicate: result.duplicate } };
-    } catch (err) {
-      if (err.code === FOREIGN_KEY) return SESSION;
-      log.error('store-error', { op: 'progress', message: err.message });
-      return UNAVAILABLE;
-    }
+    } catch (err) { return storeError(err, 'progress'); }
   }
-  return { progress };
+
+  async function skin(input) {
+    const s = sessions.verify(input?.token);
+    if (!s) return SESSION;
+    const { gun, skin: id } = input;
+    try {
+      let outcome = null;
+      const row = await store.change(accountKey(s.username), (before) => {
+        outcome = buySkin(before, gun, id);
+        return outcome.bought ? outcome.progress : null;
+      });
+      if (outcome.error === 'unknown') return reply(400, 'skin', 'There is no such skin for that gun.');
+      const progress = publicProgress(row);
+      if (outcome.error) return { status: 409, body: { error: outcome.error, message: refusal(outcome.error, SKINS[id]), progress } };
+      if (outcome.bought) log.info('skin', { username: s.username, gun, skin: id, price: SKINS[id].price, credits: row.credits });
+      return { status: 200, body: { progress, bought: outcome.bought } };
+    } catch (err) { return storeError(err, 'skin'); }
+  }
+  return { progress, skin };
 }

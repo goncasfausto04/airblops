@@ -1,7 +1,8 @@
 /**
  * What a soldier holds: a gun and the gloves on it, as geometry bound to the rig's bones.
  *
- *   gunMeshes(weaponId)     [{ geo, mat }] the low-detail gun, merged per material, on the gun's bone
+ *   gunMeshes(weaponId, look)   [{ geo, mat }] the low-detail gun, merged per material, on the gun's bone
+ *                           (look: its skin, as for Weapons.build)
  *   gunMarkers(weaponId)    its markers (the muzzle), to hang on the gun's bone
  *   gloveMesh(weaponId, lo, inverses) both gloves and cuffs in one geometry, on the hands' and wrists' bones
  *   handSpecs(weaponId)     { right, left }: each glove's pose, place and direction on the gun
@@ -13,6 +14,7 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { Weapons } from '../weapons/index.js';
 import { cuffGeometry, gloveGeometry } from '../weapons/hands.js';
+import { hasSkin, setRest, skinMaterial } from '../weapons/skins.js';
 import { BONE } from './body.js';
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -32,7 +34,7 @@ gunMats.metal.envMapIntensity = 0.6;
  * material, with its colour in the vertices.
  */
 function bucketOf(m) {
-  if (!m.isMeshStandardMaterial || m.transparent || m.map || m.emissive.getHex() !== 0) return { mat: m, own: true };
+  if (m.userData.skin || !m.isMeshStandardMaterial || m.transparent || m.map || m.emissive.getHex() !== 0) return { mat: m, own: true };
   if (m.metalness >= 0.3 && m.roughness >= 0.2) return { mat: gunMats.metal, own: false };
   if (m.metalness >= 0.1 || m.roughness < 0.6 || m.roughnessMap) return { mat: m, own: true };
   return { mat: m.bumpMap ? gunMats.fabric : gunMats.plain, own: false };
@@ -41,16 +43,19 @@ function bucketOf(m) {
 const skinnedCache = new Map();
 function skinned(m) {
   if (m.skinning) return m;
+  const s = m.userData.skin;   // (a weapon skin: cloning would lose its shader)
+  if (s) return skinMaterial(s.paint, s.skin, s.gun, true);
   let c = skinnedCache.get(m);
   if (!c) { c = m.clone(); c.skinning = true; skinnedCache.set(m, c); }
   return c;
 }
 
 const guns = new Map();
-export function gunMeshes(id) {
-  if (guns.has(id)) return guns.get(id);
+export function gunMeshes(id, look = null) {
+  const key = hasSkin(look) ? `${id}|${look.skin}` : id;
+  if (guns.has(key)) return guns.get(key);
   const buckets = new Map();
-  Weapons.build(id, false).children.forEach((o) => {
+  Weapons.build(id, false, look).children.forEach((o) => {
     if (!o.isMesh) return;
     o.updateMatrix();
     const { mat, own } = bucketOf(o.material), into = skinned(mat);
@@ -58,7 +63,8 @@ export function gunMeshes(id) {
     buckets.get(into).push({ geo: o.geometry, matrix: o.matrix.clone(), color: own ? null : o.material.color, bone: BONE.gun });
   });
   const out = [...buckets].map(([mat, items]) => ({ mat, geo: Assets.mergeGeometries(items, !!mat.vertexColors) }));
-  guns.set(id, out);
+  out.forEach(({ mat, geo }) => { if (mat.userData.skin) setRest(geo); });
+  guns.set(key, out);
   return out;
 }
 export const gunMarkers = (id) => Weapons.build(id, false).children.filter((o) => !o.isMesh);

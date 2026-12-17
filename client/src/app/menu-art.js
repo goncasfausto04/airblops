@@ -12,10 +12,14 @@
  *   MODE_ART              [{ mode, map }]: the pictures to take, in order
  *   renderModeArt(mode)   -> a JPEG data URL, or null when the GPU can't read back;
  *                         its map has to be the one showing (backdrop.js onEmptyMap)
+ *   skinSwatches()        -> { [skin]: a JPEG data URL }: a plate in each weapon skin, for the Armoury's list ({} when
+ *                         the GPU can't read back); in a small scene of its own, so any map may be showing
  */
 import * as THREE from 'three';
+import { SKINS } from '@shared/skins.js';
 import { Characters } from '../characters/characters.js';
 import { S } from '../core/state.js';
+import { setRest, skinMaterial } from '../weapons/skins.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 
@@ -55,21 +59,13 @@ const _size = new THREE.Vector2();
 /** Yaw that faces from (x, z) toward the camera, turned by `off` radians. */
 const yawTo = (x, z, cam, off = 0) => Math.atan2(-(cam[0] - x), -(cam[2] - z)) + off;
 
-/** Render the scene from `shot` into a W x H canvas (through the bottom-left corner of the drawing buffer). */
-function capture(shot) {
-  const { renderer, scene, camera } = S.three;
+/** Render a scene into a w x h canvas (through the bottom-left corner of the drawing buffer). */
+function snap(scene, camera, W, H) {
+  const { renderer } = S.three;
   const pr = renderer.getPixelRatio();
   renderer.getDrawingBufferSize(_size);
   const k = Math.min(1, _size.x / W, _size.y / H);
   const w = Math.floor(W * k), h = Math.floor(H * k);
-  const saved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, aspect: camera.aspect, exposure: renderer.toneMappingExposure };
-
-  camera.position.set(...shot.cam);
-  camera.fov = shot.fov; camera.aspect = W / H;
-  camera.updateProjectionMatrix();
-  camera.lookAt(...shot.look);
-  renderer.toneMappingExposure = shot.exposure;
-  World.update(0, camera);
   renderer.setViewport(0, 0, w / pr, h / pr);
   renderer.setScissor(0, 0, w / pr, h / pr);
   renderer.setScissorTest(true);
@@ -84,11 +80,25 @@ function capture(shot) {
 
   renderer.setScissorTest(false);
   renderer.setViewport(0, 0, _size.x / pr, _size.y / pr);
+  return { canvas, ctx };
+}
+
+/** Render the map from `shot` into a W x H canvas. */
+function capture(shot) {
+  const { renderer, scene, camera } = S.three;
+  const saved = { pos: camera.position.clone(), quat: camera.quaternion.clone(), fov: camera.fov, aspect: camera.aspect, exposure: renderer.toneMappingExposure };
+  camera.position.set(...shot.cam);
+  camera.fov = shot.fov; camera.aspect = W / H;
+  camera.updateProjectionMatrix();
+  camera.lookAt(...shot.look);
+  renderer.toneMappingExposure = shot.exposure;
+  World.update(0, camera);
+  const picture = snap(scene, camera, W, H);
   renderer.toneMappingExposure = saved.exposure;
   camera.position.copy(saved.pos); camera.quaternion.copy(saved.quat);
   camera.fov = saved.fov; camera.aspect = saved.aspect;
   camera.updateProjectionMatrix();
-  return { canvas, ctx };
+  return picture;
 }
 
 /** Colour grade: a tint over the midtones, crushed shadows, a vignette and a little film grain. */
@@ -138,6 +148,34 @@ export const MODE_ART = [{ mode: 'mp', map: 'aeroporto' }, { mode: 'zm', map: 'p
 /** One tile's picture; a failure (no read-back on this GPU) leaves the tile on its plain background. */
 export function renderModeArt(mode) {
   try { return mode === 'zm' ? zombiesArt() : operatorsArt(SHOTS[mode]); } catch { return null; }
+}
+
+const SWATCH = { w: 144, h: 80 };
+/** How much of the gun a swatch shows (metres along it) and around where (z): most skins a hand's width. */
+const PLATE = { titanium: [0.7, -0.14], ramp: [0.2, -0.16], azulejo: [0.11, 0] };
+
+export function skinSwatches() {
+  const out = {}, scene = new THREE.Scene(), camera = new THREE.OrthographicCamera(-0.9, 0.9, 0.5, -0.5, 0, 4);
+  scene.environment = S.three.scene.environment;
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
+  sun.position.set(-1, 1.4, 1.6);
+  scene.add(sun, new THREE.AmbientLight(0xffffff, 0.35));
+  camera.position.z = 2;
+  const exposure = S.three.renderer.toneMappingExposure;
+  S.three.renderer.toneMappingExposure = 1;
+  try {
+    for (const skin of Object.keys(SKINS)) {
+      const [wide, z] = PLATE[skin] || [0.2, -0.1], k = wide / 1.8;
+      // (the plate's face is the gun's right side: across it runs the gun's z, the muzzle to the right)
+      const rest = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -k), new THREE.Vector3(0, k, 0), new THREE.Vector3(k, 0, 0)).setPosition(0.02, 0, z);
+      const plate = new THREE.Mesh(setRest(new THREE.PlaneGeometry(1.8, 1), rest), skinMaterial('hard', skin, 'm4a1'));
+      scene.add(plate);
+      out[skin] = snap(scene, camera, SWATCH.w, SWATCH.h).canvas.toDataURL('image/jpeg', 0.88);
+      scene.remove(plate); plate.geometry.dispose();
+    }
+  } catch { /* no pictures: the list works without */ }
+  S.three.renderer.toneMappingExposure = exposure;
+  return out;
 }
 
 /** Testing aid (dev builds): tweak SHOTS from the console and re-render. */

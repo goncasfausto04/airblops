@@ -14,9 +14,10 @@
  *   records(key) -> { kills, deaths, zombies: { round, score, kills, games } }
  *   leaderboards(limit) -> { zombies: [{ username, round, score, kills }], players: [{ username, kills, deaths }] }
  * Progress (server/src/progress.js; clock: how far the time of the reported matches has run, ms):
- *   progress(key) -> { xp, credits, guns, clock }
+ *   progress(key) -> { xp, credits, guns, skins, clock }
  *   pay(key, reportId, apply) -> { progress, duplicate }, or null if apply(progress) returned null (nothing is kept);
  *                                a report id already paid for this account changes nothing
+ *   change(key, apply) -> the progress after apply(progress) (or as it was, if that returned null); one step, as pay is
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
@@ -48,6 +49,8 @@ export function createLocalStore(file = null) {
   }
 
   const publicAccount = (a) => ({ id: a.id, username: a.username, passwordHash: a.passwordHash, admin: !!a.admin });
+  // (the defaults fill in what progress saved by an older server lacks)
+  const progressOf = (key) => ({ ...emptyProgress(), clock: 0, ...data.progress[key] });
   const record = (key) => (data.stats[key] ??= emptyRecord());
   const nameOf = (key) => data.accounts.find((a) => a.key === key)?.username ?? key;
 
@@ -102,12 +105,12 @@ export function createLocalStore(file = null) {
     },
     async progress(key) {
       await load();
-      return data.progress[key] ?? { ...emptyProgress(), clock: 0 };
+      return progressOf(key);
     },
     async pay(key, reportId, apply) {
       await load();
       const paid = (data.payments[key] ??= {}), now = Date.now();
-      const before = data.progress[key] ?? { ...emptyProgress(), clock: 0 };
+      const before = progressOf(key);
       if (Object.hasOwn(paid, reportId)) return { progress: before, duplicate: true };
       const after = apply(before);
       if (!after) return null;
@@ -116,6 +119,14 @@ export function createLocalStore(file = null) {
       data.progress[key] = after;
       await save();
       return { progress: after, duplicate: false };
+    },
+    async change(key, apply) {
+      await load();
+      const before = progressOf(key), after = apply(before);
+      if (!after) return before;
+      data.progress[key] = after;
+      await save();
+      return after;
     },
     async close() {}
   };

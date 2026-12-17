@@ -9,7 +9,7 @@
  *   audio/       procedural Web Audio (gunshots, footsteps, UI, zombies), the menu music,
  *                the zombies night's ambience, the zombies announcer (speech synthesis)
  *   assets/      geometry kit, procedural textures, gun materials, effect sprites
- *   weapons/     gun models (one file per gun in models/), optics, hands, flash
+ *   weapons/     gun models (one file per gun in models/), optics, hands, flash, skins
  *   characters/  the soldiers: body, gear, held gun and procedural animation
  *   world/       batching, colliders & builders, materials, sky, falling ash,
  *                breakable glass, props, aircraft lofts, physics queries, navigation, and
@@ -23,14 +23,15 @@
  *   ui/          DOM: HUD, menus, scoreboard, minimap; fonts.js registers the display face
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
  *   match/       match flow, scoring, spawns, killstreaks, explosions; arena 1v1's rounds (arena.js);
- *                XP, levels and credits (progress.js)
+ *                XP, levels and credits (progress.js), your guns' skins (armoury.js)
  *   zombies/     co-op zombies mode: rules, horde (host simulation and mirror; climbs to
  *                campers), instanced zombie models, stations (racks, crate, perks, bench,
  *                debris), power-ups, and places/ (where all that goes on each map)
  *                — facade in zombies/index.js
  *   app/         renderer, input & pointer lock, server wake-up (loading.js), login, menu
  *                screens (menu.js; servers.js is the server browser), their 3D backdrop
- *                (backdrop.js; menu-art.js renders the mode tiles' pictures), boot & frame loop
+ *                (backdrop.js; menu-art.js renders the mode tiles' pictures), the Armoury
+ *                (armoury.js), boot & frame loop
  *
  * Conventions
  *   - Units are metres and seconds. +Y is up. Characters face -Z when yaw = 0;

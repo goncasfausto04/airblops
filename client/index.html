@@ -261,11 +261,16 @@
           <strong>Multiplayer <em id="mp-lock" class="pi-lock" hidden>Account needed</em></strong>
           <span class="pi-desc">Join a server with your friends, or open one. Free-for-all, co-op zombies or 1v1.</span>
         </button>
+        <button id="play-armoury" class="play-item small-item">
+          <span class="pi-key">3</span>
+          <strong>Armoury</strong>
+          <span class="pi-desc">Skins for your guns, bought with the credits you earn.</span>
+        </button>
       </nav>
       <aside class="start-side">
         <section id="guest-card" class="block guest-card" hidden>
           <div class="block-head"><h3>Playing as a guest</h3></div>
-          <p class="small muted">Log in, or create an account for free: it opens multiplayer, and every match earns XP and credits, against bots too. Levels open the other four classes.</p>
+          <p class="small muted">Log in, or create an account for free: it opens multiplayer, and every match earns XP and credits, against bots too. Levels open the other four classes, credits buy skins for your guns.</p>
           <button id="guest-login" class="btn">Log in or create account</button>
         </section>
         <section id="progress-card" class="block" hidden>
@@ -349,6 +354,25 @@
         <p class="small faint ar-only">Two players, no bots, always in the office. You can wait there until someone joins.</p>
         <button id="srv-create" class="btn block">Open and join</button>
       </aside>
+    </section>
+
+    <!-- Armoury (src/app/armoury.js): your guns and their skins; the gun itself hangs in the middle -->
+    <section id="scr-armoury" class="scr scr-armoury" hidden>
+      <div class="col-left">
+        <div class="eyebrow">Armoury</div>
+        <h2 class="scr-title">Your guns</h2>
+        <div id="arm-guns" class="class-list"></div>
+      </div>
+      <div class="col-right">
+        <div class="class-detail arm-panel">
+          <div class="cd-head"><span id="arm-category" class="eyebrow"></span><h3 id="arm-gun"></h3></div>
+          <div id="arm-skins" class="arm-skins"></div>
+          <p id="arm-desc" class="arm-desc"></p>
+          <button id="arm-action" class="btn primary big"></button>
+          <p id="arm-note" class="arm-note" role="status"></p>
+          <div id="arm-account" class="arm-account"></div>
+        </div>
+      </div>
     </section>
 
     <!-- Free-for-all: choose a class (the operator in the middle carries its gun) -->

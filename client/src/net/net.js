@@ -42,6 +42,7 @@
  *   records() -> Promise<{ username, me, zombies, players } | null>   own records and leaderboards
  *   reportZombies({ round, score, kills }) -> Promise<{ best, improved } | null>
  *   progress(report?) -> Promise<{ ok, status, data }>   the account's progress; match/progress.js is what uses it
+ *   buySkin(gun, skin) -> Promise<{ ok, status, data }>   the same, after buying a skin
  *   Accounts (online only; see account.js)
  *   wake() -> Promise<status>  start waking the server (idempotent; call it early)
  *   awake() -> has it answered?   wakeStarted() -> performance.now() of the first wake()
@@ -313,13 +314,15 @@ function update(dt) {
 const records = () => (session && baseUrl ? Account.records(http(), session.token) : Promise.resolve(null));
 const reportZombies = (run) => (session && baseUrl ? Account.reportZombies(http(), session.token, run) : Promise.resolve(null));
 
-async function progress(report) {
+async function accountCall(call, ...args) {
   if (!session || !baseUrl) return { ok: false, status: 401, data: null };
   const { token } = session;
-  const r = await Account.progress(http(), token, report);
+  const r = await call(http(), token, ...args);
   if (r.status === 401 && session && session.token === token) expire();
   return r;
 }
+const progress = (report) => accountCall(Account.progress, report);
+const buySkin = (gun, skin) => accountCall(Account.buySkin, gun, skin);
 
 /** Avatars of the players in a match of our mode. */
 const matchPeers = () => [...peers.values()].filter((p) => p.inMatch && sameMode(p));
@@ -333,7 +336,7 @@ export const Net = {
   username: () => (session ? session.username : null),
   admin: () => LOCAL_ADMIN || !!session?.admin,
   selfId: () => (target && transport ? transport.selfId() : null),
-  records, reportZombies, progress,
+  records, reportZombies, progress, buySkin,
   inServer: () => !!target,
   server: () => (target ? serverInfo : null),
   code: () => (target && serverInfo ? serverInfo.id : null),
