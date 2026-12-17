@@ -1,6 +1,6 @@
 # Weapons — rules for this area
 
-Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `zephyr.js`, the zombies crate's ray pistol), `kit.js` (`K.shape`, `K.section` and other part helpers), `optics.js`, `hands.js` (gloves, forearms, `poseArm`), `poses.js` (glove poses and `PREWARM`), `glove-material.js` (how the gloves are drawn), `sdf.js` (the signed-distance modeller behind the gloves), `index.js` (viewmodel building, `bakeStatic`). The viewmodel's animation is in `player/viewmodel.js` (see `player/CLAUDE.md`). History: rounds 25–26, 29, 33–38 (gloves, poses, the knife), 41–42 (the Zephyr), 48 (the gloves rebuilt, every grip fitted again).
+Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `zephyr.js`, the zombies crate's ray pistol), `kit.js` (`K.shape`, `K.section` and other part helpers), `optics.js`, `hands.js` (gloves, forearms, `poseArm`), `poses.js` (glove poses and `PREWARM`), `glove-material.js` (how the gloves are drawn), `sdf.js` (the signed-distance modeller behind the gloves), `skins.js` (the skins' patterns), `index.js` (viewmodel building, `bakeStatic`). The viewmodel's animation is in `player/viewmodel.js` (see `player/CLAUDE.md`). History: rounds 25–26, 29, 33–38 (gloves, poses, the knife), 41–42 (the Zephyr), 48 (the gloves rebuilt, every grip fitted again).
 
 ## Models
 - A gun's origin is the trigger, with the bore along −Z. Each weapon's `grips` (third-person hand targets for IK), `hold` (third-person stance) and `hands` (viewmodel) live in its model file.
@@ -24,3 +24,9 @@ Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `z
 - Hand proportions (`FINGERS`, `THUMB`, `CMC`) are a real hand's: the thumb's metacarpal about 38 mm, its base opening 60° at most, no joint bending backwards. `tools/fit/anatomy.mjs` checks every pose; run it after any fit. A change to them means fitting every weapon again.
 - Every weapon's poses belong in `PREWARM` (`poses.js`), the default class's first.
 - The gloves' panels, seams, weave and creases are drawn per pixel by `glove-material.js` from the smooth fields `gloveFields` writes on each vertex (`gA`, `gB`), not from vertex colours, which blur at the mesh's 2.4 mm. It replaces three r128's shader chunks in `onBeforeCompile`, so a three upgrade needs it redone. In r128 a bump map uses the colour map's `uvTransform` when there is one (the sleeve's camo `repeat` sets both).
+
+## Skins (round 77)
+- **A gun's look** (`{ skin }`, or null for its own finish) is an argument of `build`, `display` and `gunMeshes`, and part of their cache keys. Anything else that changes how a gun is built (attachments) goes in that object and the key.
+- Names, levels and prices are in `shared/skins.js`, patterns in `PATTERNS` (`skins.js`): a new skin needs both. A gun that takes skins needs to be in `SKIN_GUNS` and in the `GUNS` table (which materials are painted, where it starts and ends along z).
+- Painting goes by material (`paintOf`). Keep a part plain with `userData.plain` on its group, as the sights in `optics.js` do. The hands share some of the guns' steels, so never recolour a material in `assets/gun-materials.js` for a skin.
+- The pattern is placed by the rest attributes `skP` / `skN` (`setRest`), measured in the gun's frame with nothing moving: geometry kept in a part's own frame needs the matrix argument. The material replaces r128 shader chunks, so a three upgrade needs it checked.

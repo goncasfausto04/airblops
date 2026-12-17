@@ -10,7 +10,7 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 ### Steps
 - [x] **1. Progress.** (round 76) XP, levels, credits and kills per gun: saved on the server, shown on the start screen and the results.
 - [x] **2. Class unlocks.** (round 76) Classes open by level.
-- [ ] **3. Skins and the Armoury.** The six shop skins, the shop, your skin on your own gun.
+- [x] **3. Skins and the Armoury.** (round 77) The six shop skins, the shop, your skin on your own gun.
 - [ ] **4. Attachments.** Unlocked by level, chosen per gun in the Armoury, balanced by testing.
 - [ ] **5. Mastery and showing off.** Gold and diamond; other players see your skin, attachments and level.
 
@@ -76,7 +76,7 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - **Database:** new tables next to `airblops_stats`, in both `store/postgres.js` and `store/local.js`. A purchase is one atomic operation.
 - **Kills per gun:** match kills carry the gun's name, not its id, and zombies kills carry no gun at all. Step 1 has to add that.
 - **Skins are material swaps:** guns share the materials in `assets/gun-materials.js`. Patterns are projected onto the gun, since its texture coordinates don't suit camo. The hands use some of the same steel materials and must be left out.
-- **Design step 3 for step 4:** built guns are cached by weapon id (`weapons/index.js`, `characters/held-gun.js`). Make that key cover skin and attachments from the start.
+- **Design step 3 for step 4:** built guns are cached by weapon id (`weapons/index.js`, `characters/held-gun.js`). Their key is the gun and its look (`{ skin }`, round 77): attachments go in the same look object.
 - **Sights:** aiming lines up through `sightY` in `Config.WEAPONS`, one per gun today; a changeable sight needs its own.
 - **Step 5 changes the protocol:** `state` gains the skin and attachments, so `PROTOCOL_VERSION` goes up and Vercel and Render are both redeployed.
 
