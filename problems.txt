@@ -32,9 +32,19 @@ OPEN
           be intended, like the airport's allowed cases.
    Where: client/src/maps/ponte/
 
+4. Multiplayer: a player can cheat (known from the start, matters more since sign-up opened to everyone, 2026-12-17)
+   What:  each player's own browser decides its hits and reports its own zombies runs; the server only checks
+          that messages are well formed. A changed client can fake kills, records and, later, credits and levels.
+   Notes: how the game is built, not a slip. Decide how much of it to guard against before credits and levels
+          are saved on the server (todo.md, step 1).
+   Where: shared/protocol.js (sanitizeGameMessage), server/src/connection.js, server/src/stats.js
+
 
 NOT CHECKED (may be fine)
 
+- The per-address limits (wrong logins, new accounts) may be easy to dodge: the server takes the first address in
+  the X-Forwarded-For header, which a visitor might be able to fake on Render. A guess: never tried on the live
+  server. Where: clientAddress in server/src/auth.js. (2026-12-17)
 - The airport on a weak graphics card: never tried. Round 64 brought a frame on the apron down to about
   601,000 triangles (692,000 before it), with more draw calls (about 239, from 185).
 - Getting out of the A350's cockpit by hand, with the keyboard: only tested by tools/world/escape.mjs.

@@ -26,7 +26,7 @@ Nothing to install: open the link and go.
 - 🏆 **Records:** your best zombies run and your K/D, with leaderboards. Only real players count.
 - 🎵 An original menu tune made live in your browser, and windows you can shoot out.
 
-**Singleplayer** needs nothing. **Multiplayer** needs an account (ask me for the team password), then you open a server or join one.
+**Singleplayer** needs nothing. **Multiplayer** needs an account (free: a username and a password), then you open a server or join one.
 
 ## ⌨️ Controls
 These are the defaults. To change them, open **Controls** (in the menu, or from the pause menu), click a key, then press the new key or mouse button. Each action can have two, and your browser remembers them.
@@ -53,7 +53,6 @@ You need Node.js 20.19+ or 22.13+.
 
 ```bash
 npm run setup                          # install everything
-cp server/.env.example server/.env     # then set GAME_PASSWORD in it
 npm run dev                            # server on :8787, game on http://localhost:5173 (you are always an admin there)
 ```
 
@@ -79,14 +78,14 @@ Also here: [`tools/`](tools/) (tests that play the game in a real browser), [`do
 <summary><b>Deploying</b></summary>
 
 1. **Supabase:** create a project in Frankfurt (database password: letters and digits only; untick **Enable Data API**). Under **Connect → Direct → Session pooler**, copy the URI and put your password in it. The server creates its tables itself.
-2. **Render:** **New → Blueprint**, pick this repo ([`render.yaml`](render.yaml)), and set `GAME_PASSWORD` (the team password) and `DATABASE_URL` (the URI). `<server URL>/status` should then show `"protocol":9` and `"accounts":"ok"`.
+2. **Render:** **New → Blueprint**, pick this repo ([`render.yaml`](render.yaml)), and set `DATABASE_URL` (the URI). `<server URL>/status` should then show `"protocol":10` and `"accounts":"ok"`.
 3. **Vercel:** import the repo with the preset **Other**, and set `VITE_SERVER_URL` to the Render URL (a build without it fails on purpose).
 
 After that, every push redeploys by itself.
 
 Optional on Render:
 - `ALLOWED_ORIGINS`: the sites allowed to use the server.
-- `SESSION_SECRET`: signs logins. By default it comes from `GAME_PASSWORD` + `DATABASE_URL`, so changing either logs everyone out (accounts are kept).
+- `SESSION_SECRET`: signs logins. By default it comes from `DATABASE_URL`, so changing that logs everyone out (accounts are kept).
 - `DATABASE_CA_CERT`, `MAX_ROOMS`, `MAX_CONNECTIONS`.
 
 New secret variables on an existing Blueprint go in by hand, under **Environment**.

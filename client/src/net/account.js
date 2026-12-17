@@ -16,7 +16,7 @@
  *   wakeProgress() -> { attempts, unreachable }   unreachable counts attempts in a row
  *                          that the browser refused to send at all (an ad blocker, a
  *                          company filter, or no connection)
- *   signup(httpBase, { username, password, teamPassword }) -> Promise<result>
+ *   signup(httpBase, { username, password })               -> Promise<result>
  *   login(httpBase, { username, password })                -> Promise<result>
  *        result: { ok: true, username, token, admin } | { ok: false, error, message }
  *   checkSession(httpBase, token) -> Promise<{ state: 'ok' | 'expired' | 'unreachable', admin }>

@@ -6,7 +6,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 # Verify a change
 
 ## Always
-- `npm run check` from the repo root: ESLint, the server tests (39 pass, 2 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
+- `npm run check` from the repo root: ESLint, the server tests (42 pass, 2 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
 
 ## Running the browser harnesses
 - `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on a spare port so you don't clash with the user's `npm run dev`:
@@ -34,7 +34,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures; `ui/servers.mjs` for the login, the server list or joining |
 | Keys, mouse buttons, the Controls card | `ui/keys.mjs` (27 checks) |
 | Performance | `match/profile.mjs` (time), `match/cost.mjs` (triangles and draw calls by direction) |
-| Accounts, server, protocol | `npm test`; a local server (`npm run dev`, or the server with `ACCOUNTS_FILE` set to a scratch file and a test-only `GAME_PASSWORD`) and a real login |
+| Accounts, server, protocol | `npm test`; a local server (`npm run dev`, or the server with `ACCOUNTS_FILE` set to a scratch file) and a real login |
 
 ## Report
 Say what ran and what it showed, with numbers, and what you didn't check. A flaky failure is reported as such after a rerun, never hidden.

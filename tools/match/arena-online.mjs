@@ -1,6 +1,6 @@
 /**
  * Arena 1v1 between two real players: two browsers on a game server this harness starts itself (port 8799, scratch
- * accounts, a test-only team password).
+ * accounts).
  *
  *   node match/arena-online.mjs [outdir]     pictures in tools/out/arena-online
  *
@@ -18,11 +18,11 @@ import { openGame, outDir, sleep } from '../lib/game.mjs';
 
 const dir = outDir('arena-online', process.argv[2]);
 fs.mkdirSync(dir, { recursive: true });
-const PORT = 8799, SERVER = `http://localhost:${PORT}`, TEAM = 'harness-team';
+const PORT = 8799, SERVER = `http://localhost:${PORT}`;
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'airblops-arena-'));
 // (its own small environment: never the real database or password)
 const server = spawn(process.execPath, [new URL('../../server/src/index.js', import.meta.url).pathname], {
-  env: { PATH: process.env.PATH, PORT: String(PORT), GAME_PASSWORD: TEAM, ACCOUNTS_FILE: path.join(scratch, 'accounts.json') }, cwd: scratch, stdio: 'ignore'
+  env: { PATH: process.env.PATH, PORT: String(PORT), ACCOUNTS_FILE: path.join(scratch, 'accounts.json') }, cwd: scratch, stdio: 'ignore'
 });
 process.on('exit', () => { server.kill(); fs.rmSync(scratch, { recursive: true, force: true }); });
 for (let i = 0; i < 50; i++) { try { if ((await fetch(`${SERVER}/status`)).ok) break; } catch { await sleep(100); } }
@@ -34,13 +34,13 @@ async function player(name) {
   const g = await openGame({ start: false, server: SERVER, width: 1100, height: 620, quality: 'LOW' });
   const { page } = g;
   const get = (fn, arg) => page.evaluate(fn, arg);
-  const account = await get(async ({ name, TEAM }) => {
+  const account = await get(async ({ name }) => {
     document.querySelector('#set-quality [data-v="LOW"]').click();
     // keep the sockets, so the connection can be cut; `cut` also keeps new ones from connecting
     const Real = window.WebSocket; window.__ws = [];
     window.WebSocket = class extends Real { constructor(url) { super(window.__cut ? 'ws://localhost:1/ws' : url); window.__ws.push(this); } };
-    return (await window.airblops.Net.signup({ username: name, password: 'harness-pass-1', teamPassword: TEAM }, false)).ok;
-  }, { name, TEAM });
+    return (await window.airblops.Net.signup({ username: name, password: 'harness-pass-1' }, false)).ok;
+  }, { name });
   check(account, `${name} has an account`);
   const state = () => get(() => {
     const { S, Bots, Net } = window.airblops, P = S.player, t = (id) => document.getElementById(id).textContent;

@@ -10,12 +10,12 @@ import { createAirblopsServer } from '../src/server.js';
 import { createLocalStore } from '../src/store/local.js';
 
 const ORIGIN = 'https://airblops.example';
-const TEAM = 'hangar-door';
 let server, port;
 
 const testConfig = (overrides = {}) => ({
-  ...loadConfig({ GAME_PASSWORD: TEAM }),
+  ...loadConfig({}),
   host: '127.0.0.1',
+  signupLimit: { max: 1000, windowMs: 60_000 },   // every test signs up from this one address
   allowedOrigins: [ORIGIN, 'https://airblops-*.vercel.app'],
   maxPlayersPerRoom: 3,
   ...overrides
@@ -34,7 +34,7 @@ const post = (path, body, { origin = ORIGIN, toPort = port, raw = false } = {}) 
   fetch(`http://127.0.0.1:${toPort}${path}`, {
     method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: raw ? body : JSON.stringify(body)
   });
-const signup = (username, password = 'secret1', teamPassword = TEAM, opts) => post('/account/signup', { username, password, teamPassword }, opts);
+const signup = (username, password = 'secret1', opts) => post('/account/signup', { username, password }, opts);
 const login = (username, password, opts) => post('/account/login', { username, password }, opts);
 
 let accountCount = 0;
@@ -102,18 +102,15 @@ test('GET /status and /health report status with CORS', async () => {
   }
 });
 
-test('sign up needs a valid username, a password and the team password', async () => {
-  let res = await signup('Maverick', 'secret1', 'wrong');
-  assert.equal(res.status, 401);
-  assert.equal((await res.json()).error, 'team-password');
-  res = await signup('a', 'secret1');
+test('sign up needs only a valid username and a password', async () => {
+  let res = await signup('a', 'secret1');
   assert.equal((await res.json()).error, 'username');
   res = await signup('bad name!', 'secret1');
   assert.equal(res.status, 400);
   res = await signup('Maverick', '123');
   assert.equal((await res.json()).error, 'password');
 
-  res = await signup('Maverick', 'secret1', `  ${TEAM} `);
+  res = await signup('Maverick', 'secret1');
   assert.equal(res.status, 201);
   const body = await res.json();
   assert.equal(body.username, 'Maverick');
@@ -184,15 +181,29 @@ test('joins need a valid session, and the name comes from the account', async ()
   a.close(); b.close();
 });
 
-test('too many wrong team passwords or logins block the address, even for the right ones', async () => {
-  const strict = createAirblopsServer(testConfig({ passwordAttempts: { maxFailures: 2, windowMs: 60_000 } }), { store: createLocalStore() });
+test('too many wrong logins block the address, even for the right password', async () => {
+  const strict = createAirblopsServer(testConfig({ loginLimit: { max: 2, windowMs: 60_000 } }), { store: createLocalStore() });
   const strictPort = await strict.listen(0);
   try {
-    assert.equal((await signup('Viper', 'secret1', TEAM, { toPort: strictPort })).status, 201);
-    assert.equal((await signup('Jester', 'secret1', 'guess1', { toPort: strictPort })).status, 401);
+    assert.equal((await signup('Viper', 'secret1', { toPort: strictPort })).status, 201);
+    assert.equal((await login('Viper', 'guess1', { toPort: strictPort })).status, 401);
     assert.equal((await login('Viper', 'guess2', { toPort: strictPort })).status, 401);
     assert.equal((await login('Viper', 'secret1', { toPort: strictPort })).status, 429);
-    assert.equal((await signup('Jester', 'secret1', TEAM, { toPort: strictPort })).status, 429);
+  } finally {
+    await strict.close();
+  }
+});
+
+test('new accounts are limited per address, also when they arrive at once; logging in still works', async () => {
+  const strict = createAirblopsServer(testConfig({ signupLimit: { max: 2, windowMs: 60_000 } }), { store: createLocalStore() });
+  const toPort = await strict.listen(0);
+  try {
+    assert.equal((await signup('x', 'secret1', { toPort })).status, 400, 'a form mistake does not count');
+    const burst = await Promise.all(['Viper', 'Jester', 'Merlin', 'Sundown'].map((name) => signup(name, 'secret1', { toPort })));
+    assert.deepEqual(burst.map((r) => r.status).sort(), [201, 201, 429, 429]);
+    const made = (await burst.find((r) => r.status === 201).json()).username;
+    assert.equal((await (burst.find((r) => r.status === 429)).json()).error, 'too-many-signups');
+    assert.equal((await login(made, 'secret1', { toPort })).status, 200);
   } finally {
     await strict.close();
   }
@@ -207,14 +218,8 @@ function runEntry(env) {
   return spawnSync(process.execPath, [entry], { env: full, timeout: 10_000, encoding: 'utf8' });
 }
 
-test('the server refuses to start without GAME_PASSWORD', () => {
-  const run = runEntry({ GAME_PASSWORD: undefined });
-  assert.equal(run.status, 1);
-  assert.match(run.stderr, /GAME_PASSWORD is not set/);
-});
-
 test('on Render the server refuses to start without DATABASE_URL', () => {
-  const run = runEntry({ GAME_PASSWORD: TEAM, RENDER: 'true', DATABASE_URL: undefined });
+  const run = runEntry({ RENDER: 'true', DATABASE_URL: undefined });
   assert.equal(run.status, 1);
   assert.match(run.stderr, /DATABASE_URL is not set/);
 });

@@ -16,7 +16,7 @@ import http from 'node:http';
 import { WebSocketServer } from 'ws';
 import { MAX_MESSAGE_BYTES, WS_PATH } from '../../shared/protocol.js';
 import { createAccounts } from './accounts.js';
-import { createAttemptLimiter } from './auth.js';
+import { createLimiter } from './auth.js';
 import { handleConnection } from './connection.js';
 import { createHttpHandler } from './http.js';
 import { log } from './log.js';
@@ -30,8 +30,9 @@ export function createAirblopsServer(config, { store = createLocalStore() } = {}
   const rooms = new Rooms(config);
   const originAllowed = createOriginCheck(config.allowedOrigins);
   const sessions = createSessions(config.sessionSecret, { ttlSeconds: config.sessionTtlSeconds });
-  const limiter = createAttemptLimiter(config.passwordAttempts);
-  const accounts = createAccounts({ store, sessions, teamPassword: config.gamePassword, limiter });
+  const accounts = createAccounts({
+    store, sessions, loginLimiter: createLimiter(config.loginLimit), signupLimiter: createLimiter(config.signupLimit)
+  });
   const stats = createStats({ store, sessions });
   const httpServer = http.createServer(createHttpHandler({ rooms, accounts, stats, sessions, store, originAllowed }));
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });

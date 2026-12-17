@@ -1,9 +1,8 @@
 /**
  * Accounts screen: log in, or create an account. Singleplayer needs none;
- * multiplayer does, and creating an account needs the team password (the
- * server's GAME_PASSWORD), so only the team gets on the servers. The menu opens
- * this screen when someone picks Multiplayer without being logged in, or when
- * the server refuses a login; Back returns to the menu. With "Stay logged in",
+ * multiplayer does, and anyone can create one. The menu opens this screen when
+ * someone picks Multiplayer without being logged in, or when the server refuses
+ * a login; Back returns to the menu. With "Stay logged in",
  * the session is kept in this browser (Net.restore() picks it up at boot).
  *
  * The username is the in-game callsign: the menu's top bar shows it read-only,
@@ -49,7 +48,7 @@ function setMode(next) {
   $('login-submit').textContent = mode === 'signup' ? 'Create account' : 'Log in';
   $('acc-password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
   $('login-sub').textContent = mode === 'signup'
-    ? 'Multiplayer is for the team: creating an account needs the team password. After that you just log in.'
+    ? 'Multiplayer needs an account: just pick a username and a password.'
     : 'Multiplayer needs an account. Log in to see the servers.';
   showNote();
 }
@@ -67,7 +66,7 @@ const tickNote = () => { if (waiting || serverWait()) showNote(); };
 
 function setBusy(on) {
   busy = on;
-  ['acc-username', 'acc-password', 'acc-confirm', 'acc-team', 'acc-remember', 'login-submit'].forEach((id) => { $(id).disabled = on; });
+  ['acc-username', 'acc-password', 'acc-confirm', 'acc-remember', 'login-submit'].forEach((id) => { $(id).disabled = on; });
 }
 
 /** First problem with the form, as [message, field id], or null. */
@@ -82,20 +81,16 @@ function formProblem(f) {
   const p = passwordProblem(f.password);
   if (p) return [p, 'acc-password'];
   if (f.confirm !== f.password) return ['The passwords do not match.', 'acc-confirm'];
-  if (!f.teamPassword.trim()) return ['Enter the team password.', 'acc-team'];
   return null;
 }
 
 /** Which field to focus (and clear) for a server error. */
-const ERROR_FIELD = { username: 'acc-username', taken: 'acc-username', password: 'acc-password', credentials: 'acc-password', 'team-password': 'acc-team' };
+const ERROR_FIELD = { username: 'acc-username', taken: 'acc-username', password: 'acc-password', credentials: 'acc-password' };
 
 async function submit(e) {
   e.preventDefault();
   if (busy) return;
-  const f = {
-    username: $('acc-username').value, password: $('acc-password').value,
-    confirm: $('acc-confirm').value, teamPassword: $('acc-team').value
-  };
+  const f = { username: $('acc-username').value, password: $('acc-password').value, confirm: $('acc-confirm').value };
   const problem = formProblem(f);
   if (problem) { say(problem[0]); $(problem[1]).focus(); return; }
 
@@ -107,12 +102,11 @@ async function submit(e) {
     clearInterval(tick);
   }
   say(mode === 'signup' ? 'Creating your account…' : 'Logging in…', 'note');
-  const result = mode === 'signup'
-    ? await Net.signup({ username: f.username.trim(), password: f.password, teamPassword: f.teamPassword }, remember)
-    : await Net.login({ username: f.username.trim(), password: f.password }, remember);
+  const credentials = { username: f.username.trim(), password: f.password };
+  const result = mode === 'signup' ? await Net.signup(credentials, remember) : await Net.login(credentials, remember);
   setBusy(false);
   if (result.ok) {
-    ['acc-password', 'acc-confirm', 'acc-team'].forEach((id) => { $(id).value = ''; });
+    ['acc-password', 'acc-confirm'].forEach((id) => { $(id).value = ''; });
     rememberUser(Net.username());
     close();
     done?.();

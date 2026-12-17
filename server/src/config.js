@@ -1,16 +1,14 @@
 /**
  * Server configuration from environment variables.
  *
- *   GAME_PASSWORD     team password, needed to create an account (required:
- *                     index.js refuses to start without it)
  *   DATABASE_URL      PostgreSQL connection string for accounts (Supabase
  *                     "Session pooler" URI). Required on Render, whose disk is
  *                     wiped whenever the server sleeps. Without it (local
  *                     development) accounts go to ACCOUNTS_FILE.
  *   DATABASE_CA_CERT  optional: the database's root certificate (PEM) to verify TLS
  *   SESSION_SECRET    optional: key that signs login sessions. By default it is
- *                     derived from GAME_PASSWORD + DATABASE_URL, so changing the
- *                     team password also logs everyone out.
+ *                     derived from DATABASE_URL, so changing that logs everyone out.
+ *                     With neither, it is random: logins end when the server stops.
  *   ACCOUNTS_FILE     local account file                     default server/.data/accounts.json
  *   PORT              port to listen on (Render sets this)    default 8080
  *   HOST              interface to bind                       default 0.0.0.0
@@ -22,7 +20,7 @@
  *   MAX_CONNECTIONS   simultaneous WebSocket connections      default 400
  *   RENDER            set by Render itself; makes DATABASE_URL required
  */
-import { createHash } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { MAX_PLAYERS_PER_ROOM } from '../../shared/protocol.js';
 
@@ -35,14 +33,13 @@ const str = (value) => String(value ?? '').trim();
 
 /** Build the configuration from an environment object (defaults to process.env). */
 export function loadConfig(env = process.env) {
-  const gamePassword = str(env.GAME_PASSWORD), databaseUrl = str(env.DATABASE_URL);
+  const databaseUrl = str(env.DATABASE_URL);
   return {
-    gamePassword,
     databaseUrl,
     databaseCaCert: str(env.DATABASE_CA_CERT),
     accountsFile: str(env.ACCOUNTS_FILE) || fileURLToPath(new URL('../.data/accounts.json', import.meta.url)),
     sessionSecret: str(env.SESSION_SECRET) ||
-      createHash('sha256').update(`airblops-session-v1|${gamePassword}|${databaseUrl}`).digest('hex'),
+      (databaseUrl ? createHash('sha256').update(`airblops-session-v2|${databaseUrl}`).digest('hex') : randomBytes(32).toString('hex')),
     sessionTtlSeconds: 30 * 24 * 3600,
     onRender: Boolean(env.RENDER),
     port: int(env.PORT, 8080),
@@ -55,8 +52,10 @@ export function loadConfig(env = process.env) {
     heartbeatMs: 15_000,
     /** A connection must join a room within this time or it is closed. */
     joinTimeoutMs: 20_000,
-    /** Wrong team passwords + wrong logins allowed per client address (see auth.js). */
-    passwordAttempts: { maxFailures: 20, windowMs: 10 * 60_000 },
+    /** Wrong logins allowed per client address (see auth.js). */
+    loginLimit: { max: 20, windowMs: 10 * 60_000 },
+    /** Sign-ups per client address (valid ones, including a username that turns out to be taken). */
+    signupLimit: { max: 20, windowMs: 60 * 60_000 },
     /** Per-connection message budget (token bucket). A shotgun blast sends ~10 messages at once; a
      *  zombies host also sends the horde (10 Hz) and its events, a bot host the bots (12 Hz) and their hits. */
     rate: { perSecond: 120, burst: 240 }

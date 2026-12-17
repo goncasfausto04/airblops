@@ -11,8 +11,8 @@
  *                          `||onrender.com/health`, so the page must never call it.
  *
  * Accounts (HTTP, JSON bodies; see server/src/http.js)
- *   POST /account/signup   { username, password, teamPassword } -> 201 { token, username, admin }
- *                          creating an account needs the team password (GAME_PASSWORD)
+ *   POST /account/signup   { username, password }               -> 201 { token, username, admin }
+ *                          open to anyone; only the number per address is limited
  *   POST /account/login    { username, password }               -> 200 { token, username, admin }
  *   POST /account/session  { token }                            -> 200 { username, admin } | 401
  *                          admin: the account may open the admin panel (a flag set by hand
@@ -25,9 +25,9 @@
  *                          (highest round, then most points)
  *   POST /account/servers  { token } -> 200 { servers: [SERVER_INFO] }
  *                          the open game servers (the server browser; logged in only)
- *   Errors answer { error, message } with 400 (invalid input), 401 (wrong team
- *   password / credentials / session), 409 (username taken), 429 (too many wrong
- *   guesses from this address), 403 (page origin not allowed) or 503 (account
+ *   Errors answer { error, message } with 400 (invalid input), 401 (wrong
+ *   credentials / session), 409 (username taken), 429 (too many wrong guesses
+ *   or new accounts from this address), 403 (page origin not allowed) or 503 (account
  *   database unavailable). The token is a signed session (30 days) that the
  *   client keeps in browser storage and sends with every join.
  *
@@ -91,7 +91,7 @@
  *
  * Gameplay is client-authoritative (each player decides their own hits; the
  * zombies host runs the horde, the bot host runs the bots), which is fine for
- * friendly matches between colleagues but not cheat-proof.
+ * friendly matches but not cheat-proof.
  */
 
 /** v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */

@@ -7,9 +7,8 @@
  * rooms, and the server forwards their (validated) game messages to the rest
  * of the room. README.md explains the deployment on Render + Supabase.
  *
- * Fails closed: without GAME_PASSWORD (needed to create accounts), or on Render
- * without DATABASE_URL (accounts would vanish whenever the server sleeps), it
- * refuses to start. A database that is merely unreachable does not stop it:
+ * Fails closed: on Render without DATABASE_URL (accounts would vanish whenever
+ * the server sleeps) it refuses to start. A database that is merely unreachable does not stop it:
  * logged-in players keep playing and the account routes answer 503.
  */
 import { loadConfig } from './config.js';
@@ -21,10 +20,6 @@ const config = loadConfig();
 function refuse(problem, fix) {
   log.error('config', { problem, fix });
   process.exit(1);
-}
-if (!config.gamePassword) {
-  refuse('GAME_PASSWORD is not set, and creating an account needs it, so the server will not start.',
-    'Render: your service > Environment > add GAME_PASSWORD. Local: put GAME_PASSWORD=... in server/.env (see server/.env.example).');
 }
 if (config.onRender && !config.databaseUrl) {
   refuse('DATABASE_URL is not set. Accounts need a database: Render wipes its disk whenever the server sleeps.',

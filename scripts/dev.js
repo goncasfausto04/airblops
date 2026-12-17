@@ -4,8 +4,8 @@
  *
  *   npm run dev        (from the repository root, after `npm run setup`)
  *
- * The server needs GAME_PASSWORD. It is read from server/.env (git-ignored; copy
- * server/.env.example) unless it is already set in the environment.
+ * Optional server settings are read from server/.env (git-ignored; see
+ * server/.env.example) unless they are already set in the environment.
  */
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -18,23 +18,19 @@ try {
 } catch (err) {
   if (err.code !== 'ENOENT') throw err;
 }
-if (!process.env.GAME_PASSWORD?.trim()) {
-  console.error('GAME_PASSWORD is not set. Copy server/.env.example to server/.env and fill it in.');
-  process.exit(1);
-}
 
-// The client never needs the password (Vite only exposes VITE_* anyway); keep it out of its environment.
-const clientEnv = { ...process.env, VITE_SERVER_URL: `http://localhost:${SERVER_PORT}` };
-delete clientEnv.GAME_PASSWORD;
+const serverEnv = { ...process.env, PORT: String(SERVER_PORT) };
+// A fixed key, so logins survive the server's restarts. Only for the local account file, never a real database.
+if (!serverEnv.SESSION_SECRET && !serverEnv.DATABASE_URL) serverEnv.SESSION_SECRET = 'airblops-local-development';
 
 const children = [
   spawn(npm, ['run', 'dev', '--prefix', 'server'], {
     stdio: 'inherit', shell: process.platform === 'win32',
-    env: { ...process.env, PORT: String(SERVER_PORT) }
+    env: serverEnv
   }),
   spawn(npm, ['run', 'dev', '--prefix', 'client'], {
     stdio: 'inherit', shell: process.platform === 'win32',
-    env: clientEnv
+    env: { ...process.env, VITE_SERVER_URL: `http://localhost:${SERVER_PORT}` }
   })
 ];
 

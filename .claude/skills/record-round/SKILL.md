@@ -27,7 +27,7 @@ Each user request is a round. The order is: do the work, check it (`verify`), sh
 - Subject: imperative, under about 72 characters, saying what changed for the game ("Fix the pistol sprint pose", never "fix" or "update").
 - Blank line, then a short body: why, and the main changes as `-` bullets when there are several.
 - End with the `Co-Authored-By` line the session's attribution reminder gives.
-- Never commit `tools/out/`, scratch files or secrets (the team password, `DATABASE_URL`). Check `git status --short` first, and that no debug code is left (`grep -n "__skip\|debugger" ` on the diff).
+- Never commit `tools/out/`, scratch files or secrets (`DATABASE_URL`). Check `git status --short` first, and that no debug code is left (`grep -n "__skip\|debugger" ` on the diff).
 - Don't push: the user pushes.
 
 ## 4. Tell the user

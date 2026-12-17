@@ -8,7 +8,7 @@
  * server's URL) and ADMIN=user:password (an account flagged admin there) the page logs in for real;
  * PLAYER=user:password (not flagged) is checked first, if given. Without SERVER, Net.admin is stubbed
  * to say yes after checking that a page without an account can't open the panel. For a local server
- * (`GAME_PASSWORD=… ACCOUNTS_FILE=… PORT=8788 node server/src/index.js`), sign the accounts up, stop
+ * (`ACCOUNTS_FILE=… PORT=8788 node server/src/index.js`), sign the accounts up, stop
  * it, set `"admin": true` on one in the file, and start it again.
  *
  * Free-for-all: ` (and the pause menu's Admin button) only for an admin; the switches (god mode,

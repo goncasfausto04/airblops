@@ -1,6 +1,6 @@
 /**
- * The multiplayer menus against a game server this harness starts itself (port 8798, scratch accounts, a test-only
- * team password): the login screen, the server list empty and with servers in every mode, joining and leaving.
+ * The multiplayer menus against a game server this harness starts itself (port 8798, scratch accounts):
+ * the login screen, the server list empty and with servers in every mode, joining and leaving.
  *
  *   node ui/servers.mjs [outdir] [width] [height]       defaults: tools/out/servers 1280 720
  *
@@ -17,11 +17,11 @@ import { openGame, outDir, sleep } from '../lib/game.mjs';
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('servers', dirArg);
 fs.mkdirSync(dir, { recursive: true });
-const PORT = 8798, SERVER = `http://localhost:${PORT}`, TEAM = 'harness-team', PASS = 'harness-pass-1';
+const PORT = 8798, SERVER = `http://localhost:${PORT}`, PASS = 'harness-pass-1';
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'airblops-servers-'));
 // (its own small environment: never the real database or password)
 const server = spawn(process.execPath, [new URL('../../server/src/index.js', import.meta.url).pathname], {
-  env: { PATH: process.env.PATH, PORT: String(PORT), GAME_PASSWORD: TEAM, ACCOUNTS_FILE: path.join(scratch, 'accounts.json') }, cwd: scratch, stdio: 'ignore'
+  env: { PATH: process.env.PATH, PORT: String(PORT), ACCOUNTS_FILE: path.join(scratch, 'accounts.json') }, cwd: scratch, stdio: 'ignore'
 });
 process.on('exit', () => { server.kill(); fs.rmSync(scratch, { recursive: true, force: true }); });
 for (let i = 0; i < 50; i++) { try { if ((await fetch(`${SERVER}/status`)).ok) break; } catch { await sleep(100); } }
@@ -31,7 +31,7 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
 
 /** A player without a browser: an account and a socket on the server. */
 async function ghost(username, join) {
-  const res = await fetch(SERVER + ACCOUNT_PATHS.signup, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASS, teamPassword: TEAM }) });
+  const res = await fetch(SERVER + ACCOUNT_PATHS.signup, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password: PASS }) });
   const { token } = await res.json();
   const ws = new WebSocket(`ws://localhost:${PORT}${WS_PATH}`);
   await new Promise((r) => { ws.onopen = r; });
@@ -51,7 +51,6 @@ const createPrimary = () => page.evaluate(() => document.getElementById('srv-cre
 await click('#play-mp'); await shot('login');
 await page.type('#acc-username', 'Ana_Teste');
 for (const id of ['password', 'confirm']) await page.type(`#acc-${id}`, PASS);
-await page.type('#acc-team', TEAM);
 await click('#login-submit', 2000);
 check(await at() === 'modes', 'signing up leads to the modes');
 await shot('modes');
