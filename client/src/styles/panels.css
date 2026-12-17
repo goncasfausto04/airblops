@@ -32,6 +32,8 @@ table.scores tr.me td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
 .access .seg button { font-weight: 560; }
 #login-form:not(.signup) .signup-only { display: none; }
 #login-status:empty { display: none; }
+.login-safe a { color: var(--text); text-underline-offset: 2px; }
+.login-safe a:hover, .login-safe a:focus-visible { color: var(--warn); }
 #login-status.error { color: #ff9a9d; }
 #login-status.note { color: var(--warn); }
 

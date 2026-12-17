@@ -1,5 +1,7 @@
 /**
  * Account password hashing with scrypt (built into Node, no dependency).
+ * The login screen links here, so players can see how their password is kept:
+ * the database only ever gets the result of hashPassword(), never the password.
  *
  * Stored format: scrypt$N$r$p$<salt base64url>$<key base64url>, so the cost can
  * be raised later without breaking existing accounts.
