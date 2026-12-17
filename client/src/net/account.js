@@ -23,6 +23,8 @@
  *        admin: the server says this account may open the admin panel (never stored in the browser)
  *   records(httpBase, token) -> Promise<{ username, me, zombies, players } | null>
  *   reportZombies(httpBase, token, { round, score, kills }) -> Promise<{ best, improved } | null>
+ *   progress(httpBase, token, report?) -> Promise<{ ok, status, data }>   XP, level, credits, kills per gun; with a
+ *        report (shared/progress.js), pay it first. status 0: no answer
  *   servers(httpBase, token) -> Promise<{ ok: true, servers } | { ok: false, expired }>   the server browser
  *   savedSession() -> { token, username } | null
  *   saveSession({ token, username }, remember), clearSession()
@@ -100,6 +102,19 @@ async function postData(httpBase, path, body) {
 
 export const records = (httpBase, token) => postData(httpBase, ACCOUNT_PATHS.records, { token });
 export const reportZombies = (httpBase, token, run) => postData(httpBase, ACCOUNT_PATHS.zombies, { token, ...run });
+
+export async function progress(httpBase, token, report) {
+  try {
+    const res = await fetch(httpBase + ACCOUNT_PATHS.progress, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, report }),
+      cache: 'no-store', signal: AbortSignal.timeout(20_000)
+    });
+    const data = res.ok ? await res.json() : null;
+    return { ok: !!data?.progress, status: res.status, data };
+  } catch {
+    return { ok: false, status: 0, data: null };
+  }
+}
 
 /** The open game servers. `expired` when the server no longer accepts the login. */
 export async function servers(httpBase, token) {

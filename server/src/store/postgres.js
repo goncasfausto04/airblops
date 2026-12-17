@@ -19,9 +19,14 @@
  *
  * Records live in airblops_stats, one row per account that has any (kills and
  * deaths against real players, the best zombies run), created on first use too.
+ * Progress (XP, credits, kills per gun) is in airblops_progress, also one row per
+ * account; airblops_payments holds the match reports already paid, so that none
+ * is paid twice.
  */
 import pg from 'pg';
+import { emptyProgress } from '../../../shared/progress.js';
 import { log } from '../log.js';
+import { PAYMENT_DAYS } from './local.js';
 
 const SCHEMA = `
 create table if not exists airblops_accounts (
@@ -45,7 +50,23 @@ create table if not exists airblops_stats (
   zm_best_at timestamptz,
   updated_at timestamptz not null default now()
 );
-alter table airblops_stats enable row level security;`;
+alter table airblops_stats enable row level security;
+create table if not exists airblops_progress (
+  username_key text primary key references airblops_accounts (username_key) on delete cascade,
+  xp integer not null default 0,
+  credits integer not null default 0,
+  guns jsonb not null default '{}',
+  clock bigint not null default 0,
+  updated_at timestamptz not null default now()
+);
+alter table airblops_progress enable row level security;
+create table if not exists airblops_payments (
+  username_key text not null references airblops_accounts (username_key) on delete cascade,
+  report_id text not null,
+  paid_at timestamptz not null default now(),
+  primary key (username_key, report_id)
+);
+alter table airblops_payments enable row level security;`;
 
 /** Add one to a counter column of an account's records (the row is created on first use). */
 const bump = (column) => `insert into airblops_stats (username_key, ${column}) values ($1, 1)
@@ -67,6 +88,9 @@ on conflict (username_key) do update set
   updated_at = now()
 returning zm_best_round, zm_best_score, zm_best_kills,
   (select zm_best_round from prev) as prev_round, (select zm_best_score from prev) as prev_score`;
+
+const progressRow = (r) => (r ? { xp: r.xp, credits: r.credits, guns: r.guns, clock: Number(r.clock) } : { ...emptyProgress(), clock: 0 });
+const READ_PROGRESS = 'select xp, credits, guns, clock from airblops_progress where username_key = $1';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const SSL_PARAMS = ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat'];
@@ -151,6 +175,40 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
         from airblops_stats s join airblops_accounts a using (username_key) where s.kills + s.deaths > 0
         order by s.kills desc, s.kills::float / greatest(s.deaths, 1) desc limit $1`, [limit]);
       return { zombies: zombies.rows, players: players.rows };
+    },
+    async progress(key) {
+      await ensure();
+      return progressRow((await pool.query(READ_PROGRESS, [key])).rows[0]);
+    },
+    async pay(key, reportId, apply) {
+      await ensure();
+      const db = await pool.connect();
+      let broken;
+      try {
+        await db.query('begin');
+        await db.query('insert into airblops_progress (username_key) values ($1) on conflict do nothing', [key]);
+        // locks the account's row: two reports at once are paid one after the other
+        const before = progressRow((await db.query(`${READ_PROGRESS} for update`, [key])).rows[0]);
+        const { rowCount } = await db.query(
+          'insert into airblops_payments (username_key, report_id) values ($1, $2) on conflict do nothing', [key, reportId]);
+        const after = rowCount ? apply(before) : null;
+        if (!after) {
+          await db.query('rollback');
+          return rowCount ? null : { progress: before, duplicate: true };
+        }
+        await db.query(
+          'update airblops_progress set xp = $2, credits = $3, guns = $4, clock = $5, updated_at = now() where username_key = $1',
+          [key, after.xp, after.credits, JSON.stringify(after.guns), after.clock]);
+        await db.query(
+          'delete from airblops_payments where username_key = $1 and paid_at < now() - make_interval(days => $2)', [key, PAYMENT_DAYS]);
+        await db.query('commit');
+        return { progress: after, duplicate: false };
+      } catch (err) {
+        await db.query('rollback').catch((e) => { broken = e; });
+        throw err;
+      } finally {
+        db.release(broken);   // a connection that can't even roll back is thrown away
+      }
     },
     close: () => pool.end()
   };

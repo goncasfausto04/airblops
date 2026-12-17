@@ -8,8 +8,8 @@ One step per chat: start a new one with "do step 1 of todo.md". Tick a step once
 Play → XP and credits → levels unlock classes, attachments and the right to buy skins → credits buy skins.
 
 ### Steps
-- [ ] **1. Progress.** XP, levels, credits and kills per gun: saved on the server, shown on the start screen and the results.
-- [ ] **2. Class unlocks.** Classes open by level.
+- [x] **1. Progress.** (round 76) XP, levels, credits and kills per gun: saved on the server, shown on the start screen and the results.
+- [x] **2. Class unlocks.** (round 76) Classes open by level.
 - [ ] **3. Skins and the Armoury.** The six shop skins, the shop, your skin on your own gun.
 - [ ] **4. Attachments.** Unlocked by level, chosen per gun in the Armoury, balanced by testing.
 - [ ] **5. Mastery and showing off.** Gold and diamond; other players see your skin, attachments and level.
@@ -21,6 +21,7 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - Skins are cosmetic only and bought per gun.
 - Gold and diamond are earned, never sold.
 - Attachments unlock by account level, never with credits. Once unlocked, one is available on every gun it fits (unlock the ACOG once, have it everywhere).
+- **Guests:** without an account you play the two level 1 classes (Striker and Recon) and earn nothing. A copy of the game without a server has every class open.
 
 ### Earning
 | | Real players | Bots |
@@ -80,5 +81,4 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - **Step 5 changes the protocol:** `state` gains the skin and attachments, so `PROTOCOL_VERSION` goes up and Vercel and Render are both redeployed.
 
 ### Still open
-- **Guests:** progress needs an account. Proposal: without one you play the two level 1 classes and earn nothing. That takes four classes away from anyone playing without an account today. The alternative is to keep guest progress in the browser only.
 - **Which sights fit which guns:** proposal: rifles, MP5K, M249 and M870 take all three; the pistols take only the red dot; the AWP keeps its scope.

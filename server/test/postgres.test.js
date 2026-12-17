@@ -61,3 +61,25 @@ test('records: kills and deaths, best zombies runs, leaderboards', { skip: !url 
     await store.close();
   }
 });
+
+test('progress: paid once, added up, rolled back when refused', { skip: !url && 'set TEST_DATABASE_URL to run' }, async () => {
+  const store = createPostgresStore(url);
+  try {
+    await store.init();
+    const key = `pay_${Date.now()}`;
+    await store.create({ username: key, key, passwordHash: 'h' });
+    assert.deepEqual(await store.progress(key), { xp: 0, credits: 0, guns: {}, clock: 0 });
+    const add = (p) => ({ xp: p.xp + 100, credits: p.credits + 10, guns: { m4a1: [(p.guns.m4a1?.[0] ?? 0) + 1, 0, 0, 0] }, clock: 1_797_000_000_000 });
+    assert.equal((await store.pay(key, 'report-1', add)).duplicate, false);
+    const again = await store.pay(key, 'report-1', () => assert.fail('a paid report is not applied'));
+    assert.deepEqual([again.duplicate, again.progress.xp], [true, 100]);
+    assert.equal(await store.pay(key, 'report-2', () => null), null);
+    assert.equal((await store.pay(key, 'report-2', add)).duplicate, false, 'a refused report can be paid later');
+    await Promise.all(['report-3', 'report-4', 'report-5'].map((id) => store.pay(key, id, add)));
+    assert.deepEqual(await store.progress(key), { xp: 500, credits: 50, guns: { m4a1: [5, 0, 0, 0] }, clock: 1_797_000_000_000 });
+    await assert.rejects(store.pay('nobody_' + key, 'report-1', add), { code: '23503' });
+    assert.equal((await store.progress(key)).xp, 500, 'the pool still works');
+  } finally {
+    await store.close();
+  }
+});

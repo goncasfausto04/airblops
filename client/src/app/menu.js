@@ -31,6 +31,7 @@
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
  *   paintNextTile()    builds the next map and takes its mode tile's picture (Main, after the menu shows); false when none are left
+ *   (the level, its class locks and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
 import { ARENA_MAP, ARENA_PLAYERS } from '@shared/protocol.js';
@@ -41,6 +42,7 @@ import { U } from '../core/utils.js';
 import { MAP_IDS, mapFor } from '../maps/index.js';
 import { placesFor } from '../zombies/places/index.js';
 import { Match } from '../match/match.js';
+import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
@@ -84,6 +86,7 @@ function go(name, sound = true) {
   if (name === 'servers') openServers(mode);
   if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not build or show another map first)
   setBackdrop(BACKDROP[name]);
+  if (viewedClass) { viewedClass = null; showClasses(); }
   showRoom();
   if (sound) Sfx.play('ui');
 }
@@ -138,6 +141,7 @@ export function afterMatch() {
     Net.leave();
   } else go(modeScreen(), false);
   refreshRecords();
+  syncProgress();   // (a level gained, or a login that ended, during the match)
 }
 
 const menuOpen = () => S.game.phase === 'menu' && !U.$('lobby').hidden;
@@ -289,6 +293,22 @@ function accountChanged() {
   lock.textContent = online() ? 'Account needed' : 'Not available';
   U.$('play-mp').classList.toggle('locked', !user);
   refreshRecords();
+  syncProgress();
+  Progress.refresh();
+}
+
+/** Show the account's level everywhere on the menu, and the classes it opens. */
+function syncProgress() {
+  const user = !!Net.username(), prof = Config.profile;
+  UI.progressCard(Progress.current(), user);
+  UI.matchProgress(Progress.last(), Progress.current());
+  // The saved class may be locked for this player (not while the account's level is still unknown)
+  if (S.game.phase === 'menu' && (!user || Progress.current()) && !Progress.unlocked(prof.classId)) {
+    Player.loadout(Progress.classFor(prof.classId));
+    setBackdrop(BACKDROP[screen]);   // (the operator on the class screen)
+  }
+  if (viewedClass && Progress.unlocked(viewedClass)) viewedClass = null;
+  showClasses();
 }
 
 /** The server refused our login (Net.onSessionExpired, or the check at startup). */
@@ -396,19 +416,22 @@ function setSettings(open) {
 // ---------------------------------------------------------------------------
 // Class screen and singleplayer match options
 // ---------------------------------------------------------------------------
-function wireLoadout() {
-  const prof = Config.profile;
-  const pickClass = (c) => {
-    Sfx.play('ui');
-    if (inMatch()) {
-      // Like the classic shooters: a new class only comes with the next spawn
-      Player.chooseClass(c.id);
-      setLoadoutPicker(false);
-      UI.banner(c.name, S.player.nextClass ? 'Equipped on your next spawn' : 'Your current class');
-    } else { prof.classId = c.id; Config.saveProfile(); setBackdrop('mp'); }
-    UI.renderClasses(pickClass);
-  };
-  UI.renderClasses(pickClass);
+let viewedClass = null;   // a locked class being looked at on the class screen
+
+const showClasses = () => UI.renderClasses(pickClass, { unlocked: Progress.unlocked, viewed: viewedClass, guest: online() && !Net.username() });
+
+function pickClass(c) {
+  Sfx.play('ui');
+  const locked = !Progress.unlocked(c.id);
+  if (locked && inMatch()) return;
+  viewedClass = locked ? c.id : null;
+  if (inMatch()) {
+    // Like the classic shooters: a new class only comes with the next spawn
+    Player.chooseClass(c.id);
+    setLoadoutPicker(false);
+    UI.banner(c.name, S.player.nextClass ? 'Equipped on your next spawn' : 'Your current class');
+  } else if (!locked) { Config.profile.classId = c.id; Config.saveProfile(); setBackdrop('mp'); }
+  showClasses();
 }
 
 function wireMatchOptions() {
@@ -461,7 +484,8 @@ function wireButtons() {
 /** Wire every menu control and paint the mode tiles. Call once after UI.init() and Net.init(), before placeMenuOperators. */
 export function wireMenus() {
   wireMusicToggle();
-  wireLoadout();
+  Progress.onChange(syncProgress);
+  showClasses();
   wireMatchOptions();
   wireServers(() => go(modeScreen()), pickMode);
   wireButtons();

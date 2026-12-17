@@ -1,0 +1,139 @@
+/**
+ * Progress rules: XP, levels, credits, kills per gun and the level each class
+ * opens at. Pure data and functions, shared so that the server decides what a
+ * match pays and the client can show the same numbers before it has answered.
+ *
+ *   LEVELS, XP                      top level; the XP table ([real players, bots])
+ *   xpForNext(level) xpToReach(level) levelOf(xp)
+ *   CLASS_LEVELS classUnlocked(id, level) classesOpenedAt(level)
+ *   emptyProgress()                 { xp, credits, guns: { [gun]: [kills, heads, zombieKills, zombieHeads] } }
+ *   cleanReport(input)              a match report made safe, or null if it isn't one
+ *   rewardFor(report)               { xp, lines: [{ label, count, xp }] } of a clean report
+ *   applyReport(progress, report)   { progress, paid: { xp, credits, lines, from, to } }
+ *
+ * Match report (client -> server, one per match):
+ *   { id, mode: 'ffa' | 'ar' | 'zm', seconds, result: 'win' | 'loss' | 'draw' | 'left',
+ *     real (was another real player in the match?), rounds (arena: won; zombies: survived),
+ *     guns: { [gun]: [realKills, realHeads, botKills, botHeads, zombieKills, zombieHeads] } }
+ *
+ * The counts come from the player's own browser, so nothing here can prove a
+ * kill happened. cleanReport() cuts them to what a very good player could do in
+ * that time, and server/src/progress.js checks that the time itself passed.
+ * Counts over a limit are cut, not refused: an honest lucky match still pays.
+ */
+export const LEVELS = 50;
+
+/** XP for each thing: [against real players, against bots]. Zombies pay the same for everyone. */
+export const XP = Object.freeze({
+  kill: [100, 25], headshot: [25, 5], finished: [200, 50], won: [300, 75],
+  arenaRound: [75, 20], arenaWon: [300, 75],
+  zombie: 10, zombieRound: 100
+});
+const XP_PER_CREDIT = 10;
+const CREDITS_PER_LEVEL = 100;
+
+/** Level each class opens at. The level 1 ones are also what a player without an account has. */
+export const CLASS_LEVELS = Object.freeze({ soldier: 1, scout: 1, breacher: 3, specops: 5, sniper: 7, heavy: 10 });
+
+/** Everything that can be credited with a kill: the guns and knife (ids of Config.WEAPONS), frags, the airstrike. */
+export const GUNS = Object.freeze(['m4a1', 'm4a1s', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usps', 'zephyr', 'm9', 'frag', 'airstrike']);
+
+/** Per mode: longest match in seconds, kills per minute on top of `burst`, most kills in one match. */
+const LIMITS = {
+  ffa: { seconds: 420, burst: 5, perMinute: 30, kills: 40 },
+  ar: { seconds: 3600, burst: 2, perMinute: 12, kills: 40 },
+  zm: { seconds: 10_800, burst: 30, perMinute: 120, kills: 20_000 }
+};
+/** A free-for-all match pays its finish only if played at least this long (joining for the last seconds doesn't). */
+const FINISH_SECONDS = 60;
+/** Arena: most rounds one player can win, the shortest a round can be, and the wins that make a match worth its bonus. */
+const ARENA = { rounds: 10, roundSeconds: 4, wonRounds: 5 };
+/** Zombies: the shortest a round can be, its break included. */
+const ZOMBIE_ROUND_SECONDS = 12;
+
+export const REPORT_ID = /^[A-Za-z0-9-]{8,40}$/;
+const RESULTS = ['win', 'loss', 'draw', 'left'];
+
+// ---------------------------------------------------------------- levels
+/** XP from `level` to the next one. */
+export const xpForNext = (level) => 800 + 100 * level;
+/** Total XP at which `level` starts. */
+export const xpToReach = (level) => 800 * (level - 1) + 50 * (level - 1) * level;
+
+export function levelOf(xp) {
+  let level = 1;
+  while (level < LEVELS && xp >= xpToReach(level + 1)) level++;
+  return level;
+}
+
+export const classUnlocked = (id, level) => level >= (CLASS_LEVELS[id] ?? Infinity);
+export const classesOpenedAt = (level) => Object.keys(CLASS_LEVELS).filter((id) => CLASS_LEVELS[id] === level);
+
+export const emptyProgress = () => ({ xp: 0, credits: 0, guns: {} });
+
+// ---------------------------------------------------------------- match reports
+const count = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : 0);
+
+export function cleanReport(input) {
+  if (!input || typeof input !== 'object' || typeof input.id !== 'string' || !REPORT_ID.test(input.id)) return null;
+  if (typeof input.mode !== 'string' || !Object.hasOwn(LIMITS, input.mode) || !RESULTS.includes(input.result)) return null;
+  if (!input.guns || typeof input.guns !== 'object' || !Number.isFinite(input.seconds) || input.seconds < 0) return null;
+  const { mode } = input, limit = LIMITS[mode];
+  const seconds = count(input.seconds, limit.seconds);
+
+  let left = Math.min(limit.kills, limit.burst + Math.floor(seconds * limit.perMinute / 60));
+  const guns = {};
+  for (const gun of GUNS) {
+    const n = Object.hasOwn(input.guns, gun) ? input.guns[gun] : null;
+    if (!Array.isArray(n)) continue;
+    const take = (i, allowed) => {
+      const kills = allowed ? count(n[i], left) : 0;
+      left -= kills;
+      return [kills, count(n[i + 1], kills)];
+    };
+    const row = [...take(0, mode !== 'zm'), ...take(2, mode !== 'zm'), ...take(4, mode === 'zm')];
+    if (row.some(Boolean)) guns[gun] = row;
+  }
+
+  const rounds = mode === 'ar' ? count(input.rounds, Math.min(ARENA.rounds, Math.floor(seconds / ARENA.roundSeconds)))
+    : mode === 'zm' ? count(input.rounds, 2 + Math.floor(seconds / ZOMBIE_ROUND_SECONDS)) : 0;
+  return { id: input.id, mode, seconds, result: input.result, real: input.real === true, rounds, guns };
+}
+
+export function rewardFor(report) {
+  const { mode, result, real, rounds, seconds } = report;
+  const sum = [0, 0, 0, 0, 0, 0];
+  for (const row of Object.values(report.guns)) row.forEach((n, i) => { sum[i] += n; });
+  const lines = [];
+  const add = (label, n, xp) => { if (n > 0) lines.push({ label, count: n, xp: n * xp }); };
+  const column = real ? 0 : 1;
+  if (mode === 'ffa') {
+    add('Player kills', sum[0], XP.kill[0]);
+    add('Bot kills', sum[2], XP.kill[1]);
+    if (sum[1] + sum[3] > 0) lines.push({ label: 'Headshots', count: sum[1] + sum[3], xp: sum[1] * XP.headshot[0] + sum[3] * XP.headshot[1] });
+    const finished = result !== 'left' && seconds >= FINISH_SECONDS;
+    add('Match finished', finished ? 1 : 0, XP.finished[column]);
+    add('Match won', finished && result === 'win' ? 1 : 0, XP.won[column]);
+  } else if (mode === 'ar') {
+    add('Rounds won', rounds, XP.arenaRound[column]);
+    add('Match won', result === 'win' && rounds >= ARENA.wonRounds ? 1 : 0, XP.arenaWon[column]);
+  } else {
+    add('Zombies killed', sum[4], XP.zombie);
+    add('Rounds survived', rounds, XP.zombieRound);
+  }
+  return { xp: lines.reduce((t, l) => t + l.xp, 0), lines };
+}
+
+/** Pay a clean report into `progress` (which is left alone; a new one is returned). */
+export function applyReport(progress, report) {
+  const { xp: earned, lines } = rewardFor(report);
+  const xp = progress.xp + earned;
+  const from = levelOf(progress.xp), to = levelOf(xp);
+  const credits = Math.floor(xp / XP_PER_CREDIT) - Math.floor(progress.xp / XP_PER_CREDIT) + CREDITS_PER_LEVEL * (to - from);
+  const guns = { ...progress.guns };
+  for (const [gun, n] of Object.entries(report.guns)) {
+    const old = guns[gun] ?? [0, 0, 0, 0];
+    guns[gun] = [old[0] + n[0] + n[2], old[1] + n[1] + n[3], old[2] + n[4], old[3] + n[5]];
+  }
+  return { progress: { ...progress, xp, credits: progress.credits + credits, guns }, paid: { xp: earned, credits, lines, from, to } };
+}

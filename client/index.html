@@ -221,6 +221,7 @@
     <div class="panel wide">
       <div class="result-head"><div><div id="res-sub" class="small muted"></div><h2 id="res-title">Victory</h2></div><span id="res-mode" class="muted"></span></div>
       <div id="res-stats" class="stats-row"></div>
+      <div id="res-progress" class="res-progress pg" hidden></div>
       <table class="scores"><thead id="res-head"><tr><th>Player</th><th>Kills</th><th>Deaths</th><th>Score</th></tr></thead><tbody id="res-body"></tbody></table>
       <p id="res-note" class="res-note" hidden></p>
       <div class="actions row" style="margin-top:18px">
@@ -264,8 +265,12 @@
       <aside class="start-side">
         <section id="guest-card" class="block guest-card" hidden>
           <div class="block-head"><h3>Playing as a guest</h3></div>
-          <p class="small muted">Multiplayer needs an account: log in, or create one for free. Your kills and zombies runs are then saved to the leaderboards.</p>
+          <p class="small muted">Log in, or create an account for free: it opens multiplayer, and every match earns XP and credits, against bots too. Levels open the other four classes.</p>
           <button id="guest-login" class="btn">Log in or create account</button>
+        </section>
+        <section id="progress-card" class="block" hidden>
+          <div class="block-head"><h3>Progress</h3></div>
+          <div id="progress-body" class="pg"></div>
         </section>
         <section id="records" class="block" hidden>
           <div class="block-head"><h3>Records</h3></div>

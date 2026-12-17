@@ -46,6 +46,8 @@ const freeze = (on) => get((on) => { window.airblops.S.admin.freeze = on; }, on)
 // --- the menu
 await get(() => document.getElementById('play-sp').click());
 await sleep(800);
+// (the tiles' pictures are painted one by one after boot; this one is the last)
+await page.waitForFunction(() => document.querySelector('#mode-ar .mt-art').style.backgroundImage.startsWith('url('), { timeout: 8000 }).catch(() => {});
 check(await get(() => document.querySelector('#mode-ar .mt-art').style.backgroundImage.startsWith('url(')), 'the arena tile has its picture');
 await shot('1-modes');
 await page.keyboard.press('Digit3');

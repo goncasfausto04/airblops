@@ -64,9 +64,9 @@ Add `?server=` to the page URL for singleplayer with no server. To try multiplay
 | Part | What it is | Runs on |
 |---|---|---|
 | [`client/`](client/) | The game: three.js r128 and plain ES modules, built with Vite | Vercel |
-| [`server/`](server/) | Small Node server: accounts, records, the server list, a WebSocket relay | Render (free) |
-| [`shared/`](shared/) | The protocol both sides import | — |
-| Database | Accounts (scrypt hashes) and records | Supabase (free) |
+| [`server/`](server/) | Small Node server: accounts, records, progress, the server list, a WebSocket relay | Render (free) |
+| [`shared/`](shared/) | The protocol and the progress rules both sides import | — |
+| Database | Accounts (scrypt hashes), records and progress | Supabase (free) |
 
 The game runs in each player's browser: the server only checks accounts and relays messages. One player's browser runs the bots, or the horde in zombies, and another takes over if they leave. `client/src/index.js` has the full folder map, and every file starts with a comment on what it does.
 

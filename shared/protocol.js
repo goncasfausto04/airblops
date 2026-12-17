@@ -17,6 +17,8 @@
  *   POST /account/session  { token }                            -> 200 { username, admin } | 401
  *                          admin: the account may open the admin panel (a flag set by hand
  *                          in the database; older servers leave it out, which means no)
+ *   POST /account/progress { token, report? } -> 200 { progress, paid }: XP, level, credits and kills
+ *                          per gun; the report's shape and what it pays are in shared/progress.js
  *   POST /account/records  { token } -> 200 { me, zombies: [...], players: [...] }
  *                          the player's own records and the two leaderboards (best
  *                          zombies runs; kills and K/D against real players)
@@ -104,7 +106,8 @@ export const STATUS_PATH = '/status';
 /** HTTP endpoints for accounts (POST, JSON bodies). */
 export const ACCOUNT_PATHS = Object.freeze({
   signup: '/account/signup', login: '/account/login', session: '/account/session',
-  records: '/account/records', zombies: '/account/zombies', servers: '/account/servers'
+  records: '/account/records', zombies: '/account/zombies', servers: '/account/servers',
+  progress: '/account/progress'
 });
 
 /** Usernames: 3-16 letters, digits, _ or - (they are also the in-game callsign). */

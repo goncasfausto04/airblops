@@ -20,6 +20,8 @@
  * (killerId); the server counts it in both accounts' records, and the killer's
  * client counts it in the match (onPeerKill). Bots never count for the records.
  *
+ * What the match pays (XP, credits, kills per gun) is counted by match/progress.js, told from here.
+ *
  * Bots on a server are shared: one player runs them for everyone (bots/sync.js).
  * Grenades and the airstrike are shared too (`nade` messages): everyone sees the
  * grenade fly, the plane pass and the blast; the thrower decides the damage
@@ -59,6 +61,7 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { ARENA } from './arena-rules.js';
 import { Arena } from './arena.js';
+import { Progress } from './progress.js';
 
 const P = S.player;
 const G = S.game;
@@ -91,11 +94,12 @@ function start() {
   Input.clear();
   P.name = prof.name;
   Player.reset();
-  Player.loadout(prof.classId);
+  Player.loadout(Progress.classFor(prof.classId));   // (a class locked for this account: the first one)
   clearFlights();
   Effects.clear();
   World.resetGlass();
   G.phase = 'playing';
+  Progress.begin(G.mode);
   BotSync.start(botContext());   // our own bots, or (others are playing) wait for the room's
   Player.spawnAt(pickSpawn(P.team, P));
   UI.setScreen('hud');
@@ -120,6 +124,7 @@ function startZombies(mapId) {
   BotSync.stop();
   Bots.clear();
   G.phase = 'playing';
+  Progress.begin(G.mode);
   UI.setScreen('hud');
   UI.death(null);
   UI.zombiesMode(true);
@@ -140,6 +145,7 @@ function startArena(skill) {
   World.resetGlass();
   BotSync.stop();
   G.phase = 'playing';
+  Progress.begin(G.mode);
   UI.setScreen('hud');
   UI.death(null);
   UI.zombiesMode(false);
@@ -148,6 +154,7 @@ function startArena(skill) {
 }
 
 function leave() {
+  Progress.end('left');   // (nothing if the match had already ended)
   Zombies.leave();
   Arena.stop();
   UI.zombiesMode(false);
@@ -188,6 +195,7 @@ function checkEnd() {
 function finish({ headline, sub = '', win = false, draw = false, delay = 1.8 }) {
   if (G.phase !== 'playing') return;
   G.phase = 'ending';
+  Progress.end(win ? 'win' : draw ? 'draw' : 'loss');
   endTimer = delay;
   pendingResult = { headline, sub, win, draw };
   UI.banner(headline, sub);
@@ -195,6 +203,7 @@ function finish({ headline, sub = '', win = false, draw = false, delay = 1.8 }) 
 
 function showResults() {
   const { headline, sub, win, draw } = pendingResult;
+  UI.matchProgress(Progress.last(), Progress.current());
   G.phase = 'results';
   P.firing = false; P.ads = false;
   BotSync.stop();
@@ -252,6 +261,7 @@ function onPlayerKill(bot, weaponName, head) {
   const points = head ? 150 : 100;
   P.score += points;
   if (head) P.headshots++;
+  Progress.kill(weaponName, head, 'bot');
   UI.killfeed(P.name, bot.name, weaponName, head, true);
   Net.send({ type: 'killfeed', killer: P.name, victim: bot.name, weaponName, isHeadshot: head });
   UI.hitmarker(head, true, head ? `+${points} headshot` : `+${points}`);
@@ -267,6 +277,7 @@ function onPeerKill(victimName, weaponName, head) {
   const points = head ? 150 : 100;
   P.score += points;
   if (head) P.headshots++;
+  Progress.kill(weaponName, head, 'real');
   UI.hitmarker(head, true, `+${points} ${victimName}`);
   Sfx.play('kill');
   rewardStreak();
@@ -364,7 +375,7 @@ function explosion(pos, opts = {}) {
   const weaponName = opts.weaponName || 'Frag grenade';
   blastEffects(pos, radius);
   Net.send({ type: MSG.NADE, ev: 'boom', id: opts.id || 0, x: pos.x, y: pos.y, z: pos.z, r: radius, kind: opts.kind === 'air' ? 'air' : 'frag' });
-  if (G.mode === 'ZM') Zombies.blast(pos, radius, damage);
+  if (G.mode === 'ZM') Zombies.blast(pos, radius, damage, null, opts.kind === 'air' ? 'airstrike' : 'frag');
 
   _v1.copy(pos).y += 0.35;   // blast origin slightly above ground for line-of-sight tests
   const reach = (o) => {     // distance to o's chest if the blast reaches it, else -1
@@ -507,6 +518,7 @@ function botContext() {
 
 function update(dt) {
   G.clock += dt;
+  if (G.phase === 'playing') Progress.tick(dt);
   if (G.phase === 'ending' && (endTimer -= dt) <= 0) { showResults(); return; }
   if (G.mode === 'ZM') { updateZombies(dt); return; }
   if (G.mode === 'AR') { updateArena(dt); return; }

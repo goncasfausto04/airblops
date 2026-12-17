@@ -12,9 +12,10 @@
  *                           (admin: the account's flag in the database, for the admin panel)
  *   POST /account/records   { token } -> 200 { username, me, zombies, players }   (stats.js)
  *   POST /account/zombies   { token, round, score, kills } -> 200 { best, improved }
+ *   POST /account/progress  { token, report? } -> 200 { progress, paid, duplicate }   (progress.js)
  *   POST /account/servers   { token } -> 200 { servers }   the server browser (rooms.js list())
  *                           errors: { error, message } with 400 / 401 / 409 / 429 / 503
- *                           (see accounts.js and stats.js), 403 if the page origin is
+ *                           (see accounts.js, stats.js and progress.js), 403 if the page origin is
  *                           not in ALLOWED_ORIGINS, 413 if the body is too large
  *   GET  /                  short description
  */
@@ -91,13 +92,14 @@ function serverList(rooms, sessions) {
 }
 
 /** POST routes: path -> (input, address) => Promise<{ status, body }>. */
-function postRoutes(accounts, stats, rooms, sessions) {
+function postRoutes(accounts, stats, progress, rooms, sessions) {
   return {
     [ACCOUNT_PATHS.signup]: accounts.signup,
     [ACCOUNT_PATHS.login]: accounts.login,
     [ACCOUNT_PATHS.session]: accounts.session,
     [ACCOUNT_PATHS.servers]: serverList(rooms, sessions),
-    ...(stats ? { [ACCOUNT_PATHS.records]: stats.records, [ACCOUNT_PATHS.zombies]: stats.zombies } : {})
+    ...(stats ? { [ACCOUNT_PATHS.records]: stats.records, [ACCOUNT_PATHS.zombies]: stats.zombies } : {}),
+    ...(progress ? { [ACCOUNT_PATHS.progress]: progress.progress } : {})
   };
 }
 
@@ -115,9 +117,9 @@ async function handlePost(req, res, handler, originAllowed) {
   sendJson(res, status, body);
 }
 
-export function createHttpHandler({ rooms, accounts, stats, sessions, store, originAllowed, startedAt = Date.now() }) {
+export function createHttpHandler({ rooms, accounts, stats, progress, sessions, store, originAllowed, startedAt = Date.now() }) {
   const dbStatus = createDbStatus(store);
-  const routes = postRoutes(accounts, stats, rooms, sessions);
+  const routes = postRoutes(accounts, stats, progress, rooms, sessions);
   return (req, res) => {
     const { pathname } = new URL(req.url ?? '/', 'http://localhost');
     if (req.method === 'OPTIONS') {

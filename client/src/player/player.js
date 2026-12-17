@@ -443,10 +443,10 @@ function traceShots(wep, cam, muzzle, slot) {
  */
 function boltLands(wep, b) {
   if (!zombies()) return;
-  if (b.zombie && !b.zombie.dead) Zombies.damage(b.zombie, Math.round(b.dmg), b.zone);
+  if (b.zombie && !b.zombie.dead) Zombies.damage(b.zombie, Math.round(b.dmg), b.zone, wep.id);
   const s = wep.splash;
   if (!s) return;
-  Zombies.blast(b.at, s.radius, s.damage * b.mult, b.zombie);
+  Zombies.blast(b.at, s.radius, s.damage * b.mult, b.zombie, wep.id);
   const d = b.at.distanceTo(_v1.set(P.pos.x, P.pos.y + 1, P.pos.z));
   if (s.selfDamage && d < s.selfRadius && !P.dead) Zombies.hurt(Math.round(s.selfDamage * (1 - d / s.selfRadius)), b.at);
 }
@@ -454,7 +454,7 @@ function boltLands(wep, b) {
 function applyHits(wep, hits) {
   hits.forEach((e, owner) => {
     const dmg = Math.round(e.dmg);
-    if (e.zombie) { Zombies.damage(owner, dmg, e.zone); return; }
+    if (e.zombie) { Zombies.damage(owner, dmg, e.zone, wep.id); return; }
     if (e.peer) {
       UI.hitmarker(e.head, false); Sfx.play(e.head ? 'headshot' : 'hit');
       Net.send({ type: 'hit', to: owner.id, dmg, weaponName: wep.name, head: e.head });
@@ -495,7 +495,7 @@ function throwStar(wep) {
     if (zh && (!w || zh.dist < w.dist) && (!body || zh.dist < body.distance)) {
       P.shotsHit++;
       Effects.bodyHit(zh.point, seg, zh.zone === 'head');
-      Zombies.damage(zh.zombie, wep.damage * 1000, zh.zone);
+      Zombies.damage(zh.zombie, wep.damage * 1000, zh.zone, wep.id);
       return { point: zh.point.clone(), body: true };
     }
     if (body && (!w || body.distance < w.dist)) { starHit(body, wep, seg); return { point: body.point.clone(), body: true }; }
@@ -562,7 +562,7 @@ function resolveMelee() {
     if (!z) return;
     Effects.bodyHit(_v2.copy(z.hb.body[1]), _fwd, false);
     Sfx.play('knife_hit');
-    Zombies.damage(z, P.meleeHeavy ? ZM.knifeDamage * 1.7 : ZM.knifeDamage, 'knife');
+    Zombies.damage(z, P.meleeHeavy ? ZM.knifeDamage * 1.7 : ZM.knifeDamage, 'knife', wep.id);
     return;
   }
   let best = null, bestD = wep.range;

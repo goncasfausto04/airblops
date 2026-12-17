@@ -32,9 +32,10 @@
  *   init(scene), active()
  *   start(), leave(), update(dt)
  *   raycast(origin, dir, maxDist) -> { zombie, dist, zone, point } | null    gunfire
- *   damage(zombie, dmg, zone)     a hit by the local player ('head' | 'body' | 'limb' | 'knife' | 'blast')
+ *   damage(zombie, dmg, zone, gun) a hit by the local player ('head' | 'body' | 'limb' | 'knife' | 'blast');
+ *                                 gun: what did it (a weapon id, 'frag', 'airstrike'), for the kills per gun
  *   meleeTarget(origin, fwd, range) -> zombie | null
- *   blast(pos, radius, damage, skip)   the local player's explosion (skip: a zombie it leaves alone)
+ *   blast(pos, radius, damage, skip, gun)   the local player's explosion (skip: a zombie it leaves alone)
  *   hurt(amount, fromPos)         damage to the local player (downs instead of killing)
  *   interact()                    F: buy, open, take; true when F was a use (no melee)
  *   onNet(from, msg)              zstate / zevent from Net
@@ -58,6 +59,7 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { Match } from '../match/match.js';
+import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
@@ -193,6 +195,7 @@ function roundStarted(n) {
 
 function roundEnded() {
   Sfx.play('round_end');
+  if (!Z.out) Progress.round();   // (out and waiting for the next round: not survived)
   UI.banner(`Round ${Z.round} survived`, `Next round in ${ZM.breakTime} seconds`);
 }
 
@@ -467,18 +470,21 @@ function respawn() {
 // ---------------------------------------------------------------------------
 const raycast = (o, d, maxDist) => (Z.on ? raycastZombies(Horde.list, o, d, maxDist) : null);
 
+let lastGun = null;   // a guest's last hit, for a kill whose zombie is already gone
+
 /** A hit by the local player. Returns true if it killed (known at once only on the host). */
-function damage(z, dmg, zone) {
+function damage(z, dmg, zone, gun) {
   if (!Z.on || !z || z.dead || !Z.host || Z.phase === 'over') return false;
   const head = zone === 'head';
   gain(ZM.hitPoints);
   if (isHost()) {
     const killed = Horde.damage(z, instakill() ? z.hp + 1 : dmg);
-    if (killed) zombieDied(z, 'self', zone);
+    if (killed) zombieDied(z, 'self', zone, gun);
     else { UI.hitmarker(head, false); Sfx.play(head ? 'headshot' : 'hit'); }
     return killed;
   }
   z.anim.flinch = 1;
+  z.lastGun = lastGun = gun;   // the host only tells us that we killed it
   send('hit', { to: Z.host, id: z.id, n: Math.round(Math.min(dmg, 9e6)), kind: zone });
   UI.hitmarker(head, false); Sfx.play(head ? 'headshot' : 'hit');
   return false;
@@ -501,22 +507,22 @@ function meleeTarget(origin, fwd, range) {
 }
 
 /** The local player's explosion (grenade, airstrike, a Zephyr bolt's burst: skip is the zombie it hit). */
-function blast(pos, radius, dmg, skip = null) {
+function blast(pos, radius, dmg, skip = null, gun = 'frag') {
   if (!Z.on) return;
   const r = radius + 0.4;
   _a.copy(pos); _a.y += 0.35;
   zombiesNear(Horde.list, pos, r).forEach(({ zombie, dist }) => {
-    if (zombie !== skip && World.lineClear(_a, zombie.hb.body[1])) damage(zombie, dmg * Math.pow(Math.max(0, 1 - dist / r), 0.6), 'blast');
+    if (zombie !== skip && World.lineClear(_a, zombie.hb.body[1])) damage(zombie, dmg * Math.pow(Math.max(0, 1 - dist / r), 0.6), 'blast', gun);
   });
 }
 
 /** Host: a zombie died. Points for its killer, maybe a power-up, and tell everyone. A bloater bursts. */
-function zombieDied(z, killer, zone) {
+function zombieDied(z, killer, zone, gun) {
   if (z.tier !== 3) Sfx.play('z_die', { pos: z.pos });
   maybeDrop(z);
-  if (killer === 'self') credit(zone);
+  if (killer === 'self') credit(zone, gun);
   send('die', { id: z.id, by: killer === 'self' ? selfId() : killer, kind: zone || 'body' });
-  if (z.tier === 3) burst(z, killer);
+  if (z.tier === 3) burst(z, killer, gun);
 }
 
 /**
@@ -525,7 +531,7 @@ function zombieDied(z, killer, zone) {
  * on the host the zombies round it are hurt too, and those it kills count for the bloater's killer
  * (a bloater among them bursts in turn).
  */
-function burst(z, killer) {
+function burst(z, killer, gun) {
   z.burst = true;
   const R = ZM.bloat.radius, at = new THREE.Vector3(z.pos.x, z.pos.y + 1.1, z.pos.z);
   const me = _v.set(P.pos.x, P.pos.y + 1, P.pos.z), d = at.distanceTo(me);
@@ -535,11 +541,12 @@ function burst(z, killer) {
   if (!isHost()) return;
   zombiesNear(Horde.list, at, R).forEach(({ zombie, dist }) => {
     if (zombie === z || zombie.dead || !World.lineClear(at, zombie.hb.body[1])) return;
-    if (Horde.damage(zombie, ZM.bloat.zombieDamage * (1 - dist / R))) zombieDied(zombie, killer, 'blast');
+    if (Horde.damage(zombie, ZM.bloat.zombieDamage * (1 - dist / R))) zombieDied(zombie, killer, 'blast', gun);
   });
 }
 
-function credit(zone) {
+function credit(zone, gun) {
+  Progress.kill(gun, zone === 'head', 'zombie');
   Z.kills++; P.kills = Z.kills;
   if (zone === 'head') Z.headshots++;
   gain(ZM.killPoints[zone] ?? ZM.killPoints.body);
@@ -793,7 +800,7 @@ function onNet(from, msg) {
       const z = Horde.byId(msg.id);
       if (z && z.tier === 3 && !z.burst) { Horde.kill(z); burst(z, msg.by); }   // even if a snapshot said dead first
       else if (z && !z.dead) { Horde.kill(z); Sfx.play('z_die', { pos: z.pos }); }
-      if (msg.by && msg.by === selfId()) credit(msg.kind);
+      if (msg.by && msg.by === selfId()) credit(msg.kind, z?.lastGun ?? lastGun);
       break;
     }
     case 'drop':

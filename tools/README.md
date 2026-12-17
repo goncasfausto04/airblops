@@ -28,6 +28,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `ui/tour.mjs [outdir] [w] [h]` | a screenshot of every menu screen, panel and in-match state (HUD, aiming, scores, pause, death, results, zombies) |
 | `ui/home.mjs [outdir] [w] [h] [quality]` | the menu's own room (the hangar) with and without its panels, the modes and class screens, and what a frame costs; exits 1 on a page error, a missing mode picture or a wrong map name beside the logo |
 | `ui/servers.mjs [outdir] [w] [h]` | the multiplayer menus on a server it starts itself: login, the server list (empty, every mode, a full one), joining and leaving; exits 1 on a failure |
+| `ui/progress.mjs [outdir] [w] [h]` | levels, credits and class locks on a server it starts itself: a guest, a new account, matches that pay, a class that opens, the server down and back, admin tools, zombies, the arena; exits 1 on a failure |
 | `ui/keys.mjs [outdir]` | the key editor (the Controls card): binding keys and mouse buttons, taken and refused keys, Reset, saving, the prompts' key names, and the new keys in a match and in zombies; exits 1 on a failure |
 | `characters/studio.mjs [shots] [outdir]` | pictures of the soldiers in a neutral studio: every side, colours, guns, gaits, deaths, the distant version; draw calls and triangles |
 | `characters/holes.mjs [outdir]` | looks for holes in the soldiers: draws them from all round in ten poses, near and far versions, and finds where you see the inside of the mesh (exit 1 on any) |

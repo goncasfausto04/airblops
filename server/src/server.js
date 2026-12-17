@@ -6,7 +6,8 @@
  * while below MAX_CONNECTIONS. Accounts (sign up / log in) are HTTP routes
  * (http.js + accounts.js); a join must carry a valid session token
  * (connection.js), and the player's name comes from that session. Records
- * (kills between real players, zombies runs, leaderboards) are in stats.js.
+ * (kills between real players, zombies runs, leaderboards) are in
+ * stats.js; XP, levels and credits in progress.js.
  *
  * createAirblopsServer(config, { store }) — store: an account store from
  * store/ (index.js passes the configured one; tests pass a memory store). A heartbeat pings every client and drops the
@@ -21,6 +22,7 @@ import { handleConnection } from './connection.js';
 import { createHttpHandler } from './http.js';
 import { log } from './log.js';
 import { createOriginCheck } from './origins.js';
+import { createProgress } from './progress.js';
 import { Rooms } from './rooms.js';
 import { createSessions } from './sessions.js';
 import { createStats } from './stats.js';
@@ -34,7 +36,8 @@ export function createAirblopsServer(config, { store = createLocalStore() } = {}
     store, sessions, loginLimiter: createLimiter(config.loginLimit), signupLimiter: createLimiter(config.signupLimit)
   });
   const stats = createStats({ store, sessions });
-  const httpServer = http.createServer(createHttpHandler({ rooms, accounts, stats, sessions, store, originAllowed }));
+  const progress = createProgress({ store, sessions });
+  const httpServer = http.createServer(createHttpHandler({ rooms, accounts, stats, progress, sessions, store, originAllowed }));
   const wss = new WebSocketServer({ noServer: true, maxPayload: MAX_MESSAGE_BYTES });
   /** @type {Map<import('ws').WebSocket, ReturnType<typeof handleConnection>>} */
   const clients = new Map();

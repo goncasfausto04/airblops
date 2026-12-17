@@ -34,10 +34,14 @@ OPEN
 
 4. Multiplayer: a player can cheat (known from the start, matters more since sign-up opened to everyone, 2026-12-17)
    What:  each player's own browser decides its hits and reports its own zombies runs; the server only checks
-          that messages are well formed. A changed client can fake kills, records and, later, credits and levels.
-   Notes: how the game is built, not a slip. Decide how much of it to guard against before credits and levels
-          are saved on the server (todo.md, step 1).
-   Where: shared/protocol.js (sanitizeGameMessage), server/src/connection.js, server/src/stats.js
+          that messages are well formed. A changed client can fake kills and records, and earn XP and credits
+          for matches that were never played.
+   Notes: how the game is built, not a slip. For levels and credits the server limits it: it works out the pay
+          itself, cuts each match to what a very good player could do in that time, pays each match once, and
+          pays no more match time than has really passed. So a cheat earns at most like a very good player who
+          never stops. The records (kills, zombies runs) have no such limit.
+   Where: shared/protocol.js (sanitizeGameMessage), server/src/connection.js, server/src/stats.js;
+          the limits: shared/progress.js (LIMITS), server/src/progress.js
 
 
 NOT CHECKED (may be fine)

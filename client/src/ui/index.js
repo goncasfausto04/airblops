@@ -26,6 +26,7 @@ import { initDom } from './dom.js';
 import { banner, crosshair, damage, death, deathTimer, flash, fps, hint, hitmarker, hud, initHud, killfeed, progress, scope, toast } from './hud.js';
 import { drawMapPreview, initMap, minimap } from './map.js';
 import { renderClasses, results, resultsNote, scoreboard } from './menus.js';
+import { matchProgress, progressCard } from './progress.js';
 import { adminTag, isOpen, overlay, pointerHint, setScreen } from './screens.js';
 import { records, zombies, zombiesMode, zombiesPoints } from './zombies.js';
 
@@ -38,6 +39,6 @@ function init() {
 
 export const UI = {
   init, setScreen, overlay, isOpen, renderClasses, hud, fps, banner, toast, killfeed, hitmarker, damage, flash,
-  progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, pointerHint, minimap, drawMapPreview,
+  progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, matchProgress, progressCard, pointerHint, minimap, drawMapPreview,
   zombiesMode, zombies, zombiesPoints, records, adminTag
 };

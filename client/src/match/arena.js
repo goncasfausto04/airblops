@@ -38,6 +38,7 @@ import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { ARENA, makeBag, roundWinner } from './arena-rules.js';
 import { Match } from './match.js';
+import { Progress } from './progress.js';
 
 const G = S.game, P = S.player;
 /** The bot gets a hint of where the player is this often (seconds), so nobody waits a round out. */
@@ -136,6 +137,7 @@ const countdownBanner = () => UI.banner(`Round ${A.n} · ${gunName()}`, `${P.nam
 function over(winner, why) {
   A.phase = 'over'; A.t = ARENA.pause;
   P.ceasefire = true;
+  if (winner === 'me') Progress.round();
   const score = `${A.wins} – ${A.foeWins}`;
   Sfx.play(winner === 'me' ? 'streak' : 'ui');
   if (Math.max(A.wins, A.foeWins) >= ARENA.wins) {

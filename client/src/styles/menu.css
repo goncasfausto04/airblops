@@ -189,6 +189,24 @@
 .class-item .ci-hp small { font-size: 11px; color: var(--faint); margin-left: 2px; letter-spacing: 0.08em; }
 .class-item .ci-meta { grid-column: 2 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
+.class-item .ci-lock { font: 500 12px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(242, 179, 61, 0.45); padding: 4px 6px; margin: -5px 0; }
+.class-item.locked .ci-name, .class-item.locked .ci-meta { opacity: 0.55; }
+.class-item.viewed { border-left-color: var(--muted); background: rgba(255, 255, 255, 0.1); }
+.class-item:disabled { cursor: not-allowed; }
+.class-item:disabled:hover { background: rgba(10, 11, 13, 0.6); color: var(--muted); }
+.cd-lock { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; font-size: 13px; color: var(--muted); }
+.cd-lock b { display: block; font: 700 18px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text); }
+
+/* Progress: the level card on the start screen and the pay on the results screen */
+.pg { display: flex; flex-direction: column; gap: 8px; }
+.pg-level { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.pg-level > b { font: 700 44px/0.9 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; }
+.pg-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
+.pg-line span:last-child { font-variant-numeric: tabular-nums; }
+.pg-bar { display: block; height: 6px; margin-top: 6px; background: rgba(255, 255, 255, 0.14); }
+.pg-bar b { display: block; height: 100%; background: var(--accent); }
+.pg-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
+.pg-row b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .match-opts { margin-top: 6px; gap: 10px; }
 .match-opts .opt { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; }
 

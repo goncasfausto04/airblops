@@ -13,7 +13,7 @@
  *   Free-for-all: kill every bot
  *   Zombies: points, kill every zombie, every perk, open every door, go down, start a round (host),
  *           drop a power-up (Zombies.admin)
- * Each one marks a zombies run as cheated: it isn't saved to the records.
+ * Each one marks the match as cheated: a zombies run isn't saved to the records, and no match pays XP.
  *
  * API
  *   wireAdmin()        once, after the menus are wired
@@ -78,6 +78,7 @@ function act(note) {
 
 const ACTIONS = {
   killBots() {
+    S.player.cheated = true;   // in the arena it wins the round
     const live = Bots.list.filter((b) => !b.dead);
     live.forEach((b) => BotSync.hit(b, 9999, new THREE.Vector3(0, 0, -1), 'body', 'Admin', S.player.pos));
     return `${live.length} bot${live.length === 1 ? '' : 's'} killed`;

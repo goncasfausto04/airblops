@@ -29,6 +29,16 @@
 .stats-row small { display: block; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); }
 .stats-row b { font: 700 24px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
 
+/* What the match paid (the level bar is in menu.css, "Progress") */
+.res-progress { margin-bottom: 16px; padding: 12px 14px; background: var(--surface-2); border-left: 2px solid var(--accent); }
+.pg-paid { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 18px; }
+.pg-paid > b { font: 700 28px/1 var(--font-display); color: var(--accent); }
+.pg-paid > .pg-credits { font-size: 20px; color: var(--text); }
+.pg-paid ul { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 2px 16px; font-size: 13px; color: var(--muted); }
+.pg-paid li b { color: var(--text); font-variant-numeric: tabular-nums; }
+.pg-up { display: flex; align-items: baseline; gap: 12px; font-size: 14px; }
+.pg-up b { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; }
+
 @media (max-width: 900px) {
   .stats-row { grid-template-columns: repeat(3, 1fr); }
 }

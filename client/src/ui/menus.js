@@ -2,30 +2,41 @@
  * Class lists (main menu and in-match picker), scoreboard and end-of-match results.
  * Zombies (mode 'ZM') shows other columns: status, kills and points; arena 1v1 ('AR') the rounds won.
  */
+import { CLASS_LEVELS } from '@shared/progress.js';
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
 import { el, html, show, shown, text } from './dom.js';
 
-export function renderClasses(onPick) {
+/** The classes in the order they open. */
+const BY_LEVEL = [...Config.CLASSES].sort((a, b) => CLASS_LEVELS[a.id] - CLASS_LEVELS[b.id]);
+
+/**
+ * onPick(class) on a click. unlocked(id): may this player use it? `viewed`: a locked class whose details
+ * to show instead of the chosen one's (class screen only; the in-match picker doesn't offer locked ones).
+ */
+export function renderClasses(onPick, { unlocked = () => true, viewed = null, guest = false } = {}) {
   const current = Config.profile.classId;
-  const item = (c, i) => {
+  const item = (inMatch) => (c, i) => {
+    const locked = !unlocked(c.id);
     const b = document.createElement('button');
-    b.className = 'class-item' + (c.id === current ? ' on' : '');
+    b.className = 'class-item' + (c.id === current ? ' on' : '') + (locked ? ' locked' : '') + (!inMatch && c.id === viewed ? ' viewed' : '');
+    b.disabled = locked && inMatch;
     b.innerHTML = `<span class="ci-num">${String(i + 1).padStart(2, '0')}</span><span class="ci-name">${U.esc(c.name)}</span>` +
-      `<span class="ci-hp">${c.hp}<small>HP</small></span><span class="ci-meta">${U.esc(c.role)} · ${U.esc(Config.WEAPONS[c.primary].name)}</span>`;
+      (locked ? `<span class="ci-lock">Level ${CLASS_LEVELS[c.id]}</span>` : `<span class="ci-hp">${c.hp}<small>HP</small></span>`) + `<span class="ci-meta">${U.esc(c.role)} · ${U.esc(Config.WEAPONS[c.primary].name)}</span>`;
     b.onclick = () => onPick(c);
     return b;
   };
-  el['class-list'].replaceChildren(...Config.CLASSES.map(item));
-  el['loadout-list'].replaceChildren(...Config.CLASSES.map(item));
+  el['class-list'].replaceChildren(...BY_LEVEL.map(item(false)));
+  el['loadout-list'].replaceChildren(...BY_LEVEL.map(item(true)));
 
   // Class screen: the class, its two guns with stat bars, its perk
-  const c = Config.classById(current);
+  const c = Config.classById(viewed ?? current);
   const stat = (label, v) => `<div class="stat"><span>${label}</span><i><b style="width:${v}%;--w:${Math.max(1, v)}"></b></i></div>`;
   const weapon = (slot, w) => `<div class="cd-weapon"><div class="cd-slot">${slot} · ${U.esc(w.category)}</div><div class="cd-wname">${U.esc(w.name)}</div>` +
     stat('Damage', w.stats.damage) + stat('Fire rate', w.stats.rate) + stat('Range', w.stats.range) + stat('Mobility', w.stats.mobility) + '</div>';
   el['class-detail'].innerHTML =
     `<div class="cd-head"><span class="eyebrow">${U.esc(c.role)}</span><h3>${U.esc(c.name)}</h3></div>` +
+    (viewed ? `<div class="cd-lock"><b>Unlocks at level ${CLASS_LEVELS[c.id]}</b><span>${guest ? 'Log in to earn levels.' : `Until then you deploy as ${U.esc(Config.classById(current).name)}.`}</span></div>` : '') +
     `<div class="cd-chips"><div><small>Health</small><b>${c.hp}</b></div><div><small>Speed</small><b>${Math.round(c.speed * 100)}%</b></div>` +
     `<div><small>Frags</small><b>${c.grenades}</b></div></div>` +
     weapon('Primary', Config.WEAPONS[c.primary]) + weapon('Secondary', Config.WEAPONS[c.secondary]) +
