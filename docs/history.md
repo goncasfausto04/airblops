@@ -716,6 +716,9 @@ explains them). Add a round here after each piece of work.
     - **The login key** was made from `GAME_PASSWORD` + `DATABASE_URL`; now from `DATABASE_URL` alone, so everyone is logged out once. With neither that nor `SESSION_SECRET` it is random per start: a fixed one would be readable in the public code. `scripts/dev.js` sets a fixed one for the local account file only.
     - `problems.txt`: cheating (clients decide hits), and the per-address limits trusting the first `X-Forwarded-For` entry.
     - Checked: `npm run check` (42 pass, 2 skipped without `TEST_DATABASE_URL`; new tests for the sign-up limit and the login key); `ui/servers.mjs` (real sign-up, joining, leaving) and `match/arena-online.mjs` (a full online duel) all ok; the sign-up screen looked at; `npm run dev` starts. Not checked: the live server, and whether `X-Forwarded-For` can be faked on Render.
+76. **Round 75.** "Make a mention in the game page to the code so that players see the passwords are encrypted in the database, like a link to the file".
+    - A line at the bottom of the login and sign-up screen (`.login-safe` in `index.html`, `styles/panels.css`): the password is never stored, only a salted scrypt hash, with a link to `server/src/passwords.js` on GitHub (the repo is public; a new tab). It says "scrambled" and "hash", not "encrypted": nothing can decrypt it. Moving or renaming `passwords.js` breaks the link.
+    - Checked: `npm run check` (42 pass, 2 skipped); `ui/servers.mjs` at 1280×720 and 1024×600, all ok, and the note fits in both pictures; the file's GitHub address answers 200.
 
 ## Verified, by round
 
