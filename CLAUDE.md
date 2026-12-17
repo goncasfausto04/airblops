@@ -4,7 +4,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`; `maps/escritorio/` has none, its plan is in `layout.js`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
-- **`docs/history.md`:** every round (one request each; rounds 1 to 75 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
+- **`docs/history.md`:** every round (one request each; rounds 1 to 76 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
 - **`todo.md`:** planned features, not built yet (levels, credits, skins, attachments), split into steps, one per session. Read it before starting one of them; tick the step when its round is recorded.
 - **Skills (`.claude/skills/`):** `record-round` (once the user approves a piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
 - **Agents (`.claude/agents/`):** `scout` (searches the code and returns a short map) and `test-runner` (runs the harnesses and reports only the results). See "Keeping sessions small".
@@ -27,6 +27,7 @@ Everything read stays in the conversation and is read again at every step, so br
 - `client/src/`: one component per folder (`core`, `world`, `maps`, `weapons`, `player`, `zombies`, `bots`, `match`, `net`, `audio`, `effects`, `characters`, `ui`, `app`, `assets`). Every file starts with a header comment saying what it owns and its API; `client/src/index.js` has the full folder map.
 - `server/src/`: HTTP + WebSocket relay, accounts and records (see `server/CLAUDE.md`).
 - `shared/protocol.js`: the single source of truth for message types, account paths and rules (`usernameProblem`, `passwordProblem`), `sanitizeGameMessage()`, `PROTOCOL_VERSION` and `SERVER_MAPS`. Both sides import it (the client through `@shared`).
+- `shared/progress.js`: the rules of XP, levels, credits and class levels; the server pays by them and the client shows them.
 - `tools/`: browser test harnesses and the glove-fitting tools (own `package.json`, not part of the build; `tools/README.md`).
 - `scripts/bake-lisbon.js`, `scripts/bake-airport.js`, `scripts/bake-skyline.js`: regenerate the bridge's and the airport's Lisbon scenery data (shared code in `scripts/lib/`). `docs/`: screenshots and `history.md`.
 
@@ -39,7 +40,7 @@ Everything read stays in the conversation and is read again at every step, so br
 - **Conventions:** metres, +Y up, yaw 0 faces −Z.
 - **Module communication:** each module exposes one namespace object (`World`, `Player`, `UI`, `Net`, …) and talks to others only through those and `S`. Circular imports exist but are only touched at runtime, never while a module is being evaluated.
 - **Lint:** ESLint `no-undef` is the safety net for missing imports; run `npm run lint` after moving code. `.github/**` is ignored.
-- **Multiplayer model:** gameplay is client-authoritative (the shooter decides hits). The server validates and relays; the only state it keeps is the records (kills/deaths, zombies runs). Shared simulations have one host client (bots: `bots/`; the horde: `zombies/`).
+- **Multiplayer model:** gameplay is client-authoritative (the shooter decides hits). The server validates and relays; the only state it keeps is the records (kills/deaths, zombies runs) and each account's progress. Shared simulations have one host client (bots: `bots/`; the horde: `zombies/`).
 - **Protocol changes:** a change to messages, `SERVER_MAPS` or anything both sides must agree on bumps `PROTOCOL_VERSION` in `shared/protocol.js`, and both Render and Vercel must be redeployed (until then joins fail with "Game and server versions differ").
 - **Pause on a server doesn't stop the world:** `sharedPause()` keeps `Match.update` running whenever the player is on a server (even alone). Gameplay code that reads keys goes through `Input.held(action)` (nothing while paused) or checks `isLive()`.
 - **Keys belong to the player:** never read a key code or write a key's name in gameplay code or on-screen text. Add the action to `core/keybinds.js` and use `Input.held(action)`, `ACTIONS` in `app/controls.js` and `Keybinds.name(action)`.
@@ -53,6 +54,6 @@ Everything read stays in the conversation and is read again at every step, so br
 - **Deploy config:** Vercel builds from the repo root with `vercel.json`. Its `ignoreCommand` skips a build only when nothing in `client/`, `shared/` or `vercel.json` changed since `VERCEL_GIT_PREVIOUS_SHA`, and must exit only 0 (skip) or 1 (build): `git diff` exits 128 when the shallow clone lacks that commit, hence `|| exit 1` (comparing with `HEAD^` once skipped every push that ended in a docs commit). Render uses no `rootDir`, so `shared/` is importable from the server.
 
 ## Testing in a browser
-- **Debug handle:** `?debug` exposes `window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Zombies, Horde }`. Use it for live state: a harness that imports game modules (`await import('/src/zombies/horde.js')`) may get a separate instance; import only pure data such as `zombies/rules.js`.
+- **Debug handle:** `?debug` exposes `window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Progress, Zombies, Horde }`. Use it for live state: a harness that imports game modules (`await import('/src/zombies/horde.js')`) may get a separate instance; import only pure data such as `zombies/rules.js`.
 - **Server override (dev builds only):** `?server=<url>` overrides `VITE_SERVER_URL`; `?server=` (empty) forces offline mode (singleplayer only). To test a production build, build with `VITE_SERVER_URL=http://localhost:8787` and serve with `vite preview` (`--bypass-lock` if another preview runs).
 - **Harnesses:** `tools/` drives the system Firefox headless with `puppeteer-core` (`npm install --prefix tools`); see `tools/CLAUDE.md` and `tools/README.md`, and the `verify` skill for which ones a change needs.

@@ -6,7 +6,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 # Verify a change
 
 ## Always
-- `npm run check` from the repo root: ESLint, the server tests (42 pass, 2 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
+- `npm run check` from the repo root: ESLint, the server tests (52 pass, 3 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
 
 ## Running the browser harnesses
 - `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on a spare port so you don't clash with the user's `npm run dev`:
@@ -31,7 +31,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |
 | A viewmodel animation or pose | `viewmodel/states.mjs` (real keys), `viewmodel/phases.mjs` (frozen frames) |
 | Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`); after a change to the A350's flight deck or `world/physics.js`, `world/escape.mjs` |
-| Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures; `ui/servers.mjs` for the login, the server list or joining |
+| Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures; `ui/servers.mjs` for the login, the server list or joining; `ui/progress.mjs` for levels, credits, class locks or anything that earns |
 | Keys, mouse buttons, the Controls card | `ui/keys.mjs` (27 checks) |
 | Performance | `match/profile.mjs` (time), `match/cost.mjs` (triangles and draw calls by direction) |
 | Accounts, server, protocol | `npm test`; a local server (`npm run dev`, or the server with `ACCOUNTS_FILE` set to a scratch file) and a real login |
