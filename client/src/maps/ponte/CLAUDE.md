@@ -9,3 +9,4 @@ Files: `layout.js` (numbers), `site.js` (deck, railings, end barricades), `mater
 - **The blast holes** are real holes: `HOLES` (`wreckage.js`) cuts the road sheet (`cutHoles`), skips the lane paint, places the road's soot (`materials.js`) and the zombies' ways up (`zombies/places/ponte.js`). Moving one moves all of that; keep crates and paint off them. Use this map's `scorch` and `sandWall`, not `B.props.scorch` and `B.props.sandbags` (dearer).
 - **Thin layers on the houses' walls** (boards, azulejos, wallpaper, casings) go through `lay` and `casing`, without colliders or shadows.
 - The menu's start, mode and server screens and its tile pictures are placed on this map (`MENU_MAP`).
+- **The houses' stair routes (round 83):** a route leaving a staircase walks past the end of the stair's side guard (depth 9 here) before it turns, or a bot's 0.4 m body catches on the guard's end.
