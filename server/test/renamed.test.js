@@ -39,7 +39,11 @@ test('the USP-S becomes the USP, the M4A1-S alone becomes the M4A1', () => {
 test('gold and diamond earned before are kept', () => {
   const was = ['m4a1', 'm4a1s', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usps'];
   const golds = migrateProgress(old({ guns: Object.fromEntries(was.map((g) => [g, [150, 30, 0, 0]])) }));
-  assert.ok(hasDiamond(golds) && hasGold(golds, 'usp') && hasGold(golds, 'm4a1'));
+  assert.ok(hasGold(golds, 'usp') && hasGold(golds, 'm4a1'));
+  // diamond takes gold on every gun, the AUG (added after the rename) too
+  assert.ok(!hasDiamond(golds));
+  const all = migrateProgress(old({ guns: Object.fromEntries([...was, 'aug'].map((g) => [g, [150, 30, 0, 0]])) }));
+  assert.ok(hasDiamond(all));
   // gold on the M4A1-S alone is gold on the M4A1
   assert.ok(hasGold(migrateProgress(old({ guns: { m4a1s: [150, 30, 0, 0] } })), 'm4a1'));
 });

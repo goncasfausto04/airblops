@@ -42,7 +42,7 @@ const CREDITS_PER_LEVEL = 100;
 export const CLASS_LEVELS = Object.freeze({ soldier: 1, scout: 1, breacher: 3, specops: 5, sniper: 7, heavy: 10 });
 
 /** Everything that can be credited with a kill: the guns and knife (ids of Config.WEAPONS), frags, the airstrike. */
-export const GUNS = Object.freeze(['m4a1', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'zephyr', 'm9', 'frag', 'airstrike']);
+export const GUNS = Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'zephyr', 'm9', 'frag', 'airstrike']);
 
 /**
  * Old gun ids and the one each now counts as (round 82): the M4A1-S merged into the M4A1, the USP-S became the

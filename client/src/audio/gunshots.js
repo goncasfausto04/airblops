@@ -26,6 +26,8 @@
 // action: [gain, pitch Hz, back s, home s] · tail: [gain, decay s, top Hz] · drive: how hard it clips · len: s
 const GUNS = {
   rifle:   { crack: [1.04, 0.0016], blast: [1.0, 0.0006], thump: [0.71, 98, 0.015], gas: [0.64, 0.024, 4650, 700], action: [0.10, 2100, 0.020, 0.058], tail: [0.13, 0.22, 1500], drive: 1.5, len: 1.1 },
+  // the AUG: the same round from a longer barrel (a little less blast, a lower thump), its action by the shooter's cheek
+  bullpup: { crack: [1.0, 0.0016], blast: [0.95, 0.0006], thump: [0.74, 92, 0.016], gas: [0.6, 0.026, 4300, 650], action: [0.15, 1900, 0.022, 0.062], tail: [0.13, 0.22, 1450], drive: 1.5, len: 1.1 },
   smg:     { crack: [0.83, 0.0013], blast: [0.9, 0.0005], thump: [0.53, 118, 0.011], gas: [0.56, 0.016, 4030, 800], action: [0.15, 2500, 0.015, 0.046], tail: [0.08, 0.14, 1400], drive: 1.4, len: 0.8 },
   lmg:     { crack: [0.88, 0.0018], blast: [1.0, 0.0007], thump: [0.87, 84, 0.019], gas: [0.68, 0.03, 3844, 520], action: [0.16, 1500, 0.018, 0.052], tail: [0.14, 0.24, 1200], drive: 1.6, len: 1.1 },
   sniper:  { crack: [1.38, 0.0026], blast: [1.1, 0.0009], thump: [1.05, 66, 0.034], gas: [0.76, 0.055, 4340, 380], action: null, tail: [0.24, 0.55, 1300], drive: 1.8, len: 2.4 },
@@ -44,6 +46,7 @@ const QUIET = {
   pistol: { snap: [0.9, 0.0024], thump: [0.65, 92, 0.014], gas: [0.75, 0.013, 0.019, 1700, 10000, 4500], action: [0.46, 0.032, 0.064], tail: [0.025, 0.09], len: 0.45 },
   // the ones a screw-on suppressor makes (round 78; shared/attachments.js), built by the same rule from the two above:
   // a bigger round, a lower and longer thump and gas; the bolt and the pump work by hand (no action)
+  bullpup: { snap: [1.45, 0.0038], thump: [0.82, 80, 0.015], gas: [0.6, 0.007, 0.014, 1450, 10500, 4400], action: [0.6, 0.032, 0.066], tail: [0.035, 0.12], len: 0.6 },
   smg:     { snap: [1.0, 0.0026], thump: [0.6, 100, 0.012], gas: [0.62, 0.008, 0.012, 1600, 11000, 4800], action: [0.5, 0.024, 0.05], tail: [0.03, 0.1], len: 0.5 },
   lmg:     { snap: [1.5, 0.004], thump: [0.9, 78, 0.016], gas: [0.62, 0.008, 0.015, 1400, 10500, 4200], action: [0.6, 0.028, 0.058], tail: [0.04, 0.13], len: 0.65 },
   sniper:  { snap: [1.8, 0.0045], thump: [1.1, 68, 0.022], gas: [0.7, 0.012, 0.022, 1300, 10500, 3800], action: null, tail: [0.05, 0.2], len: 0.9 },

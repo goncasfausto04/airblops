@@ -34,7 +34,7 @@ export const SKINS = Object.freeze({
   diamond: { name: 'Diamond', desc: 'Cut crystal that throws the light back. Earned, never sold.', kills: 0, price: null, earned: true }
 });
 
-export const SKIN_GUNS = Object.freeze(['m4a1', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'm9']);
+export const SKIN_GUNS = Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'm9']);
 export const MASTERY_GUNS = Object.freeze(SKIN_GUNS.filter((g) => g !== 'm9'));
 export const GOLD = Object.freeze({ kills: 150, heads: 30, knife: 50 });
 

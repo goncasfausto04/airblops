@@ -46,7 +46,7 @@ import { World } from '../world/index.js';
 
 const bots = [];
 const BOT_NAMES = ['A350_Ghost', 'Beluga_XL', 'A380_Titan', 'Toulouse_01', 'Hamburg_FAL', 'A321_Neo', 'Getafe_Ops', 'Filton_Wing', 'Mobile_AL', 'Tianjin_04', 'Broughton_W', 'Blagnac_Six'];
-const BOT_WEAPONS = ['m4a1', 'mp5k', 'awp', 'm870', 'm249'];
+const BOT_WEAPONS = ['m4a1', 'mp5k', 'awp', 'm870', 'm249', 'aug'];
 const FFA_SKINS = ['B', 'C', 'D', 'E'];
 const _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
 let botSkill = 1, nextId = 1, names = BOT_NAMES.slice();

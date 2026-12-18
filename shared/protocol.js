@@ -98,8 +98,8 @@
  * friendly matches but not cheat-proof.
  */
 
-/** v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 13;
+/** v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
+export const PROTOCOL_VERSION = 14;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -181,7 +181,7 @@ export const ERROR = Object.freeze({
 });
 
 /** Sound profiles a `shoot` message may ask for (Config.WEAPONS[*].audio). */
-const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife', 'ion', 'slash']);
+const SHOT_SOUNDS = Object.freeze(['rifle', 'bullpup', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife', 'ion', 'slash']);
 
 // ---------------------------------------------------------------------------
 // Room codes and names

@@ -29,6 +29,7 @@ const L = { x: 0, y: 1.6, z: 0, yaw: 0 };
 // Each gun's level, and how much of it goes to the shared reverb (its own tail is in the sound: gunshots.js)
 const SHOT = {
   rifle:   { vol: 0.53, rev: 0.12 },
+  bullpup: { vol: 0.53, rev: 0.12 },
   smg:     { vol: 0.46, rev: 0.08 },
   lmg:     { vol: 0.56, rev: 0.12 },
   sniper:  { vol: 0.75, rev: 0.26 },

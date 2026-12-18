@@ -34,6 +34,7 @@ const wallBuys = [
   { id: 'mp5k', price: 1000, x: 25, z: -OPS.halfZ - 0.04, nx: 0, nz: -1 },     // Bravo post, north wall
   { id: 'm4a1', price: 1300, x: 6, z: -HALF_Z - 0.17, nx: 0, nz: 1 },          // north railing (steel plate)
   { id: 'deagle', price: 800, x: -6.4, z: HALF_Z + 0.17, nx: 0, nz: -1 },      // south railing (steel plate)
+  { id: 'aug', price: 1500, x: -HALF_X + 0.15, z: -5, nx: 1, nz: 0 },        // Lisbon end, container wall
   { id: 'awp', price: 1750, x: HALF_X - 0.15, z: -5, nx: -1, nz: 0 }           // Almada end, container barricade
 ];
 

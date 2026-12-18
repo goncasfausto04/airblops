@@ -50,6 +50,14 @@ const WEAPONS = {
     adsTime: 0.20, adsFov: 56, moveMult: 0.97, sightY: 0.0705, hip: [0.128, -0.128, -0.255], adsZ: -0.155,
     stats: { damage: 62, rate: 78, range: 70, mobility: 72 }
   },
+  aug: {
+    id: 'aug', name: 'AUG', slot: 1, category: 'Bullpup rifle', audio: 'bullpup',
+    damage: 31, damageMin: 23, rangeStart: 22, rangeEnd: 50, headMult: 1.8, fireRate: 0.088, auto: true,
+    magSize: 30, reloadTime: 2.3, reloadEmptyTime: 2.8,
+    spreadHip: 0.032, spreadAds: 0.0012, spreadMove: 0.030, recoilKick: 0.0085, recoilSide: 0.0040,
+    adsTime: 0.22, adsFov: 56, moveMult: 0.96, sightY: 0.0705, hip: [0.13, -0.134, -0.27], adsZ: -0.155,
+    stats: { damage: 60, rate: 72, range: 74, mobility: 70 }
+  },
   mp5k: {
     id: 'mp5k', name: 'MP5K', slot: 1, category: 'Submachine gun', audio: 'smg',
     damage: 25, damageMin: 16, rangeStart: 12, rangeEnd: 30, headMult: 1.6, fireRate: 0.066, auto: true,
@@ -133,7 +141,7 @@ const CLASSES = [
   { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'usp',    hp: 90,  speed: 1.12, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
   { id: 'heavy',    name: 'A380 Heavy',    role: 'Gunner',      primary: 'm249',  secondary: 'deagle', hp: 130, speed: 0.88, grenades: 2, perk: 'Flak jacket',     perkDesc: 'Takes 50% less explosive damage.' },
   { id: 'breacher', name: 'A330 Breacher', role: 'Entry',       primary: 'm870',  secondary: 'deagle', hp: 110, speed: 1.02, grenades: 3, perk: 'Danger close',    perkDesc: 'Carries 3 frags with a larger blast radius.' },
-  { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'm4a1',  secondary: 'usp',    hp: 100, speed: 1.05, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }
+  { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'aug',   secondary: 'usp',    hp: 100, speed: 1.05, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }
 ];
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };

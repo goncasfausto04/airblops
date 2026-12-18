@@ -20,7 +20,7 @@ const old = (f) => { try { return execFileSync('git', ['show', `${ref}:client/sr
 const before = { sfx: old('sfx.js'), shots: old('gunshots.js') };
 
 const LEAD = 1;   // s first with one faint click in it: the compressor starts closed and opens only while something plays (cut from the files)
-const GUNS = [['M4A1', 'rifle', 0, 0.082], ['M4A1-S', 'rifle', 1, 0.092], ['MP5K', 'smg', 0, 0.066], ['M249', 'lmg', 0, 0.074], ['AWP', 'sniper', 0, 1.25],
+const GUNS = [['M4A1', 'rifle', 0, 0.082], ['M4A1-S', 'rifle', 1, 0.092], ['AUG', 'bullpup', 0, 0.088], ['AUG suppressed', 'bullpup', 1, 0.088], ['MP5K', 'smg', 0, 0.066], ['M249', 'lmg', 0, 0.074], ['AWP', 'sniper', 0, 1.25],
   ['M870', 'shotgun', 0, 0.82], ['Desert Eagle', 'magnum', 0, 0.3], ['USP-S', 'pistol', 1, 0.14]];
 const rows = [];
 for (const [name, kind, sup, rate] of GUNS) {

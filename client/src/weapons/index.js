@@ -32,6 +32,7 @@ import { Assets } from '../assets/index.js';
 import { addMuzzle, hasAttachments, lookKey, muzzleOf, stats } from './attachments.js';
 import { addHands, prewarmHands } from './hands.js';
 import { makeKit } from './kit.js';
+import { buildAUG } from './models/aug.js';
 import { buildAWP } from './models/awp.js';
 import { buildDeagle } from './models/deagle.js';
 import { buildKnife } from './models/knife.js';
@@ -55,6 +56,7 @@ function createModel(id, vm, look, held = vm) {
   let info;
   switch (id) {
     case 'm4a1': info = buildM4(K, R, parts, look); break;
+    case 'aug': info = buildAUG(K, R, parts, look); break;
     case 'mp5k': info = buildMP5(K, R, parts, look); break;
     case 'm249': info = buildM249(K, R, parts, look); break;
     case 'awp': info = buildAWP(K, R, parts, look); break;

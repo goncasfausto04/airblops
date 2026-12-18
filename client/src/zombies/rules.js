@@ -81,7 +81,7 @@ export function speedTier(round, r = Math.random()) {
 }
 
 /** Reserve magazines per gun (the reserve doubles once overhauled). */
-const RESERVE_MAGS = { usp: 4, deagle: 5, mp5k: 6, m4a1: 6, m249: 3, awp: 6, m870: 6, zephyr: 8 };
+const RESERVE_MAGS = { usp: 4, deagle: 5, mp5k: 6, m4a1: 6, aug: 7, m249: 3, awp: 6, m870: 6, zephyr: 8 };
 export const maxReserve = (wep, up = false) => Math.round(wep.magSize * (up ? 1.5 : 1) * (RESERVE_MAGS[wep.id] ?? 5) * (up ? 1.4 : 1));
 export const OVERHAUL = { damage: 2, mag: 1.5, suffix: ' Mk II' };
 
@@ -108,7 +108,7 @@ export function zombieDamage(wep, zone) {
  * often, the M249 and the AWP rarely, and the Zephyr (the crate's own, never on a wall) about one
  * roll in thirty.
  */
-export const CRATE_POOL = [['usp', 3], ['deagle', 3], ['mp5k', 3], ['m870', 3], ['m4a1', 2], ['m249', 1.5], ['awp', 1.5], ['zephyr', 0.6]];
+export const CRATE_POOL = [['usp', 3], ['deagle', 3], ['mp5k', 3], ['m870', 3], ['m4a1', 2], ['aug', 2], ['m249', 1.5], ['awp', 1.5], ['zephyr', 0.6]];
 
 export const PERKS = {
   armour: { name: 'Armour Plating', price: 2500, color: '#d6453d', desc: 'Health 250' },

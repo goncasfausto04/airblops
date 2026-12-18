@@ -38,7 +38,7 @@ const VMS = { pos: new THREE.Vector3(), rot: new THREE.Vector3(), sprint: 0, sli
 /** Recoil impulses per sound profile: [push back, muzzle rise]. */
 /** The steepest muzzle-down pitch a pose may reach (radians; see the end of animate()). */
 const MAX_DIP = 0.45;
-const KICK = { rifle: [0.5, 2.0], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6], ion: [0.8, 4.6] };
+const KICK = { rifle: [0.5, 2.0], bullpup: [0.42, 1.6], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6], ion: [0.8, 4.6] };
 const _e = new THREE.Euler();
 const SWING = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };   // knife swing offsets, unsmoothed
 const _v = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();

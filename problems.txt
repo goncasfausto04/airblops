@@ -44,3 +44,5 @@ NOT CHECKED (may be fine)
   601,000 triangles (692,000 before it), with more draw calls (about 239, from 185).
 - Getting out of the A350's cockpit by hand, with the keyboard: only tested by tools/world/escape.mjs.
 - Zombies finding their way round the A350's new wings and engines (changed in round 49).
+- tools/match/arena.mjs: "the bot comes up the stairs after a player on the gallery" failed once (99.0 m)
+  and passed on the rerun (2026-12-18), so the office bot's stair route is sometimes missed.

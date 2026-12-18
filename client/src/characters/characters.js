@@ -18,6 +18,8 @@
  *
  * Holding the gun depends on the weapon's info.hold:
  *   'rifle'   (default) the stock butt sits in the right shoulder pocket, cheek on the stock
+ *   'bullpup' a rifle hold whose support elbow points out to the side: a fist on a vertical foregrip
+ *             at arm's length (the AUG) twists the forearm under the rifle's elbow
  *   'pistol'  two-handed isosceles stance at arm's length in front of the face
  *   'knife'   one-handed low ready, blade forward; the free hand up as a guard
  * The gloves sit where the first-person hands do on that gun (info.hands) and the arms reach them by IK.
@@ -53,6 +55,7 @@ const ARMS_Y = 0.46;                        // the arms' frame, above the spine'
 /** Per hold type: the right glove's grip point (rifles seat the butt instead), the gun's tilt, the head, the elbows' directions. */
 const HOLDS = {
   rifle: { headTilt: -0.16, headRoll: -0.1, right: [0.7, -0.72, 0.25], left: [-0.5, -0.86, -0.1] },
+  bullpup: { headTilt: -0.16, headRoll: -0.1, right: [0.7, -0.72, 0.25], left: [-0.95, -0.3, 0] },
   pistol: { headTilt: -0.07, headRoll: 0, grip: [0.035, 0.475, -0.5], right: [0.7, -0.7, 0.1], left: [-0.7, -0.7, 0.1] },
   knife: { headTilt: -0.04, headRoll: 0, grip: [0.17, 0.22, -0.33], tilt: 0.35, right: [0.6, -0.5, 0.6], left: [-0.7, -0.7, 0.3] }
 };

@@ -47,6 +47,7 @@ export const SIGHTS = Object.freeze({ iron: 'Iron sights', scope: 'Sniper scope'
 
 export const FITS = Object.freeze({
   m4a1: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 45 },
+  aug: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 42 },
   mp5k: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 45 },
   m249: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 0 },
   awp: { sight: ['scope', 'iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 8 },

@@ -19,7 +19,7 @@ import { zombieHealth, zombiesInRound, spawnDelay, speedTier, zombieDamage, CRAT
 
 const WEAPONS = {   // the stats the table needs (client/src/core/config.js)
   usp: { damage: 34, headMult: 2.1 }, deagle: { damage: 56, headMult: 2.2 }, mp5k: { damage: 25, headMult: 1.6 },
-  m4a1: { damage: 30, headMult: 1.8 }, m249: { damage: 28, headMult: 1.6 },
+  m4a1: { damage: 30, headMult: 1.8 }, aug: { damage: 31, headMult: 1.8 }, m249: { damage: 28, headMult: 1.6 },
   awp: { damage: 115, headMult: 2.5 }, m870: { damage: 17 * 9, headMult: 1.35 }, zephyr: { damage: 800, headMult: 1.5 }
 };
 const lastRound = (dmg) => { if (dmg < zombieHealth(1)) return 0; let r = 1; while (r < 99 && zombieHealth(r + 1) <= dmg) r++; return r; };

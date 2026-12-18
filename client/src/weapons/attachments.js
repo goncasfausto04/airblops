@@ -32,6 +32,7 @@ import { acog, holoSight, miniDot, redDot } from './optics.js';
  */
 const MOUNTS = {
   m4a1: { sight: { z: -0.03, railTop: 0.0375, at: { holo: 0.0705 } }, sup: { z: -0.47, y: 0, r: 0.0178, len: 0.179 } },
+  aug: { sight: { z: -0.03, railTop: 0.0375 }, sup: { z: -0.382, y: 0, r: 0.0178, len: 0.179 } },
   mp5k: { sight: { z: -0.02, railTop: 0.0405, at: { reddot: 0.07 } }, sup: { z: -0.295, y: 0.002, r: 0.0168, len: 0.15 } },
   m249: { sight: { z: -0.045, railTop: 0.0655, at: { holo: 0.0935 } }, sup: { z: -0.6, y: 0.004, r: 0.0195, len: 0.17 } },
   awp: { sight: { z: -0.055, railTop: 0.0255 }, iron: 0.038, sup: { z: -0.655, y: 0, r: 0.019, len: 0.17 } },
