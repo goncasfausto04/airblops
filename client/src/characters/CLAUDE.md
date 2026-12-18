@@ -12,3 +12,4 @@ The soldiers: bots, other players' avatars and the menu's operators. `characters
 - **The body is drawn whole, also under the gear:** skipping what the gear covers saved 0.5% of the triangles and left holes in the head and armpits. `gearProxies` are rough volumes for shading only, never a test of what is hidden. After a mesh change run `tools/characters/holes.mjs`.
 - **Materials need `skinning: true`** (r128), and `soldier-material.js` replaces r128 shader chunks.
 - Zombies are not characters: they are instanced bodies in `zombies/model.js`.
+- **Holds:** a gun picks its stance by `info.hold` (`HOLDS`). The AUG's `bullpup` hold points the support elbow out to the side: a fist on a vertical foregrip at arm's length twists the forearm under the rifle hold's elbow (round 85). Look at a new gun's soldier (`tools/characters/studio.mjs hands`).
