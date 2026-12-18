@@ -60,6 +60,7 @@
  *             'mp' | 'zm' | 'ar', downed flag, health, kills, deaths, points), the gun held and its
  *             look (skin and attachments), and the account's level
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
+ *             (kind 'knife': a shuriken; 'slash': a knife swing that broke glass, from the eye to its reach)
  *   hit       damage dealt to one player (`to`)
  *   killfeed  kill notification. The victim sends it; `killerId` is set when the
  *             killer was another real player, and only then does the server count
@@ -97,8 +98,8 @@
  * friendly matches but not cheat-proof.
  */
 
-/** v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 12;
+/** v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
+export const PROTOCOL_VERSION = 13;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -180,7 +181,7 @@ export const ERROR = Object.freeze({
 });
 
 /** Sound profiles a `shoot` message may ask for (Config.WEAPONS[*].audio). */
-const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife', 'ion']);
+const SHOT_SOUNDS = Object.freeze(['rifle', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'knife', 'ion', 'slash']);
 
 // ---------------------------------------------------------------------------
 // Room codes and names

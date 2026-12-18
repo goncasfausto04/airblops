@@ -17,7 +17,8 @@
  *                                         (owner 'remote': another player's, which never explodes
  *                                         here: their `boom` removes it with removeGrenade(id))
  *   ejectShell(pos, kind)                 brass in the first-person scene
- *   shatterAlong(a, b), shatterNear(p, r) break windows on a shot's path / in a blast (shards, sound)
+ *   shatterAlong(a, b), shatterNear(p, r) break windows on a shot's path / in a blast (shards, sound);
+ *                                         shatterAlong returns how many broke
  *   shuriken(from, to, o)                 spinning thrown star; o.onStep(a, b) sees each flight step
  *   update(dt, onExplode(pos, owner, id), onBounce), clear(), removeGrenade(id)
  *   grenades (live list), shake() / addShake(v)
@@ -291,7 +292,7 @@ function shatter(p) {
   particles(sparkSys, c, 12, 2.4, 0xe4f6ff, 0.5, 0.9, 0.5);
   Sfx.play('glass', { pos: c.clone() });
 }
-function shatterAlong(a, b) { World.glassAlong(a, b).forEach(shatter); }
+function shatterAlong(a, b) { const broken = World.glassAlong(a, b); broken.forEach(shatter); return broken.length; }
 function shatterNear(p, r) { World.glassNear(p, r).forEach(shatter); }
 
 // ---------- Shurikens ----------

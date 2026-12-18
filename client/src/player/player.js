@@ -570,6 +570,12 @@ function melee(heavy) {
 function resolveMelee() {
   const wep = Config.WEAPONS.m9, cam = camera();
   _fwd.set(0, 0, -1).applyQuaternion(cam.quaternion);
+  // the blade breaks the glass in its reach (up to the first solid thing), and the others see it break
+  const wall = World.raycast(cam.position, _fwd, wep.range, true);
+  _v3.copy(cam.position).addScaledVector(_fwd, wall ? wall.dist : wep.range);
+  if (Effects.shatterAlong(cam.position, _v3)) {
+    Net.send({ type: 'shoot', fx: cam.position.x, fy: cam.position.y, fz: cam.position.z, tx: _v3.x, ty: _v3.y, tz: _v3.z, kind: 'slash', sup: true });
+  }
   if (zombies()) {
     const z = Zombies.meleeTarget(cam.position, _fwd, wep.range);
     if (!z) return;

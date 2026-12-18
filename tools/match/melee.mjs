@@ -1,6 +1,6 @@
 /**
  * Melee through walls: the knife must hit a bot in the open and miss one behind a wall within its
- * reach (2.6 m), and in zombies a zombie must still hit a player standing in the open.
+ * reach (2.6 m), break a glass pane within reach, and in zombies a zombie must still hit a player standing in the open.
  *
  *   node match/melee.mjs [map]          default ponte
  *
@@ -63,6 +63,34 @@ const check = (name, ok, info) => { console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}
     if (kind === 'open') check('knife hits a bot in the open', r.after < r.before, r);
     else check('knife misses a bot behind a wall', r.after === r.before, r);
   }
+  // ---- The knife breaks a pane within its reach ----
+  const glass = await page.evaluate(async (threeUrl) => {
+    const THREE = await import(threeUrl);
+    const A = window.airblops, W = A.World, P = A.S.player, eye = A.Config.PHYS.eyeStand, V = (x, y, z) => new THREE.Vector3(x, y, z);
+    let spot = null;
+    for (let n = 0; n < 6000 && !spot; n++) {
+      const a = W.randomFreePoint();
+      if (!a) continue;
+      const g = W.raycast(V(a.x, a.y + 1.2, a.z), V(0, -1, 0), 3, 'move');
+      if (!g) continue;
+      const fy = g.point.y;   // (raycast reuses its result object)
+      for (let k = 0; k < 16 && !spot; k++) {
+        const ang = (k / 16) * Math.PI * 2, d = V(-Math.sin(ang), 0, -Math.cos(ang));
+        const h = W.raycast(V(a.x, fy + eye, a.z), d, 2.4, 'move');
+        if (h && h.surface === 'glass' && h.dist > 0.5) spot = { x: a.x, y: fy, z: a.z, yaw: ang, dist: h.dist };
+      }
+    }
+    if (!spot) return null;
+    const ray = () => W.raycast(V(spot.x, spot.y + eye, spot.z), V(-Math.sin(spot.yaw), 0, -Math.cos(spot.yaw)), 2.4, 'move');
+    P.pos.set(spot.x, spot.y, spot.z); P.vel.set(0, 0, 0); P.yaw = spot.yaw; P.pitch = 0;
+    await new Promise((res) => setTimeout(res, 300));
+    const before = ray()?.surface;
+    A.Player.quickKnife();
+    await new Promise((res) => setTimeout(res, 1200));
+    return { spot, before, after: ray()?.surface ?? 'nothing' };
+  }, threeUrl);
+  if (!glass) console.log('skip knife breaks a pane: no pane within reach of a sampled standing spot on this map');
+  else check('knife breaks a pane in reach', glass.before === 'glass' && glass.after !== 'glass', glass);
   check('no page errors (knife)', !errors.length, errors.slice(0, 5));
   await browser.close();
 }

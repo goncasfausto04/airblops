@@ -126,6 +126,7 @@ const handlers = {
       }
       case MSG.SHOOT: {
         const a = new THREE.Vector3(msg.fx, msg.fy, msg.fz), b = new THREE.Vector3(msg.tx, msg.ty, msg.tz);
+        if (msg.kind === 'slash') { Effects.shatterAlong(a, b); break; }   // a knife broke glass: nothing else to show or hear
         const p = peers.get(from);
         if (p && p.inMatch && sameMode(p)) callbacks.onPeerShot?.(p, a, msg.sup);
         if (msg.kind === 'knife') { remoteStar(a, b); break; }   // a shuriken (the "ninja" cheat)
