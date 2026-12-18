@@ -13,6 +13,7 @@
  *   recordZombies(key, { round, score, kills })   -> { best: { round, score, kills }, improved }
  *   records(key) -> { kills, deaths, zombies: { round, score, kills, games } }
  *   leaderboards(limit) -> { zombies: [{ username, round, score, kills }], players: [{ username, kills, deaths }] }
+ *                          admin accounts are left out (their own records() still has everything)
  * Progress (server/src/progress.js; clock: how far the time of the reported matches has run, ms):
  *   progress(key) -> { xp, credits, guns, skins, clock }
  *   pay(key, reportId, apply) -> { progress, duplicate }, or null if apply(progress) returned null (nothing is kept);
@@ -54,7 +55,7 @@ export function createLocalStore(file = null) {
   const record = (key) => (data.stats[key] ??= emptyRecord());
   const nameOf = (key) => data.accounts.find((a) => a.key === key)?.username ?? key;
 
-  return {
+  const store = {
     kind: file ? 'file' : 'memory',
     init: load,
     async ping() {},
@@ -94,7 +95,9 @@ export function createLocalStore(file = null) {
     },
     async leaderboards(limit = 10) {
       await load();
-      const all = Object.entries(data.stats).map(([key, r]) => ({ key, ...r }));
+      // admins stay off the boards; asked through find() at call time, so the flag is read as login reads it
+      const all = [];
+      for (const [key, r] of Object.entries(data.stats)) if (!(await store.find(key))?.admin) all.push({ key, ...r });
       const zombies = all.filter((r) => r.zmRound > 0)
         .sort((a, b) => b.zmRound - a.zmRound || b.zmScore - a.zmScore).slice(0, limit)
         .map((r) => ({ username: nameOf(r.key), round: r.zmRound, score: r.zmScore, kills: r.zmKills }));
@@ -130,4 +133,5 @@ export function createLocalStore(file = null) {
     },
     async close() {}
   };
+  return store;
 }

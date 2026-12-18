@@ -77,7 +77,7 @@ export function buildAWP(K, R, parts, look = null) {
     const sy = sightY('awp', sight);
     peepSight(K, R, sy, 0.0255, 0.06);
     K.cylZ(R, 0.0128, 0.0128, 0.016, M.steelDark, 0, 0, -0.625, 18);
-    frontPost(K, R, sy, 0.011, -0.625);
+    frontPost(K, R, sy, 0.011, -0.625, 0.0038);
   }
   return {
     grips: { right: [0, -0.094, 0.076], left: [0, -0.062, -0.17] },

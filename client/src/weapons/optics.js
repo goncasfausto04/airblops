@@ -9,7 +9,7 @@ import { Assets } from '../assets/index.js';
 import { M, innerDark } from './kit.js';
 
 /** A group a weapon skin leaves alone. */
-function plain(parent) {
+export function plain(parent) {
   const g = new THREE.Group();
   g.userData.plain = true;
   parent.add(g);
@@ -94,44 +94,109 @@ export function scope(K, parent, sy, z, railTop) {
   });
 }
 
-/** rearZ or frontZ null: no rear (a red dot stands there) or no front sight. */
+// ---- iron sights: one sight picture per family (round 80) ----
+// Each is a K.section cut across the bore (holes are apertures), so what the eye sees from behind is the
+// part's real outline. Keys carry every height that changes the outline.
+
+/** A circle as an outline for K.section holes: n corners, no fillets. */
+const circle = (r, cx, cy, n = 18) => Array.from({ length: n }, (_, i) =>
+  [cx + r * Math.cos((2 * Math.PI * i) / n), cy + r * Math.sin((2 * Math.PI * i) / n), 0]);
+const mm = (v) => (v * 1000).toFixed(1);
+
+/**
+ * Pistols (and the Zephyr): a one-piece rear with a square notch, its top level with the post's tip (the
+ * aim point, sy), a tritium dot either side; a post on the slide with a bigger dot (fibre: orange).
+ * rearZ or frontZ null: no rear (a red dot stands there) or no front sight.
+ */
 export function ironSights(K, parent, sy, slideTop, rearZ, frontZ, fiber = false) {
-  const p = plain(parent);
-  if (rearZ != null) rearSight(K, p, sy, slideTop, rearZ);
-  const fh = sy - slideTop;
-  if (frontZ != null) K.box(p, 0.0034, fh, 0.009, M.steelDark, 0, slideTop + fh / 2, frontZ, 0.0006);
-  if (!K.lod && frontZ != null) K.sph(p, 0.0013, fiber ? M.fiber : M.tritium, 0, sy - 0.0013, frontZ + 0.0046, 8, 6);
+  const p = plain(parent), h = sy - slideTop;
+  if (rearZ != null) {
+    const g = 0.003, nb = h - 0.0048;   // notch half-width, notch bottom
+    K.section(p, `irs_rear_${mm(h)}`, [[-0.0112, 0], [0.0112, 0], [0.0112, h, 0.0009], [g, h, 0.0003], [g, nb, 0.0005],
+      [-g, nb, 0.0005], [-g, h, 0.0003], [-0.0112, h, 0.0009]], 0.009, M.steelDark, { y: slideTop, z: rearZ, edge: 0.0006 });
+    if (!K.lod) [-1, 1].forEach((s) => K.sph(p, 0.0011, M.tritium, s * 0.0072, sy - 0.0024, rearZ + 0.0045, 8, 6));
+  }
+  if (frontZ != null) {
+    K.section(p, `irs_post_${mm(h)}`, [[-0.0022, 0], [0.0022, 0], [0.002, h, 0.0004], [-0.002, h, 0.0004]], 0.009, M.steelDark,
+      { y: slideTop, z: frontZ, edge: 0.0005 });
+    if (!K.lod) K.sph(p, 0.0015, fiber ? M.fiber : M.tritium, 0, sy - 0.0021, frontZ + 0.0043, 8, 6);
+  }
+}
+
+/** The rear sights' foot: a clamp block across the rail or receiver, top at baseTop + 0.005. */
+const foot = (K, p, baseTop, z, w = 0.024, d = 0.02) => K.box(p, w, 0.005, d, M.steelDark, 0, baseTop + 0.0025, z, 0.001);
+
+/**
+ * A rifle's rear sight (the flip-up kind, up): a flat aperture plate, its hole centred at sy, between two
+ * guard ears that rise just above it, a windage knob on the right. baseTop: the top of what it stands on.
+ */
+export function peepSight(K, parent, sy, baseTop, z) {
+  const p = plain(parent), b = baseTop + 0.005, h = sy - b, top = h + 0.0038;
+  foot(K, p, baseTop, z);
+  K.section(p, `peep2_${mm(h)}`, [[-0.0036, 0], [0.0036, 0], [0.0036, top, 0.0035], [-0.0036, top, 0.0035]], 0.0022, M.steelDark,
+    { y: b, z, edge: 0.0004, holes: [circle(0.0023, 0, h)] });
+  [-1, 1].forEach((s) => K.section(p, `peep2_ear${s}_${mm(h)}`, [[s * 0.0058, 0], [s * 0.0084, 0], [s * 0.0078, h + 0.0012, 0.0008], [s * 0.006, h + 0.0012, 0.0006]],
+    0.01, M.steelDark, { y: b, z, edge: 0.0005 }));
+  K.cylX(p, 0.0026, 0.0026, 0.003, M.steelDark, 0.0135, b + 0.0028, z, 12);   // windage knob
 }
 
 /**
- * A rifle's iron sights standing on a rail or a receiver (the flip-up kind, up): behind, a peep ring
- * centred at sy on an upright between two guard ears; in front, a post whose tip is at sy between its
- * wings. baseTop: the top of what each stands on (rear, front).
+ * A rifle's front sight: a post whose tip is at sy (w wide at its foot: wider on the long guns, so it
+ * still shows at their sight radius) rising out of a U of protecting wings a little taller than it.
  */
-export function peepSight(K, parent, sy, baseTop, z) {
-  const p = plain(parent), b = baseTop + 0.005, ring = 0.0034;
-  K.box(p, 0.024, 0.005, 0.02, M.steelDark, 0, baseTop + 0.0025, z, 0.001);
-  K.box(p, 0.0045, sy - ring - b, 0.003, M.steelDark, 0, (b + sy - ring) / 2, z);
-  K.add(p, Assets.getGeo('peep_ring', () => new THREE.TorusGeometry(ring, 0.0012, 6, 16)), M.steelDark, 0, sy, z);
-  [-1, 1].forEach((s) => K.box(p, 0.0025, sy - b, 0.01, M.steelDark, s * 0.0095, (b + sy) / 2, z, 0.0005));
-}
-
-export function frontPost(K, parent, sy, baseTop, z) {
-  const p = plain(parent), b = baseTop + 0.005;
+export function frontPost(K, parent, sy, baseTop, z, w = 0.0026) {
+  const p = plain(parent), b = baseTop + 0.005, h = sy - b, H = h + 0.003, f = Math.min(0.006, h * 0.4);
   K.box(p, 0.02, 0.005, 0.016, M.steelDark, 0, baseTop + 0.0025, z, 0.001);
-  K.box(p, 0.0026, sy - b, 0.003, M.steelDark, 0, (b + sy) / 2, z);
-  [-1, 1].forEach((s) => K.box(p, 0.0025, sy + 0.003 - b, 0.01, M.steelDark, s * 0.0075, (b + sy + 0.003) / 2, z, 0.0005));
+  K.section(p, `fp_post_${mm(h)}_${mm(w)}`, [[-w / 2, 0], [w / 2, 0], [w * 0.4, h], [-w * 0.4, h]], 0.003, M.steelDark, { y: b, z, edge: 0 });
+  K.section(p, `fp_wings_${mm(h)}`, [[-0.0092, 0], [0.0092, 0], [0.0092, f, 0.002], [0.0084, H, 0.0007], [0.0064, H, 0.0007], [0.0056, f + 0.002, 0.0025],
+    [-0.0056, f + 0.002, 0.0025], [-0.0064, H, 0.0007], [-0.0084, H, 0.0007], [-0.0092, f, 0.002]], 0.008, M.steelDark, { y: b, z, edge: 0.0005 });
 }
 
-function rearSight(K, p, sy, slideTop, rearZ) {
-  const rb = (sy - 0.004) - slideTop;
-  if (rb > 0.0005) K.box(p, 0.022, rb, 0.009, M.steelDark, 0, slideTop + rb / 2, rearZ, 0.0008);
-  K.box(p, 0.0074, 0.0062, 0.009, M.steelDark, -0.0073, sy - 0.0009, rearZ, 0.0008);
-  K.box(p, 0.0074, 0.0062, 0.009, M.steelDark, 0.0073, sy - 0.0009, rearZ, 0.0008);
-  if (!K.lod) {
-    K.sph(p, 0.0011, M.tritium, -0.0073, sy - 0.0012, rearZ + 0.0046, 8, 6);
-    K.sph(p, 0.0011, M.tritium, 0.0073, sy - 0.0012, rearZ + 0.0046, 8, 6);
-  }
+/**
+ * The SMG's rotary rear: a drum turning about the bore's axis with its apertures round the rim; the one in
+ * use (top) is a hole centred at sy, the others show as dark discs. It sits in a yoke on the receiver.
+ */
+export function drumSight(K, parent, sy, baseTop, z) {
+  const p = plain(parent), R = 0.0066, c = sy - 0.0041, b = baseTop + 0.005;
+  foot(K, p, baseTop, z, 0.022, 0.016);
+  K.section(p, `drum_${mm(sy)}_${mm(baseTop)}`, circle(R, 0, c - b, 24), 0.009, M.steelDark,
+    { y: b, z, edge: 0.0006, holes: [circle(0.0017, 0, sy - b, 14)] });
+  [-1, 1].forEach((s) => K.box(p, 0.0022, c - b, 0.012, M.steelDark, s * (R + 0.0013), (b + c) / 2, z, 0.0005));   // the yoke's cheeks
+  if (!K.lod) [[-1, 0], [1, 0], [0, -1]].forEach(([dx, dy]) => K.cylZ(p, 0.0012, 0.0012, 0.0006, M.inset, dx * 0.0041, c + dy * 0.0041, z + 0.0046, 10));
+}
+
+/**
+ * The machine gun's rear: a tall leaf hinged on the feed cover, its aperture at sy, the range knob on its
+ * right. No ears: it folds forward.
+ */
+export function leafSight(K, parent, sy, baseTop, z) {
+  const p = plain(parent), b = baseTop + 0.003, h = sy - b, top = h + 0.0048;
+  K.cylX(p, 0.0022, 0.0022, 0.014, M.steelDark, 0, b, z, 12);   // hinge
+  K.section(p, `leaf_${mm(h)}`, [[-0.0055, 0], [0.0055, 0], [0.0048, top, 0.0022], [-0.0048, top, 0.0022]], 0.0022, M.steelDark,
+    { y: b, z, edge: 0.0004, holes: [circle(0.0019, 0, h)] });
+  K.cylX(p, 0.003, 0.003, 0.004, M.steelDark, 0.0075, b + 0.003, z, 14);   // range knob
+  if (!K.lod) K.cylX(p, 0.0031, 0.0031, 0.0008, M.inset, 0.0091, b + 0.003, z, 14);
+}
+
+/**
+ * The shotgun's ghost ring: a thick ring with a wide opening (the eye centres it without trying) on a
+ * block, between tall ears. Its front is frontBlade.
+ */
+export function ghostRing(K, parent, sy, baseTop, z) {
+  const p = plain(parent), b = baseTop + 0.004, h = sy - b, top = h + 0.0074;
+  K.box(p, 0.026, 0.004, 0.018, M.steelDark, 0, baseTop + 0.002, z, 0.001);
+  K.section(p, `ghost_${mm(h)}`, [[-0.0074, 0], [0.0074, 0], [0.0074, top, 0.006], [-0.0074, top, 0.006]], 0.004, M.steelDark,
+    { y: b, z, edge: 0.0006, holes: [circle(0.0044, 0, h, 24)] });
+  [-1, 1].forEach((s) => K.section(p, `ghost_ear${s}_${mm(top)}`, [[s * 0.0088, 0], [s * 0.0128, 0], [s * 0.0112, top + 0.001, 0.001], [s * 0.009, top + 0.001, 0.0008]],
+    0.012, M.steelDark, { y: b, z, edge: 0.0005 }));
+}
+
+/** The shotgun's front: a ramped blade on the barrel, its top (sy) a glowing fibre rod. */
+export function frontBlade(K, parent, sy, baseTop, z) {
+  const p = plain(parent), r = 0.0016;
+  K.shape(p, `blade_${mm(sy - baseTop)}`, [[-0.008, 0], [0.008, 0], [0.004, sy - r - baseTop, 0.001], [-0.004, sy - r - baseTop, 0.0015]],
+    0.0034, M.steelDark, { y: baseTop, z, edge: 0.0005 });
+  K.cylZ(p, r, r, 0.009, M.fiber, 0, sy - r, z, 8);
 }
 
 /**

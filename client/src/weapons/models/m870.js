@@ -16,7 +16,7 @@ import { Assets } from '../../assets/index.js';
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
 import { mountSight, sightOf } from '../attachments.js';
-import { ironSights } from '../optics.js';
+import { frontBlade, ghostRing } from '../optics.js';
 
 const boreGeo = () => Assets.getGeo('sg_bore', () => new THREE.CircleGeometry(0.0092, 16));
 
@@ -73,9 +73,10 @@ export function buildM870(K, R, parts, look = null) {
   K.cylZ(R, 0.0106, 0.0106, 0.472, M.steelDark, 0, 0.007, -0.371, 20);
   K.lathe(R, 'sg_crown', [[0.0092, 0], [0.0112, 0], [0.0112, 0.006], [0.0104, 0.0072], [0.0092, 0.0072]], M.steelDark, 0, 0.007, -0.599, 20);
   K.add(R, boreGeo(), M.inset, 0, 0.007, -0.603, 0, Math.PI, 0);
-  // an optic sits on a short rail on the receiver, where the ghost ring was
+  // the ghost ring on the receiver, or an optic on a short rail there; the fibre blade stays on the barrel
   const sight = sightOf('m870', look);
-  ironSights(K, R, Config.WEAPONS.m870.sightY, 0.026, sight === 'iron' ? 0.055 : null, -0.565, true);
+  if (sight === 'iron') ghostRing(K, R, Config.WEAPONS.m870.sightY, 0.026, 0.055);
+  frontBlade(K, R, Config.WEAPONS.m870.sightY, 0.0268, -0.565);
   if (sight !== 'iron') { K.rail(R, 0.13, 0, 0.0345, -0.03, 0.017); mountSight(K, R, 'm870', sight); }
   K.box(R, 0.01, 0.0105, 0.016, M.steelDark, 0, 0.0218, -0.565, 0.0012);                         // front sight base on the barrel
   K.cylZ(R, 0.0115, 0.0115, 0.42, M.steelDark, 0, -0.018, -0.345, 18);

@@ -54,8 +54,9 @@
  *   resume() -> Promise<'ok' | 'none' | 'expired'>   check it with the server
  *   logout(), username() -> name of the logged-in account | null
  *   admin() -> may open the admin panel: the logged-in account's flag (the server's word, from the database).
- *   openAll() -> every class, skin and attachment open: no server, or the dev server (unless ?admin=0)
+ *   openAll() -> every class, skin and attachment open: an admin account, no server, or the dev server (unless ?admin=0)
  *              The dev server (npm run dev) says yes to everyone, logged in or not; ?admin=0 there asks the account
+ *   sessionChecked() -> the server has answered for the login (its admin flag is known)
  * ========================================================================== */
 import * as THREE from 'three';
 import { ERROR, MSG } from '@shared/protocol.js';
@@ -240,8 +241,8 @@ async function resume() {
   if (!saved) return 'none';
   const check = await Account.checkSession(http(), saved.token);
   if (check.state === 'expired') { if (session && session.token === saved.token) session = null; Account.clearSession(); return 'expired'; }
-  // 'ok', or the check could not run (the server verifies the token again on join)
-  session = { token: saved.token, username: saved.username, admin: check.admin };
+  // 'ok', or the check could not run (the server verifies the token again on join; the admin flag stays unknown)
+  session = { token: saved.token, username: saved.username, admin: check.state === 'ok' ? check.admin : undefined };
   return 'ok';
 }
 
@@ -351,8 +352,11 @@ export const Net = {
   signup, login, restore, resume, logout,
   username: () => (session ? session.username : null),
   admin: () => LOCAL_ADMIN || !!session?.admin,
-  /** Every class, skin and attachment open: a build without a server, or the dev server (unless ?admin=0). */
-  openAll: () => LOCAL_ADMIN || !baseUrl,
+  /** Every class, skin and attachment open: an admin account (the server's word), a build without a server,
+   * or the dev server (unless ?admin=0). */
+  openAll: () => LOCAL_ADMIN || !baseUrl || !!session?.admin,
+  /** The server has answered for this login (so openAll() is final); false while a saved one waits for resume(). */
+  sessionChecked: () => !!session && session.admin !== undefined,
   selfId: () => (target && transport ? transport.selfId() : null),
   records, reportZombies, progress, buySkin,
   inServer: () => !!target,

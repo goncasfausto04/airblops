@@ -2,6 +2,7 @@
 // Without it the store tests are skipped (the TLS helpers are always tested).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import pg from 'pg';
 import { createPostgresStore, sslOptions, withoutSslParams } from '../src/store/postgres.js';
 
 test('TLS: verified with a CA, encrypted without one, plain for local hosts', () => {
@@ -57,6 +58,15 @@ test('records: kills and deaths, best zombies runs, leaderboards', { skip: !url 
     assert.deepEqual(za, { username: a.toUpperCase(), round: 4, score: 2500, kills: 33 });
     assert.ok(boards.zombies.indexOf(zb) < boards.zombies.indexOf(za), 'round 6 ranks above round 4');
     assert.deepEqual(boards.players.find((p) => p.username === a.toUpperCase()), { username: a.toUpperCase(), kills: 2, deaths: 1 });
+    // an admin (the column is set by hand) leaves both boards; its own records stay
+    const db = new pg.Client({ connectionString: url });
+    await db.connect();
+    try { await db.query('update airblops_accounts set admin = true where username_key = $1', [b]); } finally { await db.end(); }
+    const hidden = await store.leaderboards(50);
+    assert.equal(hidden.zombies.some((z) => z.username === b), false);
+    assert.equal(hidden.players.some((p) => p.username === b), false);
+    assert.ok(hidden.players.some((p) => p.username === a.toUpperCase()));
+    assert.equal((await store.records(b)).zombies.round, 6);
   } finally {
     await store.close();
   }

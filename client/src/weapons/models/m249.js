@@ -15,7 +15,7 @@
 import { M } from '../kit.js';
 import { Config } from '../../core/config.js';
 import { mountSight, sightOf } from '../attachments.js';
-import { peepSight } from '../optics.js';
+import { frontPost, leafSight } from '../optics.js';
 
 export function buildM249(K, R, parts, look = null) {
   const fine = !K.lod;
@@ -67,13 +67,12 @@ export function buildM249(K, R, parts, look = null) {
   K.box(R, 0.03, 0.008, 0.016, M.steelDark, -0.022, 0.004, -0.4, 0.002);
   K.cylZ(R, 0.0072, 0.0072, 0.09, M.polymer, -0.04, 0.004, -0.4, 12);                                  // the handle, folded left
   K.section(R, 'saw_gb', [[-0.013, -0.034, 0.006], [0.013, -0.034, 0.006], [0.013, 0.012, 0.006], [-0.013, 0.012, 0.006]], 0.03, M.steelDark, { z: -0.495, edge: 0.0015 });
-  // front sight post: up to the rear peep's line when the iron sights are the sight, low under an optic's view
+  // front sight post: up to the rear leaf's aperture when the iron sights are the sight, low under an optic's view
   const sight = sightOf('m249', look), sy = Config.WEAPONS.m249.sightY;
   if (sight === 'iron') {
     K.box(R, 0.007, sy - 0.026, 0.012, M.steelDark, 0, (0.012 + sy - 0.014) / 2, -0.575, 0.001);
-    K.box(R, 0.0026, 0.014, 0.004, M.steelDark, 0, sy - 0.007, -0.575);
-    [-1, 1].forEach((s) => K.box(R, 0.0025, 0.016, 0.01, M.steelDark, s * 0.0075, sy - 0.006, -0.575, 0.0005));
-    peepSight(K, R, sy, 0.0655, 0.07);
+    frontPost(K, R, sy, sy - 0.019, -0.575, 0.0036);
+    leafSight(K, R, sy, 0.0655, 0.07);
   } else K.box(R, 0.005, 0.03, 0.01, M.steelDark, 0, 0.025, -0.575, 0.001);
   K.cylZ(R, 0.0136, 0.0136, 0.016, M.steelDark, 0, 0.004, -0.575, 16);                                  // front sight base
   // folded bipod: a clamp round the gas tube, two legs along the barrel

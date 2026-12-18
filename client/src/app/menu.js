@@ -308,8 +308,8 @@ function syncProgress() {
   const user = !!Net.username(), prof = Config.profile;
   UI.progressCard(Progress.current(), user);
   UI.matchProgress(Progress.last(), Progress.current());
-  // The saved class may be locked for this player (not while the account's level is still unknown)
-  if (S.game.phase === 'menu' && (!user || Progress.current()) && !Progress.unlocked(prof.classId)) {
+  // The saved class may be locked for this player (not while the account's level, or its admin flag, is still unknown)
+  if (S.game.phase === 'menu' && (!user || (Progress.current() && Net.sessionChecked())) && !Progress.unlocked(prof.classId)) {
     Player.loadout(Progress.classFor(prof.classId));
   }
   if (screen === 'armoury') syncArmoury();

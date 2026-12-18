@@ -2,7 +2,7 @@
  * MP5K submachine gun.
  *
  * A stamped receiver (arched top, a pressed rib along each side, welded end cap with a sling loop),
- * the cocking tube over the barrel with its handle in the left slot and a hooded front post, a rear peep
+ * the cocking tube over the barrel with its handle in the left slot and a hooded front post, a rear drum
  * (or, under an optic, a claw mount with a short rail), the polymer trigger housing with its finger-grooved grip,
  * selector and open trigger guard, the steel magwell with the paddle release, a curved ribbed magazine,
  * the front vertical grip with its hand stop, and a threaded muzzle cap.
@@ -16,7 +16,7 @@ import { Assets } from '../../assets/index.js';
 import { M } from '../kit.js';
 import { Config } from '../../core/config.js';
 import { extended, mountSight, sightOf } from '../attachments.js';
-import { peepSight } from '../optics.js';
+import { drumSight } from '../optics.js';
 
 const loopGeo = () => Assets.getGeo('mp5_loop', () => new THREE.TorusGeometry(0.008, 0.0018, 6, 16));
 const hoodGeo = (lod) => Assets.getGeo(`mp5_hood${lod ? '_l' : ''}`, () => new THREE.TorusGeometry(0.0085, 0.0022, lod ? 4 : 6, lod ? 8 : 14));
@@ -32,10 +32,10 @@ export function buildMP5(K, R, parts, look = null) {
     K.box(R, 0.0014, 0.011, 0.05, M.inset, 0.0172, 0.006, 0.0, 0.0004);                             // ejection port (right)
     K.add(R, loopGeo(), M.steel, 0, -0.002, 0.13, Math.PI / 2, 0, 0);                                // sling loop on the cap
   }
-  // iron sights: the rear peep on the receiver, lined up with the hooded front post (below); an optic
+  // iron sights: the rear drum (four apertures; the small one faces us) on the receiver, lined up with the hooded front post (below); an optic
   // goes on a claw mount instead, its feet hugging the receiver under the rail
   const sight = sightOf('mp5k', look);
-  if (sight === 'iron') peepSight(K, R, Config.WEAPONS.mp5k.sightY, 0.029, 0.085);
+  if (sight === 'iron') drumSight(K, R, Config.WEAPONS.mp5k.sightY, 0.029, 0.085);
   else {
     if (fine) [-0.072, 0.03].forEach((z) => [-1, 1].forEach((sx) => K.box(R, 0.004, 0.012, 0.014, M.steelDark, sx * 0.0175, 0.028, z, 0.001)));
     K.rail(R, 0.15, 0, 0.0405, -0.02);

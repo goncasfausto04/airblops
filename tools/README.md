@@ -44,6 +44,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `world/routes.mjs [map]` | walks every elevated route there and back with the real movement resolver, and checks spawns and patrol points are free (exit 1 on a failure) |
 | `world/escape.mjs [visits]` | tries to get out of the A350's flight deck with random walks, sprints and jumps through the real movement resolver (exit 1 if anyone does) |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
+| `viewmodel/irons.mjs [ids] [outdir]` | each gun's own iron sights at the hip and aiming, plus a 2× crop of the sight picture with a red cross at screen centre (the AWP with its irons on); exits 1 on a page error |
 | `viewmodel/studio.mjs spec.json` | viewmodel close-ups from any angle (see the file's header for the spec) |
 | `viewmodel/glove.mjs [poses\|open] [side]` | a glove on its own from six sides on a plain background, and its meshing time; exits 1 on a page error |
 | `viewmodel/compare.mjs <before url> <after url> [ids] [quality]` | the same views of two builds (the old one served from a git worktree), from one fixed spot |

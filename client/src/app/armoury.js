@@ -20,6 +20,7 @@
  *                          the link calls open(gun)
  */
 import { ATTACHMENTS, FITS, SIGHTS, SLOTS, applyAttachments, choices } from '@shared/attachments.js';
+import { gunKills } from '@shared/progress.js';
 import { SKINS, SKIN_GUNS, skinKills } from '@shared/skins.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
@@ -205,7 +206,7 @@ export function syncArmoury() {
   btn.textContent = label;
   btn.disabled = !ready;
   U.$('arm-note').textContent = note;
-  U.$('arm-account').innerHTML = me ? `<span>Kills with the ${U.esc(w.name)} <b>${num(Armoury.kills(gun) ?? 0)}</b></span><span>Credits <b>${num(me.credits)}</b></span>`
+  U.$('arm-account').innerHTML = me ? `<span>Kills with the ${U.esc(w.name)} <b>${num(gunKills(me, gun))}</b></span><span>Credits <b>${num(me.credits)}</b></span>${Net.openAll() ? '<span>Admin: all open</span>' : ''}`
     : `<span>${Net.openAll() ? `${Net.mode() === 'offline' ? 'This copy has no server' : 'Testing locally'}: every ${tab === 'skins' ? 'skin' : 'attachment'} is open.`
       : Net.username() ? `Your ${tab === 'skins' ? 'credits show' : 'kills show'} once the server answers.`
         : tab === 'skins' ? 'Skins open on a gun as you get kills with it; matches earn the credits.' : 'Attachments open on a gun as you get kills with it.'}</span>`;

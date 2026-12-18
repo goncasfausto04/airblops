@@ -17,7 +17,7 @@ import { Assets } from '../../assets/index.js';
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
 import { extended, mountSight, sightOf } from '../attachments.js';
-import { ironSights } from '../optics.js';
+import { ironSights, plain } from '../optics.js';
 
 const boreGeo = () => Assets.getGeo('de_bore2', () => new THREE.CircleGeometry(0.0066, 16));
 
@@ -46,9 +46,11 @@ export function buildDeagle(K, R, parts, look = null) {
   K.section(R, 'de_barrel', BAR, 0.108, M.stainless, { z: -0.1195, edge: 0.0018 });
   K.section(R, 'de_rib', [[-0.0055, 0], [0.0055, 0], [0.0048, 0.0032, 0.0008], [-0.0048, 0.0032, 0.0008]], 0.104, M.stainDark, { y: 0.0288, z: -0.1195, edge: 0.0005 });
   const fh = sy - 0.032;
-  K.box(R, 0.0036, fh, 0.01, M.stainDark, 0, 0.032 + fh / 2, -0.158, 0.0006);
+  const fp = plain(R);   // (a sight: no skin)
+  K.section(fp, `de_post_${fh.toFixed(4)}`, [[-0.0022, 0], [0.0022, 0], [0.002, fh, 0.0004], [-0.002, fh, 0.0004]], 0.01, M.stainDark,
+    { y: 0.032, z: -0.158, edge: 0.0005 });
   if (fine) {
-    K.sph(R, 0.0013, M.tritium, 0, sy - 0.0013, -0.1528, 8, 6);
+    K.sph(fp, 0.0015, M.tritium, 0, sy - 0.0021, -0.1532, 8, 6);
     K.lathe(R, 'de_crown', [[0.0066, 0], [0.0118, 0], [0.0118, 0.0006], [0.0072, 0.0026], [0.0066, 0.0026]], M.stainDark, 0, 0.0085, -0.1735, 18);
   }
   K.add(R, boreGeo(), M.inset, 0, 0.0085, -0.1757, 0, Math.PI, 0);

@@ -22,9 +22,9 @@ const testConfig = (overrides = {}) => ({
 });
 
 before(async () => {
-  // "Boss" is an admin: in a real store the flag is set by hand (the database's admin column)
+  // "Boss" and the "chief…" accounts are admins: in a real store the flag is set by hand (the database's admin column)
   const store = createLocalStore(), find = store.find;
-  store.find = async (key) => { const a = await find(key); return a && { ...a, admin: key === 'boss' }; };
+  store.find = async (key) => { const a = await find(key); return a && { ...a, admin: key === 'boss' || key.startsWith('chief') }; };
   server = createAirblopsServer(testConfig(), { store });
   port = await server.listen(0);
 });
@@ -309,6 +309,24 @@ test('kills between real players count in both records; bots and spoofs do not',
   assert.deepEqual([rc.me.kills, rc.me.deaths], [0, 0]);
   assert.ok(ra.players.some((p) => p.username === ra.username && p.kills === 1 && p.deaths === 0), 'on the leaderboard');
   [a, b, c].forEach((ws) => ws.close());
+});
+
+test('admins stay off the leaderboards; their own records still count, and so do kills on them', async () => {
+  const boss = await joined('ADMN', 'chief'), pal = await joined('ADMN', 'pal');
+  // pal kills the admin (the admin's own killfeed), then the admin kills pal (pal's killfeed)
+  send(boss, { type: 'killfeed', killer: 'pal', victim: 'chief', weaponName: 'M4A1', killerId: pal.welcome.id });
+  send(pal, { type: 'killfeed', killer: 'chief', victim: 'pal', weaponName: 'AWP', killerId: boss.welcome.id });
+  await settle();
+  assert.equal((await post('/account/zombies', { token: boss.token, round: 99, score: 999_999, kills: 900 })).status, 200);
+  const rb = await records(boss.token), rp = await records(pal.token);
+  assert.deepEqual([rb.me.kills, rb.me.deaths, rb.me.zombies.round], [1, 1, 99], 'the admin sees its own records');
+  assert.deepEqual([rp.me.kills, rp.me.deaths], [1, 1], 'a kill on an admin counts for the killer');
+  for (const r of [rb, rp]) {
+    assert.equal(r.players.some((p) => p.username === rb.username), false, 'no admin on the players board');
+    assert.equal(r.zombies.some((z) => z.round === 99), false, 'no admin run on the zombies board');
+  }
+  assert.ok(rb.players.some((p) => p.username === rp.username), 'the other player is on it');
+  [boss, pal].forEach((ws) => ws.close());
 });
 
 test('zombies events with a target go to that player only', async () => {

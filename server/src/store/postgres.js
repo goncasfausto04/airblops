@@ -15,7 +15,8 @@
  * the account routes answer 503 and table creation is retried on the next use.
  * Same interface as store/local.js.
  *
- * An account's `admin` column (false unless set by hand in the database) opens the game's admin panel.
+ * An account's `admin` column (false unless set by hand in the database) opens the game's admin panel
+ * and keeps the account off the leaderboards (its own records still count and show to it).
  *
  * Records live in airblops_stats, one row per account that has any (kills and
  * deaths against real players, the best zombies run), created on first use too.
@@ -198,10 +199,10 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
     async leaderboards(limit = 10) {
       await ensure();
       const zombies = await pool.query(`select a.username, s.zm_best_round as round, s.zm_best_score as score, s.zm_best_kills as kills
-        from airblops_stats s join airblops_accounts a using (username_key) where s.zm_best_round > 0
+        from airblops_stats s join airblops_accounts a using (username_key) where s.zm_best_round > 0 and not a.admin
         order by s.zm_best_round desc, s.zm_best_score desc, s.zm_best_at asc limit $1`, [limit]);
       const players = await pool.query(`select a.username, s.kills, s.deaths
-        from airblops_stats s join airblops_accounts a using (username_key) where s.kills + s.deaths > 0
+        from airblops_stats s join airblops_accounts a using (username_key) where s.kills + s.deaths > 0 and not a.admin
         order by s.kills desc, s.kills::float / greatest(s.deaths, 1) desc limit $1`, [limit]);
       return { zombies: zombies.rows, players: players.rows };
     },
