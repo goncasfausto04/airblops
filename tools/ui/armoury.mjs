@@ -1,11 +1,12 @@
 /**
  * The Armoury and weapon skins against a game server this harness starts itself (port 8798, a scratch account):
- * a guest looking round, levels and credits that are missing, buying, putting on and taking off, the skin on the
- * gun in the menu and in a match, a reload, a purchase the server refuses, a server that is down.
+ * a guest looking round, kills with the gun and credits that are missing, buying, putting on and taking off, the
+ * skin on the gun in the menu and in a match, a reload, a purchase the server refuses, a server that is down, the
+ * padlock on guns no open class carries, gold and diamond earned.
  *
  *   node ui/armoury.mjs [outdir] [width] [height]       defaults: tools/out/armoury 1280 720
  *
- * The account's XP and credits are written into the scratch file while the server is down. Exits 1 on a failure or
+ * The account's XP, kills per gun and credits are written into the scratch file while the server is down. Exits 1 on a failure or
  * page error.
  */
 import { spawn } from 'node:child_process';
@@ -14,6 +15,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { openGame, outDir, sleep } from '../lib/game.mjs';
 import { xpToReach } from '../../shared/progress.js';
+import { SKIN_GUNS } from '../../shared/skins.js';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('armoury', dirArg);
@@ -51,11 +53,12 @@ const painted = (scene = 'scene') => page.evaluate((scene) => {
   return [...found].sort().join(' ');
 }, scene);
 const reload = async () => { await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 }); await sleep(2500); };
-/** Set the account's level and credits on the server, and let the page read them. */
-async function grant(level, credits) {
+/** Set the account's kills (and headshots) with every gun, its credits and level on the server, and let the page read them. */
+async function grant(kills, credits, heads = 0, level = 1) {
   await stop();
   const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  data.progress.ana_teste = { ...data.progress.ana_teste, xp: xpToReach(level), credits };
+  const guns = Object.fromEntries(SKIN_GUNS.map((g) => [g, [kills, heads, 0, 0]]));
+  data.progress.ana_teste = { ...data.progress.ana_teste, xp: xpToReach(level), credits, guns };
   fs.writeFileSync(file, JSON.stringify(data));
   await serve();
   await page.evaluate(() => window.airblops.Progress.refresh()); await sleep(600);
@@ -78,12 +81,21 @@ await sleep(300);
 await page.type('#acc-username', 'Ana_Teste');
 for (const id of ['password', 'confirm']) await page.type(`#acc-${id}`, PASS);
 await click('#login-submit', 2500);
-check(await screen() === 'armoury' && await button() === 'Unlocks at level 20 (off)', `level 1: locked ("${await button()}")`);
+check(await screen() === 'armoury' && await button() === 'Opens after 90 kills (off)', `no kills: locked ("${await button()}")`);
 
-// Level 2 without the money, then with it
-await grant(2, 100); await see('woodland');
+// Level 1: the guns of the classes still closed have a padlock, and can still be looked at
+const locks = () => page.evaluate(() => [...document.querySelectorAll('#arm-guns .locked')].map((b) => b.dataset.v).join(' '));
+check(await locks() === 'm4a1s m249 awp m870 deagle', `padlocks at level 1 (${await locks()})`);
+await pick('awp'); await shot('locked_gun');
+check(/A350 Marksman at level 7/.test(await text('arm-lock')), `it says which class brings it ("${await text('arm-lock')}")`);
+await pick('m4a1');
+check(await page.evaluate(() => document.getElementById('arm-lock').hidden), 'an open gun has no padlock note');
+
+// Kills with the gun without the money, then with it
+await grant(10, 100, 0, 3); await see('woodland');
 check(await button() === '150 credits short (off)', `too poor ("${await button()}")`);
-await grant(12, 2000);
+check(await locks() === 'm4a1s m249 awp', `level 3 opens the Breacher's guns (${await locks()})`);
+await grant(120, 2000, 0, 3);
 check(await button() === 'Buy for 250 credits', `enough ("${await button()}")`);
 await click('#arm-action', 1200);
 check(await button() === 'On your gun (off)' && (await me()).credits === 1750, `bought and on ("${await button()}", ${(await me()).credits} credits)`);
@@ -139,11 +151,23 @@ async function grantQuietly(credits) {
 }
 
 // The server down: nothing is bought, and it says why
-await grant(12, 2000); await see('arctic'); await stop();
+await grant(40, 2000); await see('arctic'); await stop();
 await click('#arm-action', 2500);
 check(/Nothing was bought/.test(await text('arm-note')) && await button() === 'Buy for 400 credits', `server down ("${await text('arm-note')}")`);
 await shot('server_down');
 await serve();
+
+// Gold: 150 kills and 30 headshots with a gun; diamond: gold on all eight class guns
+await grant(150, 0, 29); await pick('awp'); await see('gold');
+check(/29\/30 heads/i.test(await text('arm-skins')) && /Earned with kills/.test(await button()),
+  `gold one headshot short ("${await button()}", "${await text('arm-desc')}")`);
+await grant(150, 0, 30); await pick('awp'); await see('gold');
+check(await button() === 'Put it on', `gold earned ("${await button()}")`);
+await click('#arm-action'); await shot('awp_gold');
+check(await painted() === 'awp:gold', `gold goes on (${await painted()})`);
+await pick('m9'); await see('diamond');
+check(await button() === 'Put it on', `diamond earned, on the knife too ("${await button()}")`);
+await click('#arm-action'); await shot('knife_diamond');
 
 // Logging out takes the skins away
 await click('#btn-logout', 1200); await shot('logged_out');

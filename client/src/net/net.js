@@ -64,6 +64,8 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
+import { Armoury } from '../match/armoury.js';
+import { Progress } from '../match/progress.js';
 import { World } from '../world/index.js';
 import * as Account from './account.js';
 import { animateRemotePlayer, applyState, createRemotePlayer, removeRemotePlayer } from './remote-players.js';
@@ -285,11 +287,23 @@ function send(msg) {
   if (target) transport.send(msg);
 }
 
-/** Our state snapshot (position, aim, stance, mode, score). */
+/** What others see of us: the gun's look and the level, read again every 2 s or when the gun changes (not per snapshot). */
+let shown = null;
+function showing(id) {
+  const t = U.now();
+  if (!shown || shown.id !== id || t - shown.at > 2) {
+    const slot = S.player.slots[1], look = (slot?.id === id && slot.look) || Armoury.look(id);
+    shown = { id, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '',
+      lvl: session ? Progress.current()?.level ?? 0 : 0 };
+  }
+  return shown;
+}
+
+/** Our state snapshot (position, aim, stance, mode, score, the gun's look, the level). */
 function sendState() {
-  const player = S.player, slot = player.slots[1];
+  const player = S.player, slot = player.slots[1], weaponId = slot ? slot.id : 'm4a1', { skin, sight, muzzle, mag, lvl } = showing(weaponId);
   send({
-    type: MSG.STATE, name: player.name, team: player.team, weaponId: slot ? slot.id : 'm4a1',
+    type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, lvl,
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
     crouch: !!player.crouching, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
     mode: modeKey(), down: !!player.down, hp: Math.max(0, Math.ceil(player.hp)),

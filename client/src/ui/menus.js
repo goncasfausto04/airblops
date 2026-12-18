@@ -48,11 +48,12 @@ export function renderClasses(onPick, { unlocked = () => true, viewed = null, gu
     '<div class="cd-extra">Also carries an M9 bayonet</div>';
 }
 
-/** Table rows: the first column is the name, `cols` produce the rest. */
+/** Table rows: the first column is the name (with the account's level, if it has one), `cols` produce the rest. */
 function rowsHtml(rows, cols) {
   return rows.map((r) => {
     const cells = cols.map((c) => `<td>${U.esc(c(r))}</td>`).join('');
-    return `<tr class="${r.me ? 'me' : ''}"><td>${U.esc(r.name)}</td>${cells}</tr>`;
+    const lvl = r.level ? `<span class="sb-lvl" title="Level ${r.level}">${r.level}</span>` : '';
+    return `<tr class="${r.me ? 'me' : ''}"><td>${lvl}${U.esc(r.name)}</td>${cells}</tr>`;
   }).join('');
 }
 

@@ -1,10 +1,11 @@
 /**
  * The Armoury's rules: which skin each of your guns wears, buying one, and the attachments on each gun.
  *
- * Skins are bought with credits, for one gun at a time (shared/skins.js; the server decides a purchase and keeps
- * what is owned). Which one is on a gun is this browser's business: it is kept per account in local storage. It
+ * Skins are bought with credits, for one gun at a time, once there are enough kills with that gun; gold and
+ * diamond are earned by kills and headshots, never bought (shared/skins.js; the server decides a purchase and
+ * keeps what is owned). Which one is on a gun is this browser's business: it is kept per account in local storage. It
  * shows on that gun whenever it is in your own hands, also one picked up from a wall in zombies or dealt in the
- * arena; what others carry keeps its own finish.
+ * arena; other players see it (and the attachments) through `state` (net.js sends what look() gives).
  *
  * Attachments (shared/attachments.js) are never bought: each opens on a gun after enough kills with that gun
  * (gunKills, from the progress the server keeps), and which ones are on a gun is kept in local storage too. They count only in free-for-all (player.js asks for them there); a guest
@@ -19,14 +20,18 @@
  *   partState(gun, slot, id)  'on' | 'open' | 'locked' (too few kills with it) | 'guest' | 'unknown' (no count yet)
  *   attach(gun, slot, id)     put an open attachment on (null: the gun's own part); false when it can't go there
  *   equipped(gun)        the skin on it, or null
- *   state(gun, skin)     'equipped' | 'owned' | 'locked' (level too low) | 'poor' (not enough credits) | 'buy' |
- *                        'guest' (no account) | 'unknown' (the server hasn't told this browser the credits yet)
+ *   state(gun, skin)     'equipped' | 'owned' | 'locked' (too few kills with the gun) | 'poor' (not enough credits) |
+ *                        'buy' | 'earn' (gold or diamond, not earned yet) | 'guest' (no account) | 'unknown' (the
+ *                        server hasn't told this browser the credits yet)
+ *   mastery(gun)         { gold: goldProgress, golds, of } (diamond: golds of `of` guns), or null (guest, no counts, open build)
+ *   gunLock(gun)         null when one of the player's open classes carries it, else { cls, level } (the Armoury's lock)
  *   equip(gun, skin)     put an owned skin on (null: take it off); false when it isn't owned
  *   buy(gun, skin)       -> Promise<{ ok, message }>; a bought skin goes straight on the gun
  */
 import { ATTACHMENTS, cleanPicks, fits } from '@shared/attachments.js';
-import { gunKills, levelOf } from '@shared/progress.js';
-import { SKINS, SKIN_GUNS, ownsSkin } from '@shared/skins.js';
+import { CLASS_LEVELS, gunKills } from '@shared/progress.js';
+import { MASTERY_GUNS, SKINS, SKIN_GUNS, goldProgress, hasGold, ownsSkin, skinKills } from '@shared/skins.js';
+import { Config } from '../core/config.js';
 import { Net } from '../net/net.js';
 import { Progress } from './progress.js';
 
@@ -103,8 +108,25 @@ function state(gun, skin) {
   if (!Net.username()) return 'guest';
   const p = Progress.current();
   if (!p) return 'unknown';
-  if (levelOf(p.xp) < SKINS[skin].level) return 'locked';
+  if (SKINS[skin].earned) return 'earn';
+  if (gunKills(p, gun) < skinKills(gun, skin)) return 'locked';
   return p.credits < SKINS[skin].price ? 'poor' : 'buy';
+}
+
+/** How far the account is towards gold on a gun, and towards diamond (gold on the eight class guns); null without counts. */
+function mastery(gun) {
+  const p = !free() && Net.username() ? Progress.current() : null;
+  if (!p) return null;
+  return { gold: goldProgress(p, gun), golds: MASTERY_GUNS.filter((g) => hasGold(p, g)).length, of: MASTERY_GUNS.length };
+}
+
+/** null when the gun is in a class open to this player (the knife always is), else { cls, level }: the first class with it. */
+function gunLock(gun) {
+  if (gun === 'm9') return null;
+  const classes = Config.CLASSES.filter((c) => c.primary === gun || c.secondary === gun);
+  if (!classes.length || classes.some((c) => Progress.unlocked(c.id))) return null;
+  const cls = classes.reduce((a, b) => (CLASS_LEVELS[b.id] < CLASS_LEVELS[a.id] ? b : a));
+  return { cls, level: CLASS_LEVELS[cls.id] };
 }
 
 function equip(gun, skin) {
@@ -121,4 +143,4 @@ async function buy(gun, skin) {
   return r;
 }
 
-export const Armoury = { look, equipped, state, equip, buy, picks, kills, partState, attach };
+export const Armoury = { look, equipped, state, equip, buy, picks, kills, partState, attach, mastery, gunLock };

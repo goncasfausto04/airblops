@@ -57,7 +57,8 @@
  * Game messages (client -> server -> the other clients in the room). A message
  * with a `to` field (a peer id) is delivered to that player only.
  *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, lean -1..1, mode
- *             'mp' | 'zm' | 'ar', downed flag, health, kills, deaths, points)
+ *             'mp' | 'zm' | 'ar', downed flag, health, kills, deaths, points), the gun held and its
+ *             look (skin and attachments), and the account's level
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
  *   hit       damage dealt to one player (`to`)
  *   killfeed  kill notification. The victim sends it; `killerId` is set when the
@@ -96,8 +97,8 @@
  * friendly matches but not cheat-proof.
  */
 
-/** v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 10;
+/** v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
+export const PROTOCOL_VERSION = 11;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -281,6 +282,8 @@ const GAME_MESSAGES = {
     name: cleanName(m.name),
     team: m.team === 'B' ? 'B' : 'A',
     weaponId: text(m.weaponId, 16),
+    // how that gun looks (ids of shared/skins.js and attachments.js; '' for its own) and the account's level (0: none)
+    skin: word(m.skin), sight: word(m.sight), muzzle: word(m.muzzle), mag: word(m.mag), lvl: int(m.lvl, 0, 99),
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
     crouch: flag(m.crouch), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),

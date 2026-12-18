@@ -10,6 +10,7 @@
  *                                     skins: { [gun]: [skin, ...] } } (the bought skins: skins.js)
  *   gunKills(progress, gun)         the kills that count for a gun's attachments (and later its gold): every
  *                                     kill with it, bots' too, and one for every ten zombies
+ *   gunHeads(progress, gun)         the headshots that count for its gold, by the same rule
  *   cleanReport(input)              a match report made safe, or null if it isn't one
  *   rewardFor(report)               { xp, lines: [{ label, count, xp }] } of a clean report
  *   applyReport(progress, report)   { progress, paid: { xp, credits, lines, from, to } }
@@ -77,6 +78,12 @@ export const emptyProgress = () => ({ xp: 0, credits: 0, guns: {}, skins: {} });
 export function gunKills(progress, gun) {
   const row = progress?.guns && Object.hasOwn(progress.guns, gun) ? progress.guns[gun] : null;
   return Array.isArray(row) ? (row[0] || 0) + Math.floor((row[2] || 0) / 10) : 0;
+}
+
+/** The headshots that count for a gun's gold: the same rule, one for every ten zombie headshots. */
+export function gunHeads(progress, gun) {
+  const row = progress?.guns && Object.hasOwn(progress.guns, gun) ? progress.guns[gun] : null;
+  return Array.isArray(row) ? (row[1] || 0) + Math.floor((row[3] || 0) / 10) : 0;
 }
 
 // ---------------------------------------------------------------- match reports

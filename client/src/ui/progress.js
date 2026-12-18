@@ -6,6 +6,7 @@
  *   matchProgress(last, progress)      last: Progress.last(); hidden when null
  */
 import { ATTACHMENTS } from '@shared/attachments.js';
+import { SKINS } from '@shared/skins.js';
 import { CLASS_LEVELS, LEVELS, classesOpenedAt, xpForNext, xpToReach } from '@shared/progress.js';
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
@@ -54,10 +55,12 @@ const NOTES = {
   saved: ''
 };
 
+const gunLabel = (gun) => Config.WEAPONS[gun]?.name ?? gun;
+
 export function matchProgress(last, progress) {
   show('res-progress', !!last);
   if (!last) return;
-  const { state, paid, known, opened: parts } = last;
+  const { state, paid, known, opened: parts, skins } = last;
   const note = paid && !paid.xp ? 'No XP this time.' : NOTES[state];
   let html = '';
   if (paid?.xp) {
@@ -73,8 +76,18 @@ export function matchProgress(last, progress) {
     if (parts?.length) {
       const byGun = new Map();
       for (const [gun, id] of parts) byGun.set(gun, [...(byGun.get(gun) ?? []), ATTACHMENTS[id].name]);
-      const text = [...byGun].map(([gun, names]) => `${Config.WEAPONS[gun]?.name ?? gun}: ${names.join(', ')}`).join(' · ');
+      const text = [...byGun].map(([gun, names]) => `${gunLabel(gun)}: ${names.join(', ')}`).join(' · ');
       html += `<div class="pg-up"><b>New attachments</b><span>${U.esc(text)}</span></div>`;
+    }
+    const earned = skins?.filter(([, s]) => SKINS[s].earned) ?? [], shop = skins?.filter(([, s]) => !SKINS[s].earned) ?? [];
+    for (const [gun, s] of earned) {
+      html += `<div class="pg-up pg-${s}"><b>${s === 'diamond' ? 'Diamond' : 'Gold'}</b><span>${U.esc(s === 'diamond'
+        ? 'Gold on every gun: diamond is yours, on any of them' : `${gunLabel(gun)} mastered: gold is in the Armoury`)}</span></div>`;
+    }
+    if (shop.length) {
+      const byGun = new Map();
+      for (const [gun, s] of shop) byGun.set(gun, [...(byGun.get(gun) ?? []), SKINS[s].name]);
+      html += `<div class="pg-up"><b>Skins to buy</b><span>${U.esc([...byGun].map(([gun, names]) => `${gunLabel(gun)}: ${names.join(', ')}`).join(' · '))}</span></div>`;
     }
     if (progress) html += levelBar(progress);
   }

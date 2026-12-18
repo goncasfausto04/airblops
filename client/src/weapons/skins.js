@@ -149,6 +149,40 @@ skC = mix(skC, uSkC[3], smoothstep(2.0, 2.9, t));
 skC = mix(skC, uSkC[4], smoothstep(3.0, 4.2, t));
 skC *= 0.86 + 0.28 * g.b;
 skR = 0.2 + 0.2 * g.b; skM = 1.0;
+` },
+  gold: {
+    // polished gold, a little warmer in the hollows, with small patches of engraved scrollwork (thin cut lines along a
+    // warped field); partly diffuse, so it stays yellow in a dark room instead of mirroring the dark
+    colors: [0xffd66e, 0xe8ab3e, 0x9c6a1e, 0xfff4cc], env: 1.3, glsl: /* glsl */`
+vec3 f = skTri(skP * 1.4, skW), g = skTri(skP * 0.5 + vec3(0.31, 0.17, 0.53), skW);
+skC = mix(uSkC[1], uSkC[0], 0.55 + 0.45 * smoothstep(0.35, 0.65, g.r));
+float v = (f.r + 0.6 * f.g) * 11.0, w = max(fwidth(v), 1e-4), line = abs(fract(v) - 0.5);
+float cut = (1.0 - smoothstep(0.05 - w, 0.05 + w, line)) * skOver(0.6, g.g);
+skC = mix(skC, uSkC[2], cut * 0.7);
+skC = mix(skC, uSkC[3], 0.3 * smoothstep(0.6, 0.9, f.b));
+skR = mix(0.24, 0.45, cut); skM = 0.8;
+` },
+  diamond: {
+    // cut crystal: small facets in ice white and pale blue, each tipped to catch the light differently, a few with a
+    // violet or cyan fire, and bright edges between them
+    colors: [0xf6fbff, 0xb8ddf7, 0x5f97cf, 0xc9b4ff, 0x8de8ea], env: 1.6, glsl: /* glsl */`
+vec3 a = abs(skN);
+vec2 q = (a.x >= a.y && a.x >= a.z ? skP.zy : a.y >= a.z ? skP.zx : skP.xy) / 0.016;
+vec2 cell = floor(q), id1 = cell; float d1 = 9.0, d2 = 9.0;
+for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) {
+  vec2 c = cell + vec2(float(i), float(j)), o = c + 0.5 + 0.45 * (skHash(c) * 2.0 - 1.0) - q;
+  float d = dot(o, o);
+  if (d < d1) { d2 = d1; d1 = d; id1 = c; } else if (d < d2) d2 = d;
+}
+vec2 h = skHash(id1 + 3.0);
+float tilt = 0.5 + 0.5 * sin(h.x * 6.2832 + dot(skN, vec3(1.7, 2.3, 0.9)) * 2.0);
+skC = mix(uSkC[2], uSkC[1], smoothstep(0.0, 0.45, tilt));
+skC = mix(skC, uSkC[0], smoothstep(0.5, 0.85, tilt));
+skC = mix(skC, h.y > 0.92 ? uSkC[3] : uSkC[4], 0.7 * step(0.84, h.y));
+skC *= 0.9 + 0.2 * skHash(id1 + 11.0).x;
+float e = sqrt(d2) - sqrt(d1), w = max(length(fwidth(q)), 1e-4);
+skC = mix(vec3(1.0), skC, smoothstep(0.0, w * 1.2, e - 0.035));
+skR = 0.1; skM = 0.35;
 ` }
 };
 

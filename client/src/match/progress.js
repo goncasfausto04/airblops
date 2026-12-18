@@ -18,10 +18,13 @@
  *   end(result)              'win' | 'loss' | 'draw' | 'left'; does nothing without an open tally
  *   last()                   the match that just ended, for the results screen:
  *                            { state: 'guest' | 'cheated' | 'sending' | 'waiting' | 'saved', paid, known } | null
- *                            (known: paid's levels are the account's real ones)
+ *                            (known: paid's levels are the account's real ones), and when known, opened
+ *                            ([gun, attachment]) and skins ([gun, skin] opened by kills; [gun, 'gold'],
+ *                            ['all', 'diamond'] earned)
  *   current()                { xp, level, credits, guns, skins } with the waiting reports counted in; null when
  *                            logged out, or when the server hasn't told this browser yet
  *   level()                  the account's level (1 for guests)
+ *   shownLevel()             the level shown beside your name: 0 without an account or before the server answers
  *   refresh()                send what is waiting, or just read the account's progress
  *   unlocked(classId), classFor(classId)   classFor: the same class, or the first one if it is locked
  *   buy(gun, skin)           -> Promise<{ ok, message }>: buy a weapon skin (shared/skins.js) with the account's credits.
@@ -31,6 +34,7 @@
  */
 import { attachmentsOpened } from '@shared/attachments.js';
 import { applyReport, classUnlocked, cleanReport, emptyProgress, gunKills, levelOf } from '@shared/progress.js';
+import { SKIN_GUNS, hasDiamond, hasGold, skinsOpened } from '@shared/skins.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { Net } from '../net/net.js';
@@ -113,9 +117,15 @@ function end(result) {
   // the attachments these kills opened, gun by gun ([gun, id]; only when the count before is known)
   const opened = known ? Object.keys(report.guns).flatMap((gun) =>
     attachmentsOpened(gun, gunKills(before, gun), gunKills(after, gun)).map((id) => [gun, id])) : [];
+  // the skins they opened ([gun, skin]), and gold or diamond earned ([gun, 'gold'], ['all', 'diamond'])
+  const skins = known ? [
+    ...Object.keys(report.guns).flatMap((gun) => skinsOpened(gun, gunKills(before, gun), gunKills(after, gun)).map((s) => [gun, s])),
+    ...SKIN_GUNS.filter((g) => hasGold(after, g) && !hasGold(before, g)).map((g) => [g, 'gold']),
+    ...(hasDiamond(after) && !hasDiamond(before) ? [['all', 'diamond']] : [])
+  ] : [];
   if (!paid.xp && !Object.keys(report.guns).length) { ended = { state: 'saved', paid, known }; return; }
   store(QUEUE_KEY, [...queue(), { user, report, at: Date.now() }]);
-  ended = { state: 'sending', id: report.id, paid, known, opened };
+  ended = { state: 'sending', id: report.id, paid, known, opened, skins };
   changed();
   refresh();
 }
@@ -133,6 +143,8 @@ function current() {
   return { ...p, level: levelOf(p.xp) };
 }
 const level = () => current()?.level ?? 1;
+/** The level shown beside your name (scoreboards): 0 without an account or before the server has answered. */
+const shownLevel = () => (Net.username() ? current()?.level ?? 0 : 0);
 
 /** A build without a server has no accounts, so nothing to unlock classes with: they are all open. */
 const unlocked = (classId) => Net.openAll() || classUnlocked(classId, level());
@@ -215,6 +227,6 @@ async function buy(gun, skin) {
 addEventListener('pagehide', () => end('left'));
 
 export const Progress = {
-  begin, tick, kill, round, end, last: () => ended, current, level, refresh, buy, unlocked, classFor, gunName,
+  begin, tick, kill, round, end, last: () => ended, current, level, shownLevel, refresh, buy, unlocked, classFor, gunName,
   onChange(fn) { listener = fn; }
 };

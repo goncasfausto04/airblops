@@ -873,8 +873,8 @@ function hud(players) {
 }
 
 function rows() {
-  const list = [{ name: P.name, state: Z.out ? 'Out' : P.down ? 'Down' : '', kills: Z.kills, score: Z.points, me: true }];
-  zmPeers().forEach((p) => list.push({ name: p.name, state: p.dead ? 'Out' : p.down ? 'Down' : '', kills: p.kills, score: p.score }));
+  const list = [{ name: P.name, level: Progress.shownLevel(), state: Z.out ? 'Out' : P.down ? 'Down' : '', kills: Z.kills, score: Z.points, me: true }];
+  zmPeers().forEach((p) => list.push({ name: p.name, level: p.level, state: p.dead ? 'Out' : p.down ? 'Down' : '', kills: p.kills, score: p.score }));
   return list.sort((a, b) => b.score - a.score || b.kills - a.kills);
 }
 

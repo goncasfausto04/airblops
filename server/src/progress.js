@@ -23,7 +23,7 @@
  * sent again. 409 ('level' or 'credits') carries the progress it was judged by.
  */
 import { applyReport, cleanReport, levelOf } from '../../shared/progress.js';
-import { SKINS, buySkin } from '../../shared/skins.js';
+import { SKINS, buySkin, skinKills } from '../../shared/skins.js';
 import { log } from './log.js';
 import { accountKey } from './stats.js';
 
@@ -40,7 +40,7 @@ const FOREIGN_KEY = '23503';   // Postgres: the account is gone
 
 const publicProgress = ({ xp, credits, guns, skins }) => ({ xp, level: levelOf(xp), credits, guns, skins });
 
-const refusal = (error, { name, level, price }) => (error === 'level' ? `${name} opens at level ${level}.` : `${name} costs ${price} credits.`);
+const refusal = (error, gun, skin) => (error === 'kills' ? `${SKINS[skin].name} opens after ${skinKills(gun, skin)} kills with that gun.` : `${SKINS[skin].name} costs ${SKINS[skin].price} credits.`);
 
 function storeError(err, op) {
   if (err.code === FOREIGN_KEY) return SESSION;
@@ -87,7 +87,7 @@ export function createProgress({ store, sessions, now = Date.now }) {
       });
       if (outcome.error === 'unknown') return reply(400, 'skin', 'There is no such skin for that gun.');
       const progress = publicProgress(row);
-      if (outcome.error) return { status: 409, body: { error: outcome.error, message: refusal(outcome.error, SKINS[id]), progress } };
+      if (outcome.error) return { status: 409, body: { error: outcome.error, message: refusal(outcome.error, gun, id), progress } };
       if (outcome.bought) log.info('skin', { username: s.username, gun, skin: id, price: SKINS[id].price, credits: row.credits });
       return { status: 200, body: { progress, bought: outcome.bought } };
     } catch (err) { return storeError(err, 'skin'); }

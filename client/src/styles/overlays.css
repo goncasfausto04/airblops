@@ -50,6 +50,8 @@
 .pg-paid li b { color: var(--text); font-variant-numeric: tabular-nums; }
 .pg-up { display: flex; align-items: baseline; gap: 12px; font-size: 14px; }
 .pg-up b { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; }
+.pg-gold b { color: #e8c15a; }
+.pg-diamond b { color: #a9e4ff; }
 
 @media (max-width: 900px) {
   .stats-row { grid-template-columns: repeat(3, 1fr); }

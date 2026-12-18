@@ -271,8 +271,8 @@ const score = () => ({ round: A.n, wins: A.wins, foeWins: A.foeWins, gun: A.gun,
 /** Both players, the leader first. */
 function rows() {
   const foe = A.online ? Net.peers.get(A.foe) : null, weapon = gunName();
-  const list = [{ name: P.name, me: true, weapon, rounds: A.wins, kills: P.kills, deaths: P.deaths }];
-  if (A.foeName) list.push({ name: A.foeName, weapon, rounds: A.foeWins, kills: foe ? foe.kills : P.deaths, deaths: foe ? foe.deaths : P.kills });
+  const list = [{ name: P.name, level: Progress.shownLevel(), me: true, weapon, rounds: A.wins, kills: P.kills, deaths: P.deaths }];
+  if (A.foeName) list.push({ name: A.foeName, level: foe?.level, weapon, rounds: A.foeWins, kills: foe ? foe.kills : P.deaths, deaths: foe ? foe.deaths : P.kills });
   return list.sort((a, b) => b.rounds - a.rounds);
 }
 const scoreboard = () => ({ title: `Arena 1v1 · round ${Math.max(1, A.n)}`, timeLeft: G.timeLeft, mode: 'AR', rows: rows() });

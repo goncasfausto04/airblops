@@ -558,9 +558,9 @@ function updateArena(dt) {
 
 /** All participants sorted by score. */
 function rows() {
-  const list = [{ name: P.name, weapon: Player.currentWeapon().name, kills: P.kills, deaths: P.deaths, score: P.score, team: P.team, me: true }];
+  const list = [{ name: P.name, level: Progress.shownLevel(), weapon: Player.currentWeapon().name, kills: P.kills, deaths: P.deaths, score: P.score, team: P.team, me: true }];
   Bots.list.forEach((b) => list.push({ name: b.name, weapon: Config.WEAPONS[b.weaponId].name, kills: b.kills, deaths: b.deaths, score: b.score, team: b.team }));
-  Net.peers.forEach((p) => { if (p.inMatch && p.mode !== 'zm') list.push({ name: p.name, weapon: Config.WEAPONS[p.weaponId]?.name || '', kills: p.kills, deaths: p.deaths, score: p.score, team: p.team }); });
+  Net.peers.forEach((p) => { if (p.inMatch && p.mode !== 'zm') list.push({ name: p.name, level: p.level, weapon: Config.WEAPONS[p.weaponId]?.name || '', kills: p.kills, deaths: p.deaths, score: p.score, team: p.team }); });
   // by kills, as the match is won (points break a tie: headshots are worth more)
   return list.sort((a, b) => b.kills - a.kills || b.score - a.score);
 }
