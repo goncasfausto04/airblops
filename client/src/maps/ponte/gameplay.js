@@ -22,8 +22,9 @@ export function gameplayData(B) {
   [-1, 1].forEach((s) => {
     B.routes.push({
       name: s < 0 ? 'ALPHA_UP' : 'BRAVO_UP', deadEnd: true,
-      // stair foot -> stair top -> past the stairwell rail -> behind the console desk at the window
-      pts: [[X(s, 2.4), 0, -5.55], [X(s, 9.4), F, -5.55], [X(s, 8.6), F, -3.2], [X(s, 2.9), F, -0.6]]
+      // stair foot -> the landing past the stair top (the stair's guard ends at depth 9) -> round the end of
+      // the stairwell rail -> behind the console desk at the window
+      pts: [[X(s, 2.4), 0, -5.55], [X(s, 9.9), F, -5.55], [X(s, 9.9), F, -3.9], [X(s, 8.6), F, -3.2], [X(s, 2.9), F, -0.6]]
     });
   });
   // The bus: in at the front door (+X), up the front stairs, along the upper deck, down the rear stairs,
