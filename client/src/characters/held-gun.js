@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { Weapons } from '../weapons/index.js';
 import { cuffGeometry, gloveGeometry } from '../weapons/hands.js';
-import { hasSkin, setRest, skinMaterial } from '../weapons/skins.js';
+import { setRest, skinMaterial } from '../weapons/skins.js';
 import { BONE } from './body.js';
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -52,7 +52,7 @@ function skinned(m) {
 
 const guns = new Map();
 export function gunMeshes(id, look = null) {
-  const key = hasSkin(look) ? `${id}|${look.skin}` : id;
+  const key = `${id}|${Weapons.lookKey(look)}`;
   if (guns.has(key)) return guns.get(key);
   const buckets = new Map();
   Weapons.build(id, false, look).children.forEach((o) => {

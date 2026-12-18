@@ -4,18 +4,19 @@
  * A flat-top upper (ejection port with its cover swung open, brass deflector, forward assist, charging
  * handle), a lower with a flared magwell, pins, bolt catch, selector and magazine release, a moulded
  * pistol grip, a slim free-float M-LOK handguard with a full-length top rail, the buffer tube with its
- * castle nut, a carbine stock, folded back-up sights, an A2 birdcage (or a suppressor) and a polymer
+ * castle nut, a carbine stock, back-up sights (up as its iron sights, folded under an optic), an A2 birdcage (or a suppressor) and a polymer
  * magazine.
  *
- * Builder signature: (K, R, parts) -> info. K = kit (weapons/kit.js), R = root
+ * Builder signature: (K, R, parts, look) -> info; look picks the sight and the magazine (weapons/attachments.js). K = kit (weapons/kit.js), R = root
  * group, parts = named animated sub-groups. See weapons/index.js for the
  * coordinate system and the info object.
  */
 import { Config } from '../../core/config.js';
+import { extended, mountSight, sightOf } from '../attachments.js';
 import { M } from '../kit.js';
-import { holoSight, redDot } from '../optics.js';
+import { frontPost, peepSight } from '../optics.js';
 
-export function buildM4(K, R, parts, suppressed) {
+export function buildM4(K, R, parts, suppressed, look = null) {
   const rec = suppressed ? M.cerakote : M.alloy;
   const furn = suppressed ? M.polymer : M.polymerTan;
   const s = suppressed ? 'm4s' : 'm4';
@@ -98,7 +99,13 @@ export function buildM4(K, R, parts, suppressed) {
       if (i % 2 === 0) K.box(R, 0.0072, 0.0008, 0.03, M.inset, 0, -0.0212, z, 0);
     }
     K.cylX(R, 0.0055, 0.0055, 0.046, M.steel, 0, 0.004, -0.392, 14);                         // QD sling cup
-    // folded back-up sights, front and rear
+  }
+  // back-up sights, front and rear: up when they are the sight, folded under an optic
+  const gun = suppressed ? 'm4a1s' : 'm4a1', sight = sightOf(gun, look);
+  if (sight === 'iron') {
+    peepSight(K, R, Config.WEAPONS[gun].sightY, 0.0375, 0.06);
+    frontPost(K, R, Config.WEAPONS[gun].sightY, 0.0375, -0.385);
+  } else if (fine) {
     K.box(R, 0.024, 0.008, 0.024, M.polymer, 0, 0.0415, 0.06, 0.0015);
     K.box(R, 0.02, 0.0035, 0.022, M.polymer, 0, 0.047, 0.062, 0.001);
     K.box(R, 0.024, 0.008, 0.022, M.polymer, 0, 0.0415, -0.385, 0.0015);
@@ -125,16 +132,18 @@ export function buildM4(K, R, parts, suppressed) {
   }
 
   // ---- magazine ----
+  // (extended: the same magazine drawn out down its length, 30 -> 45 or 25 -> 36 rounds)
+  const ext = extended(suppressed ? 'm4a1s' : 'm4a1', look), k = ext ? 1.38 : 1, e = ext ? 'x' : '';
+  const ky = (pts) => pts.map(([z, y, r]) => (r === undefined ? [z, y < 0 ? y * k : y] : [z, y < 0 ? y * k : y, r]));
   const mag = K.group(R, 'mag', 0, -0.042, -0.059);
-  K.shape(mag, `${s}_mag2`, [
+  K.shape(mag, `${s}_mag2${e}`, ky([
     [0.027, 0.016], [-0.027, 0.016], [-0.03, -0.05, 0.03], [-0.04, -0.11, 0.06], [-0.053, -0.163, 0.004], [-0.008, -0.176, 0.004], [0.004, -0.125, 0.06], [0.017, -0.06, 0.03]
-  ], 0.0225, furn, { edge: 0.0028, seg: 2 });
-  K.shape(mag, `${s}_floor`, [[-0.057, -0.159], [-0.005, -0.172], [-0.002, -0.181, 0.002], [-0.056, -0.169, 0.003]], 0.0262, furn, { edge: 0.002 });
-  if (fine) for (let i = 0; i < 4; i++) K.box(mag, 0.0232, 0.0028, 0.042, furn, 0, -0.118 - i * 0.012, -0.024 - i * 0.004, 0.001, 0.22);
+  ]), 0.0225, furn, { edge: 0.0028, seg: 2 });
+  K.shape(mag, `${s}_floor${e}`, ky([[-0.057, -0.159], [-0.005, -0.172], [-0.002, -0.181, 0.002], [-0.056, -0.169, 0.003]]), 0.0262, furn, { edge: 0.002 });
+  if (fine) for (let i = 0; i < 4; i++) K.box(mag, 0.0232, 0.0028, 0.042, furn, 0, (-0.118 - i * 0.012) * k, -0.024 - i * 0.004, 0.001, 0.22);
   parts.mag = mag;
 
-  if (suppressed) redDot(K, R, Config.WEAPONS.m4a1s.sightY, -0.03, 0.0375);
-  else holoSight(K, R, Config.WEAPONS.m4a1.sightY, -0.03, 0.0375);
+  mountSight(K, R, gun, sight);
   return {
     grips: { right: [0, -0.068, 0.066], left: [-0.004, -0.03, -0.235] },
     muzzleZ, ejector: [0.018, 0.012, -0.03], flashScale: suppressed ? 0 : 1,

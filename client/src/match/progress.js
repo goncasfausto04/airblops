@@ -29,7 +29,8 @@
  *   gunName(id)
  *   onChange(fn)             called when current() or last() may have changed
  */
-import { applyReport, classUnlocked, cleanReport, emptyProgress, levelOf } from '@shared/progress.js';
+import { attachmentsOpened } from '@shared/attachments.js';
+import { applyReport, classUnlocked, cleanReport, emptyProgress, gunKills, levelOf } from '@shared/progress.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { Net } from '../net/net.js';
@@ -108,10 +109,13 @@ function end(result) {
   if (S.player.cheated) { ended = { state: 'cheated' }; return; }
   const report = cleanReport({ id: newId(), result, ...played });   // (cut here too: what is shown is what is paid)
   const before = current();
-  const { paid } = applyReport(before ?? emptyProgress(), report), known = !!before;
+  const { paid, progress: after } = applyReport(before ?? emptyProgress(), report), known = !!before;
+  // the attachments these kills opened, gun by gun ([gun, id]; only when the count before is known)
+  const opened = known ? Object.keys(report.guns).flatMap((gun) =>
+    attachmentsOpened(gun, gunKills(before, gun), gunKills(after, gun)).map((id) => [gun, id])) : [];
   if (!paid.xp && !Object.keys(report.guns).length) { ended = { state: 'saved', paid, known }; return; }
   store(QUEUE_KEY, [...queue(), { user, report, at: Date.now() }]);
-  ended = { state: 'sending', id: report.id, paid, known };
+  ended = { state: 'sending', id: report.id, paid, known, opened };
   changed();
   refresh();
 }
@@ -131,7 +135,7 @@ function current() {
 const level = () => current()?.level ?? 1;
 
 /** A build without a server has no accounts, so nothing to unlock classes with: they are all open. */
-const unlocked = (classId) => Net.mode() === 'offline' || classUnlocked(classId, level());
+const unlocked = (classId) => Net.openAll() || classUnlocked(classId, level());
 const classFor = (classId) => (unlocked(classId) ? classId : Config.CLASSES[0].id);
 const gunName = (id) => Config.WEAPONS[id]?.name ?? EXTRA_GUNS[id] ?? id;
 

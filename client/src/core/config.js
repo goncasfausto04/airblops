@@ -36,7 +36,7 @@ const MATCH = {
  *   fireRate (s between shots), auto, magSize, reloadTime / reloadEmptyTime,
  *   spreadHip / spreadAds / spreadMove (radians), recoilKick / recoilSide,
  *   adsTime, adsFov, moveMult,
- *   sightY: optic height above the bore (first-person ADS alignment),
+ *   sightY: its own sight's height above the bore (iron sights; the AWP's scope), for first-person ADS alignment,
  *   hip: first-person hip position [x, y, z], adsZ: eye-to-gun distance when aiming,
  *   audio: sound profile, stats: menu bars (0..100).
  * Thrown weapons (thrown: true) fly as projectiles at `speed` m/s and need no ammo.
@@ -63,7 +63,7 @@ const WEAPONS = {
     damage: 25, damageMin: 16, rangeStart: 12, rangeEnd: 30, headMult: 1.6, fireRate: 0.066, auto: true,
     magSize: 32, reloadTime: 1.75, reloadEmptyTime: 2.15,
     spreadHip: 0.024, spreadAds: 0.0035, spreadMove: 0.014, recoilKick: 0.0082, recoilSide: 0.0065,
-    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0700, hip: [0.120, -0.120, -0.235], adsZ: -0.17,
+    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0460, hip: [0.120, -0.120, -0.235], adsZ: -0.17,
     stats: { damage: 48, rate: 92, range: 42, mobility: 92 }
   },
   m249: {
@@ -71,7 +71,7 @@ const WEAPONS = {
     damage: 28, damageMin: 22, rangeStart: 24, rangeEnd: 55, headMult: 1.6, fireRate: 0.074, auto: true,
     magSize: 100, reloadTime: 4.2, reloadEmptyTime: 4.6,
     spreadHip: 0.048, spreadAds: 0.0045, spreadMove: 0.04, recoilKick: 0.0100, recoilSide: 0.0080,
-    adsTime: 0.32, adsFov: 58, moveMult: 0.88, sightY: 0.0935, hip: [0.135, -0.142, -0.27], adsZ: -0.16,
+    adsTime: 0.32, adsFov: 58, moveMult: 0.88, sightY: 0.0770, hip: [0.135, -0.142, -0.27], adsZ: -0.16,
     stats: { damage: 58, rate: 84, range: 76, mobility: 40 }
   },
   awp: {

@@ -99,13 +99,14 @@
     </div>
   </div>
 
-  <!-- Sniper scope -->
-  <div id="scope" class="layer" hidden>
+  <!-- Sniper scope (data-kind="acog": the ACOG's chevron instead of crosshairs) -->
+  <div id="scope" class="layer" data-kind="sniper" hidden>
     <div class="mask"></div>
     <div class="ring"></div>
     <div class="h"></div><div class="v"></div>
     <div class="h thick"></div><div class="h thick r"></div><div class="v thick"></div>
     <div class="dot"></div>
+    <div class="chev"></div><div class="stadia"></div>
     <div id="scope-breath" class="breath">Hold Shift to steady</div>
   </div>
 
@@ -356,7 +357,7 @@
       </aside>
     </section>
 
-    <!-- Armoury (src/app/armoury.js): your guns and their skins; the gun itself hangs in the middle -->
+    <!-- Armoury (src/app/armoury.js): your guns, their skins and attachments; the gun itself hangs in the middle -->
     <section id="scr-armoury" class="scr scr-armoury" hidden>
       <div class="col-left">
         <div class="eyebrow">Armoury</div>
@@ -366,9 +367,12 @@
       <div class="col-right">
         <div class="class-detail arm-panel">
           <div class="cd-head"><span id="arm-category" class="eyebrow"></span><h3 id="arm-gun"></h3></div>
-          <div id="arm-skins" class="arm-skins"></div>
-          <p id="arm-desc" class="arm-desc"></p>
-          <button id="arm-action" class="btn primary big"></button>
+          <div id="arm-tabs" class="seg arm-tabs" role="tablist"><button data-v="skins" role="tab">Skins</button><button data-v="parts" role="tab">Attachments</button></div>
+          <div id="arm-skins" class="arm-skins arm-skin-tab"></div>
+          <p id="arm-desc" class="arm-desc arm-skin-tab"></p>
+          <button id="arm-action" class="btn primary big arm-skin-tab"></button>
+          <div id="arm-parts" class="arm-skins arm-part-tab"></div>
+          <p id="arm-part-desc" class="arm-desc arm-part-tab"></p>
           <p id="arm-note" class="arm-note" role="status"></p>
           <div id="arm-account" class="arm-account"></div>
         </div>

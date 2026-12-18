@@ -2,8 +2,8 @@
  * MP5K submachine gun.
  *
  * A stamped receiver (arched top, a pressed rib along each side, welded end cap with a sling loop),
- * the cocking tube over the barrel with its handle in the left slot and a hooded front post, a claw
- * mount with a short rail for the red dot, the polymer trigger housing with its finger-grooved grip,
+ * the cocking tube over the barrel with its handle in the left slot and a hooded front post, a rear peep
+ * (or, under an optic, a claw mount with a short rail), the polymer trigger housing with its finger-grooved grip,
  * selector and open trigger guard, the steel magwell with the paddle release, a curved ribbed magazine,
  * the front vertical grip with its hand stop, and a threaded muzzle cap.
  *
@@ -13,14 +13,15 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
-import { redDot } from '../optics.js';
+import { Config } from '../../core/config.js';
+import { extended, mountSight, sightOf } from '../attachments.js';
+import { peepSight } from '../optics.js';
 
 const loopGeo = () => Assets.getGeo('mp5_loop', () => new THREE.TorusGeometry(0.008, 0.0018, 6, 16));
 const hoodGeo = (lod) => Assets.getGeo(`mp5_hood${lod ? '_l' : ''}`, () => new THREE.TorusGeometry(0.0085, 0.0022, lod ? 4 : 6, lod ? 8 : 14));
 
-export function buildMP5(K, R, parts) {
+export function buildMP5(K, R, parts, look = null) {
   const fine = !K.lod;
   // ---- receiver: a stamped tube with an arched top ----
   const REC = [[-0.017, -0.006], [0.017, -0.006], [0.0175, 0.017, 0.004], [0.011, 0.0305, 0.009], [-0.011, 0.0305, 0.009], [-0.0175, 0.017, 0.004]];
@@ -30,10 +31,15 @@ export function buildMP5(K, R, parts) {
     [-1, 1].forEach((sx) => K.box(R, 0.0012, 0.0036, 0.25, M.inset, sx * 0.0174, 0.0185, -0.02, 0.0004));   // pressed ribs
     K.box(R, 0.0014, 0.011, 0.05, M.inset, 0.0172, 0.006, 0.0, 0.0004);                             // ejection port (right)
     K.add(R, loopGeo(), M.steel, 0, -0.002, 0.13, Math.PI / 2, 0, 0);                                // sling loop on the cap
-    // claw mount: feet hugging the receiver under the rail
-    [-0.072, 0.03].forEach((z) => [-1, 1].forEach((sx) => K.box(R, 0.004, 0.012, 0.014, M.steelDark, sx * 0.0175, 0.028, z, 0.001)));
   }
-  K.rail(R, 0.15, 0, 0.0405, -0.02);
+  // iron sights: the rear peep on the receiver, lined up with the hooded front post (below); an optic
+  // goes on a claw mount instead, its feet hugging the receiver under the rail
+  const sight = sightOf('mp5k', look);
+  if (sight === 'iron') peepSight(K, R, Config.WEAPONS.mp5k.sightY, 0.029, 0.085);
+  else {
+    if (fine) [-0.072, 0.03].forEach((z) => [-1, 1].forEach((sx) => K.box(R, 0.004, 0.012, 0.014, M.steelDark, sx * 0.0175, 0.028, z, 0.001)));
+    K.rail(R, 0.15, 0, 0.0405, -0.02);
+  }
 
   // ---- cocking tube, handle, front sight; barrel and cap ----
   K.cylZ(R, 0.0108, 0.0108, 0.115, M.steelDark, 0, 0.022, -0.205, 18);
@@ -70,14 +76,17 @@ export function buildMP5(K, R, parts) {
   if (fine) K.box(R, 0.016, 0.004, 0.012, M.steel, 0, -0.05, -0.04, 0.001, -0.35, 0, 0);
 
   // ---- magazine: curved, a pressed rib down each side ----
+  // (extended: the same magazine drawn out down its length, 32 -> 45 rounds)
+  const ext = extended('mp5k', look), k = ext ? 1.3 : 1, e = ext ? 'x' : '';
+  const ky = (pts) => pts.map(([z, y, r]) => (r === undefined ? [z, y < 0 ? y * k : y] : [z, y < 0 ? y * k : y, r]));
   const mag = K.group(R, 'mag', 0, -0.044, -0.068);
-  K.shape(mag, 'mp5_mag2', [[0.016, 0.03], [-0.016, 0.03], [-0.021, -0.04, 0.03], [-0.044, -0.12, 0.06], [-0.075, -0.19, 0.004], [-0.052, -0.2, 0.004], [-0.024, -0.13, 0.06], [0.004, -0.05, 0.03]], 0.019, M.steel, { edge: 0.0016 });
+  K.shape(mag, `mp5_mag2${e}`, ky([[0.016, 0.03], [-0.016, 0.03], [-0.021, -0.04, 0.03], [-0.044, -0.12, 0.06], [-0.075, -0.19, 0.004], [-0.052, -0.2, 0.004], [-0.024, -0.13, 0.06], [0.004, -0.05, 0.03]]), 0.019, M.steel, { edge: 0.0016 });
   if (fine) {
-    K.shape(mag, 'mp5_mrib', [[0.002, -0.01], [-0.01, -0.01], [-0.03, -0.11, 0.04], [-0.055, -0.17, 0.003], [-0.046, -0.172, 0.003], [-0.02, -0.112, 0.04]], 0.0205, M.steel, { edge: 0.0016 });
-    K.box(mag, 0.022, 0.006, 0.03, M.polymer, 0, -0.197, -0.064, 0.0015, 0.42);
+    K.shape(mag, `mp5_mrib${e}`, ky([[0.002, -0.01], [-0.01, -0.01], [-0.03, -0.11, 0.04], [-0.055, -0.17, 0.003], [-0.046, -0.172, 0.003], [-0.02, -0.112, 0.04]]), 0.0205, M.steel, { edge: 0.0016 });
+    K.box(mag, 0.022, 0.006, 0.03, M.polymer, 0, -0.197 * k, -0.064, 0.0015, 0.42);
   }
   parts.mag = mag;
-  redDot(K, R, Config.WEAPONS.mp5k.sightY, -0.02, 0.0405);
+  mountSight(K, R, 'mp5k', sight);
   return {
     grips: { right: [0, -0.066, 0.064], left: [0, -0.06, -0.205] },
     muzzleZ: -0.318, muzzleY: 0.002, ejector: [0.022, 0.008, 0.0], flashScale: 0.85,

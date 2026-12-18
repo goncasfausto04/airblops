@@ -13,9 +13,10 @@
  */
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
+import { extended, mountSight, sightOf } from '../attachments.js';
 import { ironSights } from '../optics.js';
 
-export function buildUSP(K, R, parts) {
+export function buildUSP(K, R, parts, look = null) {
   const fine = !K.lod;
   // ---- slide ----
   const slide = K.group(R, 'slide', 0, 0, 0);
@@ -28,7 +29,9 @@ export function buildUSP(K, R, parts) {
     K.box(slide, 0.0012, 0.0034, 0.016, M.steelDark, 0.0146, 0.0152, -0.002, 0.0004);           // extractor
     K.box(slide, 0.0008, 0.0018, 0.07, M.inset, -0.0142, 0.004, -0.05, 0);                     // slide/frame parting line
   }
-  ironSights(K, slide, Config.WEAPONS.usps.sightY, 0.027, 0.06, -0.112, false);
+  const sight = sightOf('usps', look);
+  ironSights(K, slide, Config.WEAPONS.usps.sightY, 0.027, sight === 'iron' ? 0.06 : null, -0.112, false);
+  if (sight !== 'iron') mountSight(K, slide, 'usps', sight);
   parts.slide = slide;
 
   // ---- frame: dust cover, guard, trigger, controls ----
@@ -62,7 +65,8 @@ export function buildUSP(K, R, parts) {
   // ---- magazine: the base plate shows under the grip ----
   const mag = K.group(R, 'mag', 0, -0.038, 0.055);
   K.box(mag, 0.019, 0.095, 0.03, M.steel, 0, -0.04, 0.012, 0.002, -0.2);
-  K.shape(mag, 'usp_mbase', [[0.002, -0.088], [0.04, -0.081], [0.043, -0.088, 0.003], [0.04, -0.094, 0.003], [0.004, -0.1, 0.003], [0, -0.094]], 0.026, M.polymer, { edge: 0.003 });
+  const [dy, dz] = extended('usps', look) ? extension(K, mag, [-0.0865, 0.0215], 0.022, 0.033, 0.024, M.polymer) : [0, 0];   // 12 -> 18 rounds
+  K.shape(mag, 'usp_mbase', [[0.002, -0.088], [0.04, -0.081], [0.043, -0.088, 0.003], [0.04, -0.094, 0.003], [0.004, -0.1, 0.003], [0, -0.094]], 0.026, M.polymer, { y: dy, z: dz, edge: 0.003 });
   parts.mag = mag;
   return {
     hold: 'pistol',
@@ -74,4 +78,11 @@ export function buildUSP(K, R, parts) {
     },
     magWell: [0, -0.12, 0.075]
   };
+}
+
+/** Extended magazine: the base plate further down the magazine's lean, a sleeve filling the gap. */
+function extension(K, mag, bottom, w, d, len, mat) {
+  const c = Math.cos(0.2), s = Math.sin(0.2);
+  K.box(mag, w, len + 0.01, d, mat, 0, bottom[0] - c * len / 2, bottom[1] + s * len / 2, 0.002, -0.2);
+  return [-c * len, s * len];
 }

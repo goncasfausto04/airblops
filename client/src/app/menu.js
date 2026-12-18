@@ -8,7 +8,7 @@
  *   mp       free-for-all class screen (singleplayer: also the map, players and bot skill)
  *   zm       zombies briefing
  *   ar       arena 1v1 briefing (singleplayer: also the bot's skill); always in the office
- *   armoury  the player's guns and their skins (armoury.js), from the start screen
+ *   armoury  the player's guns and their skins (armoury.js), from the start screen or a class card's Customize
  * The class screen and the briefings end in the deploy bar (map, who you play
  * with, Deploy).
  *
@@ -47,9 +47,9 @@ import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { onEmptyMap, setBackdrop, setBackdropMap } from './backdrop.js';
+import { onEmptyMap, setBackdrop, setBackdropMap, syncBackdrop } from './backdrop.js';
 import { adminAvailable, wireAdmin } from './admin.js';
-import { openArmoury, syncArmoury, wireArmoury } from './armoury.js';
+import { loadoutParts, openArmoury, syncArmoury, wireArmoury, wireLoadout } from './armoury.js';
 import { inMatch, setLoadoutPicker, setPause } from './controls.js';
 import { openKeys, wireKeys } from './keys.js';
 import { serverWait } from './loading.js';
@@ -65,6 +65,7 @@ const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
 let play = 'sp';      // 'sp' | 'mp'
+let armouryFrom = null, armouryGun = null;   // the class card's Customize: the screen Back returns to, the gun to show
 let mode = Object.keys(PROFILE_MODE).find((m) => PROFILE_MODE[m] === Config.profile.mode) || 'ffa';
 
 const online = () => Net.mode() === 'online';
@@ -78,6 +79,7 @@ const onModeScreen = () => screen === 'mp' || screen === 'zm' || screen === 'ar'
 /** Switch the menu screen. */
 function go(name, sound = true) {
   if (screen === 'servers' && name !== 'servers') closeServers();
+  if (name !== 'armoury') armouryFrom = null;
   screen = name;
   const lobby = U.$('lobby');
   Object.assign(lobby.dataset, { screen: name, play, mode });
@@ -86,7 +88,7 @@ function go(name, sound = true) {
   U.$('btn-back-label').textContent = play === 'mp' && onModeScreen() ? 'Leave server' : 'Back';
   syncCopy();
   if (name === 'servers') openServers(mode);
-  if (name === 'armoury') openArmoury();   // (before the backdrop too: it says which gun hangs there)
+  if (name === 'armoury') { openArmoury(armouryGun ?? undefined); armouryGun = null; }   // (before the backdrop too: it says which gun hangs there)
   if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not build or show another map first)
   setBackdrop(BACKDROP[name]);
   if (viewedClass) { viewedClass = null; showClasses(); }
@@ -118,7 +120,8 @@ function pickMode(which) {
 }
 
 function back() {
-  if (screen === 'modes' || screen === 'armoury') go('start');
+  if (screen === 'armoury') go(armouryFrom || 'start');
+  else if (screen === 'modes') go('start');
   else if (screen === 'servers') go('modes');
   else if (onModeScreen()) {
     if (play === 'mp') {
@@ -422,7 +425,15 @@ function setSettings(open) {
 // ---------------------------------------------------------------------------
 let viewedClass = null;   // a locked class being looked at on the class screen
 
-const showClasses = () => UI.renderClasses(pickClass, { unlocked: Progress.unlocked, viewed: viewedClass, guest: online() && !Net.username() });
+
+const showClasses = () => UI.renderClasses(pickClass, { unlocked: Progress.unlocked, viewed: viewedClass, guest: online() && !Net.username(), parts: loadoutParts });
+
+/** The class card's Customize link: the Armoury on that gun, and Back comes here again. */
+function customize(gun) {
+  armouryGun = gun;
+  go('armoury', false);
+  armouryFrom = 'mp';
+}
 
 function pickClass(c) {
   Sfx.play('ui');
@@ -460,6 +471,7 @@ function wireButtons() {
   U.$('play-sp').onclick = () => pickPlay('sp');
   U.$('play-mp').onclick = () => pickPlay('mp');
   U.$('play-armoury').onclick = () => go('armoury');
+  wireLoadout(U.$('class-detail'), { changed: () => { showClasses(); syncBackdrop(); }, open: customize });
   wireArmoury(() => askLogin(''));
   U.$('mode-mp').onclick = () => pickMode('ffa');
   U.$('mode-zm').onclick = () => pickMode('zm');

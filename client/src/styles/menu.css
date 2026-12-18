@@ -226,6 +226,21 @@
 .stat { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; font: 500 13px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .stat i { display: block; height: 6px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
 .stat i b { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--accent) 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); background-size: calc(100% * 100 / var(--w, 100)) 100%; }
+/* A gun's attachments on the class card: one row of chips a slot, and a link to the Armoury */
+.cd-weapon { position: relative; }
+.cd-custom { position: absolute; top: 0; right: 0; padding: 2px 0 2px 8px; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); cursor: pointer; }
+.cd-custom::after { content: ' ›'; }
+.cd-custom:hover, .cd-custom:focus-visible { color: var(--text); }
+.cd-parts { display: flex; flex-direction: column; gap: 3px; margin-top: 6px; }
+.cd-part { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; font: 500 13px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+.cd-part div { display: flex; flex-wrap: wrap; gap: 3px; }
+.cd-pick { padding: 2px 8px; font: 500 13px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); background: rgba(255, 255, 255, 0.07); border: 1px solid transparent; cursor: pointer; }
+.cd-pick:hover { color: var(--text); background: rgba(255, 255, 255, 0.14); }
+.cd-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cd-pick[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: rgba(242, 179, 61, 0.2); }
+.cd-pick[data-state="locked"], .cd-pick[data-state="guest"], .cd-pick[data-state="unknown"] { opacity: 0.5; }
+.cd-pick small { margin-left: 5px; font-size: 11px; color: var(--faint); }
+.cd-pick small::before { content: 'Lv '; }
 .cd-perk { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
 .cd-perk b { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 4px; }
 .cd-perk span:last-child { color: var(--muted); font-size: 13px; }
@@ -247,6 +262,15 @@
 .as-name { font: 700 19px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
 .as-state { font: 500 14px/1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .arm-skin[data-state="buy"] .as-state, .arm-skin[data-state="equipped"] .as-state { color: var(--accent); }
+.arm-tabs button { flex: 1; }
+.arm-panel[data-tab="skins"] .arm-part-tab, .arm-panel[data-tab="parts"] .arm-skin-tab { display: none; }
+.arm-slot { margin: 6px 0 1px; font: 500 12px/1 var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.arm-slot:first-child { margin-top: 0; }
+.arm-part { grid-template-columns: 1fr auto; padding: 7px 12px; }
+.arm-part .as-name { font-size: 17px; }
+.arm-part[data-state="on"] .as-state { color: var(--accent); }
+.arm-part[data-state="locked"] .as-name, .arm-part[data-state="guest"] .as-name { opacity: 0.6; }
+.arm-desc b { color: var(--text); font-weight: 600; }
 .arm-desc { margin: 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--muted); }
 .arm-note { margin: 0; font-size: 13px; color: #ff9a9d; }
 .arm-note:empty { display: none; }
@@ -323,6 +347,15 @@
   .cd-head h3 { font-size: 30px; margin-top: 4px; }
   .cd-wname { font-size: 22px; }
   .cd-perk { padding-top: 10px; }
+  .cd-extra { display: none; }
+  /* (the stat bars two a row, to leave room for the attachments) */
+  .cd-weapon { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 2px; }
+  .cd-weapon > :not(.stat) { grid-column: 1 / -1; }
+  .cd-weapon .stat { grid-template-columns: 62px 1fr; gap: 6px; font-size: 11px; line-height: 1.2; }
+  .cd-parts { margin-top: 4px; gap: 2px; }
+  .cd-part { grid-template-columns: 62px 1fr; gap: 6px; }
+  .cd-part, .cd-pick { font-size: 12px; line-height: 1.2; }
+  .scr-mp .col-right { overflow-y: auto; }
   .briefing li { padding: 4px 12px 4px 10px; }
   .briefing b { font-size: 16px; }
   .briefing span { font-size: 12px; line-height: 1.35; }
@@ -350,6 +383,7 @@
   .cd-chips b { font-size: 18px; }
   .cd-wname { font-size: 18px; margin-bottom: 0; }
   .stat { font-size: 11px; line-height: 1.2; }
+  .cd-part, .cd-pick { font-size: 11px; }
   .cd-perk { padding-top: 6px; gap: 2px; }
   .cd-perk b { font-size: 17px; }
   .cd-extra { display: none; }

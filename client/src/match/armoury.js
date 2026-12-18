@@ -1,37 +1,54 @@
 /**
- * The Armoury's rules: which skin each of your guns wears, and buying one.
+ * The Armoury's rules: which skin each of your guns wears, buying one, and the attachments on each gun.
  *
  * Skins are bought with credits, for one gun at a time (shared/skins.js; the server decides a purchase and keeps
  * what is owned). Which one is on a gun is this browser's business: it is kept per account in local storage. It
  * shows on that gun whenever it is in your own hands, also one picked up from a wall in zombies or dealt in the
  * arena; what others carry keeps its own finish.
  *
+ * Attachments (shared/attachments.js) are never bought: each opens on a gun after enough kills with that gun
+ * (gunKills, from the progress the server keeps), and which ones are on a gun is kept in local storage too. They count only in free-for-all (player.js asks for them there); a guest
+ * has none, and a build without a server has every one open.
+ *
  * API
- *   look(gun)            { skin } for Weapons.build and Characters.create, or null for the gun's own finish
+ *   look(gun, withParts) { skin, sight, muzzle, mag } for Weapons.build and Characters.create, or null for the gun
+ *                        as it came; the attachments only when withParts (free-for-all, the Armoury's own view)
+ *   picks(gun)           { sight, muzzle, mag }: what is on it that fits and is open (null: its own part)
+ *   kills(gun)           the kills that count for its attachments (Infinity in a build without a server; null for
+ *                        a guest or while the server hasn't answered)
+ *   partState(gun, slot, id)  'on' | 'open' | 'locked' (too few kills with it) | 'guest' | 'unknown' (no count yet)
+ *   attach(gun, slot, id)     put an open attachment on (null: the gun's own part); false when it can't go there
  *   equipped(gun)        the skin on it, or null
  *   state(gun, skin)     'equipped' | 'owned' | 'locked' (level too low) | 'poor' (not enough credits) | 'buy' |
  *                        'guest' (no account) | 'unknown' (the server hasn't told this browser the credits yet)
  *   equip(gun, skin)     put an owned skin on (null: take it off); false when it isn't owned
  *   buy(gun, skin)       -> Promise<{ ok, message }>; a bought skin goes straight on the gun
  */
-import { levelOf } from '@shared/progress.js';
+import { ATTACHMENTS, cleanPicks, fits } from '@shared/attachments.js';
+import { gunKills, levelOf } from '@shared/progress.js';
 import { SKINS, SKIN_GUNS, ownsSkin } from '@shared/skins.js';
 import { Net } from '../net/net.js';
 import { Progress } from './progress.js';
 
-const KEY = 'airblops.armoury';   // { [account]: { [gun]: skin } }
-let saved = null;
+const KEY = 'airblops.armoury';          // { [account]: { [gun]: skin } }
+const PARTS_KEY = 'airblops.attachments'; // { [account]: { [gun]: { sight, muzzle, mag } } }
+const stores = {};
 
-function all() {
-  if (!saved) {
-    try { saved = JSON.parse(localStorage.getItem(KEY)); } catch { /* blocked or broken */ }
-    if (!saved || typeof saved !== 'object') saved = {};
+function load(key) {
+  if (!stores[key]) {
+    let v = null;
+    try { v = JSON.parse(localStorage.getItem(key)); } catch { /* blocked or broken */ }
+    stores[key] = v && typeof v === 'object' ? v : {};
   }
-  return saved;
+  return stores[key];
 }
+function store(key) {
+  try { localStorage.setItem(key, JSON.stringify(stores[key])); } catch { /* blocked: lasts until the page closes */ }
+}
+const all = () => load(KEY);
 const account = () => (Net.username() || '').toLowerCase();
-/** A build without a server has no accounts and no credits: every skin is open there, as the classes are. */
-const free = () => Net.mode() === 'offline';
+/** A build without a server has no accounts and no credits: every skin is open there, as the classes are (and on the dev server). */
+const free = () => Net.openAll();
 
 function owns(gun, skin) {
   if (free()) return true;
@@ -44,9 +61,40 @@ function equipped(gun) {
   return SKIN_GUNS.includes(gun) && typeof skin === 'string' && Object.hasOwn(SKINS, skin) && owns(gun, skin) ? skin : null;
 }
 
-function look(gun) {
+function kills(gun) {
+  if (free()) return Infinity;
+  if (!Net.username()) return null;
+  const p = Progress.current();
+  return p ? gunKills(p, gun) : null;
+}
+
+function picks(gun) {
+  const n = kills(gun);
+  return cleanPicks(gun, n == null ? null : load(PARTS_KEY)[account()]?.[gun], n ?? 0);
+}
+
+function look(gun, withParts = false) {
   const skin = equipped(gun);
-  return skin ? { skin } : null;
+  const p = withParts ? picks(gun) : null;
+  if (!skin && !(p && (p.sight || p.muzzle || p.mag))) return null;
+  return p ? { skin, ...p } : { skin };
+}
+
+function partState(gun, slot, id) {
+  if (picks(gun)[slot] === id) return 'on';
+  if (id === null) return 'open';
+  if (!Net.username() && !free()) return 'guest';
+  const n = kills(gun);
+  if (n == null) return 'unknown';
+  return n >= ATTACHMENTS[id].kills ? 'open' : 'locked';
+}
+
+function attach(gun, slot, id) {
+  if (!fits(gun, slot, id) || (id !== null && partState(gun, slot, id) !== 'open')) return false;
+  const mine = ((load(PARTS_KEY)[account()] ??= {})[gun] ??= {});
+  if (id) mine[slot] = id; else delete mine[slot];
+  store(PARTS_KEY);
+  return true;
 }
 
 function state(gun, skin) {
@@ -63,7 +111,7 @@ function equip(gun, skin) {
   if (skin && !owns(gun, skin)) return false;
   const mine = (all()[account()] ??= {});
   if (skin) mine[gun] = skin; else delete mine[gun];
-  try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch { /* blocked: lasts until the page closes */ }
+  store(KEY);
   return true;
 }
 
@@ -73,4 +121,4 @@ async function buy(gun, skin) {
   return r;
 }
 
-export const Armoury = { look, equipped, state, equip, buy };
+export const Armoury = { look, equipped, state, equip, buy, picks, kills, partState, attach };

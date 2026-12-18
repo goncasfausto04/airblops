@@ -5,7 +5,8 @@
  * bedding, an adjustable black cheek piece, spacer and rubber pad, sling studs, the bipod spigot), a
  * flat-sided receiver with a round top and the ejection port on the right, the bolt (`bolt`: body,
  * shroud, a swept handle with its black knob), the alloy trigger guard, a flush steel magazine with
- * its release, the tapered heavy barrel and a ported muzzle brake, the rail and the scope.
+ * its release, the tapered heavy barrel and a ported muzzle brake, the rail and the scope (or, as attachments, iron sights or
+ * another optic).
  *
  * Builder signature: (K, R, parts) -> info. K = kit (weapons/kit.js), R = root
  * group, parts = named animated sub-groups. See weapons/index.js for the
@@ -13,9 +14,10 @@
  */
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
-import { scope } from '../optics.js';
+import { extended, mountSight, sightOf, sightY } from '../attachments.js';
+import { frontPost, peepSight, scope } from '../optics.js';
 
-export function buildAWP(K, R, parts) {
+export function buildAWP(K, R, parts, look = null) {
   const fine = !K.lod;
   // ---- stock: thumbhole butt and grip, forend, cheek piece, pad ----
   K.shape(R, 'awp_stock2', [
@@ -54,9 +56,10 @@ export function buildAWP(K, R, parts) {
     { edge: 0.002, holes: [[[-0.016, -0.057], [0.036, -0.057], [0.032, -0.0725, 0.005], [-0.02, -0.0725, 0.004]]] });
   K.shape(R, 'awp_trig', [[-0.002, -0.052], [0.003, -0.052], [0.004, -0.064, 0.003], [0.0085, -0.0715, 0.002], [0.0055, -0.072], [-0.0012, -0.065, 0.003]], 0.006, M.steel, { z: 0.014, edge: 0.0008 });
   if (fine) K.box(R, 0.012, 0.004, 0.01, M.alloy, 0, -0.059, -0.024, 0.0012, 0.3);                     // magazine release
+  const drop = extended('awp', look) ? 0.026 : 0;   // extended: 5 -> 8 rounds, the box longer down
   const mag = K.group(R, 'mag', 0, -0.05, -0.07);
-  K.box(mag, 0.03, 0.062, 0.084, M.steelDark, 0, -0.022, 0, 0.003);
-  K.shape(mag, 'awp_mbase', [[0.044, -0.05], [-0.044, -0.05], [-0.046, -0.058, 0.003], [0.046, -0.058, 0.003]], 0.034, M.polymer, { edge: 0.002 });
+  K.box(mag, 0.03, 0.062 + drop, 0.084, M.steelDark, 0, -0.022 - drop / 2, 0, 0.003);
+  K.shape(mag, 'awp_mbase', [[0.044, -0.05], [-0.044, -0.05], [-0.046, -0.058, 0.003], [0.046, -0.058, 0.003]], 0.034, M.polymer, { y: -drop, edge: 0.002 });
   parts.mag = mag;
 
   // ---- barrel and muzzle brake ----
@@ -65,7 +68,17 @@ export function buildAWP(K, R, parts) {
   if (fine) for (let i = 0; i < 3; i++) [-1, 1].forEach((s) => K.box(R, 0.0036, 0.016, 0.0085, M.inset, s * 0.0138, 0, -0.677 - i * 0.0145, 0.0008));
 
   K.rail(R, 0.24, 0, 0.0255, -0.045);
-  scope(K, R, Config.WEAPONS.awp.sightY, -0.055, 0.0255);
+  // its scope, or (attachments) iron sights, a peep on the rail and a post on a band round the barrel,
+  // or one of the rifles' optics on the rail
+  const sight = sightOf('awp', look);
+  if (sight === 'scope') scope(K, R, Config.WEAPONS.awp.sightY, -0.055, 0.0255);
+  else if (sight !== 'iron') mountSight(K, R, 'awp', sight);
+  else {
+    const sy = sightY('awp', sight);
+    peepSight(K, R, sy, 0.0255, 0.06);
+    K.cylZ(R, 0.0128, 0.0128, 0.016, M.steelDark, 0, 0, -0.625, 18);
+    frontPost(K, R, sy, 0.011, -0.625);
+  }
   return {
     grips: { right: [0, -0.094, 0.076], left: [0, -0.062, -0.17] },
     muzzleZ: -0.725, ejector: [0.02, 0.012, 0.02], flashScale: 1.3,

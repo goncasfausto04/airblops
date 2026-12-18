@@ -38,10 +38,17 @@ const GUNS = {
 // between 200 and 1000 Hz. Energy in that hole, or any ringing mode, is what made two earlier versions sound
 // like a straw and then a hollow stick (round 66).
 // snap: [gain, decay s] · thump: [gain, Hz, decay s] · gas: [gain, hold s, decay s, low cut Hz, top Hz at the start, at the end]
-// action: [gain, back s, home s] · tail: [gain, decay s] · len: s
+// action: [gain, back s, home s] or null · tail: [gain, decay s] · len: s
 const QUIET = {
   rifle:  { snap: [1.5, 0.0038], thump: [0.8, 84, 0.014], gas: [0.60, 0.007, 0.013, 1500, 11000, 4500], action: [0.55, 0.030, 0.062], tail: [0.035, 0.12], len: 0.6 },
-  pistol: { snap: [0.9, 0.0024], thump: [0.65, 92, 0.014], gas: [0.75, 0.013, 0.019, 1700, 10000, 4500], action: [0.46, 0.032, 0.064], tail: [0.025, 0.09], len: 0.45 }
+  pistol: { snap: [0.9, 0.0024], thump: [0.65, 92, 0.014], gas: [0.75, 0.013, 0.019, 1700, 10000, 4500], action: [0.46, 0.032, 0.064], tail: [0.025, 0.09], len: 0.45 },
+  // the ones a screw-on suppressor makes (round 78; shared/attachments.js), built by the same rule from the two above:
+  // a bigger round, a lower and longer thump and gas; the bolt and the pump work by hand (no action)
+  smg:     { snap: [1.0, 0.0026], thump: [0.6, 100, 0.012], gas: [0.62, 0.008, 0.012, 1600, 11000, 4800], action: [0.5, 0.024, 0.05], tail: [0.03, 0.1], len: 0.5 },
+  lmg:     { snap: [1.5, 0.004], thump: [0.9, 78, 0.016], gas: [0.62, 0.008, 0.015, 1400, 10500, 4200], action: [0.6, 0.028, 0.058], tail: [0.04, 0.13], len: 0.65 },
+  sniper:  { snap: [1.8, 0.0045], thump: [1.1, 68, 0.022], gas: [0.7, 0.012, 0.022, 1300, 10500, 3800], action: null, tail: [0.05, 0.2], len: 0.9 },
+  shotgun: { snap: [1.2, 0.004], thump: [1.15, 72, 0.024], gas: [0.85, 0.016, 0.03, 1100, 9000, 3200], action: null, tail: [0.05, 0.2], len: 0.9 },
+  magnum:  { snap: [1.3, 0.003], thump: [0.85, 82, 0.018], gas: [0.8, 0.014, 0.024, 1500, 10000, 4000], action: [0.4, 0.036, 0.09], tail: [0.04, 0.15], len: 0.6 }
 };
 
 export const GUN_KINDS = [...Object.keys(GUNS).map((k) => [k, false]), ...Object.keys(QUIET).map((k) => [k, true])];
@@ -112,7 +119,7 @@ function renderQuiet(g, far, rate) {
   hiss(out, rate, 0, hold + fall * 9, gain * 2, low, (t) => end + (top - end) * Math.exp(-t / (hold + fall)),
     (t) => (1 - Math.exp(-t / 0.001)) * (t < hold ? 1 : Math.exp(-(t - hold) / fall)));
   for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.3);
-  if (!far) for (const [at, k] of [[g.action[1], 0.8], [g.action[2], 1]]) {   // each stroke: two ticks close together
+  if (!far && g.action) for (const [at, k] of [[g.action[1], 0.8], [g.action[2], 1]]) {   // each stroke: two ticks close together
     const t0 = vary(at, 0.08);
     hiss(out, rate, t0, 0.03, g.action[0] * k * 2, 2200, () => 9000, (t) => Math.exp(-t / 0.0028));
     hiss(out, rate, t0 + 0.005 + Math.random() * 0.003, 0.03, g.action[0] * k * 1.1, 2800, () => 10000, (t) => Math.exp(-t / 0.004));

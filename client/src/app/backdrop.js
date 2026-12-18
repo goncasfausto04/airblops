@@ -23,7 +23,7 @@
  * API
  *   placeMenuOperators(scene)   once at boot: the hangar's squad
  *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gun'
- *   setBackdropGun(gun, skin)   the gun the Armoury shows, and the skin on it (null: its own finish)
+ *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag }; null: as it came)
  *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back
  *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)
@@ -45,8 +45,9 @@ import { inMatch } from './controls.js';
 let kind = 'home', backdropMap = MENU_MAP;
 const menuOperators = [];
 let model = null, modelGun = '';     // the class screen's operator, and the gun it carries with its skin
-let shownGun = null, gunId = 'm4a1', gunSkin = null, turned = 0;   // the Armoury's gun
-const guns = new Map();              // the Armoury's guns built so far, by gun and skin
+let shownGun = null, gunId = 'm4a1', gunLook = null, turned = 0;   // the Armoury's gun
+const guns = new Map();              // the Armoury's guns built so far, by gun and look
+const frames = new Map();            // each gun's middle and length as it came (attachments don't move or shrink it)
 let veil = null;                     // the dark sheet between that gun and the room, so the gun stands out
 let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
@@ -84,14 +85,17 @@ const GUN_SPOT = { cam: [0.3, 1.5, 6.4], look: [0.12, 1.62, 0], fov: 30, width: 
 
 /** The Armoury's gun, hung before the camera by its middle, as far away as its length needs. */
 function showGun() {
-  const key = `${gunId}|${gunSkin}`;
+  const key = `${gunId}|${Weapons.lookKey(gunLook)}`;
   let g = guns.get(key);
   if (!g) {
-    const gun = Weapons.display(gunId, gunSkin && { skin: gunSkin });
-    const box = new THREE.Box3().setFromObject(gun);
+    if (!frames.has(gunId)) {
+      const box = new THREE.Box3().setFromObject(Weapons.display(gunId));
+      frames.set(gunId, { centre: box.getCenter(new THREE.Vector3()), length: box.max.z - box.min.z });
+    }
+    const gun = Weapons.display(gunId, gunLook), frame = frames.get(gunId);
     g = new THREE.Group();
-    g.userData.length = box.max.z - box.min.z;
-    box.getCenter(gun.position).negate();
+    g.userData.length = frame.length;
+    gun.position.copy(frame.centre).negate();
     g.add(gun);
     S.three.scene.add(g);
     guns.set(key, g);
@@ -106,7 +110,7 @@ function showGun() {
 
 /** The class screen's operator, carrying `id` in the skin it wears (rebuilt when either changes). */
 function showModel(id) {
-  const look = Armoury.look(id), key = `${id}|${look?.skin}`;
+  const look = Armoury.look(id, kind === 'mp'), key = `${id}|${Weapons.lookKey(look)}`;
   if (model && modelGun === key) return;
   if (model) Characters.dispose(model);
   model = Characters.create('A', id, 0, look);
@@ -125,10 +129,10 @@ export function setBackdrop(next) {
   syncBackdrop();
 }
 
-/** The gun the Armoury shows, and its skin. */
-export function setBackdropGun(gun, skin) {
+/** The gun the Armoury shows, and its look. */
+export function setBackdropGun(gun, look) {
   if (gun !== gunId) turned = 0;
-  gunId = gun; gunSkin = skin;
+  gunId = gun; gunLook = look;
   syncBackdrop();
 }
 export function turnGun(radians) { turned += radians; }

@@ -16,11 +16,12 @@ import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
+import { extended, mountSight, sightOf } from '../attachments.js';
 import { ironSights } from '../optics.js';
 
 const boreGeo = () => Assets.getGeo('de_bore2', () => new THREE.CircleGeometry(0.0066, 16));
 
-export function buildDeagle(K, R, parts) {
+export function buildDeagle(K, R, parts, look = null) {
   const fine = !K.lod;
   const sy = Config.WEAPONS.deagle.sightY;
   // ---- slide (recoils) ----
@@ -34,7 +35,9 @@ export function buildDeagle(K, R, parts) {
       K.shape(slide, `de_safe${s}`, [[0.05, 0.016], [0.068, 0.016, 0.002], [0.074, 0.024, 0.003], [0.066, 0.027, 0.002], [0.05, 0.022, 0.002]], 0.003, M.stainDark, { x: s * 0.0178, edge: 0.0006 });
     });
   }
-  ironSights(K, slide, sy, 0.031, 0.067, null);   // the front sight sits on the barrel
+  const sight = sightOf('deagle', look);
+  ironSights(K, slide, sy, 0.031, sight === 'iron' ? 0.067 : null, null);   // the front sight sits on the barrel
+  if (sight !== 'iron') mountSight(K, slide, 'deagle', sight);
   parts.slide = slide;
   K.box(R, 0.024, 0.024, 0.04, M.stainDark, 0, 0.011, -0.05, 0.001);                               // bolt block (shows when the slide runs back)
 
@@ -72,7 +75,8 @@ export function buildDeagle(K, R, parts) {
   // ---- magazine: base plate under the grip ----
   const mag = K.group(R, 'mag', 0, -0.04, 0.06);
   K.box(mag, 0.021, 0.1, 0.033, M.steel, 0, -0.042, 0.012, 0.002, -0.2);
-  K.shape(mag, 'de_mbase', [[0.0, -0.095], [0.04, -0.088], [0.044, -0.095, 0.003], [0.04, -0.102, 0.003], [0.002, -0.108, 0.003], [-0.002, -0.101]], 0.03, M.stainDark, { edge: 0.003 });
+  const [dy, dz] = extended('deagle', look) ? extension(K, mag, [-0.091, 0.022], 0.024, 0.036, 0.022, M.stainDark) : [0, 0];   // 7 -> 10 rounds
+  K.shape(mag, 'de_mbase', [[0.0, -0.095], [0.04, -0.088], [0.044, -0.095, 0.003], [0.04, -0.102, 0.003], [0.002, -0.108, 0.003], [-0.002, -0.101]], 0.03, M.stainDark, { y: dy, z: dz, edge: 0.003 });
   parts.mag = mag;
   return {
     hold: 'pistol',
@@ -84,4 +88,11 @@ export function buildDeagle(K, R, parts) {
     },
     magWell: [0, -0.13, 0.08]
   };
+}
+
+/** Extended magazine: the base plate further down the magazine's lean, a sleeve filling the gap. */
+function extension(K, mag, bottom, w, d, len, mat) {
+  const c = Math.cos(0.2), s = Math.sin(0.2);
+  K.box(mag, w, len + 0.01, d, mat, 0, bottom[0] - c * len / 2, bottom[1] + s * len / 2, 0.002, -0.2);
+  return [-c * len, s * len];
 }

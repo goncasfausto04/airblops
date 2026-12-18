@@ -5,6 +5,7 @@
  *   progressCard(progress, loggedIn)   progress: Progress.current(); null = not known yet
  *   matchProgress(last, progress)      last: Progress.last(); hidden when null
  */
+import { ATTACHMENTS } from '@shared/attachments.js';
 import { CLASS_LEVELS, LEVELS, classesOpenedAt, xpForNext, xpToReach } from '@shared/progress.js';
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
@@ -56,7 +57,7 @@ const NOTES = {
 export function matchProgress(last, progress) {
   show('res-progress', !!last);
   if (!last) return;
-  const { state, paid, known } = last;
+  const { state, paid, known, opened: parts } = last;
   const note = paid && !paid.xp ? 'No XP this time.' : NOTES[state];
   let html = '';
   if (paid?.xp) {
@@ -64,8 +65,16 @@ export function matchProgress(last, progress) {
       `<ul>${paid.lines.map((l) => `<li>${U.esc(l.label)}${l.count > 1 ? ` × ${num(l.count)}` : ''} <b>+${num(l.xp)}</b></li>`).join('')}</ul></div>`;
     if (known && paid.to > paid.from) {
       const opened = [];
-      for (let l = paid.from + 1; l <= paid.to; l++) opened.push(...classesOpenedAt(l).map(className));
+      for (let l = paid.from + 1; l <= paid.to; l++) {
+        opened.push(...classesOpenedAt(l).map(className));
+      }
       html += `<div class="pg-up"><b>Level up</b>${opened.length ? `<span>Unlocked: ${U.esc(opened.join(', '))}</span>` : ''}</div>`;
+    }
+    if (parts?.length) {
+      const byGun = new Map();
+      for (const [gun, id] of parts) byGun.set(gun, [...(byGun.get(gun) ?? []), ATTACHMENTS[id].name]);
+      const text = [...byGun].map(([gun, names]) => `${Config.WEAPONS[gun]?.name ?? gun}: ${names.join(', ')}`).join(' · ');
+      html += `<div class="pg-up"><b>New attachments</b><span>${U.esc(text)}</span></div>`;
     }
     if (progress) html += levelBar(progress);
   }

@@ -11,6 +11,18 @@
 #scope .h.thick.r { left: calc(50% + 12vmin); right: 0; }
 #scope .v.thick { width: 4px; margin-left: -1.5px; top: calc(50% + 12vmin); bottom: 0; }
 #scope .dot { position: absolute; left: 50%; top: 50%; width: 4px; height: 4px; margin: -2px 0 0 -2px; border-radius: 50%; background: #e5484d; }
+/* ACOG: a wider eyepiece, an amber chevron over bullet-drop marks, no crosshairs or breath note */
+#scope .chev, #scope .stadia { display: none; position: absolute; left: 50%; top: 50%; }
+#scope[data-kind="acog"] .mask { background: radial-gradient(circle at center, transparent 0, transparent 41.5vmin, #050506 42vmin); }
+#scope[data-kind="acog"] .ring { width: 84vmin; height: 84vmin; margin: -42vmin 0 0 -42vmin; box-shadow: inset 0 0 7vmin 1.5vmin rgba(0, 0, 0, 0.9); }
+#scope[data-kind="acog"] .h, #scope[data-kind="acog"] .v, #scope[data-kind="acog"] .dot, #scope[data-kind="acog"] .breath { display: none; }
+#scope[data-kind="acog"] .chev { display: block; width: 2.6vmin; height: 2.6vmin; margin: -0.3vmin 0 0 -1.3vmin; border-left: 3px solid #ffad33; border-top: 3px solid #ffad33; transform: rotate(45deg); transform-origin: 50% 50%; filter: drop-shadow(0 0 3px rgba(255, 160, 40, 0.75)); }
+#scope[data-kind="acog"] .stadia {
+  display: block; width: 5vmin; height: 13vmin; margin: 2.4vmin 0 0 -2.5vmin;
+  background: linear-gradient(to right, transparent calc(50% - 0.5px), rgba(0, 0, 0, 0.85) calc(50% - 0.5px), rgba(0, 0, 0, 0.85) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+    repeating-linear-gradient(to bottom, transparent 0, transparent 3vmin, rgba(0, 0, 0, 0.85) 3vmin, rgba(0, 0, 0, 0.85) calc(3vmin + 1px));
+  clip-path: polygon(0 0, 100% 0, 70% 100%, 30% 100%);
+}
 #scope .breath { position: absolute; left: 50%; top: calc(50% + 37vmin); transform: translateX(-50%); font-size: 12px; color: var(--muted); }
 
 /* Death card */

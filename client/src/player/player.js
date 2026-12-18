@@ -37,6 +37,7 @@ import { S, isLive } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { ARENA } from '../match/arena-rules.js';
+import { Armoury } from '../match/armoury.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
@@ -44,6 +45,7 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { placesFor } from '../zombies/places/index.js';
 import { OVERHAUL, ZM, maxReserve, zombieDamage } from '../zombies/rules.js';
+import { Weapons } from '../weapons/index.js';
 import { Viewmodel } from './viewmodel.js';
 
 const PH = Config.PHYS;
@@ -94,10 +96,10 @@ S.player = P;
 
 const currentClass = () => Config.classById(P.classId);
 const currentSlot = () => P.slots[P.activeSlot];
-const currentWeapon = () => { const s = currentSlot(); return s ? Config.WEAPONS[s.id] : Config.WEAPONS.m4a1; };
+const currentWeapon = () => { const s = currentSlot(); return s ? s.wep || Config.WEAPONS[s.id] : Config.WEAPONS.m4a1; };
 const overdrive = () => S.game.clock < P.overdriveUntil;
 /** Magazine size of a slot (an overhauled gun holds more). */
-const slotSize = (slot) => slot.size || Config.WEAPONS[slot.id].magSize;
+const slotSize = (slot) => slot.size || (slot.wep || Config.WEAPONS[slot.id]).magSize;
 const zombies = () => S.game.mode === 'ZM' && Zombies.active();
 const camera = () => S.three.camera;
 
@@ -114,14 +116,24 @@ function reset() {
   P.vel.set(0, 0, 0);
 }
 
+/**
+ * A class's gun for its slot. In free-for-all it carries the Armoury's attachments: `wep` is the numbers they give
+ * (Weapons.stats; currentWeapon() reads it) and `look` how it is built. Elsewhere guns are as they came.
+ */
+function armed(id) {
+  const look = S.game.mode === 'FFA' ? Armoury.look(id, true) : null;
+  const wep = look ? Weapons.stats(id, look) : Config.WEAPONS[id];
+  return look ? { id, mag: wep.magSize, wep, look } : { id, mag: wep.magSize };
+}
+
 /** Equip a class: health, weapons, grenades, viewmodel. */
 function loadout(classId) {
   P.classId = classId;
   Config.profile.classId = classId; Config.saveProfile();
   const cls = currentClass();
   P.maxHp = cls.hp; P.hp = cls.hp;
-  P.slots[1] = { id: cls.primary, mag: Config.WEAPONS[cls.primary].magSize };
-  P.slots[2] = { id: cls.secondary, mag: Config.WEAPONS[cls.secondary].magSize };
+  P.slots[1] = armed(cls.primary);
+  P.slots[2] = armed(cls.secondary);
   P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 2;
   P.maxGrenades = cls.grenades; P.grenades = cls.grenades;
@@ -137,11 +149,11 @@ function chooseClass(classId) {
 function equipCurrent() {
   stopActions();
   const slot = currentSlot();
-  Viewmodel.equip(slot.id);
+  Viewmodel.equip(slot.id, slot.look || undefined);
   P.drawDur = P.classId === 'scout' ? 0.24 : 0.38;
   P.drawTimer = P.drawDur;
   P.adsProgress = 0;
-  P.slideLocked = !!(Config.WEAPONS[slot.id].pistol && slot.mag === 0);
+  P.slideLocked = !!(currentWeapon().pistol && slot.mag === 0);
 }
 
 function switchSlot(n) {
@@ -170,6 +182,7 @@ function stopActions() {
 /** Place the player at a spawn with full health and ammo. */
 function spawnAt(sp) {
   if (P.nextClass) { const id = P.nextClass; P.nextClass = null; loadout(id); }
+  else if (S.game.mode === 'FFA') [1, 2].forEach((n) => { if (P.slots[n]) P.slots[n] = armed(P.slots[n].id); });   // the Armoury may have changed
   P.pos.set(sp.x, 0.05, sp.z); P.vel.set(0, 0, 0); P.smoothY = 0.05;
   P.yaw = sp.yaw ?? 0; P.pitch = 0;
   P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades;
@@ -320,7 +333,7 @@ function currentSpread(wep) {
   spread += wep.spreadMove * Math.min(1, speed / 6.5) * (1 - P.adsProgress * 0.6);
   if (!P.grounded) spread += 0.035;
   if (P.crouching) spread *= 0.8;
-  if (wep.isSniper && P.adsProgress < 0.9) spread = Math.max(spread, wep.spreadHip * (1 - P.adsProgress * 0.5));
+  if ((wep.isSniper || wep.sniperHip) && P.adsProgress < 0.9) spread = Math.max(spread, wep.spreadHip * (1 - P.adsProgress * 0.5));
   return spread;
 }
 
@@ -357,7 +370,7 @@ function fire(carry = 0) {
   if (wep.energy) Effects.lightFlash(muzzle, 2.4, slot.up ? 0xc59bff : 0x74ff7c);
   else if (!wep.suppressed) {
     Effects.lightFlash(muzzle, wep.pellets ? 3 : 2.2);
-    Bots.hearNoise(P.pos, wep.isSniper || wep.pellets ? 55 : 42);
+    Bots.hearNoise(P.pos, wep.isSniper || wep.sniperHip || wep.pellets ? 55 : 42);
   }
   if (wep.suppressed) Bots.hearNoise(P.pos, 9);
   const kick = wep.recoilKick * (1 - P.adsProgress * 0.28) * (P.crouching ? 0.85 : 1);
@@ -736,7 +749,7 @@ function adminGive(id, up = false) {
   P.cheated = true;
   if (zombies()) { giveWeapon(id, up); return; }
   const n = wep.slot === 1 ? 1 : 2;
-  P.slots[n] = { id, mag: wep.magSize };
+  P.slots[n] = armed(id);
   if (P.activeSlot !== n) P.lastSlot = P.activeSlot;
   P.activeSlot = n;
   Sfx.play('switch');
@@ -885,7 +898,7 @@ function updateCamera(dt, cls, wep, move, aim) {
     P.roll - P.leanAmt * LEAN_ANGLE * 0.6);
 
   const baseFov = Config.settings.fov + (P.sprinting ? 6 : 0) + (P.sliding ? 9 : 0);
-  const adsFov = wep.isSniper ? wep.adsFov : wep.adsFov * (Config.settings.fov / 80);
+  const adsFov = wep.isSniper || wep.scope ? wep.adsFov : wep.adsFov * (Config.settings.fov / 80);
   const fov = U.lerp(baseFov, adsFov, U.smooth(P.adsProgress));
   if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = U.lerp(cam.fov, fov, Math.min(1, dt * 18)); cam.updateProjectionMatrix(); }
   Sfx.setListener(cam.position, P.yaw);
@@ -893,8 +906,9 @@ function updateCamera(dt, cls, wep, move, aim) {
 
 function updateFeedback(dt, wep, slot, move, aim) {
   const cam = camera();
-  const scoped = wep.isSniper && P.adsProgress > 0.88;
-  UI.scope(scoped, aim.holding ? 'Holding breath' : P.breathOut > 0 ? 'Out of breath' : `Hold ${Keybinds.name('sprint')} to steady`);
+  const scoped = (wep.isSniper || wep.scope) && P.adsProgress > 0.88;
+  if (!wep.isSniper) UI.scope(scoped, '', wep.scope);
+  else UI.scope(scoped, aim.holding ? 'Holding breath' : P.breathOut > 0 ? 'Out of breath' : `Hold ${Keybinds.name('sprint')} to steady`);
   Viewmodel.setVisible(!scoped);
   const showCrosshair = !scoped && !wep.isMelee && P.adsProgress < 0.55 && P.throwT <= 0;
   if (showCrosshair) {

@@ -3,7 +3,7 @@
  * spectrogram PNG (time across, 0-8 kHz up, louder brighter) with its peak and loudness printed.
  *
  *   node audio/render.mjs [names] [outdir]      e.g. node audio/render.mjs scream,pu_instakill
- *                                               names: sfx.js play() types; shot:<kind> for a shot
+ *                                               names: sfx.js play() types; shot:<kind> for a shot (shot:<kind>:sup suppressed)
  *                                               (shot:ion is the Zephyr); scream is a runner's held
  *                                               scream (Sfx.scream, 5 s of frames, 6 s long), scream:shrill a sprinter's;
  *                                               cry (cry:shrill) one 2 s cry as the game plays it (fading in and out).
@@ -33,7 +33,7 @@ for (const name of names) {
     try {
       const { Sfx } = await import(`/src/audio/sfx.js?render=${n}`);
       Sfx.setListener({ x: 0, y: 1.6, z: 0 }, 0);
-      const [type, kind] = name.split(':');
+      const [type, kind, sup] = name.split(':');
       const positional = /^(z_|shot)/.test(type);
       if (type === 'scream') {   // the held scream: frames every 1/60 s for 5 s, then the frames stop and it fades by itself
         const h = Sfx.scream({ shrill: kind === 'shrill' });
@@ -41,7 +41,7 @@ for (const name of names) {
       } else if (type === 'cry') {   // one cry as Zombies plays it: 2 s, its level sin² (zombies/index.js updateScreams)
         const h = Sfx.scream({ shrill: kind === 'shrill' });
         for (let s = 0; s < 2; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, Math.pow(Math.sin(Math.PI * Math.min(1, (s / 2) * 1.1)), 2), s);
-      } else Sfx.play(type, { kind, pos: positional ? { x: 0, y: 1.6, z: -6 } : null, important: true });
+      } else Sfx.play(type, { kind, suppressed: sup === 'sup', pos: positional ? { x: 0, y: 1.6, z: -6 } : null, important: true });
       if (!made.length) return { error: 'no context made' };
       Sfx.setVolume(1);
       const buf = await made[0].startRendering();
@@ -66,7 +66,7 @@ for (const name of names) {
     } finally { window.AudioContext = Real; }
   }, name, n++);
   if (out.error) { console.log(`${name}: ${out.error}`); continue; }
-  const file = `${dir}/${name.replace(':', '_')}.wav`;
+  const file = `${dir}/${name.replaceAll(':', '_')}.wav`;
   fs.writeFileSync(file, Buffer.from(out.wav, 'base64'));
   let spec;
   try { spec = execFileSync('python3', [new URL('./spectrogram.py', import.meta.url).pathname, file], { encoding: 'utf8' }).trim(); } catch (e) { spec = '(no spectrogram)'; }

@@ -153,9 +153,12 @@ export function crosshair(visible, gap = 8) {
   c.querySelector('.r').style.left = `${g}px`;
 }
 
-export function scope(visible, breathText = '') {
+/** The scope's view when fully aimed: kind 'sniper' (crosshairs, the breath note) or 'acog' (an amber chevron). */
+export function scope(visible, breathText = '', kind = 'sniper') {
   show('scope', visible);
-  if (visible) text('scope-breath', breathText);
+  if (!visible) return;
+  if (el.scope.dataset.kind !== kind) el.scope.dataset.kind = kind;
+  text('scope-breath', breathText);
 }
 
 export function death(info) {

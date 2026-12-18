@@ -13,8 +13,9 @@ const BY_LEVEL = [...Config.CLASSES].sort((a, b) => CLASS_LEVELS[a.id] - CLASS_L
 /**
  * onPick(class) on a click. unlocked(id): may this player use it? `viewed`: a locked class whose details
  * to show instead of the chosen one's (class screen only; the in-match picker doesn't offer locked ones).
+ * parts(weaponId): HTML put under each gun's stat bars on the class card (its attachments; app/armoury.js).
  */
-export function renderClasses(onPick, { unlocked = () => true, viewed = null, guest = false } = {}) {
+export function renderClasses(onPick, { unlocked = () => true, viewed = null, guest = false, parts = () => '' } = {}) {
   const current = Config.profile.classId;
   const item = (inMatch) => (c, i) => {
     const locked = !unlocked(c.id);
@@ -32,14 +33,17 @@ export function renderClasses(onPick, { unlocked = () => true, viewed = null, gu
   // Class screen: the class, its two guns with stat bars, its perk
   const c = Config.classById(viewed ?? current);
   const stat = (label, v) => `<div class="stat"><span>${label}</span><i><b style="width:${v}%;--w:${Math.max(1, v)}"></b></i></div>`;
-  const weapon = (slot, w) => `<div class="cd-weapon"><div class="cd-slot">${slot} · ${U.esc(w.category)}</div><div class="cd-wname">${U.esc(w.name)}</div>` +
-    stat('Damage', w.stats.damage) + stat('Fire rate', w.stats.rate) + stat('Range', w.stats.range) + stat('Mobility', w.stats.mobility) + '</div>';
+  const weapon = (slot, id) => {
+    const w = Config.WEAPONS[id];
+    return `<div class="cd-weapon"><div class="cd-slot">${slot} · ${U.esc(w.category)}</div><div class="cd-wname">${U.esc(w.name)}</div>` +
+      stat('Damage', w.stats.damage) + stat('Fire rate', w.stats.rate) + stat('Range', w.stats.range) + stat('Mobility', w.stats.mobility) + parts(id) + '</div>';
+  };
   el['class-detail'].innerHTML =
     `<div class="cd-head"><span class="eyebrow">${U.esc(c.role)}</span><h3>${U.esc(c.name)}</h3></div>` +
     (viewed ? `<div class="cd-lock"><b>Unlocks at level ${CLASS_LEVELS[c.id]}</b><span>${guest ? 'Log in to earn levels.' : `Until then you deploy as ${U.esc(Config.classById(current).name)}.`}</span></div>` : '') +
     `<div class="cd-chips"><div><small>Health</small><b>${c.hp}</b></div><div><small>Speed</small><b>${Math.round(c.speed * 100)}%</b></div>` +
     `<div><small>Frags</small><b>${c.grenades}</b></div></div>` +
-    weapon('Primary', Config.WEAPONS[c.primary]) + weapon('Secondary', Config.WEAPONS[c.secondary]) +
+    weapon('Primary', c.primary) + weapon('Secondary', c.secondary) +
     `<div class="cd-perk"><span class="eyebrow">Perk</span><b>${U.esc(c.perk)}</b><span>${U.esc(c.perkDesc)}</span></div>` +
     '<div class="cd-extra">Also carries an M9 bayonet</div>';
 }

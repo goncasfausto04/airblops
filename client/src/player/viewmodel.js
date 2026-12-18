@@ -10,7 +10,7 @@
  *
  * API
  *   init(vmScene, vmCamera)
- *   equip(weaponId)              build the weapon + hands; returns the model
+ *   equip(weaponId, look)        build the weapon (look: its skin and attachments; default the Armoury's skin) + hands; returns the model
  *   update(dt, player, wep, speedH, camera)   animate + lighting + viewmodel FOV
  *   fire(wep)                    recoil kick, muzzle flash, shell (non bolt/pump)
  *   ejectShell(kind)             'rifle' | 'pistol' | 'sniper' | 'shell'
@@ -55,9 +55,9 @@ function init(vmScene, vmCamera) {
   Effects.initFirstPerson(scene);
 }
 
-function equip(weaponId) {
+function equip(weaponId, look = Armoury.look(weaponId)) {
   if (model) root.remove(model);
-  model = Weapons.build(weaponId, true, Armoury.look(weaponId));
+  model = Weapons.build(weaponId, true, look);
   parts = model.userData.parts; info = model.userData.info;
   if (weaponId === 'm870' && parts.leftHand) {
     const shell = new THREE.Group();

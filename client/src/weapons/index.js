@@ -19,13 +19,17 @@
  * API
  *   Weapons.build(id, firstPerson, look)   firstPerson = full detail + hands + flash;
  *                                    otherwise a merged low-detail world model.
- *                                    look: { skin } (shared/skins.js) or nothing for the gun's own finish
+ *                                    look: { skin, sight, muzzle, mag } (shared/skins.js, shared/attachments.js),
+ *                                    any of them missing for the gun's own finish or part
  *   Weapons.display(id, look)        full detail without hands or flash, to look at (the Armoury)
- *   Weapons.info(id)                 the info object for a weapon
+ *   Weapons.info(id)                 the info object for a weapon (its own parts: a suppressor moves the muzzle)
+ *   Weapons.stats(id, look)          Config.WEAPONS[id] with the look's attachments applied (weapons/attachments.js)
+ *   Weapons.lookKey(look)            a cache key for a look
  *   Weapons.prewarm()                mesh the usual first-person gloves while the page idles
  * ========================================================================== */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
+import { addMuzzle, hasAttachments, lookKey, muzzleOf, stats } from './attachments.js';
 import { addHands, prewarmHands } from './hands.js';
 import { makeKit } from './kit.js';
 import { buildAWP } from './models/awp.js';
@@ -50,19 +54,21 @@ function createModel(id, vm, look, held = vm) {
   const parts = {};
   let info;
   switch (id) {
-    case 'm4a1': info = buildM4(K, R, parts, false); break;
-    case 'm4a1s': info = buildM4(K, R, parts, true); break;
-    case 'mp5k': info = buildMP5(K, R, parts); break;
-    case 'm249': info = buildM249(K, R, parts); break;
-    case 'awp': info = buildAWP(K, R, parts); break;
-    case 'm870': info = buildM870(K, R, parts); break;
-    case 'deagle': info = buildDeagle(K, R, parts); break;
-    case 'usps': info = buildUSP(K, R, parts); break;
+    case 'm4a1': info = buildM4(K, R, parts, false, look); break;
+    case 'm4a1s': info = buildM4(K, R, parts, true, look); break;
+    case 'mp5k': info = buildMP5(K, R, parts, look); break;
+    case 'm249': info = buildM249(K, R, parts, look); break;
+    case 'awp': info = buildAWP(K, R, parts, look); break;
+    case 'm870': info = buildM870(K, R, parts, look); break;
+    case 'deagle': info = buildDeagle(K, R, parts, look); break;
+    case 'usps': info = buildUSP(K, R, parts, look); break;
     case 'zephyr': info = buildZephyr(K, R, parts); break;
     case 'm9': info = buildKnife(K, R, parts); break;
     case 'shuriken': info = buildShuriken(K, R, parts); break;
     default: info = buildM4(K, R, parts, false);
   }
+  const device = muzzleOf(id, look);
+  if (device) info = addMuzzle(K, R, id, info, device);
   const muzzle = new THREE.Object3D(); muzzle.name = 'muzzle'; muzzle.position.set(0, info.muzzleY || 0, info.muzzleZ);
   R.add(muzzle); parts.muzzle = muzzle;
   if (vm) {
@@ -90,7 +96,7 @@ function createModel(id, vm, look, held = vm) {
 const staticCache = new Map();
 const PAINTED_PARTS = ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
 function bakeStatic(id, R, parts, look) {
-  const paint = hasSkin(look), key = `${id}|${paint}`;
+  const paint = hasSkin(look), key = `${id}|${paint}|${lookKey({ ...look, skin: null })}`;
   const moving = new Set(Object.values(parts).filter((o) => o && o.isObject3D));
   const painted = new Set(paint ? PAINTED_PARTS.map((k) => parts[k]).filter(Boolean) : []);
   R.updateMatrixWorld(true);
@@ -127,8 +133,8 @@ function bakeStatic(id, R, parts, look) {
 
 /** The merged low-detail model, in its own finish or a skin. */
 function worldModel(id, look) {
-  const model = createModel(id, false);
-  infoCache.set(id, model.userData.info);
+  const model = createModel(id, false, look);
+  if (!hasAttachments(look)) infoCache.set(id, model.userData.info);
   if (!hasSkin(look)) return Assets.bakeGroup(model, true);
   const meshes = [];
   model.traverse((o) => { if (o.isMesh) meshes.push([o, paintOf(id, o)]); });
@@ -141,12 +147,12 @@ function worldModel(id, look) {
 const infoCache = new Map();
 function build(id, isViewmodel = false, look = null) {
   if (!isViewmodel) {
-    const key = hasSkin(look) ? `${id}|${look.skin}` : id;
+    const key = `${id}|${lookKey(look)}`;
     if (!worldCache.has(key)) worldCache.set(key, worldModel(id, look));
     return worldCache.get(key).clone();
   }
   const m = createModel(id, true, look);
-  infoCache.set(id, m.userData.info);
+  if (!hasAttachments(look)) infoCache.set(id, m.userData.info);
   return m;
 }
 const display = (id, look = null) => createModel(id, true, look, false);
@@ -155,4 +161,4 @@ function info(id) {
   return infoCache.get(id);
 }
 
-export const Weapons = { build, display, info, prewarm: prewarmHands };
+export const Weapons = { build, display, info, stats, lookKey, prewarm: prewarmHands };

@@ -34,7 +34,7 @@ await serve();
 
 let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
-const { browser, page, errors } = await openGame({ start: false, server: SERVER, width: +w, height: +h });
+const { browser, page, errors } = await openGame({ start: false, server: SERVER, width: +w, height: +h, admin: false });
 let n = 0;
 const shot = (name) => page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}_${name}.png` });
 const click = async (sel, wait = 500) => { await page.click(sel); await sleep(wait); };

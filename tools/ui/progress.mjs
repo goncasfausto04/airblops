@@ -31,7 +31,7 @@ await serve();
 
 let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
-const { browser, page, errors } = await openGame({ start: false, server: SERVER, width: +w, height: +h });
+const { browser, page, errors } = await openGame({ start: false, server: SERVER, width: +w, height: +h, admin: false });
 let n = 0;
 const shot = (name) => page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}_${name}.png` });
 const click = async (sel, wait = 700) => { await page.click(sel); await sleep(wait); };
@@ -90,6 +90,7 @@ await shot('new_account');
 // 20 bot kills, 5 headshots, finished and won: 500 + 25 + 50 + 75
 await match(20, 100);
 check(/\+650 XP/.test(await text('res-progress')) && !/Saving|Not saved/.test(await text('res-progress')), `a match pays (${await text('res-progress')})`);
+check(/New attachments M4A1: Flash hider, Red dot/i.test(await text('res-progress')), 'its 20 M4A1 kills open the M4A1\'s flash hider and red dot');
 await shot('paid');
 await toMenu();
 check(/650 \/ 900 XP Credits 65/i.test(await text('progress-card')), `the card follows (${await text('progress-card')})`);

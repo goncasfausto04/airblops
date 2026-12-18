@@ -8,6 +8,8 @@
  *   CLASS_LEVELS classUnlocked(id, level) classesOpenedAt(level)
  *   emptyProgress()                 { xp, credits, guns: { [gun]: [kills, heads, zombieKills, zombieHeads] },
  *                                     skins: { [gun]: [skin, ...] } } (the bought skins: skins.js)
+ *   gunKills(progress, gun)         the kills that count for a gun's attachments (and later its gold): every
+ *                                     kill with it, bots' too, and one for every ten zombies
  *   cleanReport(input)              a match report made safe, or null if it isn't one
  *   rewardFor(report)               { xp, lines: [{ label, count, xp }] } of a clean report
  *   applyReport(progress, report)   { progress, paid: { xp, credits, lines, from, to } }
@@ -71,6 +73,11 @@ export const classUnlocked = (id, level) => level >= (CLASS_LEVELS[id] ?? Infini
 export const classesOpenedAt = (level) => Object.keys(CLASS_LEVELS).filter((id) => CLASS_LEVELS[id] === level);
 
 export const emptyProgress = () => ({ xp: 0, credits: 0, guns: {}, skins: {} });
+
+export function gunKills(progress, gun) {
+  const row = progress?.guns && Object.hasOwn(progress.guns, gun) ? progress.guns[gun] : null;
+  return Array.isArray(row) ? (row[0] || 0) + Math.floor((row[2] || 0) / 10) : 0;
+}
 
 // ---------------------------------------------------------------- match reports
 const count = (v, max) => (Number.isFinite(v) && v > 0 ? Math.min(Math.floor(v), max) : 0);
