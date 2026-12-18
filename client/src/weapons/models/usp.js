@@ -29,9 +29,9 @@ export function buildUSP(K, R, parts, look = null) {
     K.box(slide, 0.0012, 0.0034, 0.016, M.steelDark, 0.0146, 0.0152, -0.002, 0.0004);           // extractor
     K.box(slide, 0.0008, 0.0018, 0.07, M.inset, -0.0142, 0.004, -0.05, 0);                     // slide/frame parting line
   }
-  const sight = sightOf('usps', look);
-  ironSights(K, slide, Config.WEAPONS.usps.sightY, 0.027, sight === 'iron' ? 0.06 : null, -0.112, false);
-  if (sight !== 'iron') mountSight(K, slide, 'usps', sight);
+  const sight = sightOf('usp', look);
+  ironSights(K, slide, Config.WEAPONS.usp.sightY, 0.027, sight === 'iron' ? 0.06 : null, -0.112, false);
+  if (sight !== 'iron') mountSight(K, slide, 'usp', sight);
   parts.slide = slide;
 
   // ---- frame: dust cover, guard, trigger, controls ----
@@ -65,7 +65,7 @@ export function buildUSP(K, R, parts, look = null) {
   // ---- magazine: the base plate shows under the grip ----
   const mag = K.group(R, 'mag', 0, -0.038, 0.055);
   K.box(mag, 0.019, 0.095, 0.03, M.steel, 0, -0.04, 0.012, 0.002, -0.2);
-  const [dy, dz] = extended('usps', look) ? extension(K, mag, [-0.0865, 0.0215], 0.022, 0.033, 0.024, M.polymer) : [0, 0];   // 12 -> 18 rounds
+  const [dy, dz] = extended('usp', look) ? extension(K, mag, [-0.0865, 0.0215], 0.022, 0.033, 0.024, M.polymer) : [0, 0];   // 12 -> 18 rounds
   K.shape(mag, 'usp_mbase', [[0.002, -0.088], [0.04, -0.081], [0.043, -0.088, 0.003], [0.04, -0.094, 0.003], [0.004, -0.1, 0.003], [0, -0.094]], 0.026, M.polymer, { y: dy, z: dz, edge: 0.003 });
   parts.mag = mag;
   return {

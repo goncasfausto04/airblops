@@ -54,18 +54,17 @@ function createModel(id, vm, look, held = vm) {
   const parts = {};
   let info;
   switch (id) {
-    case 'm4a1': info = buildM4(K, R, parts, false, look); break;
-    case 'm4a1s': info = buildM4(K, R, parts, true, look); break;
+    case 'm4a1': info = buildM4(K, R, parts, look); break;
     case 'mp5k': info = buildMP5(K, R, parts, look); break;
     case 'm249': info = buildM249(K, R, parts, look); break;
     case 'awp': info = buildAWP(K, R, parts, look); break;
     case 'm870': info = buildM870(K, R, parts, look); break;
     case 'deagle': info = buildDeagle(K, R, parts, look); break;
-    case 'usps': info = buildUSP(K, R, parts, look); break;
+    case 'usp': info = buildUSP(K, R, parts, look); break;
     case 'zephyr': info = buildZephyr(K, R, parts); break;
     case 'm9': info = buildKnife(K, R, parts); break;
     case 'shuriken': info = buildShuriken(K, R, parts); break;
-    default: info = buildM4(K, R, parts, false);
+    default: info = buildM4(K, R, parts);
   }
   const device = muzzleOf(id, look);
   if (device) info = addMuzzle(K, R, id, info, device);

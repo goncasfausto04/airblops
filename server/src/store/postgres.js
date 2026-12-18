@@ -25,7 +25,7 @@
  * is paid twice.
  */
 import pg from 'pg';
-import { emptyProgress } from '../../../shared/progress.js';
+import { emptyProgress, migrateProgress } from '../../../shared/progress.js';
 import { log } from '../log.js';
 import { PAYMENT_DAYS } from './local.js';
 
@@ -91,7 +91,8 @@ on conflict (username_key) do update set
 returning zm_best_round, zm_best_score, zm_best_kills,
   (select zm_best_round from prev) as prev_round, (select zm_best_score from prev) as prev_score`;
 
-const progressRow = (r) => (r ? { xp: r.xp, credits: r.credits, guns: r.guns, skins: r.skins, clock: Number(r.clock) } : { ...emptyProgress(), clock: 0 });
+/** A row as progress, under today's gun ids (an old row is moved over when read, and saved so at its next change). */
+const progressRow = (r) => (r ? migrateProgress({ xp: r.xp, credits: r.credits, guns: r.guns, skins: r.skins, clock: Number(r.clock) }) : { ...emptyProgress(), clock: 0 });
 const READ_PROGRESS = 'select xp, credits, guns, skins, clock from airblops_progress where username_key = $1';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);

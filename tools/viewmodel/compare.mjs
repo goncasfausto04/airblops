@@ -10,7 +10,7 @@
 import fs from 'fs';
 import { outDir } from '../lib/game.mjs';
 
-const [, , before, after, list = 'm4a1,usps', quality = 'HIGH', dir] = process.argv;
+const [, , before, after, list = 'm4a1,usp', quality = 'HIGH', dir] = process.argv;
 const out = outDir('compare', dir);
 fs.mkdirSync(out, { recursive: true });
 let failed = false;

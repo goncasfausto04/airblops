@@ -1,10 +1,10 @@
 /**
- * M4A1 carbine (and the suppressed M4A1-S variant).
+ * M4A1 carbine.
  *
  * A flat-top upper (ejection port with its cover swung open, brass deflector, forward assist, charging
  * handle), a lower with a flared magwell, pins, bolt catch, selector and magazine release, a moulded
  * pistol grip, a slim free-float M-LOK handguard with a full-length top rail, the buffer tube with its
- * castle nut, a carbine stock, back-up sights (up as its iron sights, folded under an optic), an A2 birdcage (or a suppressor) and a polymer
+ * castle nut, a carbine stock, back-up sights (up as its iron sights, folded under an optic), an A2 birdcage and a polymer
  * magazine.
  *
  * Builder signature: (K, R, parts, look) -> info; look picks the sight and the magazine (weapons/attachments.js). K = kit (weapons/kit.js), R = root
@@ -16,10 +16,8 @@ import { extended, mountSight, sightOf } from '../attachments.js';
 import { M } from '../kit.js';
 import { frontPost, peepSight } from '../optics.js';
 
-export function buildM4(K, R, parts, suppressed, look = null) {
-  const rec = suppressed ? M.cerakote : M.alloy;
-  const furn = suppressed ? M.polymer : M.polymerTan;
-  const s = suppressed ? 'm4s' : 'm4';
+export function buildM4(K, R, parts, look = null) {
+  const rec = M.alloy, furn = M.polymerTan;
   const fine = !K.lod;
 
   // ---- upper receiver ----
@@ -74,7 +72,7 @@ export function buildM4(K, R, parts, suppressed, look = null) {
     K.box(R, 0.031, 0.034, 0.003, M.steelDark, 0, -0.002, 0.0898, 0.001);                    // end plate
     K.box(R, 0.006, 0.004, 0.15, M.alloy, 0, -0.0098, 0.2, 0.001);                          // the position rib under the tube
   }
-  K.shape(R, `${s}_stock`, [
+  K.shape(R, `m4_stock`, [
     [0.195, 0.025, 0.004], [0.26, 0.031, 0.01], [0.295, 0.037, 0.006], [0.312, 0.036, 0.004], [0.314, -0.072, 0.006],
     [0.296, -0.08, 0.004], [0.262, -0.052, 0.01], [0.215, -0.019, 0.01], [0.195, -0.013, 0.004]
   ], 0.04, furn, { edge: 0.006, seg: 3, holes: fine ? [[[0.258, -0.026], [0.29, -0.03], [0.292, -0.06], [0.276, -0.06]]] : null });
@@ -101,7 +99,7 @@ export function buildM4(K, R, parts, suppressed, look = null) {
     K.cylX(R, 0.0055, 0.0055, 0.046, M.steel, 0, 0.004, -0.392, 14);                         // QD sling cup
   }
   // back-up sights, front and rear: up when they are the sight, folded under an optic
-  const gun = suppressed ? 'm4a1s' : 'm4a1', sight = sightOf(gun, look);
+  const gun = 'm4a1', sight = sightOf(gun, look);
   if (sight === 'iron') {
     peepSight(K, R, Config.WEAPONS[gun].sightY, 0.0375, 0.06);
     frontPost(K, R, Config.WEAPONS[gun].sightY, 0.0375, -0.385);
@@ -114,39 +112,29 @@ export function buildM4(K, R, parts, suppressed, look = null) {
 
   // ---- barrel and muzzle ----
   K.cylZ(R, 0.0088, 0.0088, 0.1, M.steelDark, 0, 0, -0.44, 16);
-  let muzzleZ;
-  if (suppressed) {
-    K.lathe(R, 'm4s_sup', [[0, 0], [0.0105, 0], [0.0145, 0.008], [0.0178, 0.022], [0.0178, 0.168], [0.0162, 0.177], [0.0072, 0.179], [0.0072, 0.174], [0, 0.174]], M.cerakote, 0, 0, -0.47, 26);
-    if (fine) {
-      K.cylZ(R, 0.0186, 0.0186, 0.018, M.steelDark, 0, 0, -0.495, 26);
-      for (let i = 0; i < 3; i++) K.cylZ(R, 0.0189, 0.0189, 0.0022, M.steelDark, 0, 0, -0.488 - i * 0.006, 26);
-    }
-    muzzleZ = -0.65;
-  } else {
-    K.lathe(R, 'm4_fh2', [[0, 0], [0.0108, 0], [0.0112, 0.003], [0.0112, 0.049], [0.0098, 0.052], [0.0062, 0.052], [0.0062, 0.046], [0, 0.046]], M.steelDark, 0, 0, -0.488, 20);
-    if (fine) for (let i = 0; i < 5; i++) {
-      const a = Math.PI / 2 + (i - 2) * 0.62;   // the A2's ports, closed underneath
-      K.box(R, 0.0026, 0.0018, 0.03, M.inset, Math.cos(a) * 0.0106, Math.sin(a) * 0.0106, -0.522, 0, 0, 0, a + Math.PI / 2);
-    }
-    muzzleZ = -0.54;
+  K.lathe(R, 'm4_fh2', [[0, 0], [0.0108, 0], [0.0112, 0.003], [0.0112, 0.049], [0.0098, 0.052], [0.0062, 0.052], [0.0062, 0.046], [0, 0.046]], M.steelDark, 0, 0, -0.488, 20);
+  if (fine) for (let i = 0; i < 5; i++) {
+    const a = Math.PI / 2 + (i - 2) * 0.62;   // the A2's ports, closed underneath
+    K.box(R, 0.0026, 0.0018, 0.03, M.inset, Math.cos(a) * 0.0106, Math.sin(a) * 0.0106, -0.522, 0, 0, 0, a + Math.PI / 2);
   }
+  const muzzleZ = -0.54;
 
   // ---- magazine ----
-  // (extended: the same magazine drawn out down its length, 30 -> 45 or 25 -> 36 rounds)
-  const ext = extended(suppressed ? 'm4a1s' : 'm4a1', look), k = ext ? 1.38 : 1, e = ext ? 'x' : '';
+  // (extended: the same magazine drawn out down its length, 30 -> 45 rounds)
+  const ext = extended(gun, look), k = ext ? 1.38 : 1, e = ext ? 'x' : '';
   const ky = (pts) => pts.map(([z, y, r]) => (r === undefined ? [z, y < 0 ? y * k : y] : [z, y < 0 ? y * k : y, r]));
   const mag = K.group(R, 'mag', 0, -0.042, -0.059);
-  K.shape(mag, `${s}_mag2${e}`, ky([
+  K.shape(mag, `m4_mag2${e}`, ky([
     [0.027, 0.016], [-0.027, 0.016], [-0.03, -0.05, 0.03], [-0.04, -0.11, 0.06], [-0.053, -0.163, 0.004], [-0.008, -0.176, 0.004], [0.004, -0.125, 0.06], [0.017, -0.06, 0.03]
   ]), 0.0225, furn, { edge: 0.0028, seg: 2 });
-  K.shape(mag, `${s}_floor${e}`, ky([[-0.057, -0.159], [-0.005, -0.172], [-0.002, -0.181, 0.002], [-0.056, -0.169, 0.003]]), 0.0262, furn, { edge: 0.002 });
+  K.shape(mag, `m4_floor${e}`, ky([[-0.057, -0.159], [-0.005, -0.172], [-0.002, -0.181, 0.002], [-0.056, -0.169, 0.003]]), 0.0262, furn, { edge: 0.002 });
   if (fine) for (let i = 0; i < 4; i++) K.box(mag, 0.0232, 0.0028, 0.042, furn, 0, (-0.118 - i * 0.012) * k, -0.024 - i * 0.004, 0.001, 0.22);
   parts.mag = mag;
 
   mountSight(K, R, gun, sight);
   return {
     grips: { right: [0, -0.068, 0.066], left: [-0.004, -0.03, -0.235] },
-    muzzleZ, ejector: [0.018, 0.012, -0.03], flashScale: suppressed ? 0 : 1,
+    muzzleZ, ejector: [0.018, 0.012, -0.03], flashScale: 1,
     hands: {
       right: { pose: 'm4R', pos: [0.0353, -0.046, 0.1358], palm: [-0.998, 0, 0.06], fingers: [-0.06, -0.2, -0.98], elbow: [0.0783, -0.0798, 0.4307] },
       left: { pose: 'm4L', pos: [-0.0435, -0.0376, -0.2349], palm: [0.48, 0.85, 0.25], fingers: [0.66, -0.1, -0.74], elbow: [-0.2378, -0.183, -0.0263] }

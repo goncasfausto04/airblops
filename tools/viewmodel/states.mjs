@@ -2,7 +2,7 @@
  * Frames of weapons while the player really moves (keys held, as a player would): sprinting,
  * walking, crouch-walking or aiming while walking, to see an animation as it plays.
  *
- *   node viewmodel/states.mjs [ids] [state] [frames] [outdir]     e.g. node viewmodel/states.mjs usps,deagle sprint 6
+ *   node viewmodel/states.mjs [ids] [state] [frames] [outdir]     e.g. node viewmodel/states.mjs usp,deagle sprint 6
  *   state: sprint (default) | walk | crouch | ads | idle, or a one-shot action standing still:
  *          attack (one left click: a shot, or the knife's slash) | attack2 (two quick slashes) |
  *          stab (a right click: the knife's heavy stab) | inspect (V) | reload (a shot, then R),
@@ -14,7 +14,7 @@
 import fs from 'fs';
 import { openGame, equip, sleep, outDir } from '../lib/game.mjs';
 
-const ids = (process.argv[2] || 'usps,deagle').split(',');
+const ids = (process.argv[2] || 'usp,deagle').split(',');
 const state = process.argv[3] || 'sprint';
 const frames = +(process.argv[4] || 6);
 const gap = +(process.env.GAP || 90);

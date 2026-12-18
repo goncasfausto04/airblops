@@ -48,7 +48,7 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
 }
 check(attachmentsOpened('m4a1', 9, 10).join() === 'reddot' && attachmentsOpened('m4a1', 0, 200).length === 7 && attachmentsOpened('awp', 0, 15).includes('iron'),
   'kills with a gun open its attachments one by one (the AWP\'s iron sights too)');
-check(attachmentsOpened('usps', 0, 200).sort().join() === 'extmag,reddot', 'only what fits opens on a gun (the USP-S: red dot, long magazine)');
+check(attachmentsOpened('usp', 0, 200).sort().join() === 'extmag,reddot', 'only what fits opens on a gun (the USP: red dot, long magazine)');
 check(gunKills({ guns: { m4a1: [12, 3, 25, 0] } }, 'm4a1') === 14 && gunKills({ guns: {} }, 'm4a1') === 0, 'ten zombies count as one kill');
 
 const { browser, page, errors } = await openGame({ start: false, server: SERVER, width: +w, height: +h, admin: false });
@@ -151,7 +151,7 @@ await click(chip('sight', ''), 600);
 check(await pressed('sight', '') === 'true' && await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('airblops.attachments'))).every((a) => !a.m4a1?.sight)), 'a chip puts the gun\'s own sight back');
 await click(chip('sight', 'acog'), 600);
 check(await pressed('sight', 'acog') === 'true', 'and the ACOG on again');
-await click('#class-detail .cd-custom[data-gun="usps"]', 1500);
+await click('#class-detail .cd-custom[data-gun="usp"]', 1500);
 check(await screen() === 'armoury' && /USP-S/.test(await text('arm-gun')), `Customize opens the Armoury on that gun (${await text('arm-gun')})`);
 await click('#btn-back', 1500);
 check(await screen() === 'mp', `Back goes to the class screen again (${await screen()})`);
@@ -172,7 +172,7 @@ await shot('match_acog');
 await page.evaluate(() => window.airblops.Player.setAds(false)); await sleep(500);
 await page.evaluate(() => window.airblops.Player.switchSlot(2)); await sleep(800);
 wp = await wep();
-check(wp.id === 'usps' && wp.mag === 18 && !wp.scope && wp.sightY !== wp.base, `the USP-S has its slide red dot and long magazine (${JSON.stringify(wp)})`);
+check(wp.id === 'usp' && wp.mag === 18 && !wp.scope && wp.sightY !== wp.base, `the USP has its slide red dot and long magazine (${JSON.stringify(wp)})`);
 await page.evaluate(() => window.airblops.Player.setAds(true)); await sleep(700); await shot('match_pistol_ads');
 await page.evaluate(() => window.airblops.Player.setAds(false));
 await page.evaluate(() => window.airblops.Match.leave()); await sleep(1200);

@@ -7,7 +7,7 @@
  *   SKINS                             { [skin]: { name, desc, kills, price, earned? } }, in the order of the shop;
  *                                     earned ones (gold, diamond) have no price and are never sold
  *   SKIN_GUNS                         ids (Config.WEAPONS) of the guns that can wear one; the rest keep their own look
- *   MASTERY_GUNS                      the guns whose gold makes diamond: the eight class guns (not the knife)
+ *   MASTERY_GUNS                      the guns whose gold makes diamond: the class guns (not the knife)
  *   GOLD                              { kills, heads, knife }: what gold needs with one gun (the knife: kills only)
  *   skinKills(gun, skin)              kills with that gun that open a shop skin on it (the knife needs a third)
  *   goldProgress(progress, gun)       { kills, heads, needKills, needHeads, done }
@@ -34,7 +34,7 @@ export const SKINS = Object.freeze({
   diamond: { name: 'Diamond', desc: 'Cut crystal that throws the light back. Earned, never sold.', kills: 0, price: null, earned: true }
 });
 
-export const SKIN_GUNS = Object.freeze(['m4a1', 'm4a1s', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usps', 'm9']);
+export const SKIN_GUNS = Object.freeze(['m4a1', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'm9']);
 export const MASTERY_GUNS = Object.freeze(SKIN_GUNS.filter((g) => g !== 'm9'));
 export const GOLD = Object.freeze({ kills: 150, heads: 30, knife: 50 });
 

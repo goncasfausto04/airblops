@@ -81,7 +81,7 @@ For a new grip, `fit/close-hand.mjs` does step 2 from a spec (the M9's is `fit/s
 then dump again before `check-hand.mjs` (it reads the hands spec from the dump).
 
 To fix only a thumb, a `keep` spec names the hand and where the thumb's pad goes, e.g. `fit/specs/uspL.json`:
-`{ "geo": "out/geo/usps.json", "keep": "left", "thumb": { "weapon": [-0.02, -0.02, -0.008], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }`
+`{ "geo": "out/geo/usp.json", "keep": "left", "thumb": { "weapon": [-0.02, -0.02, -0.008], "facing": [1, 0, 0], "surface": true, "along": [0, 0, -1] } }`
 (`surface` moves the point onto the gun along `facing`, `along` is the way the tip points). The solver is a
 random search: if it misses by more than a few mm, or goes into the gun, try a target a few mm away.
 The specs are in `fit/specs/`, named after the pose (`m4L.json`, `uspR.json`, ...; the MP5K's

@@ -9,7 +9,7 @@
  *                                     (pistol: { up, down } said instead on a pistol)
  *   SIGHTS                            names of every sight, the guns' own ones included (iron, scope)
  *   FITS                              { [gun]: { sight: [own, ...others], muzzle, mag } }: muzzle true when the
- *                                     muzzle devices fit (not on the M4A1-S and USP-S, suppressed already), mag the rounds of
+ *                                     muzzle devices fit (not on the USP, suppressed already), mag the rounds of
  *                                     an extended magazine (0: none fits)
  *   SLOTS                             ['sight', 'muzzle', 'mag']
  *   attachmentsOpened(gun, from, to)  ids of the attachments that fit the gun and open between from (not
@@ -47,13 +47,12 @@ export const SIGHTS = Object.freeze({ iron: 'Iron sights', scope: 'Sniper scope'
 
 export const FITS = Object.freeze({
   m4a1: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 45 },
-  m4a1s: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: false, mag: 36 },
   mp5k: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 45 },
   m249: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 0 },
   awp: { sight: ['scope', 'iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 8 },
   m870: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 0 },
   deagle: { sight: ['iron', 'reddot'], muzzle: true, mag: 10 },
-  usps: { sight: ['iron', 'reddot'], muzzle: false, mag: 18 }
+  usp: { sight: ['iron', 'reddot'], muzzle: false, mag: 18 }
 });
 
 /**

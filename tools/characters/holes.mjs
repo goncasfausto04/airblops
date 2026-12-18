@@ -28,7 +28,7 @@ const { shots, rows } = await page.evaluate(async (threeUrl) => {
     fragmentShader: 'void main() { gl_FragColor = gl_FrontFacing || !BACK ? vec4(0.0, 0.5, 0.0, 1.0) : vec4(1.0, 0.0, 0.0, 1.0); }'
   });
   const red = flag(true, true), plainSkin = flag(true, false), plain = flag(false, false), cam = new THREE.PerspectiveCamera(20, 4 / 3, 0.05, 50);
-  const poses = { aim: ['m4a1', {}], up: ['m4a1', { pitch: 0.8 }], down: ['m4a1', { pitch: -0.8 }], pistol: ['usps', {}], crouch: ['awp', { crouch: 1 }], run: ['mp5k', { speed: 5.6 }, 0], run2: ['mp5k', { speed: 5.6 }, 1.57], run3: ['mp5k', { speed: 5.6 }, 3.14], run4: ['mp5k', { speed: 5.6 }, 4.71], dead: ['m4a1', { dead: true, deathT: 2, deathStyle: 0 }] };
+  const poses = { aim: ['m4a1', {}], up: ['m4a1', { pitch: 0.8 }], down: ['m4a1', { pitch: -0.8 }], pistol: ['usp', {}], crouch: ['awp', { crouch: 1 }], run: ['mp5k', { speed: 5.6 }, 0], run2: ['mp5k', { speed: 5.6 }, 1.57], run3: ['mp5k', { speed: 5.6 }, 3.14], run4: ['mp5k', { speed: 5.6 }, 4.71], dead: ['m4a1', { dead: true, deathT: 2, deathStyle: 0 }] };
   const W = 400, H = 300, RT = new THREE.WebGLRenderTarget(W, H), px = new Uint8Array(W * H * 4), shots = {}, rows = [];
   for (const far of [false, true]) for (const [name, [gun, pose, phase = 0]] of Object.entries(poses)) {
     const g = Characters.create('C', gun, 0); sc.add(g);

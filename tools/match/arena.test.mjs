@@ -10,7 +10,8 @@ import { ARENA, makeBag, roundWinner } from '../../client/src/match/arena-rules.
 test('every gun comes once before any comes back, and never twice in a row', () => {
   for (let run = 0; run < 200; run++) {
     const draw = makeBag(), guns = Array.from({ length: ARENA.guns.length * 3 }, draw);
-    for (let k = 0; k < 3; k++) assert.equal(new Set(guns.slice(k * 8, k * 8 + 8)).size, 8);
+    const n = ARENA.guns.length;
+    for (let k = 0; k < 3; k++) assert.equal(new Set(guns.slice(k * n, k * n + n)).size, n);
     guns.forEach((g, i) => assert.notEqual(g, guns[i + 1]));
   }
 });

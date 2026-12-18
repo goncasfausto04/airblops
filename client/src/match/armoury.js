@@ -29,7 +29,7 @@
  *   buy(gun, skin)       -> Promise<{ ok, message }>; a bought skin goes straight on the gun
  */
 import { ATTACHMENTS, cleanPicks, fits } from '@shared/attachments.js';
-import { CLASS_LEVELS, gunKills } from '@shared/progress.js';
+import { CLASS_LEVELS, RENAMED, gunKills, renameGuns } from '@shared/progress.js';
 import { MASTERY_GUNS, SKINS, SKIN_GUNS, goldProgress, hasGold, ownsSkin, skinKills } from '@shared/skins.js';
 import { Config } from '../core/config.js';
 import { Net } from '../net/net.js';
@@ -39,11 +39,24 @@ const KEY = 'airblops.armoury';          // { [account]: { [gun]: skin } }
 const PARTS_KEY = 'airblops.attachments'; // { [account]: { [gun]: { sight, muzzle, mag } } }
 const stores = {};
 
+/**
+ * Picks saved under an old gun id (RENAMED in shared/progress.js) move to the new one: where both guns had
+ * one, the new gun's skin wins, and its attachments slot by slot (the old gun's fill only its empty slots).
+ */
+const MERGE = { [KEY]: (a) => a, [PARTS_KEY]: (a, b) => ({ ...b, ...a }) };
+function renamed(key, v) {
+  const old = Object.keys(RENAMED);
+  if (!Object.values(v).some((m) => m && typeof m === 'object' && old.some((g) => Object.hasOwn(m, g)))) return false;
+  for (const [user, m] of Object.entries(v)) if (m && typeof m === 'object') v[user] = renameGuns(m, MERGE[key]);
+  return true;
+}
+
 function load(key) {
   if (!stores[key]) {
     let v = null;
     try { v = JSON.parse(localStorage.getItem(key)); } catch { /* blocked or broken */ }
     stores[key] = v && typeof v === 'object' ? v : {};
+    if (renamed(key, stores[key])) store(key);
   }
   return stores[key];
 }

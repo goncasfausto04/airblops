@@ -22,7 +22,7 @@
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { emptyProgress } from '../../../shared/progress.js';
+import { emptyProgress, migrateProgress } from '../../../shared/progress.js';
 
 const emptyRecord = () => ({ kills: 0, deaths: 0, zmRound: 0, zmScore: 0, zmKills: 0, zmGames: 0 });
 /** Paid report ids are forgotten after this long (a client gives up on a report before then). */
@@ -50,8 +50,8 @@ export function createLocalStore(file = null) {
   }
 
   const publicAccount = (a) => ({ id: a.id, username: a.username, passwordHash: a.passwordHash, admin: !!a.admin });
-  // (the defaults fill in what progress saved by an older server lacks)
-  const progressOf = (key) => ({ ...emptyProgress(), clock: 0, ...data.progress[key] });
+  // (the defaults fill in what progress saved by an older server lacks; old gun ids move to the new ones)
+  const progressOf = (key) => migrateProgress({ ...emptyProgress(), clock: 0, ...data.progress[key] });
   const record = (key) => (data.stats[key] ??= emptyRecord());
   const nameOf = (key) => data.accounts.find((a) => a.key === key)?.username ?? key;
 

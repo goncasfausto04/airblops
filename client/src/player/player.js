@@ -213,7 +213,7 @@ function setupZombies() {
   P.classId = 'zm'; P.nextClass = null;
   P.perks.clear(); P.down = false;
   P.maxHp = ZM.playerHp; P.hp = P.maxHp;
-  P.slots[1] = zombieSlot('usps'); P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 };
+  P.slots[1] = zombieSlot('usp'); P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 3;
   P.maxGrenades = ZM.maxGrenades; P.grenades = ZM.grenades;
   equipCurrent();

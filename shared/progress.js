@@ -8,6 +8,8 @@
  *   CLASS_LEVELS classUnlocked(id, level) classesOpenedAt(level)
  *   emptyProgress()                 { xp, credits, guns: { [gun]: [kills, heads, zombieKills, zombieHeads] },
  *                                     skins: { [gun]: [skin, ...] } } (the bought skins: skins.js)
+ *   RENAMED migrateProgress(p)      old gun ids -> new; progress saved under the old ones, moved to the new
+ *   renameGuns(map, merge, keep)    any { [gun]: value } moved the same way (the browser's skin and attachment picks)
  *   gunKills(progress, gun)         the kills that count for a gun's attachments (and later its gold): every
  *                                     kill with it, bots' too, and one for every ten zombies
  *   gunHeads(progress, gun)         the headshots that count for its gold, by the same rule
@@ -40,7 +42,13 @@ const CREDITS_PER_LEVEL = 100;
 export const CLASS_LEVELS = Object.freeze({ soldier: 1, scout: 1, breacher: 3, specops: 5, sniper: 7, heavy: 10 });
 
 /** Everything that can be credited with a kill: the guns and knife (ids of Config.WEAPONS), frags, the airstrike. */
-export const GUNS = Object.freeze(['m4a1', 'm4a1s', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usps', 'zephyr', 'm9', 'frag', 'airstrike']);
+export const GUNS = Object.freeze(['m4a1', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'zephyr', 'm9', 'frag', 'airstrike']);
+
+/**
+ * Old gun ids and the one each now counts as (round 82): the M4A1-S merged into the M4A1, the USP-S became the
+ * USP. Progress saved, and reports sent, before that are read through it.
+ */
+export const RENAMED = Object.freeze({ m4a1s: 'm4a1', usps: 'usp' });
 
 /** Per mode: longest match in seconds, kills per minute on top of `burst`, most kills in one match. */
 const LIMITS = {
@@ -75,6 +83,36 @@ export const classesOpenedAt = (level) => Object.keys(CLASS_LEVELS).filter((id) 
 
 export const emptyProgress = () => ({ xp: 0, credits: 0, guns: {}, skins: {} });
 
+const addRows = (a, b) => Array.from({ length: Math.max(a.length, b.length) }, (_, i) => (Number(a[i]) || 0) + (Number(b[i]) || 0));
+
+/**
+ * A copy of `{ [gun]: value }` with the old ids (RENAMED) moved to the new ones; where both are there,
+ * `merge(newOne, oldOne)` gives the value (by default the new id's wins). `keep(value)` drops what isn't one.
+ */
+export function renameGuns(map, merge = (a) => a, keep = () => true) {
+  const out = {};
+  for (const [gun, value] of Object.entries(map ?? {})) {
+    if (!keep(value)) continue;
+    const id = Object.hasOwn(RENAMED, gun) ? RENAMED[gun] : gun;
+    if (!Object.hasOwn(out, id)) out[id] = value;
+    else out[id] = id === gun ? merge(value, out[id]) : merge(out[id], value);
+  }
+  return out;
+}
+const renamedGuns = (guns) => renameGuns(guns, addRows, Array.isArray);
+
+/**
+ * Progress saved under the old gun ids (RENAMED), as it is now: the kills of both guns added together, a skin
+ * bought on either owned on the new one (gold and diamond follow from the counts). Anything else is kept as it
+ * was; progress with nothing to move comes back as it was, so it can run on every read.
+ */
+export function migrateProgress(progress) {
+  const guns = progress?.guns ?? {}, skins = progress?.skins ?? {};
+  if (!Object.keys(RENAMED).some((old) => Object.hasOwn(guns, old) || Object.hasOwn(skins, old))) return progress;
+  const skinsNow = renameGuns(skins, (a, b) => [...new Set([...a, ...b])], Array.isArray);
+  return { ...progress, guns: renamedGuns(guns), skins: skinsNow };
+}
+
 export function gunKills(progress, gun) {
   const row = progress?.guns && Object.hasOwn(progress.guns, gun) ? progress.guns[gun] : null;
   return Array.isArray(row) ? (row[0] || 0) + Math.floor((row[2] || 0) / 10) : 0;
@@ -97,9 +135,9 @@ export function cleanReport(input) {
   const seconds = count(input.seconds, limit.seconds);
 
   let left = Math.min(limit.kills, limit.burst + Math.floor(seconds * limit.perMinute / 60));
-  const guns = {};
+  const guns = {}, sent = renamedGuns(input.guns);   // a report waiting since before a rename
   for (const gun of GUNS) {
-    const n = Object.hasOwn(input.guns, gun) ? input.guns[gun] : null;
+    const n = Object.hasOwn(sent, gun) ? sent[gun] : null;
     if (!Array.isArray(n)) continue;
     const take = (i, allowed) => {
       const kills = allowed ? count(n[i], left) : 0;

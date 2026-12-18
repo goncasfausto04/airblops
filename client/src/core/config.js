@@ -50,14 +50,6 @@ const WEAPONS = {
     adsTime: 0.20, adsFov: 56, moveMult: 0.97, sightY: 0.0705, hip: [0.128, -0.128, -0.255], adsZ: -0.155,
     stats: { damage: 62, rate: 78, range: 70, mobility: 72 }
   },
-  m4a1s: {
-    id: 'm4a1s', name: 'M4A1-S', slot: 1, category: 'Suppressed rifle', audio: 'rifle', suppressed: true,
-    damage: 32, damageMin: 24, rangeStart: 20, rangeEnd: 46, headMult: 1.9, fireRate: 0.092, auto: true,
-    magSize: 25, reloadTime: 1.95, reloadEmptyTime: 2.4,
-    spreadHip: 0.027, spreadAds: 0.0014, spreadMove: 0.026, recoilKick: 0.0090, recoilSide: 0.0042,
-    adsTime: 0.21, adsFov: 56, moveMult: 0.97, sightY: 0.0700, hip: [0.128, -0.128, -0.255], adsZ: -0.16,
-    stats: { damage: 66, rate: 70, range: 66, mobility: 72 }
-  },
   mp5k: {
     id: 'mp5k', name: 'MP5K', slot: 1, category: 'Submachine gun', audio: 'smg',
     damage: 25, damageMin: 16, rangeStart: 12, rangeEnd: 30, headMult: 1.6, fireRate: 0.066, auto: true,
@@ -98,8 +90,8 @@ const WEAPONS = {
     adsTime: 0.15, adsFov: 66, moveMult: 1.04, sightY: 0.0420, hip: [0.09, -0.078, -0.36], adsZ: -0.34,
     stats: { damage: 84, rate: 30, range: 58, mobility: 88 }
   },
-  usps: {
-    id: 'usps', name: 'USP-S', slot: 2, category: 'Suppressed pistol', audio: 'pistol', pistol: true, suppressed: true,
+  usp: {
+    id: 'usp', name: 'USP-S', slot: 2, category: 'Suppressed pistol', audio: 'pistol', pistol: true, suppressed: true,
     damage: 34, damageMin: 24, rangeStart: 14, rangeEnd: 34, headMult: 2.1, fireRate: 0.14, auto: false,
     magSize: 12, reloadTime: 1.55, reloadEmptyTime: 1.85,
     spreadHip: 0.018, spreadAds: 0.0022, spreadMove: 0.014, recoilKick: 0.018, recoilSide: 0.006,
@@ -136,12 +128,12 @@ const WEAPONS = {
 
 /** Player classes. `grenades` = frag count, `speed` = movement multiplier. */
 const CLASSES = [
-  { id: 'soldier',  name: 'A320 Striker',  role: 'Rifleman',    primary: 'm4a1',  secondary: 'usps',   hp: 100, speed: 1.00, grenades: 2, perk: 'Sleight of hand', perkDesc: 'Reloads 25% faster.' },
+  { id: 'soldier',  name: 'A320 Striker',  role: 'Rifleman',    primary: 'm4a1',  secondary: 'usp',    hp: 100, speed: 1.00, grenades: 2, perk: 'Sleight of hand', perkDesc: 'Reloads 25% faster.' },
   { id: 'sniper',   name: 'A350 Marksman', role: 'Sniper',      primary: 'awp',   secondary: 'deagle', hp: 95,  speed: 0.96, grenades: 2, perk: 'Steady aim',      perkDesc: 'Faster aiming, less scope sway, longer breath hold.' },
-  { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'usps',   hp: 90,  speed: 1.12, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
+  { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'usp',    hp: 90,  speed: 1.12, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
   { id: 'heavy',    name: 'A380 Heavy',    role: 'Gunner',      primary: 'm249',  secondary: 'deagle', hp: 130, speed: 0.88, grenades: 2, perk: 'Flak jacket',     perkDesc: 'Takes 50% less explosive damage.' },
   { id: 'breacher', name: 'A330 Breacher', role: 'Entry',       primary: 'm870',  secondary: 'deagle', hp: 110, speed: 1.02, grenades: 3, perk: 'Danger close',    perkDesc: 'Carries 3 frags with a larger blast radius.' },
-  { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'm4a1s', secondary: 'usps',   hp: 100, speed: 1.05, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }
+  { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'm4a1',  secondary: 'usp',    hp: 100, speed: 1.05, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }
 ];
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };

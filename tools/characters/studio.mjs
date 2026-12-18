@@ -38,11 +38,11 @@ const result = await page.evaluate(async (threeUrl, want) => {
   all.run = sideways([0, 1, 2, 3, 4, 5].map((i) => M('B', 'm4a1', { speed: 5.6 }, 1, 0, i * 1.047)));
   all.walk = sideways([0, 1, 2, 3, 4, 5].map((i) => M('B', 'm4a1', { speed: 2.4 }, 1, 0, i * 1.047)));
   all.moves = [[M('C', 'm4a1', { crouch: 1 }), M('C', 'awp', { speed: 2, crouch: 1 }), M('C', 'm4a1', { speed: 4, moveAng: 1.57 }), M('C', 'm4a1', { speed: 4, moveAng: 3.1 }), M('C', 'm4a1', { pitch: 0.7 }), M('C', 'm4a1', { pitch: -0.7 }), M('C', 'm4a1', { lean: 1 })], wide(7)];
-  all.crouch = sideways([M('C', 'm4a1', { crouch: 1 }), M('C', 'usps', { crouch: 1 }), M('C', 'awp', { speed: 2, crouch: 1 }), M('C', 'm4a1', { pitch: 0.7 }), M('C', 'm4a1', { pitch: -0.7 })]);
+  all.crouch = sideways([M('C', 'm4a1', { crouch: 1 }), M('C', 'usp', { crouch: 1 }), M('C', 'awp', { speed: 2, crouch: 1 }), M('C', 'm4a1', { pitch: 0.7 }), M('C', 'm4a1', { pitch: -0.7 })]);
   all.bodies = [[0, 1, 2].map((s) => ({ ...M('B', 'm4a1', { dead: true, deathT: 2, deathStyle: s }), gap: 2 })), [[0.5, 2.4, -5], [0, 0.1, 0], 44]];
   all.dead = [[0.15, 0.4, 2].flatMap((t) => [0, 1, 2].map((s) => M('E', 'm4a1', { dead: true, deathT: t, deathStyle: s }))).slice(0, 9).map((m) => ({ ...m, gap: 1.5 })), [[0, 3.2, -9], [0, 0.5, 0], 60]];
   const t0 = performance.now(); Characters.dispose(Characters.create('A', 'm4a1', 0)); const buildMs = Math.round(performance.now() - t0);
-  for (const g of ['usps', 'm9', 'shuriken', 'awp', 'm249', 'm870', 'mp5k', 'deagle']) all[g] = [[M('C', g)], [[-1.4, 1.7, -1.9], [0, 1.35, -0.25], 34]];
+  for (const g of ['usp', 'm9', 'shuriken', 'awp', 'm249', 'm870', 'mp5k', 'deagle']) all[g] = [[M('C', g)], [[-1.4, 1.7, -1.9], [0, 1.35, -0.25], 34]];
   const shots = {}, stats = {}, size = R.getSize(new THREE.Vector2());
   for (const [name, [list, [from, to, fov]]] of Object.entries(all)) {
     if (want && !want.includes(name)) continue;

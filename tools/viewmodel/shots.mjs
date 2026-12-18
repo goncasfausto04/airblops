@@ -1,7 +1,7 @@
 /**
  * In-game screenshots of weapons at the hip and aiming down the sights.
  *
- *   node viewmodel/shots.mjs [ids|all] [outdir]      e.g. node viewmodel/shots.mjs m4a1,usps
+ *   node viewmodel/shots.mjs [ids|all] [outdir]      e.g. node viewmodel/shots.mjs m4a1,usp
  */
 import fs from 'fs';
 import { openGame, equip, sleep, weaponIds, outDir } from '../lib/game.mjs';

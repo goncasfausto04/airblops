@@ -1,7 +1,7 @@
 // Skins: the shared rules of buying and the /account/skin route.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CLASS_LEVELS, applyReport, cleanReport, emptyProgress } from '../../shared/progress.js';
+import { applyReport, cleanReport, emptyProgress } from '../../shared/progress.js';
 import { MASTERY_GUNS, SKINS, SKIN_GUNS, buySkin, goldProgress, hasDiamond, ownsSkin, skinKills, skinsOpened } from '../../shared/skins.js';
 import { loadConfig } from '../src/config.js';
 import { createProgress } from '../src/progress.js';
@@ -16,7 +16,7 @@ test('the shop: kills and prices of todo.md', () => {
   assert.deepEqual(Object.entries(SKINS).map(([id, s]) => [id, s.kills, s.price]),
     [['woodland', 10, 250], ['desert', 20, 250], ['arctic', 40, 400], ['ramp', 60, 600], ['azulejo', 90, 1000], ['titanium', 120, 1500],
       ['gold', 150, null], ['diamond', 0, null]]);
-  assert.equal(SKIN_GUNS.length, Object.keys(CLASS_LEVELS).length + 3);
+  assert.deepEqual(SKIN_GUNS, ['m4a1', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'm9']);
   assert.deepEqual(Object.keys(SKINS).filter((s) => !SKINS[s].earned).map((s) => skinKills('m9', s)), [4, 7, 14, 20, 30, 40]);
   assert.deepEqual(skinsOpened('awp', 15, 45), ['desert', 'arctic']);
   assert.deepEqual(skinsOpened('frag', 0, 999), []);

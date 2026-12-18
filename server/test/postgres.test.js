@@ -98,3 +98,23 @@ test('progress: paid once, added up, rolled back when refused', { skip: !url && 
     await store.close();
   }
 });
+
+test('progress: a row saved under old gun ids is read, and saved, under the new ones', { skip: !url && 'set TEST_DATABASE_URL to run' }, async () => {
+  const store = createPostgresStore(url);
+  const db = new pg.Client({ connectionString: url });
+  try {
+    await store.init();
+    await db.connect();
+    const key = `renamed_${Date.now()}`;
+    await store.create({ username: key, key, passwordHash: 'h' });
+    await db.query(`insert into airblops_progress (username_key, xp, credits, guns, skins) values ($1, 10, 1, $2, $3)`,
+      [key, JSON.stringify({ m4a1: [3, 1, 0, 0], m4a1s: [2, 0, 10, 0], usps: [1, 0, 0, 0] }), JSON.stringify({ m4a1s: ['woodland'], usps: ['ramp'] })]);
+    assert.deepEqual(await store.progress(key), { xp: 10, credits: 1, guns: { m4a1: [5, 1, 10, 0], usp: [1, 0, 0, 0] }, skins: { m4a1: ['woodland'], usp: ['ramp'] }, clock: 0 });
+    await store.change(key, (p) => ({ ...p, credits: p.credits + 1 }));
+    const row = (await db.query('select guns, skins from airblops_progress where username_key = $1', [key])).rows[0];
+    assert.deepEqual([row.guns, row.skins], [{ m4a1: [5, 1, 10, 0], usp: [1, 0, 0, 0] }, { m4a1: ['woodland'], usp: ['ramp'] }]);
+  } finally {
+    await db.end();
+    await store.close();
+  }
+});

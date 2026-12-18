@@ -32,13 +32,12 @@ import { acog, holoSight, miniDot, redDot } from './optics.js';
  */
 const MOUNTS = {
   m4a1: { sight: { z: -0.03, railTop: 0.0375, at: { holo: 0.0705 } }, sup: { z: -0.47, y: 0, r: 0.0178, len: 0.179 } },
-  m4a1s: { sight: { z: -0.03, railTop: 0.0375, at: { reddot: 0.07 } } },
   mp5k: { sight: { z: -0.02, railTop: 0.0405, at: { reddot: 0.07 } }, sup: { z: -0.295, y: 0.002, r: 0.0168, len: 0.15 } },
   m249: { sight: { z: -0.045, railTop: 0.0655, at: { holo: 0.0935 } }, sup: { z: -0.6, y: 0.004, r: 0.0195, len: 0.17 } },
   awp: { sight: { z: -0.055, railTop: 0.0255 }, iron: 0.038, sup: { z: -0.655, y: 0, r: 0.019, len: 0.17 } },
   m870: { sight: { z: -0.03, railTop: 0.0345 }, sup: { z: -0.585, y: 0.007, r: 0.0172, len: 0.16 } },
   deagle: { sight: { z: 0.052, railTop: 0.031, slide: true }, sup: { z: -0.172, y: 0.0085, r: 0.0175, len: 0.13 } },
-  usps: { sight: { z: 0.046, railTop: 0.027, slide: true } }
+  usp: { sight: { z: 0.046, railTop: 0.027, slide: true } }
 };
 /** Optical centre above the rail (or the slide, for the pistols' small dot) of each sight that can be put on. */
 const RISE = { reddot: 0.0325, holo: 0.033, acog: 0.036, dotPistol: 0.0215 };

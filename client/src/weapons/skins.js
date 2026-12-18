@@ -22,13 +22,12 @@ const HARD = [G.alloy, G.cerakote, G.stainless, G.stainDark, G.blade], SOFT = [G
 /** Per gun: materials painted besides HARD and SOFT (or kept plain), and where it starts and ends along z (metres). */
 const GUNS = {
   m4a1: { span: [-0.54, 0.27] },
-  m4a1s: { span: [-0.65, 0.27] },
   mp5k: { also: [G.steelDark], span: [-0.32, 0.2] },
   m249: { also: [G.steelDark], span: [-0.66, 0.34] },
   awp: { also: [G.steelDark], span: [-0.73, 0.36] },
   m870: { also: [G.steelDark], span: [-0.61, 0.33] },
   deagle: { span: [-0.18, 0.09] },
-  usps: { also: [G.steel, G.steelDark], span: [-0.3, 0.07] },
+  usp: { also: [G.steel, G.steelDark], span: [-0.3, 0.07] },
   m9: { not: [G.stainless], span: [-0.18, 0.02] }   // (the ground edge stays bright)
 };
 

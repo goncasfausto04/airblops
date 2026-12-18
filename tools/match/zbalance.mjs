@@ -18,8 +18,8 @@ import { openGame, sleep } from '../lib/game.mjs';
 import { zombieHealth, zombiesInRound, spawnDelay, speedTier, zombieDamage, CRATE_POOL } from '../../client/src/zombies/rules.js';
 
 const WEAPONS = {   // the stats the table needs (client/src/core/config.js)
-  usps: { damage: 34, headMult: 2.1 }, deagle: { damage: 56, headMult: 2.2 }, mp5k: { damage: 25, headMult: 1.6 },
-  m4a1: { damage: 30, headMult: 1.8 }, m4a1s: { damage: 32, headMult: 1.9 }, m249: { damage: 28, headMult: 1.6 },
+  usp: { damage: 34, headMult: 2.1 }, deagle: { damage: 56, headMult: 2.2 }, mp5k: { damage: 25, headMult: 1.6 },
+  m4a1: { damage: 30, headMult: 1.8 }, m249: { damage: 28, headMult: 1.6 },
   awp: { damage: 115, headMult: 2.5 }, m870: { damage: 17 * 9, headMult: 1.35 }, zephyr: { damage: 800, headMult: 1.5 }
 };
 const lastRound = (dmg) => { if (dmg < zombieHealth(1)) return 0; let r = 1; while (r < 99 && zombieHealth(r + 1) <= dmg) r++; return r; };
@@ -42,7 +42,7 @@ if (process.argv.includes('--table')) process.exit(0);
 // ---- live shots ----
 const CASES = [
   { gun: 'zephyr', round: 15, zone: 'body', kill: true }, { gun: 'zephyr', round: 16, zone: 'body', kill: false },
-  { gun: 'usps', round: 2, zone: 'head', kill: true }, { gun: 'usps', round: 3, zone: 'head', kill: false },
+  { gun: 'usp', round: 2, zone: 'head', kill: true }, { gun: 'usp', round: 3, zone: 'head', kill: false },
   { gun: 'deagle', round: 4, zone: 'head', kill: true }, { gun: 'deagle', round: 5, zone: 'head', kill: false },
   { gun: 'awp', round: 6, zone: 'body', kill: true }, { gun: 'awp', round: 7, zone: 'body', kill: false },
   { gun: 'awp', round: 17, zone: 'head', kill: true }

@@ -85,7 +85,7 @@ check(await screen() === 'armoury' && await button() === 'Opens after 90 kills (
 
 // Level 1: the guns of the classes still closed have a padlock, and can still be looked at
 const locks = () => page.evaluate(() => [...document.querySelectorAll('#arm-guns .locked')].map((b) => b.dataset.v).join(' '));
-check(await locks() === 'm4a1s m249 awp m870 deagle', `padlocks at level 1 (${await locks()})`);
+check(await locks() === 'm249 awp m870 deagle', `padlocks at level 1 (${await locks()})`);
 await pick('awp'); await shot('locked_gun');
 check(/A350 Marksman at level 7/.test(await text('arm-lock')), `it says which class brings it ("${await text('arm-lock')}")`);
 await pick('m4a1');
@@ -94,7 +94,7 @@ check(await page.evaluate(() => document.getElementById('arm-lock').hidden), 'an
 // Kills with the gun without the money, then with it
 await grant(10, 100, 0, 3); await see('woodland');
 check(await button() === '150 credits short (off)', `too poor ("${await button()}")`);
-check(await locks() === 'm4a1s m249 awp', `level 3 opens the Breacher's guns (${await locks()})`);
+check(await locks() === 'm249 awp', `level 3 opens the Breacher's guns (${await locks()})`);
 await grant(120, 2000, 0, 3);
 check(await button() === 'Buy for 250 credits', `enough ("${await button()}")`);
 await click('#arm-action', 1200);
@@ -117,7 +117,7 @@ check(Math.abs(await yaw() - before) > 0.7, `dragging turns it (${before?.toFixe
 await shot('turned');
 
 // Every gun and every skin
-for (const gun of ['m4a1s', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usps', 'm9', 'm4a1']) { await pick(gun); if (gun === 'awp') { await see('titanium'); await shot('awp_titanium'); } if (gun === 'deagle') { await see('arctic'); await shot('deagle_arctic'); } }
+for (const gun of ['mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'm9', 'm4a1']) { await pick(gun); if (gun === 'awp') { await see('titanium'); await shot('awp_titanium'); } if (gun === 'deagle') { await see('arctic'); await shot('deagle_arctic'); } }
 check(!errors.length, 'every gun shows');
 
 // The class screen's operator and the match carry it; what isn't looked at any more is gone
@@ -171,7 +171,7 @@ await click('#arm-action'); await shot('knife_diamond');
 
 // Logging out takes the skins away
 await click('#btn-logout', 1200); await shot('logged_out');
-check(await screen() === 'armoury' && (await text('arm-guns')).match(/Own finish/gi).length === 9 && await text('arm-note') === '', 'logging out leaves the guns plain');
+check(await screen() === 'armoury' && (await text('arm-guns')).match(/Own finish/gi).length === await page.evaluate(() => document.querySelectorAll('#arm-guns [data-v]').length) && await text('arm-note') === '', 'logging out leaves the guns plain');
 
 const real = errors.filter((e) => !/8798|NetworkError|Cross-Origin/.test(e));
 check(!real.length, `no page errors ${real.slice(0, 5).join(' | ')}`);
