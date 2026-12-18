@@ -9,9 +9,9 @@ Done: progression (levels, credits, class unlocks, skins, attachments, gold and 
 
 Round 78 gave every gun the same simple peep and post (`peepSight`, `frontPost` in `weapons/optics.js`). They work, but they look generic and some sight pictures are crude.
 
-- [ ] **1. Look first.** An aimed and a hip-fire screenshot of every gun's iron sights (M4A1, M4A1-S, MP5K, M249, the AWP's attachment irons, M870, Desert Eagle, USP-S). List what is wrong with each: size, thickness, how much of the target the post covers, the rear ring's opening, the gap to the front post, parts floating off the rail.
-- [ ] **2. Sight pictures per family.** Rifle (an aperture and a protected post with ears), SMG (a drum or ring rear), pistols (three dots, or a notch and post, on the slide), shotgun (a bead or a ghost ring), M249 (its own rear leaf). Each shaped with `K.shape`/`K.section`, kept plain (`userData.plain`), and in the world model too.
-- [ ] **3. Line them up.** `sightY` per gun again (`Config.WEAPONS`), checked through an aimed screenshot: the post's tip on the crosshair's point. Check that skins still leave them plain and that the scope and other sights still sit right.
+- [x] **1. Look first.** An aimed and a hip-fire screenshot of every gun's iron sights (M4A1, M4A1-S, MP5K, M249, the AWP's attachment irons, M870, Desert Eagle, USP-S). List what is wrong with each: size, thickness, how much of the target the post covers, the rear ring's opening, the gap to the front post, parts floating off the rail.
+- [x] **2. Sight pictures per family.** Rifle (an aperture and a protected post with ears), SMG (a drum or ring rear), pistols (three dots, or a notch and post, on the slide), shotgun (a bead or a ghost ring), M249 (its own rear leaf). Each shaped with `K.shape`/`K.section`, kept plain (`userData.plain`), and in the world model too.
+- [x] **3. Line them up.** `sightY` per gun again (`Config.WEAPONS`), checked through an aimed screenshot: the post's tip on the crosshair's point. Check that skins still leave them plain and that the scope and other sights still sit right.
 
 ## Classes: a more real line-up
 
@@ -26,8 +26,8 @@ Today two guns differ from others only by a built-in suppressor (the M4A1-S next
 
 An admin account (the `admin` column, `Net.admin()`) gets every class, skin (gold and diamond too) and attachment, as the dev server already does with `Net.openAll()`, but its kills, deaths and zombies runs never show on the leaderboards.
 
-- [ ] **1. Everything open for admins.** The server says so (`admin` at login and on session checks, never from the browser), and `Progress.unlocked`, `Armoury.state`/`partState`/`kills` and `ownsSkin` treat an admin as owning all. Decide whether admins still earn XP and credits (probably yes, shown but unused). Check `ui/armoury.mjs`, `ui/attachments.mjs`, `ui/progress.mjs` with an admin account on a scratch server.
-- [ ] **2. Off the leaderboards.** The server leaves admin accounts out of the leaderboard queries (`server/src/stats.js`, both stores), and their own records still show to themselves. Other players' kills on an admin still count for them. Server tests for both; `match/admin.mjs` still passes.
+- [x] **1. Everything open for admins.** The server says so (`admin` at login and on session checks, never from the browser), and `Progress.unlocked`, `Armoury.state`/`partState`/`kills` and `ownsSkin` treat an admin as owning all. Decide whether admins still earn XP and credits (probably yes, shown but unused). Check `ui/armoury.mjs`, `ui/attachments.mjs`, `ui/progress.mjs` with an admin account on a scratch server.
+- [x] **2. Off the leaderboards.** The server leaves admin accounts out of the leaderboard queries (`server/src/stats.js`, both stores), and their own records still show to themselves. Other players' kills on an admin still count for them. Server tests for both; `match/admin.mjs` still passes.
 
 ## Later
 - Foregrips as attachments. Each one means refitting the support hand to that gun.
