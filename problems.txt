@@ -44,6 +44,13 @@ OPEN
           the limits: shared/progress.js (LIMITS), server/src/progress.js
 
 
+5. Glass that doesn't break (reported by the user, 2026-12-18)
+   What:  some glass doesn't break when shot. Which panes, on which map, not known yet.
+   Notes: breakable panes are registered in world/glass.js (World.pane, glass openings in builders.js) and
+          broken by Effects.shatterAlong/shatterNear; glass made some other way (a plain mesh with a glass
+          material) never breaks. Not looked at yet.
+   Where: client/src/world/glass.js, client/src/effects/effects.js, the maps' builders
+
 NOT CHECKED (may be fine)
 
 - The per-address limits (wrong logins, new accounts) may be easy to dodge: the server takes the first address in

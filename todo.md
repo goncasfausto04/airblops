@@ -5,20 +5,20 @@ One step per chat: start a new one with "do step 1 of todo.md". Tick a step once
 
 ## Progression: levels, credits, skins, attachments
 
-Play → XP and credits → levels unlock classes, attachments and the right to buy skins → credits buy skins.
+Play → XP and credits → levels unlock classes; kills with a gun open its attachments and its skins → credits buy skins.
 
 ### Steps
 - [x] **1. Progress.** (round 76) XP, levels, credits and kills per gun: saved on the server, shown on the start screen and the results.
 - [x] **2. Class unlocks.** (round 76) Classes open by level.
 - [x] **3. Skins and the Armoury.** (round 77) The six shop skins, the shop, your skin on your own gun.
 - [x] **4. Attachments.** (round 78) Opened by kills with each gun, chosen per gun in the Armoury and on the class card.
-- [ ] **5. Mastery and showing off.** Gold and diamond; other players see your skin, attachments and level.
+- [x] **5. Mastery and showing off.** (round 79) Gold and diamond; other players see your skin, attachments and level. Skins also moved from levels to kills with each gun, and the Armoury padlocks guns no open class carries.
 
 ### Decided
 - Everyone starts at level 1 with no credits. Old records give nothing.
 - Bots pay 25% of what real players pay.
 - Singleplayer counts: it earns progress and follows the same unlocks as multiplayer.
-- Skins are cosmetic only and bought per gun.
+- Skins are cosmetic only and bought per gun, once there are enough kills with that gun (round 79; first by account level).
 - Gold and diamond are earned, never sold.
 - Attachments open by kills with that gun (round 78, as Call of Duty does; first built by account level), never with credits.
 - **Guests:** without an account you play the two level 1 classes (Striker and Recon) and earn nothing. A copy of the game without a server has every class open.
@@ -40,27 +40,38 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - At about 15 kills a match, that is 6 to 7 matches to level 10 against real players, about 26 against bots.
 
 ### Unlocks by level
-| Level | Class | Attachment | Skin on sale (credits per gun) |
-|---|---|---|---|
-| 1 | Striker, Recon | | |
-| 2 | | | Woodland, Desert (250 each) |
-| 3 | Breacher | | |
-| 4 | | Red dot | |
-| 5 | Ghost | | Arctic (400) |
-| 7 | Marksman | | |
-| 8 | | Suppressor | |
-| 10 | Heavy | | Ramp: airport orange, hazard stripes (600) |
-| 12 | | Extended magazine | |
-| 16 | | Holographic sight | |
-| 20 | | | Azulejo: blue Lisbon tiles (1,000) |
-| 22 | | ACOG | |
-| 30 | | | Heat-blued titanium (1,500) |
+| Level | Class |
+|---|---|
+| 1 | Striker, Recon |
+| 3 | Breacher |
+| 5 | Ghost |
+| 7 | Marksman |
+| 10 | Heavy |
+
+### Opened by kills with a gun
+| Kills | Attachment | Skin on sale (credits per gun) |
+|---|---|---|
+| 5 | Flash hider | |
+| 10 | Red dot | Woodland (250) |
+| 15 | AWP iron sights | |
+| 20 | | Desert (250) |
+| 25 | Suppressor | |
+| 40 | Extended magazine | Arctic (400) |
+| 60 | Holographic sight | Ramp: airport orange, hazard stripes (600) |
+| 80 | Compensator | |
+| 90 | | Azulejo: blue Lisbon tiles (1,000) |
+| 110 | ACOG | |
+| 120 | | Heat-blued titanium (1,500) |
+| 150 + 30 headshots | | Gold (earned) |
+
+The knife needs a third of the kills for a skin. Ten zombies count as one kill.
 
 ### Skins
 - For the 8 class guns and the knife. The Zephyr and the shuriken keep their own look.
 - Gold: 150 kills and 30 headshots with that gun; the knife needs 50 kills.
 - Diamond: gold on all 8 class guns.
 - Ten zombie kills count as one kill towards gold, and ten zombie headshots as one headshot.
+- Diamond goes on any skin gun once earned, the knife too. Other players see your skin, attachments and level (`state`, protocol 11).
 
 ### Attachments
 - One sight, one muzzle and one magazine per gun.
@@ -78,6 +89,24 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - **Skins are material swaps:** guns share the materials in `assets/gun-materials.js`. Patterns are projected onto the gun, since its texture coordinates don't suit camo. The hands use some of the same steel materials and must be left out.
 - **Design step 3 for step 4:** built guns are cached by weapon id (`weapons/index.js`, `characters/held-gun.js`). Their key is the gun and its look (`{ skin }`, round 77): attachments go in the same look object.
 - **Sights:** aiming lines up through `sightY` in `Config.WEAPONS`, one per gun today; a changeable sight needs its own.
-- **Step 5 changes the protocol:** `state` gains the skin and attachments, so `PROTOCOL_VERSION` goes up and Vercel and Render are both redeployed.
+
+## Iron sights: refine them
+
+Round 78 gave every gun the same simple peep and post (`peepSight`, `frontPost` in `weapons/optics.js`). They work, but they look generic and some sight pictures are crude.
+
+### Steps
+- [ ] **1. Look first.** An aimed screenshot and a hip-fire one of every gun's iron sights (M4A1, M4A1-S, MP5K, M249, AWP's attachment irons, M870, Desert Eagle, USP-S). List what is wrong for each: size, thickness, how much of the target the post covers, the rear ring's opening, the gap to the front post, parts floating off the rail.
+- [ ] **2. Sight pictures per family.** Rifle (an aperture and a protected post with ears), SMG (a drum or ring rear), pistols (three-dot or a notch and post, on the slide), shotgun (a bead or a ghost ring), M249 (its own rear leaf). Each shaped with `K.shape`/`K.section`, kept plain (`userData.plain`) and in the world model too.
+- [ ] **3. Line them up.** `sightY` per gun again (`Config.WEAPONS`), checked through an aimed screenshot: the post's tip on the crosshair's point. Check that the skins still leave them plain, and that the scope and other sights still sit right.
+
+## Classes: a more real line-up
+
+Today two pairs differ only in a built-in suppressor (M4A1 and M4A1-S, USP-S), which round 78's suppressor attachment now covers.
+
+### Ideas (to decide before building)
+- The M4A1-S becomes a different rifle, e.g. an M4A4-style rifle (or another 5.56 rifle with its own look and numbers), and the M4A1 takes the suppressor as an attachment.
+- The USP-S becomes a plain USP; its suppressor becomes an attachment (the pistol's muzzle slot opens).
+- Look over the rest the same way: each class's two guns should be clearly different, and each gun a real one, simplified (no copied game art or names).
+- What it touches: the gun models and their grips (`fit-hand` for each new or changed grip), `Config.WEAPONS` and `Config.CLASSES`, `shared/progress.js` `GUNS` and `shared/skins.js` `SKIN_GUNS` (an id change must keep players' kills, skins and gold: map old ids to new on the server), `FITS` in `shared/attachments.js`, the sounds (`shot:<kind>`), the bots' and the arena's gun lists.
 
 ### Still open
