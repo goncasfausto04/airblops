@@ -10,20 +10,7 @@ How to use it
 
 OPEN
 
-1. Bridge map: patrol point (0, 0) is blocked (found 2026-12-12)
-   What:  the same check says something solid stands on this patrol point.
-   See:   cd tools; node world/routes.mjs ponte     (with the dev server running)
-   Where: client/src/maps/ponte/
-
-2. Bridge map: seven spots where what you see and what blocks you differ (found 2026-12-13)
-   What:  five places with a surface you can walk into, near (+-24.9, -4.8), (-1.4, -0.6), (-1.4, 0.6) and
-          (-1.4, 4.7); two with something blocking that you can't see, at (+-23, -5.5).
-   See:   cd tools; node world/slice.mjs ponte      (with the dev server running)
-   Notes: older than the vehicles of round 55 (the same ones before them). Not looked at one by one: some may
-          be intended, like the airport's allowed cases.
-   Where: client/src/maps/ponte/
-
-3. Multiplayer: a player can cheat (known from the start, matters more since sign-up opened to everyone, 2026-12-17)
+1. Multiplayer: a player can cheat (known from the start, matters more since sign-up opened to everyone, 2026-12-17)
    What:  each player's own browser decides its hits and reports its own zombies runs; the server only checks
           that messages are well formed. A changed client can fake kills and records, and earn XP and credits
           for matches that were never played.

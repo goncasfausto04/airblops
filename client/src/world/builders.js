@@ -106,7 +106,9 @@ export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 
     const top = h * (i + 1), lz = (i + 0.5) * run;
     f.col(0, top - h / 2, lz, width, h, run, { surface: 'metal' });
     f.vis(Assets.boxGeo(width, 0.05, run + 0.02), mats.grating, 0, top - 0.025, lz, { tint: 0xc4cbd3 });
-    f.vis(Assets.boxGeo(width, h, 0.02), mats.steel, 0, top - h / 2, lz - run / 2, { tint: 0x6b7280 });
+    // (the riser reaches down over the step below's back face, which blocks: from under the stairs it shows)
+    const foot = Math.max(0, top - 2 * h);
+    f.vis(Assets.boxGeo(width, top - foot, 0.02), mats.steel, 0, (top + foot) / 2, lz - run / 2, { tint: 0x6b7280 });
     [-1, 1].forEach((sx, k) => {
       if (sides[k]) f.col(sx * (width / 2 + 0.06), top - h + (h + 1.2) / 2, lz, 0.06, h + 1.2, run, { shot: false, surface: 'metal', map: false });
     });

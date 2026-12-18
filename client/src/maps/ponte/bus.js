@@ -33,9 +33,12 @@ export function bus(B, M) {
   // ---- Sides: openings at floor level are [z0, z1] (door +X front and middle; blast holes -X middle and rear)
   sideWall(B, M, 1, [[-5.25, -4.1], [-0.8, 0.8]], body);
   sideWall(B, M, -1, [[-0.8, 0.8], [4.1, 5.25]], body);
-  // Torn panel flaps around the blast holes
-  [[-1, -0.8, 0.7], [-1, 0.8, -0.6], [-1, 4.1, 0.8], [-1, 5.25, -0.5]].forEach(([s, z, a], k) => {
-    B.vis(Assets.boxGeo(0.04, 0.9, 0.5), M.paint, s * (W + 0.12), 0.9 + k * 0.15, z + Math.sign(a) * 0.2, { ry: a, rz: 0.2, tint: k % 2 ? CREAM : SOOT });
+  // Torn panel flaps around the blast holes: [side, edge z, the hole's way from the edge, peel angle, length].
+  // Peeled back over the wall beside the hole and held close to it (under 0.25 m out, where no body reaches),
+  // never swung into the opening: there they would be a surface you walk through.
+  [[-1, -0.8, 1, 0.3, 0.5], [-1, 0.8, -1, 0.22, 0.5], [-1, 4.1, 1, 0.28, 0.5], [-1, 5.25, -1, 0.2, 0.3]].forEach(([s, z, d, a, len], k) => {
+    const out = s * (W + 0.03 + (len / 2) * Math.sin(a)), along = z - d * (len / 2) * Math.cos(a);
+    B.vis(Assets.boxGeo(0.04, 0.9, len), M.paint, out, 0.9 + k * 0.15, along, { ry: -s * d * a, rz: 0.08, tint: k % 2 ? CREAM : SOOT });
   });
 
   // ---- Ends: front (windscreen and the upper front window broken out), rear (engine panel, small upper window)

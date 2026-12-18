@@ -37,7 +37,7 @@ const out = await page.evaluate(() => {
   });
   const free = (kind, list) => list.forEach((p) => {
     const q = new V(p.x, 0, p.z); World.resolveMovement(q, R, H, 0);
-    if (Math.hypot(q.x - p.x, q.z - p.z) > 0.05 || q.y > 0.3) fails.push(`${kind} (${p.x}, ${p.z}) is blocked`);
+    if (Math.hypot(q.x - p.x, q.z - p.z) > 0.05 || q.y > Config.PHYS.stepHeight) fails.push(`${kind} (${p.x}, ${p.z}) is blocked`);
   });
   free('spawn', World.spawns || []); free('patrol point', World.pois || []);
   return { done, fails, spawns: (World.spawns || []).length, pois: (World.pois || []).length };
