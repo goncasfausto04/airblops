@@ -44,8 +44,8 @@ OPEN
           the limits: shared/progress.js (LIMITS), server/src/progress.js
 
 
-5. Glass that doesn't break (reported by the user, 2026-12-18)
-   What:  some glass doesn't break when shot. Which panes, on which map, not known yet.
+5. Glass that doesn't break when knifed (reported by the user, 2026-12-18)
+   What:  some glass doesn't break when knifed. Which panes, on which map, not known yet.
    Notes: breakable panes are registered in world/glass.js (World.pane, glass openings in builders.js) and
           broken by Effects.shatterAlong/shatterNear; glass made some other way (a plain mesh with a glass
           material) never breaks. Not looked at yet.
