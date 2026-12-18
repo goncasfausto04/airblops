@@ -37,7 +37,8 @@ const MATCH = {
  *   spreadHip / spreadAds / spreadMove (radians), recoilKick / recoilSide,
  *   adsTime, adsFov, moveMult,
  *   sightY: its own sight's height above the bore (iron sights; the AWP's scope), for first-person ADS alignment,
- *   hip: first-person hip position [x, y, z], adsZ: eye-to-gun distance when aiming,
+ *   hip: first-person hip position [x, y, z], adsZ: eye-to-gun distance when aiming through an optic,
+ *   ironZ: the same through its iron sights (closer: about 6 cm behind a rifle's peep, 13 cm behind a pistol's notch),
  *   audio: sound profile, stats: menu bars (0..100).
  * Thrown weapons (thrown: true) fly as projectiles at `speed` m/s and need no ammo.
  */
@@ -47,7 +48,7 @@ const WEAPONS = {
     damage: 30, damageMin: 22, rangeStart: 22, rangeEnd: 50, headMult: 1.8, fireRate: 0.082, auto: true,
     magSize: 30, reloadTime: 2.0, reloadEmptyTime: 2.45,
     spreadHip: 0.030, spreadAds: 0.0016, spreadMove: 0.028, recoilKick: 0.0105, recoilSide: 0.0055,
-    adsTime: 0.20, adsFov: 56, moveMult: 0.97, sightY: 0.0705, hip: [0.128, -0.128, -0.255], adsZ: -0.155,
+    adsTime: 0.20, adsFov: 56, moveMult: 0.97, sightY: 0.0705, hip: [0.128, -0.128, -0.255], adsZ: -0.155, ironZ: -0.12,
     stats: { damage: 62, rate: 78, range: 70, mobility: 72 }
   },
   aug: {
@@ -55,7 +56,7 @@ const WEAPONS = {
     damage: 31, damageMin: 23, rangeStart: 22, rangeEnd: 50, headMult: 1.8, fireRate: 0.088, auto: true,
     magSize: 30, reloadTime: 2.3, reloadEmptyTime: 2.8,
     spreadHip: 0.032, spreadAds: 0.0012, spreadMove: 0.030, recoilKick: 0.0085, recoilSide: 0.0040,
-    adsTime: 0.22, adsFov: 56, moveMult: 0.96, sightY: 0.0705, hip: [0.13, -0.134, -0.27], adsZ: -0.155,
+    adsTime: 0.22, adsFov: 56, moveMult: 0.96, sightY: 0.0705, hip: [0.13, -0.134, -0.27], adsZ: -0.155, ironZ: -0.13,
     stats: { damage: 60, rate: 72, range: 74, mobility: 70 }
   },
   mp5k: {
@@ -63,7 +64,7 @@ const WEAPONS = {
     damage: 25, damageMin: 16, rangeStart: 12, rangeEnd: 30, headMult: 1.6, fireRate: 0.066, auto: true,
     magSize: 32, reloadTime: 1.75, reloadEmptyTime: 2.15,
     spreadHip: 0.024, spreadAds: 0.0035, spreadMove: 0.014, recoilKick: 0.0082, recoilSide: 0.0065,
-    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0460, hip: [0.120, -0.120, -0.235], adsZ: -0.17,
+    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0460, hip: [0.120, -0.120, -0.235], adsZ: -0.17, ironZ: -0.17,
     stats: { damage: 48, rate: 92, range: 42, mobility: 92 }
   },
   m249: {
@@ -71,7 +72,7 @@ const WEAPONS = {
     damage: 28, damageMin: 22, rangeStart: 24, rangeEnd: 55, headMult: 1.6, fireRate: 0.074, auto: true,
     magSize: 100, reloadTime: 4.2, reloadEmptyTime: 4.6,
     spreadHip: 0.048, spreadAds: 0.0045, spreadMove: 0.04, recoilKick: 0.0100, recoilSide: 0.0080,
-    adsTime: 0.32, adsFov: 58, moveMult: 0.88, sightY: 0.0770, hip: [0.135, -0.142, -0.27], adsZ: -0.16,
+    adsTime: 0.32, adsFov: 58, moveMult: 0.88, sightY: 0.0770, hip: [0.135, -0.142, -0.27], adsZ: -0.16, ironZ: -0.135,
     stats: { damage: 58, rate: 84, range: 76, mobility: 40 }
   },
   awp: {
@@ -87,7 +88,7 @@ const WEAPONS = {
     damage: 17, damageMin: 5, rangeStart: 6, rangeEnd: 22, headMult: 1.35, fireRate: 0.82, auto: false,
     magSize: 7, reloadTime: 0.48, reloadEmptyTime: 0.48,
     spreadHip: 0.068, spreadAds: 0.052, spreadMove: 0.01, recoilKick: 0.042, recoilSide: 0.01,
-    adsTime: 0.2, adsFov: 64, moveMult: 1.0, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.23,
+    adsTime: 0.2, adsFov: 64, moveMult: 1.0, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.23, ironZ: -0.136,
     stats: { damage: 96, rate: 22, range: 24, mobility: 78 }
   },
   deagle: {
@@ -95,7 +96,7 @@ const WEAPONS = {
     damage: 56, damageMin: 40, rangeStart: 16, rangeEnd: 40, headMult: 2.2, fireRate: 0.30, auto: false,
     magSize: 7, reloadTime: 1.85, reloadEmptyTime: 2.15,
     spreadHip: 0.026, spreadAds: 0.0026, spreadMove: 0.02, recoilKick: 0.038, recoilSide: 0.012,
-    adsTime: 0.15, adsFov: 66, moveMult: 1.04, sightY: 0.0420, hip: [0.09, -0.078, -0.36], adsZ: -0.34,
+    adsTime: 0.15, adsFov: 66, moveMult: 1.04, sightY: 0.0420, hip: [0.09, -0.078, -0.36], adsZ: -0.34, ironZ: -0.2,
     stats: { damage: 84, rate: 30, range: 58, mobility: 88 }
   },
   usp: {
@@ -103,7 +104,7 @@ const WEAPONS = {
     damage: 34, damageMin: 24, rangeStart: 14, rangeEnd: 34, headMult: 2.1, fireRate: 0.14, auto: false,
     magSize: 12, reloadTime: 1.55, reloadEmptyTime: 1.85,
     spreadHip: 0.018, spreadAds: 0.0022, spreadMove: 0.014, recoilKick: 0.018, recoilSide: 0.006,
-    adsTime: 0.13, adsFov: 68, moveMult: 1.06, sightY: 0.0360, hip: [0.088, -0.075, -0.35], adsZ: -0.33,
+    adsTime: 0.13, adsFov: 68, moveMult: 1.06, sightY: 0.0360, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.19,
     stats: { damage: 54, rate: 56, range: 50, mobility: 92 }
   },
   // Zombies only: the loot crate's wonder weapon. Slow glowing bolts (boltSpeed m/s) that hurt what
@@ -114,7 +115,7 @@ const WEAPONS = {
     damage: 800, headMult: 1.5, boltSpeed: 60, splash: { radius: 3.2, damage: 450, selfRadius: 2, selfDamage: 35 },
     fireRate: 0.22, auto: false, magSize: 20, reloadTime: 2.3, reloadEmptyTime: 2.6,
     spreadHip: 0.02, spreadAds: 0.0025, spreadMove: 0.016, recoilKick: 0.026, recoilSide: 0.007,
-    adsTime: 0.15, adsFov: 66, moveMult: 1.02, sightY: 0.062, hip: [0.088, -0.082, -0.35], adsZ: -0.33,
+    adsTime: 0.15, adsFov: 66, moveMult: 1.02, sightY: 0.062, hip: [0.088, -0.082, -0.35], adsZ: -0.33, ironZ: -0.155,
     stats: { damage: 100, rate: 46, range: 80, mobility: 88 }
   },
   m9: {

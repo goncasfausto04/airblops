@@ -105,21 +105,22 @@ const mm = (v) => (v * 1000).toFixed(1);
 
 /**
  * Pistols (and the Zephyr): a one-piece rear with a square notch, its top level with the post's tip (the
- * aim point, sy), a tritium dot either side; a post on the slide with a bigger dot (fibre: orange).
+ * aim point, sy), a tritium dot either side; a post on the slide with a bigger dot (fibre: orange). Like a
+ * real 3-dot sight, the post fills a little over half the notch at this eye distance, a bar of light either side.
  * rearZ or frontZ null: no rear (a red dot stands there) or no front sight.
  */
 export function ironSights(K, parent, sy, slideTop, rearZ, frontZ, fiber = false) {
   const p = plain(parent), h = sy - slideTop;
   if (rearZ != null) {
-    const g = 0.003, nb = h - 0.0048;   // notch half-width, notch bottom
-    K.section(p, `irs_rear_${mm(h)}`, [[-0.0112, 0], [0.0112, 0], [0.0112, h, 0.0009], [g, h, 0.0003], [g, nb, 0.0005],
+    const g = 0.0033, nb = h - 0.0042;   // notch half-width, notch bottom
+    K.section(p, `irs_rear2_${mm(h)}`, [[-0.0112, 0], [0.0112, 0], [0.0112, h, 0.0009], [g, h, 0.0003], [g, nb, 0.0005],
       [-g, nb, 0.0005], [-g, h, 0.0003], [-0.0112, h, 0.0009]], 0.009, M.steelDark, { y: slideTop, z: rearZ, edge: 0.0006 });
-    if (!K.lod) [-1, 1].forEach((s) => K.sph(p, 0.0011, M.tritium, s * 0.0072, sy - 0.0024, rearZ + 0.0045, 8, 6));
+    if (!K.lod) [-1, 1].forEach((s) => K.sph(p, 0.0010, M.tritium, s * 0.0072, sy - 0.0022, rearZ + 0.0045, 10, 8));
   }
   if (frontZ != null) {
-    K.section(p, `irs_post_${mm(h)}`, [[-0.0022, 0], [0.0022, 0], [0.002, h, 0.0004], [-0.002, h, 0.0004]], 0.009, M.steelDark,
+    K.section(p, `irs_post2_${mm(h)}`, [[-0.0026, 0], [0.0026, 0], [0.0025, h, 0.0004], [-0.0025, h, 0.0004]], 0.009, M.steelDark,
       { y: slideTop, z: frontZ, edge: 0.0005 });
-    if (!K.lod) K.sph(p, 0.0015, fiber ? M.fiber : M.tritium, 0, sy - 0.0021, frontZ + 0.0043, 8, 6);
+    if (!K.lod) K.sph(p, 0.0017, fiber ? M.fiber : M.tritium, 0, sy - 0.0022, frontZ + 0.0043, 10, 8);
   }
 }
 
@@ -127,42 +128,45 @@ export function ironSights(K, parent, sy, slideTop, rearZ, frontZ, fiber = false
 const foot = (K, p, baseTop, z, w = 0.024, d = 0.02) => K.box(p, w, 0.005, d, M.steelDark, 0, baseTop + 0.0025, z, 0.001);
 
 /**
- * A rifle's rear sight (the flip-up kind, up): a flat aperture plate, its hole centred at sy, between two
- * guard ears that rise just above it, a windage knob on the right. baseTop: the top of what it stands on.
+ * A rifle's rear sight (the flip-up kind, up): a round-topped plate with the large (close-range) aperture,
+ * 5.6 mm, centred at sy, between two guard ears up to just under the aperture, a windage knob on the right. baseTop: the
+ * top of what it stands on. With the eye at a cheek weld (ironZ) it rings the front sight with clear view.
  */
 export function peepSight(K, parent, sy, baseTop, z) {
-  const p = plain(parent), b = baseTop + 0.005, h = sy - b, top = h + 0.0038;
-  foot(K, p, baseTop, z);
-  K.section(p, `peep2_${mm(h)}`, [[-0.0036, 0], [0.0036, 0], [0.0036, top, 0.0035], [-0.0036, top, 0.0035]], 0.0022, M.steelDark,
-    { y: b, z, edge: 0.0004, holes: [circle(0.0023, 0, h)] });
-  [-1, 1].forEach((s) => K.section(p, `peep2_ear${s}_${mm(h)}`, [[s * 0.0058, 0], [s * 0.0084, 0], [s * 0.0078, h + 0.0012, 0.0008], [s * 0.006, h + 0.0012, 0.0006]],
-    0.01, M.steelDark, { y: b, z, edge: 0.0005 }));
-  K.cylX(p, 0.0026, 0.0026, 0.003, M.steelDark, 0.0135, b + 0.0028, z, 12);   // windage knob
+  const p = plain(parent), b = baseTop + 0.005, h = sy - b, W = 0.0052, top = h + 0.005;
+  foot(K, p, baseTop, z, 0.028);
+  K.section(p, `peep3_${mm(h)}`, [[-W, 0], [W, 0], [W, top, 0.0048], [-W, top, 0.0048]], 0.0025, M.steelDark,
+    { y: b, z, edge: 0.0004, curve: 10, holes: [circle(0.0028, 0, h, 28)] });
+  [-1, 1].forEach((s) => K.section(p, `peep3_ear${s}_${mm(h)}`, [[s * 0.0068, 0], [s * 0.0098, 0], [s * 0.009, h - 0.0034, 0.0009], [s * 0.0071, h - 0.0034, 0.0007]],
+    0.007, M.steelDark, { y: b, z, edge: 0.0005 }));
+  K.cylX(p, 0.0028, 0.0028, 0.003, M.steelDark, 0.0132, b + 0.003, z, 12);   // windage knob
 }
 
 /**
- * A rifle's front sight: a post whose tip is at sy (w wide at its foot: wider on the long guns, so it
- * still shows at their sight radius) rising out of a U of protecting wings a little taller than it.
+ * A rifle's front sight: a square-topped post whose tip is at sy (w wide: wider on the long guns, so it
+ * still shows at their sight radius) rising out of a U of protecting wings a little taller than it, a
+ * tritium insert just under the tip so it still shows against the dark.
  */
-export function frontPost(K, parent, sy, baseTop, z, w = 0.0026) {
+export function frontPost(K, parent, sy, baseTop, z, w = 0.0034) {
   const p = plain(parent), b = baseTop + 0.005, h = sy - b, H = h + 0.003, f = Math.min(0.006, h * 0.4);
   K.box(p, 0.02, 0.005, 0.016, M.steelDark, 0, baseTop + 0.0025, z, 0.001);
-  K.section(p, `fp_post_${mm(h)}_${mm(w)}`, [[-w / 2, 0], [w / 2, 0], [w * 0.4, h], [-w * 0.4, h]], 0.003, M.steelDark, { y: b, z, edge: 0 });
+  K.section(p, `fp_post_${mm(h)}_${mm(w)}`, [[-w / 2, 0], [w / 2, 0], [w * 0.45, h], [-w * 0.45, h]], 0.003, M.steelDark, { y: b, z, edge: 0 });
+  if (!K.lod) K.cylZ(p, w * 0.26, w * 0.26, 0.0008, M.tritium, 0, sy - w * 0.55, z + 0.0015, 10);
   K.section(p, `fp_wings_${mm(h)}`, [[-0.0092, 0], [0.0092, 0], [0.0092, f, 0.002], [0.0084, H, 0.0007], [0.0064, H, 0.0007], [0.0056, f + 0.002, 0.0025],
     [-0.0056, f + 0.002, 0.0025], [-0.0064, H, 0.0007], [-0.0084, H, 0.0007], [-0.0092, f, 0.002]], 0.008, M.steelDark, { y: b, z, edge: 0.0005 });
 }
 
 /**
- * The SMG's rotary rear: a drum turning about the bore's axis with its apertures round the rim; the one in
- * use (top) is a hole centred at sy, the others show as dark discs. It sits in a yoke on the receiver.
+ * The SMG's rotary rear: a thin drum turning about the bore's axis with its apertures round the rim; the
+ * one in use (top), the widest, 6.8 mm, is a hole centred at sy, so the front sight's hood ring sits in it
+ * with a clear ring of target round it. It stands in a yoke on the receiver.
  */
 export function drumSight(K, parent, sy, baseTop, z) {
-  const p = plain(parent), R = 0.0066, c = sy - 0.0041, b = baseTop + 0.005;
-  foot(K, p, baseTop, z, 0.022, 0.016);
-  K.section(p, `drum_${mm(sy)}_${mm(baseTop)}`, circle(R, 0, c - b, 24), 0.009, M.steelDark,
-    { y: b, z, edge: 0.0006, holes: [circle(0.0017, 0, sy - b, 14)] });
+  const p = plain(parent), R = 0.0095, o = 0.0048, c = sy - o, b = baseTop + 0.005;
+  foot(K, p, baseTop, z, 0.026, 0.016);
+  K.section(p, `drum3_${mm(sy)}_${mm(baseTop)}`, circle(R, 0, c - b, 40), 0.0045, M.steelDark,
+    { y: b, z, edge: 0.0006, holes: [circle(0.0034, 0, sy - b, 28)] });
   [-1, 1].forEach((s) => K.box(p, 0.0022, c - b, 0.012, M.steelDark, s * (R + 0.0013), (b + c) / 2, z, 0.0005));   // the yoke's cheeks
-  if (!K.lod) [[-1, 0], [1, 0], [0, -1]].forEach(([dx, dy]) => K.cylZ(p, 0.0012, 0.0012, 0.0006, M.inset, dx * 0.0041, c + dy * 0.0041, z + 0.0046, 10));
 }
 
 /**
@@ -170,12 +174,12 @@ export function drumSight(K, parent, sy, baseTop, z) {
  * right. No ears: it folds forward.
  */
 export function leafSight(K, parent, sy, baseTop, z) {
-  const p = plain(parent), b = baseTop + 0.003, h = sy - b, top = h + 0.0048;
-  K.cylX(p, 0.0022, 0.0022, 0.014, M.steelDark, 0, b, z, 12);   // hinge
-  K.section(p, `leaf_${mm(h)}`, [[-0.0055, 0], [0.0055, 0], [0.0048, top, 0.0022], [-0.0048, top, 0.0022]], 0.0022, M.steelDark,
-    { y: b, z, edge: 0.0004, holes: [circle(0.0019, 0, h)] });
-  K.cylX(p, 0.003, 0.003, 0.004, M.steelDark, 0.0075, b + 0.003, z, 14);   // range knob
-  if (!K.lod) K.cylX(p, 0.0031, 0.0031, 0.0008, M.inset, 0.0091, b + 0.003, z, 14);
+  const p = plain(parent), b = baseTop + 0.003, h = sy - b, top = h + 0.0052;
+  K.cylX(p, 0.0022, 0.0022, 0.016, M.steelDark, 0, b, z, 12);   // hinge
+  K.section(p, `leaf2_${mm(h)}`, [[-0.0068, 0], [0.0068, 0], [0.006, top, 0.0026], [-0.006, top, 0.0026]], 0.0022, M.steelDark,
+    { y: b, z, edge: 0.0004, holes: [circle(0.0027, 0, h, 24)] });
+  K.cylX(p, 0.003, 0.003, 0.004, M.steelDark, 0.0088, b + 0.003, z, 14);   // range knob
+  if (!K.lod) K.cylX(p, 0.0031, 0.0031, 0.0008, M.inset, 0.0104, b + 0.003, z, 14);
 }
 
 /**
@@ -183,18 +187,18 @@ export function leafSight(K, parent, sy, baseTop, z) {
  * block, between tall ears. Its front is frontBlade.
  */
 export function ghostRing(K, parent, sy, baseTop, z) {
-  const p = plain(parent), b = baseTop + 0.004, h = sy - b, top = h + 0.0074;
-  K.box(p, 0.026, 0.004, 0.018, M.steelDark, 0, baseTop + 0.002, z, 0.001);
-  K.section(p, `ghost_${mm(h)}`, [[-0.0074, 0], [0.0074, 0], [0.0074, top, 0.006], [-0.0074, top, 0.006]], 0.004, M.steelDark,
-    { y: b, z, edge: 0.0006, holes: [circle(0.0044, 0, h, 24)] });
-  [-1, 1].forEach((s) => K.section(p, `ghost_ear${s}_${mm(top)}`, [[s * 0.0088, 0], [s * 0.0128, 0], [s * 0.0112, top + 0.001, 0.001], [s * 0.009, top + 0.001, 0.0008]],
+  const p = plain(parent), b = baseTop + 0.004, h = sy - b, top = h + 0.0082;
+  K.box(p, 0.03, 0.004, 0.018, M.steelDark, 0, baseTop + 0.002, z, 0.001);
+  K.section(p, `ghost2_${mm(h)}`, [[-0.0086, 0], [0.0086, 0], [0.0086, top, 0.0075], [-0.0086, top, 0.0075]], 0.004, M.steelDark,
+    { y: b, z, edge: 0.0006, curve: 10, holes: [circle(0.0044, 0, h, 24)] });
+  [-1, 1].forEach((s) => K.section(p, `ghost2_ear${s}_${mm(top)}`, [[s * 0.0098, 0], [s * 0.0138, 0], [s * 0.0122, top + 0.001, 0.001], [s * 0.01, top + 0.001, 0.0008]],
     0.012, M.steelDark, { y: b, z, edge: 0.0005 }));
 }
 
 /** The shotgun's front: a ramped blade on the barrel, its top (sy) a glowing fibre rod. */
 export function frontBlade(K, parent, sy, baseTop, z) {
-  const p = plain(parent), r = 0.0016;
-  K.shape(p, `blade_${mm(sy - baseTop)}`, [[-0.008, 0], [0.008, 0], [0.004, sy - r - baseTop, 0.001], [-0.004, sy - r - baseTop, 0.0015]],
+  const p = plain(parent), r = 0.002;
+  K.shape(p, `blade2_${mm(sy - baseTop)}`, [[-0.008, 0], [0.008, 0], [0.004, sy - r - baseTop, 0.001], [-0.004, sy - r - baseTop, 0.0015]],
     0.0034, M.steelDark, { y: baseTop, z, edge: 0.0005 });
   K.cylZ(p, r, r, 0.009, M.fiber, 0, sy - r, z, 8);
 }

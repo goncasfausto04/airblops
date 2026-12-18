@@ -130,10 +130,14 @@ function updateLighting(dt, cam) {
   hemi.intensity = (0.22 + 0.14 * sunSmooth) * (night ? 0.5 : 1);
 }
 
+// Aiming through iron sights narrows the viewmodel's view (and ironZ brings the eye to a cheek weld), so the
+// sight picture fills the screen as it does looking through real ones; the centre, the aim point, stays put.
+const IRON_FOV = 36;
+
 function update(dt, pl, wep, speedH, cam) {
   if (!model) return;
   if (flashT > 0) { flashT -= dt; if (flashT <= 0 && parts.flash) parts.flash.visible = false; }
-  const vmFov = U.lerp(58, 50, U.smooth(pl.adsProgress));
+  const vmFov = U.lerp(58, wep.ironZ ? IRON_FOV : 50, U.smooth(pl.adsProgress));
   if (Math.abs(camera.fov - vmFov) > 0.01) { camera.fov = vmFov; camera.updateProjectionMatrix(); }
   updateLighting(dt, cam);
   animate(dt, pl, wep, speedH);
@@ -144,7 +148,7 @@ function animate(dt, pl, wep, speedH) {
   const now = U.now();
   const ap = U.smooth(pl.adsProgress);
   const hip = wep.hip;
-  let px = U.lerp(hip[0], 0, ap), py = U.lerp(hip[1], -wep.sightY, ap), pz = U.lerp(hip[2], wep.adsZ, ap);
+  let px = U.lerp(hip[0], 0, ap), py = U.lerp(hip[1], -wep.sightY, ap), pz = U.lerp(hip[2], wep.ironZ || wep.adsZ, ap);
   let rx = 0, ry = 0, rz = 0;
   const inv = 1 - ap * 0.88;
   if (wep.isMelee) { rx += 1.26; ry += 0.73; rz += 0.76; }

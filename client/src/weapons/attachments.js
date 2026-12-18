@@ -28,14 +28,14 @@ import { acog, holoSight, miniDot, redDot } from './optics.js';
  * where railTop is the slide's top; `at`: heights kept from when that sight was the gun's own, so it looks
  * as it did) and the suppressor's (z where its back end sits, the bore's height, radius, length; the flash
  * hider and compensator go over the same spot, a little slimmer). The gun's own sight keeps the height in
- * Config.WEAPONS; `iron` is the AWP's iron sights' (an attachment there).
+ * Config.WEAPONS; `iron` is the AWP's iron sights' (an attachment there), `ironZ` the eye's distance through them.
  */
 const MOUNTS = {
   m4a1: { sight: { z: -0.03, railTop: 0.0375, at: { holo: 0.0705 } }, sup: { z: -0.47, y: 0, r: 0.0178, len: 0.179 } },
   aug: { sight: { z: -0.03, railTop: 0.0375 }, sup: { z: -0.382, y: 0, r: 0.0178, len: 0.179 } },
   mp5k: { sight: { z: -0.02, railTop: 0.0405, at: { reddot: 0.07 } }, sup: { z: -0.295, y: 0.002, r: 0.0168, len: 0.15 } },
   m249: { sight: { z: -0.045, railTop: 0.0655, at: { holo: 0.0935 } }, sup: { z: -0.6, y: 0.004, r: 0.0195, len: 0.17 } },
-  awp: { sight: { z: -0.055, railTop: 0.0255 }, iron: 0.038, sup: { z: -0.655, y: 0, r: 0.019, len: 0.17 } },
+  awp: { sight: { z: -0.055, railTop: 0.0255 }, iron: 0.038, ironZ: -0.12, sup: { z: -0.655, y: 0, r: 0.019, len: 0.17 } },
   m870: { sight: { z: -0.03, railTop: 0.0345 }, sup: { z: -0.585, y: 0.007, r: 0.0172, len: 0.16 } },
   deagle: { sight: { z: 0.052, railTop: 0.031, slide: true }, sup: { z: -0.172, y: 0.0085, r: 0.0175, len: 0.13 } },
   usp: { sight: { z: 0.046, railTop: 0.027, slide: true } }
@@ -128,6 +128,8 @@ export function stats(gun, look) {
   if (!out) {
     out = applyAttachments(def, look);
     if (out !== def) out.sightY = sightY(gun, sightOf(gun, look));
+    // aiming through the irons brings the eye to them (ironZ); an optic keeps its own eye relief (adsZ)
+    if (out !== def) out.ironZ = sightOf(gun, look) === 'iron' ? (def.ironZ ?? MOUNTS[gun]?.ironZ ?? null) : null;
     statsCache.set(key, out);
   }
   return out;

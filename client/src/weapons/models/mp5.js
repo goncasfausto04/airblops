@@ -19,7 +19,7 @@ import { extended, mountSight, sightOf } from '../attachments.js';
 import { drumSight } from '../optics.js';
 
 const loopGeo = () => Assets.getGeo('mp5_loop', () => new THREE.TorusGeometry(0.008, 0.0018, 6, 16));
-const hoodGeo = (lod) => Assets.getGeo(`mp5_hood${lod ? '_l' : ''}`, () => new THREE.TorusGeometry(0.0085, 0.0022, lod ? 4 : 6, lod ? 8 : 14));
+const hoodGeo = (lod) => Assets.getGeo(`mp5_hood2${lod ? '_l' : ''}`, () => new THREE.TorusGeometry(0.0078, 0.0013, lod ? 4 : 6, lod ? 10 : 24));
 
 export function buildMP5(K, R, parts, look = null) {
   const fine = !K.lod;
@@ -46,8 +46,9 @@ export function buildMP5(K, R, parts, look = null) {
   K.lathe(R, 'mp5_tcap', [[0, 0], [0.0112, 0], [0.0112, 0.006], [0.009, 0.009], [0, 0.009]], M.steelDark, 0, 0.022, -0.262, 18);
   K.box(R, 0.022, 0.0065, 0.011, M.steelDark, -0.016, 0.03, -0.172, 0.0018, 0, 0.35, 0.45);   // cocking handle (forward, left)
   if (fine) K.box(R, 0.0016, 0.004, 0.08, M.inset, -0.0104, 0.024, -0.205, 0);                  // its slot
-  K.cylY(R, 0.0028, 0.0028, 0.016, M.steelDark, 0, 0.038, -0.25, 8);
-  K.add(R, hoodGeo(K.lod), M.steelDark, 0, 0.0425, -0.25);
+  // the front post, thin, its tip (sightY) at the centre of its hood ring, as on the real gun
+  K.cylY(R, 0.0011, 0.0016, 0.016, M.steelDark, 0, Config.WEAPONS.mp5k.sightY - 0.008, -0.25, 8);
+  K.add(R, hoodGeo(K.lod), M.steelDark, 0, Config.WEAPONS.mp5k.sightY, -0.25);
   K.cylZ(R, 0.0088, 0.0088, 0.07, M.steel, 0, 0.002, -0.27, 16);
   K.lathe(R, 'mp5_lug2', [[0, 0], [0.0102, 0], [0.0108, 0.002], [0.0108, 0.017], [0.0094, 0.02], [0.0045, 0.02], [0.0045, 0.017], [0, 0.017]], M.steelDark, 0, 0.002, -0.298, 18);
 
