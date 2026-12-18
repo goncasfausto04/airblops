@@ -11,7 +11,7 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - [x] **1. Progress.** (round 76) XP, levels, credits and kills per gun: saved on the server, shown on the start screen and the results.
 - [x] **2. Class unlocks.** (round 76) Classes open by level.
 - [x] **3. Skins and the Armoury.** (round 77) The six shop skins, the shop, your skin on your own gun.
-- [ ] **4. Attachments.** Unlocked by level, chosen per gun in the Armoury, balanced by testing.
+- [x] **4. Attachments.** (round 78) Opened by kills with each gun, chosen per gun in the Armoury and on the class card.
 - [ ] **5. Mastery and showing off.** Gold and diamond; other players see your skin, attachments and level.
 
 ### Decided
@@ -20,7 +20,7 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - Singleplayer counts: it earns progress and follows the same unlocks as multiplayer.
 - Skins are cosmetic only and bought per gun.
 - Gold and diamond are earned, never sold.
-- Attachments unlock by account level, never with credits. Once unlocked, one is available on every gun it fits (unlock the ACOG once, have it everywhere).
+- Attachments open by kills with that gun (round 78, as Call of Duty does; first built by account level), never with credits.
 - **Guests:** without an account you play the two level 1 classes (Striker and Recon) and earn nothing. A copy of the game without a server has every class open.
 
 ### Earning
@@ -64,9 +64,9 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 
 ### Attachments
 - One sight, one muzzle and one magazine per gun.
-- Each has a downside, so a high level gives choice rather than a better gun. Suppressor: quieter, less range. Extended magazine: more rounds, slower reload. ACOG: more zoom, slower to aim.
+- Each has a downside, so more kills give choice rather than a better gun (the flash hider's is the slot it takes). Suppressor: quieter, less range. Extended magazine: more rounds, slower reload. ACOG: more zoom, slower to aim.
 - Free-for-all only at first. Arena gives both players the same gun, and zombies has its own upgrades (Mk II).
-- What the guns have now stays as their default: holo on the M4A1 and M249, red dot on the M4A1-S and MP5K, scope on the AWP, iron sights on the M870, Desert Eagle and USP-S. The M4A1-S and USP-S are already suppressed.
+- Every gun's own sight is iron sights (round 78); the AWP's is its scope, with iron sights and the other optics as attachments. The M4A1-S and USP-S are already suppressed.
 - Later: foregrips. Each one means refitting the support hand to that gun.
 
 ### Build notes
@@ -81,4 +81,3 @@ Play → XP and credits → levels unlock classes, attachments and the right to 
 - **Step 5 changes the protocol:** `state` gains the skin and attachments, so `PROTOCOL_VERSION` goes up and Vercel and Render are both redeployed.
 
 ### Still open
-- **Which sights fit which guns:** proposal: rifles, MP5K, M249 and M870 take all three; the pistols take only the red dot; the AWP keeps its scope.
