@@ -9,7 +9,7 @@ You can't hear the game. A spectrogram shows pitch and timbre, but in round 46 i
 
 ## 1. Render it
 With Vite running (see the `verify` skill), from `tools/`:
-`AIRBLOPS_URL=http://localhost:5180 node audio/render.mjs <names> <scratch folder>`
+`AIRBLOPS_URL=http://localhost:5181 node audio/render.mjs <names> <scratch folder>`
 - Names are `sfx.js` `play()` types (`z_groan`, `z_burst`…), `shot:<kind>`, `cry` / `cry:shrill` (one zombie cry as the game plays it), `scream` / `scream:shrill` (the same voice held at full level).
 - Positional sounds render 6 m in front of the listener. Render a reference with it: `z_groan` for zombie voices, `shot:pistol` for weapons.
 - It prints the peak, the RMS and the main frequency every 0.25 s, and writes a WAV and a spectrogram PNG (look at the PNG).

@@ -8,7 +8,7 @@ description: Use when the user has approved a finished piece of work on Airblops
 Each user request is a round. The order is: do the work, check it (`verify`), show the user what changed and what was checked, and wait. **Only after their yes** do the steps below. If they ask for changes instead, make them first: the round is recorded once, as it ended up.
 
 ## 1. The history entry
-- Don't read `docs/history.md` whole (over 190 KB). Find the end with `grep -n "Round [0-9]*\.\|^## Verified" docs/history.md | tail -3` and read only the last entry, for its shape. The new entry is the next list number, "**Round N.**" with N one more than the last round (the list number runs one ahead of the round: round 46 is item 47).
+- Don't read `docs/history.md` whole (over 240 KB). Find the end with `grep -n "Round [0-9]*\.\|^## Verified" docs/history.md | tail -3` and read only the last entry, for its shape. The new entry is the next list number, "**Round N.**" with N one more than the last round (the list number runs one ahead of the round: round 46 is item 47).
 - Insert it just before `\n## Verified, by round\n`. Shape:
   - First line: what the user asked, in their terms (quote a phrase when it carries the intent: "horrid and stupidly loud").
   - `-` bullets: what changed and why, naming the files, functions and numbers a later reader needs (old → new values when tuning).
@@ -20,6 +20,7 @@ Each user request is a round. The order is: do the work, check it (`verify`), sh
 - Root `CLAUDE.md`: bump "rounds 1 to N" in "Where things are written down". Add a rule here only if it applies everywhere.
 - Area files (`client/src/<area>/CLAUDE.md`, `server/`, `tools/`): add or change the rule a future change must follow (what to do and a short why). Keep stories and dates in the history; a rule may name its round.
 - `tools/README.md`: a line for any new harness; update lines whose behaviour changed.
+- `todo.md`: tick the step the round did (drop the section once all its steps are done). `problems.txt`: delete what the round fixed, add what it found but didn't fix.
 - If the user decided something durable about how to work, also save it to memory.
 
 ## 3. Commits

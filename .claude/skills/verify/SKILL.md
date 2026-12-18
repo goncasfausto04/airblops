@@ -9,9 +9,9 @@ description: Use before calling an Airblops change done, or when asked to test o
 - `npm run check` from the repo root: ESLint, the server tests (69 pass, 4 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
 
 ## Running the browser harnesses
-- `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on a spare port so you don't clash with the user's `npm run dev`:
-  `cd client && npx vite --port 5180 --strictPort` (in the background), then `AIRBLOPS_URL=http://localhost:5180 node <harness>` from `tools/`.
-- Stop only the Vite you started. `pkill -f "vite --port 5180"` also matches the shell running it and kills your own command; use `pkill -f "[v]ite --port 5180"` (the brackets stop it matching itself), or stop the background task by its id.
+- `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on 5181, so you don't clash with the user's `npm run dev` (5173) or the review server (5180):
+  `cd client && npx vite --port 5181 --strictPort` (in the background), then `AIRBLOPS_URL=http://localhost:5181 node <harness>` from `tools/`.
+- Stop only the Vite you started. `pkill -f "vite --port 5181"` also matches the shell running it and kills your own command; use `pkill -f "[v]ite --port 5181"` (the brackets stop it matching itself), or stop the background task by its id.
 - Don't edit client files while a harness runs (Vite reloads and the run dies).
 - **Who runs them:** one short harness, run it yourself and keep only the end of its output (`| tail -20`). Two or more harnesses, a long one, or many screenshots to look at: hand them to the `test-runner` agent (the user has agreed to this; no need to ask).
 - Save outputs to the scratchpad or `tools/out/`, and look at the screenshots you take: a passing exit code doesn't show a model looks right.

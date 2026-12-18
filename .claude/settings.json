@@ -6,21 +6,51 @@
     "render@synced": false,
     "supabase@synced": false,
     "design@synced": false,
-    "superpowers@synced": false
+    "superpowers@synced": false,
+    "frontend-design@synced": false
   },
   "deniedMcpServers": [
-    { "serverName": "claude.ai Vercel" },
-    { "serverName": "claude.ai Render" },
-    { "serverName": "claude.ai ChEMBL" },
-    { "serverName": "claude.ai Clinical Trials" },
-    { "serverName": "claude.ai Consensus" },
-    { "serverName": "claude.ai OpenAlex" },
-    { "serverName": "claude.ai PubMed" },
-    { "serverName": "claude.ai SciSpace" },
-    { "serverName": "claude.ai bioRxiv" },
-    { "serverName": "claude.ai Claude Docs" },
-    { "serverName": "claude.ai Gmail" },
-    { "serverName": "claude.ai Google Calendar" },
-    { "serverName": "claude.ai Google Drive" }
+    {
+      "serverName": "claude.ai Vercel"
+    },
+    {
+      "serverName": "claude.ai Render"
+    },
+    {
+      "serverName": "claude.ai ChEMBL"
+    },
+    {
+      "serverName": "claude.ai Clinical Trials"
+    },
+    {
+      "serverName": "claude.ai Consensus"
+    },
+    {
+      "serverName": "claude.ai OpenAlex"
+    },
+    {
+      "serverName": "claude.ai PubMed"
+    },
+    {
+      "serverName": "claude.ai SciSpace"
+    },
+    {
+      "serverName": "claude.ai bioRxiv"
+    },
+    {
+      "serverName": "claude.ai Claude Docs"
+    },
+    {
+      "serverName": "claude.ai Gmail"
+    },
+    {
+      "serverName": "claude.ai Google Calendar"
+    },
+    {
+      "serverName": "claude.ai Google Drive"
+    },
+    {
+      "serverName": "claude-artifacts"
+    }
   ]
 }
