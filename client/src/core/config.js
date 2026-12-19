@@ -64,7 +64,7 @@ const WEAPONS = {
     damage: 25, damageMin: 16, rangeStart: 12, rangeEnd: 30, headMult: 1.6, fireRate: 0.066, auto: true,
     magSize: 32, reloadTime: 1.75, reloadEmptyTime: 2.15,
     spreadHip: 0.024, spreadAds: 0.0035, spreadMove: 0.014, recoilKick: 0.0082, recoilSide: 0.0065,
-    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0460, hip: [0.120, -0.120, -0.235], adsZ: -0.17, ironZ: -0.17,
+    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0460, hip: [0.110, -0.116, -0.275], adsZ: -0.17, ironZ: -0.17,
     stats: { damage: 48, rate: 92, range: 42, mobility: 92 }
   },
   m249: {

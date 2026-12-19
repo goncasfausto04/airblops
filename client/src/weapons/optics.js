@@ -156,17 +156,36 @@ export function frontPost(K, parent, sy, baseTop, z, w = 0.0034) {
     [-0.0056, f + 0.002, 0.0025], [-0.0064, H, 0.0007], [-0.0084, H, 0.0007], [-0.0092, f, 0.002]], 0.008, M.steelDark, { y: b, z, edge: 0.0005 });
 }
 
-/**
- * The SMG's rotary rear: a thin drum turning about the bore's axis with its apertures round the rim; the
- * one in use (top), the widest, 6.8 mm, is a hole centred at sy, so the front sight's hood ring sits in it
- * with a clear ring of target round it. It stands in a yoke on the receiver.
- */
+/** MP5K: keep the adjustment drum below the line of sight. Only the thin aperture rises above it. */
 export function drumSight(K, parent, sy, baseTop, z) {
-  const p = plain(parent), R = 0.0095, o = 0.0048, c = sy - o, b = baseTop + 0.005;
-  foot(K, p, baseTop, z, 0.026, 0.016);
-  K.section(p, `drum3_${mm(sy)}_${mm(baseTop)}`, circle(R, 0, c - b, 40), 0.0045, M.steelDark,
-    { y: b, z, edge: 0.0006, holes: [circle(0.0034, 0, sy - b, 28)] });
-  [-1, 1].forEach((s) => K.box(p, 0.0022, c - b, 0.012, M.steelDark, s * (R + 0.0013), (b + c) / 2, z, 0.0005));   // the yoke's cheeks
+  const p = plain(parent), b = baseTop + 0.004;
+  K.section(p, 'mp5_saddle', [[-0.013, 0], [0.013, 0], [0.01, 0.004], [-0.01, 0.004]],
+    0.021, M.steelDark, { y: baseTop, z, edge: 0.0006, seg: 1 });
+  K.cylY(p, 0.0085, 0.0095, 0.006, M.steelDark, 0, b + 0.0025, z, 32);
+  if (!K.lod) {
+    // Flutes on the near half of the dial, visible both at the hip and through the sights.
+    for (let i = -6; i <= 6; i++) {
+      const a = i * Math.PI / 13;
+      K.box(p, 0.0009, 0.004, 0.0015, M.steel, 0.009 * Math.sin(a), b + 0.0025, z + 0.009 * Math.cos(a), 0, 0, a);
+    }
+  }
+  K.section(p, 'mp5_neck', [[-0.005, -0.009], [0.005, -0.009], [0.003, -0.005], [-0.003, -0.005]],
+    0.004, M.steelDark, { y: sy, z, edge: 0.0004, seg: 1 });
+  const n = K.lod ? 16 : 40;
+  K.section(p, 'mp5_aperture', circle(0.0062, 0, 0, n), 0.0026, M.steelDark,
+    { y: sy, z, edge: 0.00025, seg: 1, holes: [circle(0.0048, 0, 0, n)] });
+}
+
+/** Hood and blade share the rear aperture's centre. Keep both unpainted, even with bright skins. */
+export function hoodedPost(K, parent, sy, z) {
+  const p = plain(parent), n = K.lod ? 12 : 32;
+  K.section(p, 'mp5_hood', circle(0.0105, 0, 0, n), 0.004, M.steelDark,
+    { y: sy, z, edge: 0, holes: [circle(0.0093, 0, 0, n)] });
+  K.section(p, 'mp5_pedestal', [[-0.006, -0.016], [0.006, -0.016], [0.003, -0.0095], [-0.003, -0.0095]],
+    0.01, M.steelDark, { y: sy, z, edge: 0.0006, seg: 1 });
+  K.section(p, 'mp5_blade', [[-0.0013, -0.01], [0.0013, -0.01], [0.0008, 0], [-0.0008, 0]],
+    0.002, M.inset, { y: sy, z, edge: 0 });
+  if (!K.lod) K.cylZ(p, 0.00055, 0.00055, 0.0006, M.tritium, 0, sy - 0.0012, z + 0.001, 10);
 }
 
 /**
