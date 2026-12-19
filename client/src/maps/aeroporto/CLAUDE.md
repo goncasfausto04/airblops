@@ -62,3 +62,4 @@ Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles an
 ## Ground
 - **No grass under paving:** anything paved outdoors goes in `site.js` `paved()`, which `grassAround` leaves out (`scenery.js`), and paved pieces meet edge to edge. Surfaces a few centimetres apart swap places seen from afar.
 - The daylight blows out light ground: keep the slab's base grey near 100.
+- **Apron contact shadows (round 88)** share the alpha map and transparent batch in `ground-shadows.js`. Use its wheel and axle helpers for grounded vehicles, `solidShade` for ground-level cover only and `baseShade` for a chassis. Keep stacked objects and spare wheels from casting extra ground patches. Compare HIGH and LOW.

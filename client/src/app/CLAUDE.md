@@ -2,6 +2,9 @@
 
 Files: `main.js` (boot and frame loop), `renderer.js` (renderer, `PRESETS`, `frameInfo`), `controls.js` (key and button presses, pointer lock, the pause menu), `keys.js` (the Controls card, where players change their keys), `menu.js` (menu screens and navigation), `servers.js` (server browser), `backdrop.js` (the menu's 3D backdrop and camera), `armoury.js` (the Armoury screen), `menu-art.js` (mode tile pictures, skin swatches), `loading.js` (`serverWait()`), `login.js`, `admin.js` (the admin panel). The panel's and menu's markup is in `client/index.html`, styles in `client/src/styles/`.
 
+## Rendering
+- Reset renderer statistics once before the world pass. Three r128 normally resets after shadows. The admin stats and profiling tools read the cumulative total after the last pass (round 87).
+
 ## Keys
 The player can change them (round 59): `core/keybinds.js` has the list of actions and defaults, and a new action goes there. A key belongs to one action at a time; Esc, Backspace, ` and the mouse wheel stay fixed. Saved settings hold only what differs from the defaults, so a default can change later. `tools/ui/keys.mjs` checks it all.
 
