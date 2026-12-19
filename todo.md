@@ -15,7 +15,8 @@ Done: progression (levels, credits, class unlocks, skins, attachments, gold and 
 
 ### Visual priorities
 
-- [ ] **Fix gun models and iron sights, starting with the MP5K** (`mp5k`, the MP5). Review proportions, receiver, barrel, stock or rear cap, grip and hand fit. Check the rear aperture, front post, sight height and visibility against light and dark targets. Keep the point of aim centred. Compare hip fire, aiming, reloads, attachments and third-person views. Use `tools/viewmodel/irons.mjs`, `shots.mjs` and `pen.mjs`. Review the MP5K before moving to the other guns.
+- [x] **Fix the MP5K model and iron sights.** Check proportions, hand fit and how much of the target the hood and post obscure. Keep the point of aim centred. Compare hip fire, aiming and reloads against bright and dark backgrounds.
+- [ ] **Review the other guns** one at a time for model, sight and attachment issues. Check both first- and third-person views, and also make them look more realistic and detailed.
 - [ ] **Airport materials and weathering.** Try varied concrete slabs, tyre marks, oil stains and worn paint. Add subtle grime around landing gear and access panels, and distinguish brushed aluminium from painted metal.
 - [ ] **Bridge materials and weathering.** Worn asphalt and markings, weathered red paint, restrained rust, water streaks, dirt at barriers and variation on damaged buildings.
 - [ ] **Office materials.** Wear along walking routes, carpet and flooring variation, glass and metal roughness, brighter areas near windows.

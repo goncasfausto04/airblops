@@ -833,6 +833,11 @@ explains them). Add a round here after each piece of work.
 90. **Round 89.** The user asked to keep the roadmap, prioritise better graphics without performance loss and revisit the gun models and iron sights, especially the MP5K.
     - Added the graphics, performance and gameplay checklist to `todo.md`, preserving the class plan. The shared project memory points there. The MP5K work is still open.
     - Checked the checklist against the implemented work and verified the memory link and the existing class tasks.
+91. **Round 90.** The user asked to start the next item in `todo.md`, the MP5K model and iron sights.
+    - The old rear plate obscured the area below the target. In `weapons/optics.js`, `drumSight` puts the dial under a 9.6 mm aperture (was 6.8 mm). The unpainted `hoodedPost` opens the hood from 13 to 18.6 mm inside, with a 1.6 mm flat tip at the original 46 mm sight height and a tritium insert just below it.
+    - `models/mp5.js` reshapes the receiver, lowers the charging handle and shortens and widens both magazine variants. `core/config.js` moves the hip view forward 40 mm. Refitting `mp5L` with 1.7 mm contact clearance reduced the worst sampled overlap from 2.8 to 1.9 mm. The right stayed at 0.9 mm.
+    - Checked with irons, shots, studio, pen, states, phases and all 19 anatomy checks. Compared hip, aim and reload on the apron and at the hangar, checked the tip against the centre cross and the marker at night on LOW. Both bot matches passed, admin 40/40 stubbed and attachments 36/36 after an interrupted run. `npm run check` passed (69 tests passed, 4 database tests skipped).
+    - Temporary MP5K runs of the profile and cost checks on LOW saved 156 triangles at unchanged draw calls in 12 matched airport views. Average render time went from 3.05 to 2.87 ms on repeat, with 18 ms p95 frame intervals both times. One 31 ms frame during concurrent checks, none over 25 ms on repeat. No weak GPU or live multiplayer test.
 
 ## Verified, by round
 
