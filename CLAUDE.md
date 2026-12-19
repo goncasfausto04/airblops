@@ -1,18 +1,27 @@
-# Airblops — project context for Claude
+# Airblops — shared project guide for Claude and Codex
 
 Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war on the bridge, with Airbus touches; free-for-all and zombies) and "Aeroporto de Lisboa" (gate 21, round an enterable A350, A321s in airline liveries in the background; free-for-all and zombies), plus a smaller one for arena 1v1 only: a two-level open-plan office on the fifth floor (two players, or one against a bot; rounds, first to 10). The menu asks Singleplayer (bots or solo zombies, no account) or Multiplayer (an account: username + password, open to anyone, then a server browser of named game servers; bots fill empty slots, never in the arena). It is the user's own project, made for fun (not an Airbus or company project), and runs as a normal web page (Vercel and Render).
+
+## Working together
+- Keep one shared copy of each project rule and memory for Claude and Codex. If separate copies are necessary, update both in the same change. Otherwise merge any unique content into the shared copy before retiring the duplicate and restoring any missing symlink.
+- `AGENTS.md` is a relative symlink to `CLAUDE.md` here and in each area. Read each guide once. Edit and stage the real `CLAUDE.md` so both tools keep the same rules. Pair new area guides the same way.
+- Both tools use Claude's existing Airblops project memory. From the repo root, locate it with `memory="$HOME/.claude/projects/$(git rev-parse --show-toplevel | tr '/' '-')/memory"`. At the start of a session, read `$memory/MEMORY.md` if present and not already loaded, then open only relevant notes. Keep durable user preferences there, with a short index entry. Keep private notes outside Git. If that directory is absent, use this guide.
+- When working in parallel, check `git status --short` before editing. Preserve the other session's work. Re-read shared files just before updating them, including the memory index and the latest round number. Merge only your changes and stage only approved work. Use separate ports and output files for simultaneous reviews or tests. Stop only servers you started.
+- Explore the relevant code, share a short plan, implement, verify and show the result. Wait for the user's approval before committing anything, including plans and branch work. Then use `record-round` for the history and commits. The user pushes.
+- For visual changes, give the review link and one compact picture sheet. Try one or two examples first when a design spans many items. If the intended look is unclear, ask for a reference image.
+- This is a solo project for the user and friends. Use “me” and “friends” in their voice. Older references to a Google app and `build:single` are historical. Target Vercel and Render and preserve offline singleplayer.
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`; `maps/escritorio/` has none, its plan is in `layout.js`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
 - **`docs/history.md`:** every round (one request each; rounds 1 to 90 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
 - **`todo.md`:** planned features, split into steps, one per session; the first unticked step is next. Read it before starting one; tick the step when its round is recorded, and drop a section once all its steps are done.
 - **`problems.txt`:** known bugs and things nobody has checked. Read it before working on an area it names; add a bug you notice but aren't fixing (what, where, how to see it, the date); delete an entry once it is fixed. Update it in the same piece of work, and tell the user.
-- **Skills (`.claude/skills/`):** `record-round` (once the user approves a piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
-- **Agents (`.claude/agents/`):** `scout` (searches the code and returns a short map) and `test-runner` (runs the harnesses and reports only the results). See "Keeping sessions small".
+- **Skills** (Claude in `.claude/skills/`, Codex in `.agents/skills/`) — `record-round` (once the user approves a piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
+- **Agents** (Claude in `.claude/agents/`, Codex in `.codex/agents/`) — `scout` (searches the code and returns a short map) and `test-runner` (runs the harnesses and reports only the results). See "Keeping sessions small".
 - **`.claude/settings.json`:** turns off, for this project only, the plugins and claude.ai connectors it doesn't use, and compacts at 200,000 tokens. Supabase stays on for `admin-account`. To check a deploy on Vercel or Render, use the live pages (`/status`) or ask the user.
 
 ## Keeping sessions small
-Everything read stays in the conversation and is read again at every step, so bring in only what the task needs.
+Reuse current findings. Use `verify` to choose checks for affected behaviour. Avoid rerunning unchanged checks or repeating the project survey. Keep unrelated integrations off.
 - **Outline before reading:** `node scripts/outline.js <files or folders> [--short]` prints what each file owns and its functions with line ranges. Then read those ranges (`sed -n '120,180p'`), not whole files, unless the file is short or you are reworking most of it.
 - **Code graph (graphify):** for "who calls / where is / what imports", ask the graph before grepping: `graphify def NAME`, `graphify callers NAME` (lists the rg hits the graph misses, e.g. imports through `@shared`), `graphify importers FILE`, `graphify path A B`, `graphify query "<question>"` (wide questions; can run to ~5k tokens). The graph is local and code-only (`graphify-out/`, not committed): if it is missing, build it with `graphify extract . --code-only --no-viz` (4 s); after changing code, run `graphify update .`. Never add its hooks or an LLM pass over the docs. `/graphify` loads its large skill: only when the user asks.
 - **Never read whole:** `docs/history.md` (over 240 KB; `grep -n "Round 42\." docs/history.md`, then those lines), the generated `geo-data.js` and `skyline-data.js`.
@@ -22,14 +31,17 @@ Everything read stays in the conversation and is read again at every step, so br
 
 ## Status
 - **Live:** client https://airblops.vercel.app (Vercel), server https://airblops-server.onrender.com (Render, free), accounts and records in Supabase. Vercel deploys a push that touches `client/`, `shared/` or `vercel.json`; Render one that touches `server/`, `shared/` or `render.yaml`.
-- **Commits:** Claude commits a change only after the user approves it; the user pushes (no GitHub credentials on this machine). The style is in the `record-round` skill. Never commit `tools/out/` or anything with secrets.
+- **Commits:** Never commit `tools/out/` or anything with secrets.
 - **Not done yet:** optionally set `ALLOWED_ORIGINS` on Render.
 
 ## Layout
 - `client/src/`: one component per folder (`core`, `world`, `maps`, `weapons`, `player`, `zombies`, `bots`, `match`, `net`, `audio`, `effects`, `characters`, `ui`, `app`, `assets`). Every file starts with a header comment saying what it owns and its API; `client/src/index.js` has the full folder map.
+- `app/main.js` drives `match/match.js` and rendering. Match dispatches free-for-all, zombies and arena. Keep changes to shared state (`core/state.js`) and player updates scoped to the modes they affect.
+- Map colliders feed movement and navigation. Bots and zombies share movement physics but use different pathfinding. Check elevated routes separately when changing geometry.
 - `server/src/`: HTTP + WebSocket relay, accounts and records (see `server/CLAUDE.md`).
 - `shared/protocol.js`: the single source of truth for message types, account paths and rules (`usernameProblem`, `passwordProblem`), `sanitizeGameMessage()`, `PROTOCOL_VERSION` and `SERVER_MAPS`. Both sides import it (the client through `@shared`).
 - `shared/progress.js`: the rules of XP, levels, credits and class levels; the server pays by them and the client shows them.
+- `shared/attachments.js` defines compatibility and stat effects. For a gun change, trace the affected parts through config, loadouts, first- and third-person models, poses and sound.
 - `shared/skins.js`: the skins, their levels and prices, and the guns that take one.
 - `tools/`: browser test harnesses and the glove-fitting tools (own `package.json`, not part of the build; `tools/README.md`).
 - `scripts/bake-lisbon.js`, `scripts/bake-airport.js`, `scripts/bake-skyline.js`: regenerate the bridge's and the airport's Lisbon scenery data (shared code in `scripts/lib/`). `docs/`: screenshots and `history.md`.

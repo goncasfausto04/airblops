@@ -21,6 +21,13 @@ OPEN
    Where: shared/protocol.js (sanitizeGameMessage), server/src/connection.js, server/src/stats.js;
           the limits: shared/progress.js (LIMITS), server/src/progress.js
 
+2. Ponte 25 de Abril — fix the centre bus hitbox (reported by the user, 2026-12-19)
+   The exact spot and whether it affects movement, shots or both are still unconfirmed.
+   Check the burnt-out double-decker from inside and outside. Walk through the lower doors
+   and blast opening, climb both stairs, then fire through open windows and at solid panels
+   on both decks. Compare where movement and bullets stop with the visible bodywork.
+   See client/src/maps/ponte/bus.js, especially sideWall, windowBand, endWall and busStairs.
+
 
 NOT CHECKED (may be fine)
 
