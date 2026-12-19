@@ -5,6 +5,7 @@ Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `z
 ## Models
 - A gun's origin is the trigger, with the bore along −Z. Each weapon's `grips` (third-person hand targets for IK), `hold` (third-person stance) and `hands` (viewmodel) live in its model file.
 - Shape anything with a silhouette with `K.shape` (side outline) or `K.section` (cross-section), not stacked boxes. Their geometry is cached by key: a different outline needs its own key (the holo body's key carries its height for that reason).
+- The M4's stock (round 91) is a collapsible one over the buffer tube, its side tubes out to x ±0.03 beside the right forearm: after changing a long gun's stock, look at the forearm from below (`viewmodel/studio.mjs`).
 - Keep a pistol magazine leaning with its grip (the grip's bottom is further +Z, so the box rotates by a negative x).
 - **Viewmodel parts:** anything a viewmodel animates (or hides) must be in its `parts`, or under one: `bakeStatic` merges every other opaque visible mesh into per-material batches.
 - **The Zephyr's model** copies the USP's frame, guard, trigger and grip outlines (same geometry keys) so the USP's fitted hands hold it: a change to the USP's grip means the same change in `zephyr.js`. It plays like the classic zombies ray gun (the user asked for that, short of copying it) but looks like the generic 1950s pulp raygun: candy-apple red enamel, chrome, green glow. Keep its shape and name unlike Call of Duty's.
