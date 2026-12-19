@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { turbofan } from './airframe.js';
 import { buildingMats, upright } from './building-parts.js';
+import { baseShade, gearShade, solidShade } from './ground-shadows.js';
 import { BOUNDS } from './layout.js';
 
 /** Facade line, the doors' opening, the bay's depth and ends, heights. */
@@ -140,6 +141,7 @@ function backWall(B, M) {
 
 /** A spare engine on its transport stand, its axis along Z (the A350's turbofan, a little smaller). */
 function engineOnStand(B, M, x, z) {
+  baseShade(B, x, z, 4.0, 7.0);
   const k = 0.66;
   turbofan(B, M, x, 2.0, z - 2.55, Math.PI / 2, k);   // intake toward -Z, the plug past the stand's +Z end
   // Stand: a yellow cradle on castors
@@ -156,8 +158,10 @@ function engineOnStand(B, M, x, z) {
 /** A two-level work stand (scaffold with a grating deck and rails). */
 function workStand(B, M, x, z) {
   const h = 2.6, w = 2.4, d = 3.6, yel = { tint: 0xe9b422 };
+  gearShade(B, x, z, w + 2, d + 2);
   B.box(x, h - 0.08, z, w, 0.16, d, M.grating, { tint: 0x9aa0a6, surface: 'metal', uv: 0.5 });
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
+    baseShade(B, x + sx * (w / 2 - 0.05), z + sz * (d / 2 - 0.05), 0.36, 0.36);
     B.vis(Assets.boxGeo(0.1, h + 1.0, 0.1), M.paint, x + sx * (w / 2 - 0.05), (h + 1.0) / 2, z + sz * (d / 2 - 0.05), yel);
     B.collider(x + sx * (w / 2 - 0.05), h / 2, z + sz * (d / 2 - 0.05), 0.12, h, 0.12, 0, { surface: 'metal', map: false });
   });
@@ -168,6 +172,7 @@ function workStand(B, M, x, z) {
 }
 
 function shelf(B, M, x, z) {
+  solidShade(B, x, z, 0.9, 4.4);
   B.box(x, 1.6, z, 0.9, 3.2, 4.4, M.steel, { tint: 0x4e6a8a, surface: 'metal' });
   for (let i = 0; i < 3; i++) {
     for (let k = 0; k < 3; k++) {

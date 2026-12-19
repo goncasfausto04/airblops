@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { buildingMats } from './building-parts.js';
+import { solidShade } from './ground-shadows.js';
 import { container, hesco, militaryMats } from './military.js';
 
 const LOW = 1.25, TALL = 2.1;   // gabion walls' heights
@@ -51,6 +52,7 @@ const wall = (B, x0, z0, x1, z1, h) => hesco(B, militaryMats(), x0, z0, x1, z1, 
 /** Two loaded pallets, one on the other (about 2 m). */
 function stack(B, x, z, ry) {
   const f = B.frame(x, z, ry), { alu, fabric, net } = B.mats;
+  solidShade(f, 0, 0, 3, 2.4);
   [0, 1].forEach((i) => {
     const y = i * 1.0, w = 2.8 - i * 0.16, d = 2.2 - i * 0.16;
     f.box(0, y + 0.06, 0, w + 0.2, 0.12, d + 0.2, alu, { surface: 'metal', noCol: true });
@@ -63,6 +65,7 @@ function stack(B, x, z, ry) {
 /** A row of concrete block columns along local X, each `rows[i]` blocks high (2: chest-high, 3: over a player's head). */
 function blocks(B, x, z, ry, rows) {
   const f = B.frame(x, z, ry), { l, h, w } = BLOCK;
+  solidShade(f, 0, 0, rows.length * l, w);
   rows.forEach((n, i) => {
     const lx = (i - (rows.length - 1) / 2) * l;
     for (let k = 0; k < n; k++) {

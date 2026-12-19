@@ -12,7 +12,8 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { latheX } from '../../world/aircraft.js';
-import { axle, bar, beacon, bodyGeo, cab, kitMats, lamp, louvres, mirror, plate, rails, screen, seam, shutter, skirts, slab } from '../../world/vehicle-kit.js';
+import { bar, beacon, bodyGeo, cab, kitMats, lamp, louvres, mirror, plate, rails, screen, seam, shutter, skirts, slab } from '../../world/vehicle-kit.js';
+import { axle, baseShade } from './ground-shadows.js';
 import { doorSeal } from './doors.js';
 import { halfAt } from './hull.js';
 import { label } from './labels.js';
@@ -50,6 +51,7 @@ export function stairsTruck(B, M, x) {
   });
   // The truck: cab under the platform (front at the hull), chassis under the stairs
   const f = B.frame(x, 0, 0);
+  baseShade(f, 0, 5.2, 3.7, 7.1);
   f.col(0, 1.45, 3.6, 2.3, 2.1, 1.9, metal);
   // (the chassis ends where the stairs are higher than it: nothing pokes through the steps)
   f.col(0, 0.62, 5.95, 2.3, 0.5, 3.3, metal);
@@ -137,6 +139,7 @@ export function cateringTruck(B, M, x) {
   B.collider(x, 0.85, cz + 1.2, 2.4, 1.0, len + 2.0, 0, metal);
   B.collider(x, 1.55, z1 + 2.3, 2.4, 2.4, 2.0, 0, metal);
   const f = B.frame(x, cz, Math.PI), r = 0.45, R = 0.56, half = len / 2;
+  baseShade(f, 0, -1.5, 3.9, len + 5.4);
   const cabin = { z0: -half - 3.24, z1: -half - 1.32 };
   cab(f, M, { key: 'catering', ...cabin, y0: 0.4, y1: 2.74, w: 2.38, tint: WHITE, belt: 1.66, rake: 0.2, arches: [[-half - 2.15, R, r]], sill: 1.08, lampY: 0.42 });
   axle(f, M, -half - 2.15, { x: 1.2, r, w: 0.32, arch: R, yb: 0.4 });
@@ -171,6 +174,7 @@ function cateringSide(B) {
 /** A dispenser: cab, filter vessel, hose reel and meters on an open bed, a platform up to the wing's coupling. */
 export function hydrantTruck(B, M, x, z) {
   const f = B.frame(x, z, Math.PI / 2), P = kitMats().paint, r = 0.42, R = 0.52;
+  baseShade(f, 0, 0, 3.9, 8.2);
   f.col(0, 1.05, 0, 2.4, 1.4, 6.0, metal);
   f.col(0, 2.3, -2.1, 2.3, 1.1, 1.6, metal);
   f.col(0.3, 2.35, 1.2, 1.8, 0.2, 2.6, metal);
@@ -221,6 +225,7 @@ export function hydrantTruck(B, M, x, z) {
 /** Airport fire tender: a six-wheeler with a glass nose, lockers along its sides and a monitor on the cab. */
 export function fireTender(B, M, x, z) {
   const f = B.frame(x, z, 0), P = kitMats().paint, G = kitMats().glass, red = { tint: 0xb81f18 }, w = 2.98, r = 0.66, R = 0.79, yb = 0.62;
+  baseShade(f, 0, -0.15, 4.8, 13.4);
   f.col(0, 1.85, 0.6, 3.0, 2.6, 8.6, metal);
   f.col(0, 1.6, -4.4, 3.0, 2.1, 1.6, metal);
   const arches = [[-3.0, R, r], [1.75, R, r], [3.4, R, r]];
@@ -273,6 +278,7 @@ export function fireTender(B, M, x, z) {
 /** Apron bus (low floor, glass all round), along X. */
 export function apronBus(B, M, x, z) {
   const f = B.frame(x, z, Math.PI / 2), len = 13, wid = 3, h = 2.9, P = kitMats().paint, r = 0.46, R = 0.56, hl = len / 2;
+  baseShade(f, 0, 0, wid + 1.8, len + 4);
   f.col(0, 0.25 + h / 2, 0, wid, h, len, metal);
   const arches = [[-4.5, R, r], [4.5, R, r]], w = wid - 0.02;
   f.vis(bodyGeo('bus', w, [[-hl + 0.1, 0.28], [-hl + 0.02, 0.5], [-hl + 0.04, 1.2], [-hl + 0.2, 2.75], [-hl + 0.5, 3.1], [hl - 0.5, 3.1], [hl - 0.2, 2.8], [hl - 0.04, 1.2], [hl - 0.06, 0.28]], 0.28, arches, { bevel: 0.08 }), P, 0, 0, 0, { tint: WHITE });
@@ -333,6 +339,7 @@ function busSideTex() {
 // ---------------------------------------------------------------------------
 export function waterTruck(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), P = kitMats().paint, r = 0.43, R = 0.52, yb = 0.4;
+  baseShade(f, 0, 0, 3.7, 8.6);
   f.col(0, 0.65, 0, 2.3, 0.6, 6.4, metal);
   f.col(0, 1.5, -2.3, 2.2, 1.1, 1.6, metal);
   f.col(0, 1.95, 0.7, 1.9, 1.9, 4.0, metal);
@@ -364,6 +371,7 @@ export function waterTruck(B, M, x, z, ry) {
 /** The follow-me car: a pickup with a tall cab, its board on the roof. */
 export function followMe(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), P = kitMats().paint, yel = { tint: 0xdfae10 }, r = 0.34, R = 0.42, yb = 0.34, w = 1.78;
+  baseShade(f, 0, 0, 2.8, 6.1);
   f.col(0, 0.725, 0, 1.8, 0.75, 4.4, metal);
   f.col(0, 1.65, -1.0, 1.7, 1.1, 2.2, metal);
   const arches = [[-1.42, R, r], [1.38, R, r]], taper = [1.1, 2.2, 0.1];

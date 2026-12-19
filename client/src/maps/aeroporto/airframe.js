@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { fuselageLoft, latheX, wingLoft } from '../../world/aircraft.js';
+import { gearShade, tyreContact } from './ground-shadows.js';
 import { halfAt, sec } from './hull.js';
 import { AC, ENGINE, WING, WINGTIP, wingAt } from './layout.js';
 import { airframeMaterials, finUV, wingUV } from './livery.js';
@@ -143,6 +144,7 @@ function wheel(B, M, x, z, r, w) {
   const about = (pts) => new THREE.LatheGeometry(pts.map(([rr, t]) => new THREE.Vector2(rr, t)), 28).rotateX(Math.PI / 2);
   const tyre = geo(`a350Tyre${r}`, () => about([[0.54, -0.42], [0.8, -0.5], [0.94, -0.42], [1, -0.22], [1, 0.22], [0.94, 0.42], [0.8, 0.5], [0.54, 0.42]].map(([a, b]) => [a * r, b * w])));
   const rim = geo(`a350Rim${r}`, () => about([[0.01, -0.4], [0.16, -0.4], [0.2, -0.22], [0.42, -0.2], [0.49, -0.44], [0.56, -0.44], [0.56, 0.44], [0.49, 0.44], [0.42, 0.2], [0.2, 0.22], [0.16, 0.4], [0.01, 0.4]].map(([a, b]) => [a * r, b * w])));
+  tyreContact(B, x, z, r, w);
   B.vis(tyre, M.rubber, x, r, z, {});
   B.vis(rim, M.paint, x, r, z, { tint: 0xdfe1e3 });
   B.vis(Assets.cylGeo(r * 0.13, r * 0.13, w * 0.92, 10), M.steel, x, r, z, { rx: Math.PI / 2, tint: 0x7d8389 });
@@ -164,6 +166,7 @@ function mainGear(B, M, m) {
   });
   [-1, 1].forEach((s) => {
     const z = s * 4.9, top = wingAt(4.9).y - 0.3;
+    gearShade(B, x, z, 5.2, 3.6);
     [-half, half].forEach((dx) => {
       [-0.56, 0.56].forEach((dz) => wheel(B, M, x + dx, z + dz, R, 0.5));
       bar(B, M.steel, V(x + dx, R, z - 0.5), V(x + dx, R, z + 0.5), 0.1, dull);
@@ -186,6 +189,7 @@ function mainGear(B, M, m) {
 
 function noseGear(B, M, m) {
   const nx = 23.6, bottom = 2.24, steel = { tint: 0xc9cdd2 };
+  gearShade(B, nx, 0, 2.8, 2.4);
   [-0.32, 0.32].forEach((dz) => wheel(B, M, nx, dz, 0.5, 0.36));
   bar(B, M.steel, V(nx, 0.5, -0.3), V(nx, 0.5, 0.3), 0.08, { tint: 0x868c93 });
   bar(B, M.chrome, V(nx, 0.5, 0), V(nx, 1.2, 0), 0.09, steel);

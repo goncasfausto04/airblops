@@ -15,8 +15,9 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { axle, bar, beacon, bodyGeo, genset, kitMats, lamp, louvres, mirror, rails, skirts, wheel } from '../../world/vehicle-kit.js';
+import { bar, beacon, bodyGeo, genset, kitMats, lamp, louvres, mirror, rails, skirts } from '../../world/vehicle-kit.js';
 import { armyTruck, car, rampTruck } from '../ponte/vehicles.js';
+import { axle, baseShade, tyreContact, wheel } from './ground-shadows.js';
 import { label } from './labels.js';
 import { AC } from './layout.js';
 import { apronBus, cateringTruck, fireTender, hydrantTruck, stairsTruck } from './trucks.js';
@@ -30,6 +31,7 @@ export function groundEquipment(B, M) {
   cateringTruck(B, M, AC.doors[1]);
   cargoLoader(B, M, 15.6, 7.6);
   rampTruck(B, M, -14.8, 6.9, 0);
+  vehicleShade(B.frame(-14.8, 6.9, 0), 3.1, 5.7, [-1.28, 1.28], 0.82, 0.34, 0.24);
   pushbackTug(B, M, 32.6, 0);
   gpu(B, M, 26.2, 4.6);
   hydrantTruck(B, M, -2.2, -14.6);
@@ -52,21 +54,32 @@ export function groundEquipment(B, M) {
   B.props.sandbags(-24.6, 27.2, 0.15, 5.4);
   B.props.sandbags(10.6, -28.6, 0, 4.4);
   B.props.sandbags(-5.2, -6.2, 0.25, 3.8, 4);
-  armyTruck(B, M, 40.6, -18.6, 0.05);
-  armyTruck(B, M, -34.4, 6.2, Math.PI + 0.1);
-  car(B, M, 13.6, 25.2, 1.35, 0xf2c200, { saloon: true });
-  car(B, M, -16, 26.6, -1.5, 0xf0f0f0);
-  car(B, M, 42.2, 27.6, 0.4, 0x3a5f9a, { burnt: true });
+  [[40.6, -18.6, 0.05], [-34.4, 6.2, Math.PI + 0.1]].forEach(([x, z, ry]) => {
+    armyTruck(B, M, x, z, ry);
+    vehicleShade(B.frame(x, z, ry), 3.8, 8.6, [-1.98, 1.02, 2.14], 0.97, 0.48, 0.34);
+  });
+  [[13.6, 25.2, 1.35, 0xf2c200, { saloon: true }], [-16, 26.6, -1.5, 0xf0f0f0, {}], [42.2, 27.6, 0.4, 0x3a5f9a, { burnt: true }]].forEach(([x, z, ry, tint, o]) => {
+    car(B, M, x, z, ry, tint, o);
+    vehicleShade(B.frame(x, z, ry), 2.9, 5.7, [-1.33, 1.33], 0.76, o.burnt ? 0.25 : 0.31, 0.2);
+  });
   B.props.scorch(-20.6, -12.4, 4.5, 0.6);
   B.props.scorch(23.4, 19.2, 3.8, 1.2);
 }
 
 // ---------------------------------------------------------------------------
+// Ground footprints for the three models borrowed from ponte/vehicles.js.
+// Keep their axle positions local so turning the vehicle also turns its shadows.
+function vehicleShade(f, w, d, axles, trackHalf, radius, tyreWidth) {
+  baseShade(f, 0, 0, w, d);
+  for (const z of axles) for (const x of [-trackHalf, trackHalf]) tyreContact(f, x, z, radius, tyreWidth, Math.PI / 2);
+}
+
 // Aircraft loading
 // ---------------------------------------------------------------------------
 /** Cargo loader at the forward hold door: deck lowered, a ULD on it, the bridge raised to the hold. */
 function cargoLoader(B, M, x, z) {
   const f = B.frame(x, z, 0), P = kitMats().paint, yel = { tint: YELLOW }, dark = { tint: CHASSIS };
+  baseShade(f, 0, 0, 5.2, 9.5);
   f.col(0, 0.55, 0, 3.4, 0.7, 7.2, metal);
   f.col(0, 2.75, -4.7, 3.0, 0.3, 1.6, metal);
   [-1, 1].forEach((s) => { f.col(s * 1.3, 0.78, -3.97, 0.2, 0.26, 0.82, metal); f.col(s * 1.3, 1.75, -4.3, 0.2, 1.7, 0.2, metal); });
@@ -133,6 +146,7 @@ function uld(B, M, x, y, z, ry) {
 
 function dolly(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), P = kitMats().paint, grey = { tint: 0x4d545b };
+  baseShade(f, 0, 0, 2.7, 2.7);
   f.col(0, 0.42, 0, 1.75, 0.12, 1.75, metal);
   [-1, 1].forEach((s) => { f.vis(Assets.boxGeo(0.1, 0.12, 1.75), P, s * 0.825, 0.42, 0, { tint: YELLOW }); f.vis(Assets.boxGeo(1.55, 0.12, 0.1), P, 0, 0.42, s * 0.825, grey); });
   f.vis(Assets.boxGeo(1.55, 0.06, 1.55), P, 0, 0.4, 0, grey);
@@ -150,6 +164,7 @@ function uldOnDolly(B, M, x, z, ry) {
 function bagCart(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), P = kitMats().paint, grey = { tint: 0x5f656c }, blue = { tint: 0x1d4f91 };
   f.vis(Assets.boxGeo(1.5, 0.1, 2.6), P, 0, 0.55, 0, grey);
+  baseShade(f, 0, 0, 2.5, 3.8);
   f.col(0, 0.55, 0, 1.5, 0.1, 2.6, metal);
   // The frame under the deck: a rail down the middle and an axle beam over each pair of wheels
   f.vis(Assets.boxGeo(0.14, 0.12, 2.5), P, 0, 0.45, 0, { tint: 0x4a4e54 });
@@ -188,6 +203,7 @@ function bagCart(B, M, x, z, ry) {
 /** Baggage tractor, front toward local -Z: a small cab up front, a low battery deck behind. */
 function tractor(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), P = kitMats().paint, G = kitMats().glass, w = 1.36, r = 0.32, R = 0.39, yb = 0.28, blue = { tint: 0x1d4f91 };
+  baseShade(f, 0, 0, 2.25, 4.0);
   f.col(0, 0.7, 0, 1.4, 0.7, 2.8, metal);
   f.col(0, 1.6, -0.85, 1.3, 1.1, 0.9, metal);
   const arches = [[-0.82, R, r], [0.82, R, r]];
@@ -235,7 +251,8 @@ function pushbackTug(B, M, x, z) {
   f.col(0.7, 1.75, 1.6, 1.3, 0.9, 1.6, metal);
   const arches = [[-1.85, R, r], [1.85, R, r]];
   f.vis(bodyGeo('tug', w, [[-2.95, yb], [-3.06, 0.45], [-3.06, 0.95], [-2.8, 1.24], [2.8, 1.27], [3.06, 1.05], [3.06, 0.45], [2.95, yb]], yb, arches, { bevel: 0.05 }), P, 0, 0, 0, { tint: WHITE });
-  arches.forEach(([az]) => axle(f, M, az, { x: 1.49, r, w: 0.45, arch: R, yb, rim: 0xd9dbd6 }));
+  baseShade(B, x, z, 8.6, 5.1);
+  arches.forEach(([az]) => axle(f, M, az, { x: w / 2, r, w: 0.45, arch: R, yb, rim: 0xd9dbd6 }));
   skirts(f, w, yb + 0.08, 0.62, -2.9, 2.9, arches, CHASSIS);
   // The deck: a yellow rim round dark grip panels and the engine's grilles
   f.vis(Assets.boxGeo(2.7, 0.02, 5.4), P, 0, 1.285, 0, { ...c0, tint: YELLOW });
@@ -264,13 +281,17 @@ function pushbackTug(B, M, x, z) {
   B.vis(Assets.cylGeo(0.07, 0.07, bx1 - bx0, 10), P, (bx0 + bx1) / 2, 0.45, 0, { ...P2, rz: Math.PI / 2 });
   B.collider((bx0 + bx1) / 2, 0.25, 0, bx1 - bx0, 0.5, 0.3, 0, { ...metal, map: false });
   const t = B.frame(bx0 + 2.2, 0, Math.PI / 2);
-  [-1, 1].forEach((s) => { wheel(t, M, s * 0.2, 0, 0.2, 0.1); t.vis(Assets.boxGeo(0.05, 0.3, 0.06), P, s * 0.11, 0.33, 0, P2); });
+  [-1, 1].forEach((s) => {
+    wheel(t, M, s * 0.2, 0, 0.2, 0.1);
+    t.vis(Assets.boxGeo(0.05, 0.3, 0.06), P, s * 0.11, 0.33, 0, P2);
+  });
   B.vis(Assets.chamferBox(0.34, 0.2, 0.3, 0.03), P, bx0 + 0.15, 0.45, 0, { tint: 0xc4241c });
 }
 
 /** The ground power unit: a canopied generator on its trailer, plugged into the nose. */
 function gpu(B, M, x, z) {
   const f = B.frame(x, z, 0.3), P = kitMats().paint;
+  baseShade(f, 0, 0, 2.2, 3.25);
   f.col(0, 0.85, 0, 1.3, 1.0, 2.2, metal);
   genset(f, M, { key: 'gpu', w: 1.28, len: 2.16, y0: 0.38, y1: 1.34, tint: WHITE, band: 0x1d4f91 });
   [-0.68, 0.68].forEach((lz) => axle(f, M, lz, { x: 0.68, r: 0.25, w: 0.14 }));

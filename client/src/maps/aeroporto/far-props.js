@@ -6,29 +6,15 @@
  *
  * Each takes (B, x, z, ry) and stands on y = 0; a vehicle's front faces -Z before turning.
  *
- * API: patch(B, x, z, w, d, ry), fuelLorry, uldTrain(B, x, z, ry, n), mast
+ * API: fuelLorry, uldTrain(B, x, z, ry, n), mast
  */
-import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { kitMats, slab } from '../../world/vehicle-kit.js';
+import { patch } from './ground-shadows.js';
 import { label } from './labels.js';
 
 const c = { cast: false };
 const WHITE = 0xd2d5d9, YELLOW = 0xd9a520, BLACK = 0x17191c, GREY = 0x3b4046;
-
-let dark = null;
-/** A soft dark patch under something standing on the apron: it casts no real shadow. w along its local X. */
-export function patch(B, x, z, w, d, ry = 0) {
-  dark = dark || new THREE.MeshBasicMaterial({
-    color: 0x0c0d10, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    alphaMap: Assets.canvasTex(64, (ctx, n) => {
-      const px = ctx.createImageData(n, n), edge = (v) => Math.min(1, Math.min(v, n - 1 - v) / (n * 0.24));
-      for (let i = 0; i < n * n; i++) { const a = edge(i % n) * edge(Math.floor(i / n)), v = 215 * a * a * (3 - 2 * a); px.data.set([v, v, v, 255], i * 4); }
-      ctx.putImageData(px, 0, 0);
-    }, { clamp: true, srgb: false })
-  });
-  B.vis(B.plane(1, 1), dark, x, 0.022, z, { ...c, keepUV: true, sx: w, sz: d, ry });
-}
 
 /** A frame that puts a painted box or a side outline in place. */
 function kit(B, x, z, ry) {

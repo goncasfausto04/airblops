@@ -8,7 +8,8 @@
  * API: airlift(B, M)
  */
 import { STANDS_X } from './a321.js';
-import { fuelLorry, mast, patch, uldTrain } from './far-props.js';
+import { fuelLorry, mast, uldTrain } from './far-props.js';
+import { patch } from './ground-shadows.js';
 import { LANE, TRANSPORTS } from './site.js';
 import { transport } from './transport.js';
 

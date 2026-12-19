@@ -10,6 +10,7 @@
 import { Assets } from '../../assets/index.js';
 import { buildingMats } from './building-parts.js';
 import { doorSeal } from './doors.js';
+import { baseShade, tyreContact } from './ground-shadows.js';
 import { AC, JET } from './layout.js';
 
 const F = AC.floor, H = 2.55;         // floor height, interior height
@@ -46,9 +47,13 @@ export function jetBridge(B, mats) {
 
   // Drive column: two legs and the wheel bogie under the tunnel
   const dz = -8.2;
+  baseShade(B, x, dz, 4.7, 2.9);
   [-1, 1].forEach((s) => {
     B.box(x + s * 0.95, (F - 0.3 + 1.0) / 2, dz, 0.3, F - 0.3 - 1.0, 0.3, M.steel, { tint: 0x8d939a, surface: 'metal' });
-    [-0.5, 0.5].forEach((o) => B.vis(Assets.cylGeo(0.48, 0.48, 0.42, 16), M.rubber, x + s * 1.55, 0.48, dz + o, { rz: Math.PI / 2 }));
+    [-0.5, 0.5].forEach((o) => {
+      tyreContact(B, x + s * 1.55, dz + o, 0.48, 0.42, Math.PI / 2);
+      B.vis(Assets.cylGeo(0.48, 0.48, 0.42, 16), M.rubber, x + s * 1.55, 0.48, dz + o, { rz: Math.PI / 2 });
+    });
     B.collider(x + s * 1.55, 0.48, dz, 0.42, 0.96, 1.96, 0, { surface: 'metal', map: false });
   });
   B.box(x, 0.75, dz, 2.6, 0.6, 1.5, M.paint, { tint: 0x5b6168, surface: 'metal', bevel: 0.06 });

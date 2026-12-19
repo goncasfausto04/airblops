@@ -20,7 +20,8 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { bar, genset, kitMats, wheel } from '../../world/vehicle-kit.js';
+import { bar, genset, kitMats } from '../../world/vehicle-kit.js';
+import { baseShade, solidShade, wheel } from './ground-shadows.js';
 import { helicopter } from './helicopter.js';
 import { label } from './labels.js';
 import { followMe, waterTruck } from './trucks.js';
@@ -67,6 +68,7 @@ export function military(B, M) {
 /** HESCO gabion wall from (x0, z0) to (x1, z1), h high, 1.1 m thick. */
 export function hesco(B, m, x0, z0, x1, z1, h = 1.6) {
   const len = Math.hypot(x1 - x0, z1 - z0), ry = Math.atan2(x1 - x0, z1 - z0);
+  solidShade(B, (x0 + x1) / 2, (z0 + z1) / 2, 1.1, len, ry);
   B.box((x0 + x1) / 2, h / 2, (z0 + z1) / 2, 1.1, h, len, m.hesco, { rotY: ry, surface: 'concrete' });
 }
 
@@ -79,7 +81,9 @@ function checkpoint(B, M, m) {
   // Radio mast with guy wires, a generator, a field table
   B.vis(Assets.cylGeo(0.05, 0.07, 7.0, 6), M.steel, 43.2, 3.5, -11.6, { tint: 0x55595e });
   B.collider(43.2, 1.0, -11.6, 0.2, 2.0, 0.2, 0, { surface: 'metal', map: false });
+  solidShade(B, 39.6, -11.4, 1.4, 0.8);
   B.box(39.6, 0.45, -11.4, 1.4, 0.9, 0.8, M.paint, { tint: OLIVE, surface: 'metal', bevel: 0.05 });
+  baseShade(B, 40.2, -6.6, 2.4, 1.65);
   B.vis(Assets.boxGeo(1.6, 0.05, 0.8), M.panel, 40.2, 0.78, -6.6, { tint: 0x6b6f62 });
   B.vis(Assets.boxGeo(0.4, 0.3, 0.3), M.dark, 40.0, 0.95, -6.6);
   B.collider(40.2, 0.4, -6.6, 1.6, 0.8, 0.8, 0, { surface: 'metal', map: false });
@@ -88,6 +92,7 @@ function checkpoint(B, M, m) {
 /** A ridge tent (walls plus a pitched roof) of w x d, its ridge along local Z, on a frame at (x, z, ry). */
 function tent(B, M, x, z, ry, w, d, tint, roofMat = null) {
   const f = B.frame(x, z, ry), wall = 1.7, ridge = 3.0;
+  solidShade(f, 0, 0, w, d);
   f.box(0, wall / 2, 0, w, wall, d, M.fabric, { tint, surface: 'fabric' });
   const roof = Assets.profileGeo(`tentRoof_${w}`, [[-w / 2 - 0.15, 0], [w / 2 + 0.15, 0], [0, ridge - wall]], 1, 0);
   // (profileGeo extrudes along X: turned so it runs along the tent's Z)
@@ -120,12 +125,16 @@ function fieldHospital(B, M, m, x, z) {
   B.vis(Assets.boxGeo(0.04, 1.0, 1.0), m.cross, x + 4.03, 1.1, z + 1.4, c0);
   // Stretchers on trestles outside, supply cases
   [[-1.2, 2.9], [1.2, 2.9]].forEach(([dx, dz]) => {
+    baseShade(B, x + dx, z + dz, 2.8, 1.4);
     B.vis(Assets.boxGeo(2.0, 0.06, 0.6), M.fabric, x + dx, 0.62, z + dz, { tint: 0x5a6b52 });
     [-0.8, 0.8].forEach((e) => B.vis(Assets.boxGeo(0.06, 0.6, 0.6), M.steel, x + dx + e, 0.3, z + dz, { tint: 0x55595e }));
     B.collider(x + dx, 0.33, z + dz, 2.0, 0.66, 0.6, 0, { surface: 'fabric', map: false });
   });
   B.collider(x, 0.33, z + 2.9, 4.6, 0.66, 0.7, 0, { surface: 'fabric', map: false });
-  [[4.9, -1.6], [5.2, -0.5], [4.9, 0.6]].forEach(([dx, dz], i) => B.box(x + dx, 0.3, z + dz, 0.9, 0.6, 0.6, M.paint, { tint: i % 2 ? 0x3e4a3a : 0x6b6f62, surface: 'metal', bevel: 0.04 }));
+  [[4.9, -1.6], [5.2, -0.5], [4.9, 0.6]].forEach(([dx, dz], i) => {
+    solidShade(B, x + dx, z + dz, 0.9, 0.6);
+    B.box(x + dx, 0.3, z + dz, 0.9, 0.6, 0.6, M.paint, { tint: i % 2 ? 0x3e4a3a : 0x6b6f62, surface: 'metal', bevel: 0.04 });
+  });
 }
 
 /** Two 20 ft containers side by side and one on top. */
@@ -139,6 +148,7 @@ const CONTAINER = { l: 6.06, w: 2.44, h: 2.59 };
 /** A 20 ft container along local X, standing at height y (corrugated, one of three faded colours). */
 export function container(B, M, x, y, z, ry, i) {
   const { l: L, w: W, h: H } = CONTAINER, tints = [0x8a3b2a, 0x2f5d7c, 0x6d7a3a], f = B.frame(x, z, ry);
+  if (y === 0) solidShade(f, 0, 0, L, W);
   f.box(0, y + H / 2, 0, L, H, W, M.corr, { tint: tints[i], surface: 'metal' });
   // Corner posts and castings, the rails along the edges, and the doors at the east end
   const P = kitMats().paint, post = { tint: new THREE.Color(tints[i]).multiplyScalar(0.82) }, ex = L / 2;
@@ -164,6 +174,7 @@ export function container(B, M, x, y, z, ry, i) {
 function lightTower(B, M, x, z, ry) {
   const f = B.frame(x, z, ry);
   const P = kitMats().paint, dark = { tint: 0x3b4046 };
+  baseShade(f, 0, 0, 2.4, 3.7);
   f.col(0, 0.75, 0, 1.4, 1.0, 2.6, { surface: 'metal' });
   genset(f, M, { key: 'tower', w: 1.36, len: 2.5, y0: 0.32, y1: 1.24, tint: 0xd9a520, band: 0x2c3035 });
   [-1, 1].forEach((s) => {
@@ -193,7 +204,11 @@ function lightTower(B, M, x, z, ry) {
 /** Chocks at the A350's wheels, cones at its wing tips, engines and tail. */
 function chocksAndCones(B, M) {
   const chock = Assets.getGeo('chock', () => Assets.profileGeo('chockProfile', [[-0.18, 0], [0.18, 0], [0, 0.2]], 1, 0));
-  [[-2.5, -4.9], [-2.5, 4.9]].forEach(([x, z]) => [-1.8, 1.8].forEach((dx) => B.vis(chock, M.paint, x + dx, 0, z, { sx: 1.2, ry: Math.PI / 2, tint: 0xe9b422 })));
-  [-0.75, 0.75].forEach((dx) => B.vis(chock, M.paint, 23.6 + dx, 0, 0, { sx: 0.9, ry: Math.PI / 2, tint: 0xe9b422 }));
+  const place = (x, z, width) => {
+    baseShade(B, x, z, 0.56, width + 0.32);
+    B.vis(chock, M.paint, x, 0, z, { sx: width, ry: Math.PI / 2, tint: 0xe9b422 });
+  };
+  [-4.9, 4.9].forEach((z) => [-1.8, 1.8].forEach((dx) => place(-2.5 + dx, z, 1.2)));
+  [-0.75, 0.75].forEach((dx) => place(23.6 + dx, 0, 0.9));
   [[-14.6, -30.2], [-14.6, 30.2], [6.9, -12.4], [6.9, 12.4], [-33, 0]].forEach(([x, z]) => B.props.cone(x, z));
 }

@@ -14,7 +14,8 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { latheX, mergeSorted, uniformAngles } from '../../world/aircraft.js';
-import { bar, bodyGeo, kitMats, wheel } from '../../world/vehicle-kit.js';
+import { bar, bodyGeo, kitMats } from '../../world/vehicle-kit.js';
+import { gearShade, wheel } from './ground-shadows.js';
 import { label } from './labels.js';
 
 const c0 = { cast: false }, TAU = Math.PI * 2;
@@ -277,6 +278,7 @@ function tail(B, f, M, P, skin) {
 
 /** Main wheels half inside their sponsons, nose wheels on short oleo legs with a brace. */
 function gear(f, M, P, lay, skin) {
+  gearShade(f, 0, 0.5, 6.6, 12.5);
   const pod = Assets.getGeo('heli_sponson', () => loft(SPONSON, Array.from({ length: 16 }, (_, i) => -1.15 + i * 0.1433), uniformAngles(20)));
   const chrome = { tint: 0xc9ced3 }, leg = { tint: 0x3a4034 };
   [-1, 1].forEach((s) => {

@@ -20,6 +20,7 @@ import { cabinNight, updateCabin } from './cabin.js';
 import { cover } from './cover.js';
 import { details } from './details.js';
 import { gameplayData } from './gameplay.js';
+import { apronProps } from './ground-shadows.js';
 import { groundEquipment } from './gse.js';
 import { hangar } from './hangar.js';
 import { jetBridge } from './jetbridge.js';
@@ -29,7 +30,8 @@ import { remote } from './remote.js';
 import { scenery } from './scenery.js';
 import { terminal } from './terminal.js';
 
-function build(B) {
+function build(builder) {
+  const B = { ...builder, props: apronProps(builder) };
   const M = B.mats;
   B.setBounds(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
   apron(B, M);
