@@ -33,7 +33,9 @@ import { World } from '../world/index.js';
 
 let scene = null, camera = null, root = null, key = null, hemi = null;
 let model = null, parts = {}, info = {};
-const springs = { kz: { x: 0, v: 0 }, kr: { x: 0, v: 0 }, kroll: { x: 0, v: 0 }, ky: { x: 0, v: 0 } };
+// Scale each response to the old 60 Hz peak. An impulse of 1 now peaks at 1 / (k * e).
+const spring = (k, gain) => ({ k, gain, x: 0, v: 0 });
+const springs = { kz: spring(22, 0.301), kr: spring(20, 0.369), kroll: spring(18, 0.429), ky: spring(14, 0.561) };
 const VMS = { pos: new THREE.Vector3(), rot: new THREE.Vector3(), sprint: 0, slide: 0, inited: false };
 /** Recoil impulses per sound profile: [push back, muzzle rise]. */
 /** The steepest muzzle-down pitch a pose may reach (radians; see the end of animate()). */
@@ -114,8 +116,13 @@ function muzzleWorld(cam, out) {
 function setVisible(v) { if (model) model.visible = v; }
 const visible = () => !!(model && model.visible);
 
-/** Critically damped spring toward 0. */
-function step(s, k, dt) { const a = -k * k * s.x - 2 * k * s.v; s.v += a * dt; s.x += s.v * dt; }
+/** Exact critically damped response toward 0, stable even at the 50 ms frame cap. */
+function step(s, dt) {
+  const b = s.v + s.k * s.x, decay = Math.exp(-s.k * dt);
+  s.x = (s.x + b * dt) * decay;
+  s.v = (s.v - s.k * b * dt) * decay;
+  return s.x * s.gain;
+}
 
 /** Key light follows the sun direction relative to the camera and dims in shade. */
 function updateLighting(dt, cam) {
@@ -334,14 +341,14 @@ function animate(dt, pl, wep, speedH) {
   if (rx < -MAX_DIP) { py -= (-MAX_DIP - rx) * 0.3; rx = -MAX_DIP; }
 
   // springs (recoil & landing)
-  step(springs.kz, 22, dt); step(springs.kr, 20, dt); step(springs.kroll, 18, dt); step(springs.ky, 14, dt);
+  const kick = step(springs.kz, dt), rise = step(springs.kr, dt), roll = step(springs.kroll, dt), landY = step(springs.ky, dt);
   // smooth base pose
   if (!VMS.inited) { VMS.pos.set(px, py, pz); VMS.rot.set(rx, ry, rz); VMS.inited = true; }
   const k = Math.min(1, dt * 18);
   VMS.pos.x = U.lerp(VMS.pos.x, px, k); VMS.pos.y = U.lerp(VMS.pos.y, py, k); VMS.pos.z = U.lerp(VMS.pos.z, pz, k);
   VMS.rot.x = U.lerp(VMS.rot.x, rx, k); VMS.rot.y = U.lerp(VMS.rot.y, ry, k); VMS.rot.z = U.lerp(VMS.rot.z, rz, k);
-  root.position.set(VMS.pos.x + sw.x, VMS.pos.y + sw.y + springs.ky.x * 0.03 - pl.landDip * 0.25, VMS.pos.z + sw.z + springs.kz.x * 0.02);
-  root.rotation.set(VMS.rot.x + springs.kr.x * 0.02, VMS.rot.y, VMS.rot.z + springs.kroll.x * 0.02);
+  root.position.set(VMS.pos.x + sw.x, VMS.pos.y + sw.y + landY * 0.03 - pl.landDip * 0.25, VMS.pos.z + sw.z + kick * 0.02);
+  root.rotation.set(VMS.rot.x + rise * 0.02, VMS.rot.y, VMS.rot.z + roll * 0.02);
   if (sw.rx || sw.ry || sw.rz) root.quaternion.premultiply(_q.setFromEuler(_e.set(sw.rx, sw.ry, sw.rz)));
 }
 

@@ -141,7 +141,9 @@ function makeSky() {
     side: THREE.BackSide, depthWrite: false, fog: false
   });
   skyMesh = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat);
-  skyMesh.renderOrder = -10; skyMesh.frustumCulled = false;
+  // Far depth (p.xyww) lets opaque scenery reject covered sky pixels before shading the clouds.
+  // Stay in the opaque queue so glass and smoke still blend over the sky.
+  skyMesh.renderOrder = 5; skyMesh.frustumCulled = false;
   return skyMesh;
 }
 

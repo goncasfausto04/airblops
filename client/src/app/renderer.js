@@ -136,21 +136,23 @@ export function warmUp() {
   try { renderer.compile(scene, camera); renderer.compile(vmScene, vmCamera); } catch { /* optional */ }
 }
 
-/** Draw one frame: the world, then the viewmodel on top when `withViewmodel`. */
-const drawn = { calls: 0, triangles: 0 };
-/** The last frame's draw calls and triangles, both passes (the admin panel's stats line). */
-export const frameInfo = () => drawn;
+/** The last frame's totals including shadows and the first-person view. */
+export const frameInfo = () => S.three.renderer.info.render;
 
+/** Draw the world, then the viewmodel on top when `withViewmodel`. */
 export function render(withViewmodel) {
   const { renderer, scene, camera, vmScene, vmCamera } = S.three;
+  // r128 normally resets after shadows and again for the gun. Count the whole frame together.
+  const info = renderer.info, autoReset = info.autoReset;
+  info.autoReset = false;
+  info.reset();
   // (MEDIUM redraws the shadow map every other frame: the sun and the map stand still, only people move)
   if (shadowEvery > 1 && frameNo++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   renderer.clear();
   renderer.render(scene, camera);
-  drawn.calls = renderer.info.render.calls; drawn.triangles = renderer.info.render.triangles;
   if (withViewmodel) {
     renderer.clearDepth();
     renderer.render(vmScene, vmCamera);
-    drawn.calls += renderer.info.render.calls; drawn.triangles += renderer.info.render.triangles;
   }
+  info.autoReset = autoReset;
 }

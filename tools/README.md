@@ -15,7 +15,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | Tool | What it does |
 |---|---|
 | `match/botmatch.mjs [map] [s] [players] [restarts]` | plays bot matches; kills, fps, draw calls, page errors, geometry and texture counts (must stay flat over restarts). `MODE=ZM` for zombies |
-| `match/profile.mjs [map] [s] [players] [quality]` | times a match: the update, the world and each render pass (average, p95, max), frame gaps and hitches over 25 ms, draw calls and triangles per frame. `MODE=ZM` for zombies |
+| `match/profile.mjs [map] [s] [players] [quality]` | times a match: the update, the world and each render pass (average, p95, max), frame gaps and hitches over 25 ms, draw calls and triangles per frame including shadows and the first-person view. `MODE=ZM` for zombies |
 | `match/melee.mjs [map]` | the knife hits a bot in the open and misses one behind a wall, breaks a glass pane in reach (skipped on a map where it finds none: the airport), and zombies still hit a player in the open; exits 1 on a failure |
 | `match/zbalance.mjs [map] [--table]` | zombies balance: the round table from `zombies/rules.js` (health, horde size, kind mix, crate odds, the last round each gun kills in one shot), then real single shots at live zombies that check those kills (the USP headshot in round 2 but not 3, the AWP body shot in round 6 but not 7…); exits 1 on a failure |
 | `match/admin.mjs [outdir]` | the admin panel: only an admin account opens it with `?admin=0`, anyone on the dev server without it (with `SERVER=<url> ADMIN=user:pass [PLAYER=user:pass]` a real login on that server, else `Net.admin` stubbed), every switch and tool in both modes, every gun from its button; and the runners' and sprinters' cries (at most two, quiet when they walk or the match is left); exits 1 on a failure |
@@ -36,7 +36,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `characters/studio.mjs [shots] [outdir]` | pictures of the soldiers in a neutral studio: every side, colours, guns, gaits, deaths, the distant version; draw calls and triangles |
 | `characters/holes.mjs [outdir]` | looks for holes in the soldiers: draws them from all round in ten poses, near and far versions, and finds where you see the inside of the mesh (exit 1 on any) |
 | `OLD_URL=... characters/hitboxes.mjs [gun]` | compares the soldiers' hit areas with another version of the game (exit 1 if the head or body moved) |
-| `match/cost.mjs [map]` | triangles and draw calls of a frame, looking eight ways from six places: compare before and after a change to scenery or batching |
+| `match/cost.mjs [map]` | triangles and draw calls including shadows and the first-person view, looking eight ways from six places: compare before and after a change to scenery or batching |
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
 | `world/slice.mjs [map]` | compares what you see with what blocks you over the play area: things you walk into, invisible walls, floating objects (what a map hides while the camera is low counts too; exit 1 on any not in its `ALLOW` list; `SELFTEST=1` plants one of each and checks they are found) |
 | `world/colliders.mjs <map> save\|compare <file>` | proves a visual change left the play area alone: lists every collider that came, went or moved since the save (exit 1 if any) |
@@ -49,6 +49,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `viewmodel/glove.mjs [poses\|open] [side]` | a glove on its own from six sides on a plain background, and its meshing time; exits 1 on a page error |
 | `viewmodel/compare.mjs <before url> <after url> [ids] [quality]` | the same views of two builds (the old one served from a git worktree), from one fixed spot |
 | `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `ads`, or one `attack`, `attack2`, `stab`, `inspect` or `reload` |
+| `viewmodel/recoil.mjs` | checks first-person M4A1 recoil at the hip and aiming with 20, 25, 30, 60 and 120 FPS time steps |
 | `viewmodel/phases.mjs [moves] [phases]` | the knife's moves or a gun's reload (`reload:<id>`) frozen at set phases, to judge an animation frame by frame |
 | `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
 | `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |

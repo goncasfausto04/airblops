@@ -70,10 +70,10 @@ function pieces(items) {
 
 /**
  * Merge every batch into meshes and add them (and the loose meshes) to `parent` (the map's group). view: the box the
- * camera stays in, or nothing to keep every triangle. Returns the meshes of what lies below a deck.
+ * camera stays in, or nothing to keep every triangle. Track deck visibility and static non-casters separately.
  */
 export function flush(parent, view = null) {
-  const lows = [];
+  const lows = [], nonCasters = [];
   loose.forEach((m) => parent.add(m));
   loose.length = 0;
   batches.forEach((b) => {
@@ -91,8 +91,14 @@ export function flush(parent, view = null) {
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
       parent.add(mesh);
       if (b.low) lows.push(mesh);
+      if (!b.cast) {
+        // Merged vertices are in world space. Keep a little margin at the frustum edges.
+        geo.computeBoundingBox();
+        geo.boundingBox.expandByScalar(0.01);
+        nonCasters.push(mesh);
+      }
     });
   });
   batches.clear();
-  return lows;
+  return { lows, nonCasters };
 }

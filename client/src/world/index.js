@@ -90,6 +90,8 @@ let renderer = null;
 /** Lights, sky, environment, fog and materials. Call before building a map. */
 function init(scene, r) {
   renderer = r;
+  scene.onBeforeRender = cullBatches;
+  scene.onAfterRender = restoreBatches;
   initMaterials();
   initEnvironment(scene, r);
 }
@@ -100,16 +102,34 @@ function finish(parent, map) {
     if (!c.map || !c.move || c.maxY < 0.9 || c.minY > 1.5 || c.hx * c.hz < 0.04) return;
     footprints.push({ cx: c.cx, cz: c.cz, hx: c.hx, hz: c.hz, rotY: c.rotY, h: c.maxY });
   });
-  const lows = flush(parent, map.VIEW);
+  const batches = flush(parent, map.VIEW);
   buildPanes(parent);
   buildNav();
   routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });
-  return lows;
+  return batches;
 }
 
 // ---- Maps: each built map keeps its group and a snapshot of its data ----
 const slots = new Map();   // id -> { map, group, state, nav, glass }
 let active = null;
+
+// Long, thin batches often pass three's sphere test even when the entire box is off screen.
+// Only hide non-casters during the render so map inspection and deck visibility stay intact.
+const frustum = new THREE.Frustum(), projectionView = new THREE.Matrix4(), hidden = [];
+function cullBatches(renderer, scene, camera) {
+  const slot = slots.get(active);
+  if (!slot) return;
+  frustum.setFromProjectionMatrix(projectionView.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+  for (const mesh of slot.nonCasters) {
+    if (!mesh.visible || frustum.intersectsBox(mesh.geometry.boundingBox)) continue;
+    mesh.visible = false;
+    hidden.push(mesh);
+  }
+}
+function restoreBatches() {
+  for (const mesh of hidden) mesh.visible = true;
+  hidden.length = 0;
+}
 
 /** Save the active map's data into its slot. */
 function stash() {
@@ -132,8 +152,8 @@ function buildMap(id, map, scene) {
   group.name = `map-${id}`;
   scene.add(group);
   map.build(B);
-  const lows = finish(group, map);
-  slots.set(id, { map, group, lows, state: null, nav: null, glass: null });
+  const batches = finish(group, map);
+  slots.set(id, { map, group, ...batches, state: null, nav: null, glass: null });
   active = id;
   applyLook(map);
   map.setMood?.(getMood());

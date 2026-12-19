@@ -38,7 +38,8 @@ await page.evaluate(() => {
   const rr = R.render;
   R.render = function (...a) {
     const t = performance.now(); const r = rr.apply(this, a);
-    if (P.cur) { P.cur.pass += performance.now() - t; P.cur.calls += R.info.render.calls; P.cur.tris += R.info.render.triangles; }
+    // The second pass already includes the world and shadow draws.
+    if (P.cur) { P.cur.pass += performance.now() - t; P.cur.calls = R.info.render.calls; P.cur.tris = R.info.render.triangles; }
     return r;
   };
 });
