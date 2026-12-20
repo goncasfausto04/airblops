@@ -14,6 +14,7 @@
  *   at         ...that goes to this weapon point (it sets where the hand sits; the palm's contact then
  *              slides it along the palm's normal)
  *   contact    the palm's gap to the weapon (m, default 0.0008)
+ *   clearance  keep fingers and thumb this far from the centre plane as a handle travels
  *   coupling   how the three joints of a finger close together (default [1, 1.1, 0.75])
  *   spread     finger spread (default 0)
  *   thumb      false: keep the pose's thumb; or { target: "index1" (the index's middle phalanx, on its back), [x, y, z] in the hand's
@@ -86,7 +87,9 @@ function depth(segs, M, n = 7) {
   let worst = -1;
   for (const s of segs) for (let i = 0; i <= n; i++) {
     const t = i / n, p = s.a.clone().lerp(s.b, t).applyMatrix4(M), r = (s.r0 + (s.r1 - s.r0) * t) * 0.93;
-    worst = Math.max(worst, r - gun.dist(p.x, p.y, p.z));
+    const d = gun.dist(p.x, p.y, p.z);
+    const gap = spec.clearance ? Math.min(d, side * p.x - spec.clearance) : d;
+    worst = Math.max(worst, r - gap);
   }
   return worst;
 }

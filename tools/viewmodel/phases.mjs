@@ -4,8 +4,8 @@
  * then held: its duration is stretched a thousandfold and the timer set to each phase in turn.
  *
  *   node viewmodel/phases.mjs [moves] [phases] [outdir]
- *   moves:  the knife's slash,backhand,stab,inspect (the default), or reload:<weapon id> (a magazine
- *           reload; reload!:<id> for an empty one)     phases: count across each move (default 8)
+ *   moves:  the knife's slash,backhand,stab,inspect (the default), or reload:<weapon id> (one insertion for the
+ *           M870; reload!:<id> for an empty one)     phases: count across each move (default 8)
  *
  * Frames go to out/phases/<move>_<nn>.png (two digits, so they sort); montage them to compare.
  */
@@ -27,6 +27,10 @@ for (const move of moves) {
       const P = window.airblops.S.player;
       if (kind.startsWith('reload')) {
         P.reloading = true; P.reloadEmpty = kind === 'reload!'; P.reloadFlags = {};
+        if (P.slots[P.activeSlot].id === 'm870') {
+          P.shellPhase = 'insert'; P.shellDur = SLOW; P.shellTimer = SLOW * (1 - t);
+          return;
+        }
         P.reloadDuration = 2.5 * SLOW; P.reloadTimer = P.reloadDuration * (1 - t) + 1e-3; return;
       }
       if (move === 'inspect') { P.meleeTimer = 0; P.inspectTimer = 1.2 * (1 - t) + 1e-4; return; }
@@ -40,7 +44,7 @@ for (const move of moves) {
     await page.screenshot({ path: `${out}/${move.replace(/[:!]/g, '_')}_${String(i).padStart(2, '0')}.png` });
     await page.evaluate(() => clearInterval(window.__hold));
   }
-  await page.evaluate(() => { const P = window.airblops.S.player; P.meleeTimer = 0; P.inspectTimer = 0; P.reloadTimer = Math.min(P.reloadTimer, 1e-3); });
+  await page.evaluate(() => { const P = window.airblops.S.player; P.meleeTimer = 0; P.inspectTimer = 0; P.reloadTimer = Math.min(P.reloadTimer, 1e-3); if (P.shellPhase) P.shellTimer = 0; });
   await sleep(300);
 }
 console.log(`frames in ${out}`, errors.length ? { errors: errors.slice(0, 10) } : '');

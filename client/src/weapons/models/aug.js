@@ -106,6 +106,7 @@ export function buildAUG(K, R, parts, look = null) {
   ]), 0.0225, M.polymer, { edge: 0.0028, seg: 2 });
   K.shape(mag, `aug_floor${e}`, ky([[-0.062, -0.154], [-0.007, -0.168], [-0.004, -0.177, 0.002], [-0.061, -0.164, 0.003]]), 0.026, M.polymer, { edge: 0.002 });
   if (fine) for (let i = 0; i < 3; i++) K.box(mag, 0.0232, 0.0028, 0.04, M.polymer, 0, (-0.08 - i * 0.016) * k, -0.022 - i * 0.006, 0.001, 0.22);
+  mag.userData.extension = [-0.17 * (k - 1), 0];
   parts.mag = mag;
 
   mountSight(K, R, gun, sight);

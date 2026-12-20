@@ -79,6 +79,7 @@ export function buildDeagle(K, R, parts, look = null) {
   K.box(mag, 0.021, 0.1, 0.033, M.steel, 0, -0.042, 0.012, 0.002, -0.2);
   const [dy, dz] = extended('deagle', look) ? extension(K, mag, [-0.091, 0.022], 0.024, 0.036, 0.022, M.stainDark) : [0, 0];   // 7 -> 10 rounds
   K.shape(mag, 'de_mbase', [[0.0, -0.095], [0.04, -0.088], [0.044, -0.095, 0.003], [0.04, -0.102, 0.003], [0.002, -0.108, 0.003], [-0.002, -0.101]], 0.03, M.stainDark, { y: dy, z: dz, edge: 0.003 });
+  mag.userData.extension = [dy, dz];
   parts.mag = mag;
   return {
     hold: 'pistol',

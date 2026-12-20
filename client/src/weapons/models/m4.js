@@ -138,6 +138,7 @@ export function buildM4(K, R, parts, look = null) {
   ]), 0.0225, furn, { edge: 0.0028, seg: 2 });
   K.shape(mag, `m4_floor${e}`, ky([[-0.057, -0.159], [-0.005, -0.172], [-0.002, -0.181, 0.002], [-0.056, -0.169, 0.003]]), 0.0262, furn, { edge: 0.002 });
   if (fine) for (let i = 0; i < 4; i++) K.box(mag, 0.0232, 0.0028, 0.042, furn, 0, (-0.118 - i * 0.012) * k, -0.024 - i * 0.004, 0.001, 0.22);
+  mag.userData.extension = [-0.106 * (k - 1), 0];
   parts.mag = mag;
 
   mountSight(K, R, gun, sight);

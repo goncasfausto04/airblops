@@ -13,12 +13,17 @@ const { browser, page, threeUrl } = await openGame({ width: 800, height: 450 });
 const ids = !process.argv[2] || process.argv[2] === 'all' ? await weaponIds(page) : process.argv[2].split(',');
 for (const id of ids) {
   await equip(page, id, 800);
-  const data = await page.evaluate(async (threeUrl) => {
+  const data = await page.evaluate(async (threeUrl, shell) => {
     const THREE = await import(threeUrl);
     const vm = window.airblops.S.three.vmScene;
     let model = null;
     vm.traverse((o) => { if (o.userData && o.userData.parts && !model) model = o; });
     const parts = model.userData.parts, info = model.userData.info;
+    // SHELL=1 includes the round at its loading-port contact for m870Load.
+    if (shell && parts.handShell) {
+      parts.handShell.visible = true;
+      parts.handShell.position.set(0, -0.041, -0.083);
+    }
     model.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
     const handObjs = ['rightHand', 'leftHand', 'rightArm', 'leftArm'].map((k) => parts[k]).filter(Boolean);
@@ -35,8 +40,8 @@ for (const id of ids) {
       meshes.push({ name: names.join('<') || o.name || '', tris });
     });
     return { hands: info.hands, meshes };
-  }, threeUrl);
-  fs.writeFileSync(`${out}/${id}.json`, JSON.stringify(data));
+  }, threeUrl, process.env.SHELL === '1');
+  fs.writeFileSync(`${out}/${process.env.SHELL === '1' && id === 'm870' ? 'shell' : id}.json`, JSON.stringify(data));
   console.log(id, data.meshes.length, 'meshes', data.meshes.reduce((s, m) => s + m.tris.length / 9, 0), 'triangles');
 }
 await browser.close();

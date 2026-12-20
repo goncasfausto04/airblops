@@ -60,6 +60,7 @@ export function buildAWP(K, R, parts, look = null) {
   const mag = K.group(R, 'mag', 0, -0.05, -0.07);
   K.box(mag, 0.03, 0.062 + drop, 0.084, M.steelDark, 0, -0.022 - drop / 2, 0, 0.003);
   K.shape(mag, 'awp_mbase', [[0.044, -0.05], [-0.044, -0.05], [-0.046, -0.058, 0.003], [0.046, -0.058, 0.003]], 0.034, M.polymer, { y: -drop, edge: 0.002 });
+  mag.userData.extension = [-drop, 0];
   parts.mag = mag;
 
   // ---- barrel and muzzle brake ----

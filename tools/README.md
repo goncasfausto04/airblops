@@ -53,6 +53,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `prone`, `crawl`, `ads`, or one `attack`, `attack2`, `stab`, `inspect` or `reload` |
 | `viewmodel/recoil.mjs` | checks first-person M4A1 recoil at the hip and aiming with 20, 25, 30, 60 and 120 FPS time steps |
 | `viewmodel/phases.mjs [moves] [phases]` | the knife's moves or a gun's reload (`reload:<id>`) frozen at set phases, to judge an animation frame by frame |
+| `viewmodel/reloads.mjs` | partial and empty reloads, moving contacts and return to the equipped grip |
 | `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
 | `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
@@ -108,6 +109,15 @@ the hand sits (`palm`, `fingers`, `anchor` → `at`) and the thumb, a spec can t
 
 Keep elbows derived from the wrist's bend (`ext` and `dev` in the spec), not typed in: about 30° of extension
 and 25° of ulnar deviation is as far as a real wrist goes comfortably.
+
+### Reload grips
+
+Dump the gun with `node viewmodel/dump.mjs <id> out/reload-geo`. For the M870 also run
+`SHELL=1 node viewmodel/dump.mjs m870 out/reload-geo` to include the shell against the loading port.
+Use `fit/close-hand.mjs` with the corresponding Load, Action or Cover spec. The pose goes in
+`weapons/poses.js` and the hand in `weapons/reload-grips.js`. The optional `clearance` in a handle
+spec keeps the fingers outside the receiver over the stroke. Run `node viewmodel/reloads.mjs`
+for both reload types with the supported magazine and grip combinations.
 
 ### Optional vertical foregrip
 Use `FOREGRIP=1 node viewmodel/dump.mjs m4a1,m249 out/foregrip` for the two fitted versions.

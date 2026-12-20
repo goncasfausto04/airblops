@@ -176,7 +176,6 @@ function cycleSlot(dir) {
 function stopActions() {
   P.reloading = false; P.shellPhase = null; P.reloadFlags = {};
   P.action = null; P.inspectTimer = 0; P.meleeTimer = 0; P.meleePending = -1;
-  Viewmodel.handShell(false);
 }
 
 /** Place the player at a spawn with full health and ammo. */
@@ -850,7 +849,7 @@ function updateMagReload(dt, wep, slot) {
   const p = 1 - P.reloadTimer / P.reloadDuration, F = P.reloadFlags;
   if (p > 0.2 && !F.out) { F.out = true; Sfx.play('mag_out'); }
   if (p > 0.58 && !F.in) { F.in = true; Sfx.play('mag_in'); }
-  if (P.reloadEmpty && p > 0.74 && !F.rack) { F.rack = true; Sfx.play(wep.pistol ? 'slide_rel' : 'charge'); Viewmodel.rack(); }
+  if (P.reloadEmpty && p > (wep.id === 'm249' ? 0.827 : 0.74) && !F.rack) { F.rack = true; Sfx.play(wep.pistol ? 'slide_rel' : 'charge'); Viewmodel.rack(); }
   if (P.reloadTimer <= 0) {
     const want = slotSize(slot) - slot.mag;
     const got = slot.reserve === undefined ? want : Math.min(want, slot.reserve);
@@ -865,15 +864,14 @@ function updateShellReload(dt, wep, slot) {
   P.shellTimer -= dt;
   if (P.shellTimer > 0) return;
   if (P.shellPhase === 'start') {
-    P.shellPhase = 'insert'; P.shellTimer = P.shellDur; Viewmodel.handShell(true);
+    P.shellPhase = 'insert'; P.shellTimer = P.shellDur;
   } else if (P.shellPhase === 'insert') {
     if (slot.reserve !== 0) { slot.mag = Math.min(slotSize(slot), slot.mag + 1); if (slot.reserve) slot.reserve--; }
     Sfx.play('shell_in');
-    if (slot.mag >= slotSize(slot) || slot.reserve === 0) { P.shellPhase = 'end'; P.shellTimer = 0.22; Viewmodel.handShell(false); }
+    if (slot.mag >= slotSize(slot) || slot.reserve === 0) { P.shellPhase = 'end'; P.shellTimer = 0.22; }
     else P.shellTimer = P.shellDur;
   } else {
     P.reloading = false; P.shellPhase = null;
-    Viewmodel.handShell(false);
     if (P.shellWasEmpty) { startAction('pump', 0.56); P.actionFlags.noEject = true; }
   }
 }

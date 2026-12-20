@@ -80,7 +80,7 @@ function createModel(id, vm, look, held = vm) {
     if (held && info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale);
     bakeStatic(id, R, parts, look);
     // Store base transforms of animated parts
-    ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => {
+    ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => {
       if (parts[k]) parts[k].userData.base = { pos: parts[k].position.clone(), rot: parts[k].rotation.clone() };
     });
   }
@@ -97,7 +97,7 @@ function createModel(id, vm, look, held = vm) {
  * per kind of paint, in the animated parts too; that geometry is the same for every skin.
  */
 const staticCache = new Map();
-const PAINTED_PARTS = ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
+const PAINTED_PARTS = ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
 function bakeStatic(id, R, parts, look) {
   const paint = hasSkin(look), key = `${id}|${paint}|${lookKey({ ...look, skin: null })}`;
   const moving = new Set(Object.values(parts).filter((o) => o && o.isObject3D));

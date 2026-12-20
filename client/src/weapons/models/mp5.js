@@ -55,11 +55,12 @@ export function buildMP5(K, R, parts, look = null) {
   K.cylZ(R, 0.0108, 0.0108, 0.115, M.steelDark, 0, 0.022, -0.205, 18);
   K.lathe(R, 'mp5_tcap', [[0, 0], [0.0112, 0], [0.0112, 0.006], [0.009, 0.009], [0, 0.009]], M.steelDark, 0, 0.022, -0.262, 18);
   // Short, ribbed cocking paddle angled back toward the shooter, clear of the aperture.
-  K.shape(R, 'mp5_paddle', [[-0.184, 0.022], [-0.18, 0.029], [-0.165, 0.028], [-0.165, 0.021]],
+  const handle = parts.charge = K.group(R, 'charge');
+  K.shape(handle, 'mp5_paddle', [[-0.184, 0.022], [-0.18, 0.029], [-0.165, 0.028], [-0.165, 0.021]],
     0.021, M.polymer, { x: -0.018, edge: 0.0015, seg: 1 });
   if (fine) {
     K.box(R, 0.0016, 0.004, 0.08, M.inset, -0.0104, 0.024, -0.205, 0);
-    for (let i = 0; i < 4; i++) K.box(R, 0.0015, 0.007, 0.0015, M.inset, -0.028, 0.025, -0.179 + i * 0.0035, 0);
+    for (let i = 0; i < 4; i++) K.box(handle, 0.0015, 0.007, 0.0015, M.inset, -0.028, 0.025, -0.179 + i * 0.0035, 0);
     K.cylZ(R, 0.012, 0.012, 0.008, M.steel, 0, 0.022, -0.16, 20);
   }
   hoodedPost(K, R, sy, -0.25);
@@ -107,6 +108,7 @@ export function buildMP5(K, R, parts, look = null) {
     // Match the floorplate to the slope of the stretched magazine too.
     K.box(mag, 0.024, 0.006, 0.037, M.polymer, 0, -0.155 * k, -0.0395, 0.0015, Math.atan2(0.012 * k, 0.029));
   }
+  mag.userData.extension = [-0.101 * (k - 1), 0];
   parts.mag = mag;
   mountSight(K, R, 'mp5k', sight);
   return {

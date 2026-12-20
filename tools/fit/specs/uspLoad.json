@@ -1,0 +1,1 @@
+{"geo": "out/reload-geo/usp.json", "side": -1, "palm": [0, 1, 0], "fingers": [0.28, 0, -0.96], "anchor": [-0.017, 0, -0.062], "at": [0.005, -0.136, 0.075], "thumb": {"weapon": [-0.024, -0.122, 0.068], "facing": [1, 0, 0], "along": [0.3, 0.4, -0.8], "maxCurl": 0.8}, "ext": 25, "dev": -10, "reach": 0.32, "contact": 0.001, "with": "right"}

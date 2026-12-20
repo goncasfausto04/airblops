@@ -26,9 +26,10 @@ export function buildM249(K, R, parts, look = null) {
   const fine = !K.lod;
   // ---- receiver, feed cover, controls ----
   K.section(R, 'saw_rec2', [[-0.026, -0.04], [0.026, -0.04], [0.026, 0.04, 0.003], [-0.026, 0.04, 0.003]], 0.305, M.steelDark, { z: -0.0475, edge: 0.002 });
-  K.section(R, 'saw_cover2', [[-0.0275, 0.038], [0.0275, 0.038], [0.0275, 0.051, 0.004], [0.022, 0.059, 0.006], [-0.022, 0.059, 0.006], [-0.0275, 0.051, 0.004]], 0.24, M.steel, { z: -0.035, edge: 0.0016 });
-  K.rail(R, 0.2, 0, 0.0655, -0.04);
-  K.box(R, 0.034, 0.012, 0.014, M.steel, 0, 0.051, 0.093, 0.003);                                     // cover latch
+  const cover = parts.cover = K.group(R, 'cover');
+  K.section(cover, 'saw_cover2', [[-0.0275, 0.038], [0.0275, 0.038], [0.0275, 0.051, 0.004], [0.022, 0.059, 0.006], [-0.022, 0.059, 0.006], [-0.0275, 0.051, 0.004]], 0.24, M.steel, { z: -0.035, edge: 0.0016 });
+  K.rail(cover, 0.2, 0, 0.0655, -0.04);
+  K.box(cover, 0.034, 0.012, 0.014, M.steel, 0, 0.051, 0.093, 0.003);                                     // cover latch
   if (fine) {
     [-1, 1].forEach((s) => {
       for (let i = 0; i < 6; i++) K.cylX(R, 0.0022, 0.0022, 0.003, M.steel, s * 0.0262, -0.032, 0.09 - i * 0.055, 8);   // rivets
@@ -39,7 +40,8 @@ export function buildM249(K, R, parts, look = null) {
     K.box(R, 0.0028, 0.016, 0.05, M.inset, 0.0258, 0.024, -0.05, 0.0006);                              // link port
     K.box(R, 0.0028, 0.016, 0.05, M.inset, -0.0258, 0.024, -0.05, 0.0006);                             // feed tray opening
   }
-  K.box(R, 0.02, 0.012, 0.012, M.steel, 0.034, 0.0, -0.14, 0.002);                                      // charging handle
+  const handle = parts.charge = K.group(R, 'charge');
+  K.box(handle, 0.02, 0.012, 0.012, M.steel, 0.034, 0.0, -0.14, 0.002);                                      // charging handle
 
   // ---- trigger housing, grip ----
   K.shape(R, 'saw_lower', [[0.1, -0.038], [0.1, -0.047, 0.003], [0.08, -0.05, 0.003], [-0.03, -0.05, 0.003], [-0.036, -0.038]], 0.034, M.polymer, { edge: 0.0025 });
@@ -77,7 +79,7 @@ export function buildM249(K, R, parts, look = null) {
   if (sight === 'iron') {
     K.box(R, 0.007, sy - 0.026, 0.012, M.steelDark, 0, (0.012 + sy - 0.014) / 2, -0.575, 0.001);
     frontPost(K, R, sy, sy - 0.019, -0.575, 0.0036);
-    leafSight(K, R, sy, 0.0655, 0.07);
+    leafSight(K, cover, sy, 0.0655, 0.07);
   } else K.box(R, 0.005, 0.03, 0.01, M.steelDark, 0, 0.025, -0.575, 0.001);
   K.cylZ(R, 0.0136, 0.0136, 0.016, M.steelDark, 0, 0.004, -0.575, 16);                                  // front sight base
   // folded bipod: a clamp round the gas tube, two legs along the barrel
@@ -98,15 +100,15 @@ export function buildM249(K, R, parts, look = null) {
   K.section(mag, 'saw_flap', [[-0.047, -0.012], [0.039, -0.012], [0.04, 0.002, 0.006], [-0.048, 0.002, 0.006]], 0.124, M.odFabric, { edge: 0.003 });
   K.section(mag, 'saw_pbase', [[-0.044, -0.114, 0.012], [0.036, -0.114, 0.012], [0.036, -0.1], [-0.044, -0.1]], 0.122, M.polymer, { edge: 0.003 });
   if (fine) {
-    const belt = [[-0.03, 0.006], [-0.032, 0.018], [-0.032, 0.03], [-0.03, 0.042], [-0.026, 0.054], [-0.021, 0.066], [-0.016, 0.078]];
+    const belt = [[-0.03, 0.006], [-0.032, 0.018], [-0.032, 0.03], [-0.03, 0.042], [-0.026, 0.054], [-0.03, 0.066], [-0.03, 0.078], [-0.029, 0.09], [-0.018, 0.094], [-0.006, 0.094]];
     belt.forEach(([x, y], i) => {
       K.cylZ(mag, 0.0048, 0.0048, 0.044, M.brass, x, y, 0.004, 10);
       K.lathe(mag, 'saw_tip2', [[0.0048, 0], [0.0046, 0.004], [0.0032, 0.012], [0.0008, 0.018], [0, 0.018]], M.copper, x, y, -0.018, 10);
-      if (i) K.box(mag, 0.0036, 0.011, 0.018, M.steelDark, (x + belt[i - 1][0]) / 2 - 0.004, (y + belt[i - 1][1]) / 2, -0.004, 0.0008);   // links
+      if (i) K.box(mag, 0.0036, 0.011, 0.018, M.steelDark, (x + belt[i - 1][0]) / 2 - 0.004, (y + belt[i - 1][1]) / 2, -0.004, 0.0008, 0, 0, i > 7 ? Math.PI / 2 : 0);   // links
     });
   }
   parts.mag = mag;
-  mountSight(K, R, 'm249', sight);
+  mountSight(K, cover, 'm249', sight);
   const grip = look?.grip === 'foregrip';
   if (grip) mountForegrip(K, R, -0.049, -0.304);
   return {

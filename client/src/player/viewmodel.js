@@ -16,7 +16,6 @@
  *   ejectShell(kind)             'rifle' | 'pistol' | 'sniper' | 'shell'
  *   rack()                       jolt used when chambering after an empty reload
  *   land(impact)                 landing bounce
- *   handShell(visible)           shotgun shell held during shell reloads
  *   muzzleWorld(camera, out)     muzzle position in world space (tracers)
  *   setVisible(v), visible()
  * ========================================================================== */
@@ -27,12 +26,13 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { Armoury } from '../match/armoury.js';
+import { Reload } from './reload.js';
 import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 
 let scene = null, camera = null, root = null, key = null, hemi = null;
-let model = null, parts = {}, info = {};
+let model = null, parts = {};
 // Scale each response to the old 60 Hz peak. An impulse of 1 now peaks at 1 / (k * e).
 const spring = (k, gain) => ({ k, gain, x: 0, v: 0 });
 const springs = { kz: spring(22, 0.301), kr: spring(20, 0.369), kroll: spring(18, 0.429), ky: spring(14, 0.561) };
@@ -60,13 +60,14 @@ function init(vmScene, vmCamera) {
 function equip(weaponId, look = Armoury.look(weaponId)) {
   if (model) root.remove(model);
   model = Weapons.build(weaponId, true, look);
-  parts = model.userData.parts; info = model.userData.info;
+  parts = model.userData.parts;
+  Reload.init(weaponId, parts, model.userData.info.hands);
   if (weaponId === 'm870' && parts.leftHand) {
     const shell = new THREE.Group();
     const body = new THREE.Mesh(Assets.cylGeo(0.0098, 0.0098, 0.05, 12), Assets.gun.shellRed);
-    const base = new THREE.Mesh(Assets.cylGeo(0.0102, 0.0102, 0.012, 12), Assets.gun.brass); base.position.y = -0.03;
-    shell.add(body, base); shell.position.set(-0.02, 0.006, -0.085); shell.rotation.set(0.4, 0, 1.2);
-    shell.visible = false; parts.leftHand.add(shell); parts.handShell = shell;
+    const base = new THREE.Mesh(Assets.cylGeo(0.0102, 0.0102, 0.012, 12), Assets.gun.brass); base.position.y = -0.031;
+    shell.add(body, base); shell.rotation.x = -Math.PI / 2;
+    shell.visible = false; model.add(shell); parts.handShell = shell;
   }
   // Knife: the right hand holds the grip, so remember where the hand sits relative to the knife
   if (parts.knifeRoot && parts.rightHand) {
@@ -104,7 +105,6 @@ function ejectShell(kind) {
 
 function rack() { springs.kz.v += 0.4; springs.kr.v -= 1.2; }
 function land(impact) { springs.ky.v -= Math.min(0.6, impact); }
-function handShell(v) { if (parts.handShell) parts.handShell.visible = v; }
 
 function muzzleWorld(cam, out) {
   if (!parts.muzzle) return out.copy(cam.position);
@@ -203,11 +203,16 @@ function animate(dt, pl, wep, speedH) {
   // ---- part animation ----
   const P = parts;
   const resetPart = (o) => { if (o && o.userData.base) { o.position.copy(o.userData.base.pos); o.rotation.copy(o.userData.base.rot); } };
-  ['mag', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => resetPart(P[k]));
+  ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => resetPart(P[k]));
   const lb = P.leftBase, rb = P.rightBase;
   if (P.leftHand) { P.leftHand.position.copy(lb.pos); P.leftHand.quaternion.copy(lb.quat); }
   if (P.rightHand) { P.rightHand.position.copy(rb.pos); P.rightHand.quaternion.copy(rb.quat); }
-  if (P.mag) P.mag.visible = true;
+  if (P.reload) {
+    P.leftHand.children[0].geometry = lb.geometry;
+    P.rightHand.children[0].geometry = rb.geometry;
+    lb.direction.copy(lb.forearm);
+    rb.direction.copy(rb.forearm);
+  }
   let armDrop = 0;   // lowers the support elbow while a reload tilts the gun
 
   if (pl.reloading && !wep.shellReload && P.mag) {
@@ -215,50 +220,31 @@ function animate(dt, pl, wep, speedH) {
     const tilt = U.smooth(U.seg(p, 0, 0.16)) * (1 - U.smooth(U.seg(p, 0.82, 1)));
     // the tilt turns the gun about the trigger and would lift the support arm flat across the bottom
     // of the view (its open end showing at the edge): the elbow drops instead
-    armDrop = tilt;
-    rz -= 0.3 * tilt * (wep.pistol ? 0.7 : 1); ry += 0.08 * tilt; rx += 0.26 * tilt; px -= 0.02 * tilt; py += 0.058 * tilt; pz -= 0.02 * tilt;
-    const out = U.smooth(U.seg(p, 0.16, 0.32)), inn = U.smooth(U.seg(p, 0.4, 0.6));
-    const my = p < 0.4 ? -0.22 * out : -0.22 * (1 - inn);   // magazine drop, then insert
-    P.mag.position.y += my; P.mag.position.z += (wep.pistol ? 0.01 : 0.03) * (p < 0.4 ? out : 1 - inn);
-    P.mag.visible = !(p > 0.3 && p < 0.42);
-    if (p > 0.6 && p < 0.66) P.mag.position.y += 0.004;
-    if (P.leftHand && info.magWell) {
-      const mw = info.magWell;
-      _v1.set(mw[0] - 0.012, mw[1] - 0.11 + my, mw[2] + 0.015);
-      if (p < 0.04) { /* support hand stays on the grip */ } else if (p < 0.2) P.leftHand.position.lerpVectors(lb.pos, _v1, U.smooth(U.seg(p, 0.04, 0.2)));
-      else if (p < 0.66) { P.leftHand.position.copy(_v1); if (p > 0.3 && p < 0.42) P.leftHand.position.y -= 0.08; }
-      else P.leftHand.position.lerpVectors(_v1, lb.pos, U.smooth(U.seg(p, 0.66, 0.8)));
-    }
-    if (pl.reloadEmpty && P.charge && p > 0.68 && p < 0.84) P.charge.position.z += 0.055 * Math.sin(U.seg(p, 0.68, 0.84) * Math.PI);
+    armDrop = tilt * (P.cover ? 0.125 : 0.045);
+    const bullpup = P.reload.id === 'aug';
+    rz -= (bullpup ? 0.65 : wep.pistol ? 0.42 : 0.46) * tilt;
+    // Turn the rear well into view, then square up for the forward handle.
+    const forward = bullpup ? U.smooth(U.seg(p, 0.6, 0.76)) : 0;
+    const turn = bullpup ? 0.84 - 0.36 * forward : 0.19;
+    armDrop += 0.095 * forward * tilt;
+    ry += turn * tilt;
+    rx += (bullpup ? 0.075 : 0.16) * tilt;
+    px -= (bullpup ? 0.095 : 0.02) * tilt;
+    py += (wep.pistol ? 0.086 : P.cover ? 0.076 : 0.105) * tilt;
+    pz -= (bullpup ? 0.22 - 0.055 * forward : 0.093) * tilt;
+    Reload.magazine(P, pl, p, wep.pistol);
   }
+  if (P.handShell) P.handShell.visible = false;
   if (wep.shellReload && pl.reloading) {
-    rz -= 0.26; ry += 0.1; rx += 0.06; py += 0.02; px -= 0.025;
-    if (P.leftHand && info.magWell) {
-      const mw = info.magWell;
-      const c = pl.shellPhase === 'insert' ? 1 - pl.shellTimer / pl.shellDur : 0;
-      _v1.set(mw[0] - 0.01, mw[1] - 0.075, mw[2] + 0.01);
-      _v2.set(mw[0] - 0.01, mw[1] - 0.035, mw[2] - 0.01);
-      if (pl.shellPhase === 'insert') {
-        if (c < 0.45) P.leftHand.position.lerpVectors(_v1, _v2, U.smooth(U.seg(c, 0.1, 0.45)));
-        else P.leftHand.position.lerpVectors(_v2, _v1, U.smooth(U.seg(c, 0.55, 0.95)));
-      } else P.leftHand.position.lerpVectors(lb.pos, _v1, pl.shellPhase === 'start' ? U.smooth(1 - pl.shellTimer / 0.24) : U.smooth(pl.shellTimer / 0.22));
-    }
+    const tilt = Reload.shell(P, pl);
+    rz -= 0.6 * tilt; ry += 0.15 * tilt; rx += 0.08 * tilt;
+    py += 0.075 * tilt; px -= 0.025 * tilt; pz -= 0.06 * tilt;
   }
   if (pl.action === 'bolt' && P.bolt) {
     const t = pl.actionT / pl.actionDur;
-    const up = U.smooth(U.seg(t, 0.12, 0.25)) - U.smooth(U.seg(t, 0.68, 0.8));
-    const back = U.smooth(U.seg(t, 0.27, 0.45)) - U.smooth(U.seg(t, 0.5, 0.66));
-    P.bolt.rotation.z = up * 1.05;
-    P.bolt.position.z = P.bolt.userData.base.pos.z + back * 0.085;
+    Reload.cycleBolt(P, t);
     const act = U.smooth(U.seg(t, 0, 0.12)) * (1 - U.smooth(U.seg(t, 0.82, 1)));
     rz += 0.14 * act; py -= 0.012 * act; rx += 0.04 * act; px -= 0.01 * act;
-    if (P.rightHand) {
-      const a = 1.05 * up, cz = Math.cos(a), sz = Math.sin(a);
-      _v1.set(0.04 * cz - (-0.008) * sz, 0.04 * sz + (-0.008) * cz, 0.014).add(P.bolt.position);
-      _v1.add(_v3.set(0.012, -0.045, 0.07));
-      const k = U.smooth(U.seg(t, 0.03, 0.14)) * (1 - U.smooth(U.seg(t, 0.8, 0.95)));
-      P.rightHand.position.lerpVectors(rb.pos, _v1, k);
-    }
   }
   if (pl.action === 'pump' && P.pump) {
     const t = pl.actionT / pl.actionDur;
@@ -267,7 +253,12 @@ function animate(dt, pl, wep, speedH) {
     if (P.leftHand) P.leftHand.position.z += off * 0.088;
     rx -= 0.05 * off; pz += 0.012 * off;
   }
-  if (wep.pistol && P.slide) P.slide.position.z += 0.027 * Math.max(pl.slideKick, pl.slideLocked ? 1 : 0);
+  if (wep.pistol && P.slide) {
+    const lock = pl.reloading && pl.reloadEmpty
+      ? 1 - U.smooth(U.seg(1 - pl.reloadTimer / pl.reloadDuration, 0.74, 0.77))
+      : Number(pl.slideLocked);
+    P.slide.position.z += 0.027 * Math.max(pl.slideKick, lock);
+  }
   const sw = SWING; sw.x = sw.y = sw.z = sw.rx = sw.ry = sw.rz = 0;
   if (wep.isMelee && P.knifeRoot) {
     P.knifeRoot.rotation.set(0, 0, 0);
@@ -329,11 +320,15 @@ function animate(dt, pl, wep, speedH) {
   // the forearm down with it; a fixed elbow swung the forearm flat across the bottom of the view,
   // its open end showing)
   if (P.leftHand && P.leftArm) {
-    _v1.copy(lb.elbow).add(P.leftHand.position).sub(lb.pos);
-    _v1.y -= 0.16 * armDrop; _v1.x += 0.04 * armDrop;
+    _v1.copy(lb.direction).add(P.leftHand.position);
+    _v1.y -= armDrop;
     poseArm(P.leftArm, P.leftHand, _v1);
   }
-  if (P.rightHand && P.rightArm) poseArm(P.rightArm, P.rightHand, _v2.copy(rb.elbow).add(P.rightHand.position).sub(rb.pos));
+  if (P.rightHand && P.rightArm) {
+    if (rb.direction) _v2.copy(rb.direction);
+    else _v2.copy(rb.elbow).sub(rb.pos);
+    poseArm(P.rightArm, P.rightHand, _v2.add(P.rightHand.position));
+  }
 
   // Never tip the muzzle down past about 26 degrees: the pose turns about the trigger, so a steeper dip
   // swings the forearms up into the camera. A draw (0.85) or a grenade throw (0.7) on top of the
@@ -353,4 +348,4 @@ function animate(dt, pl, wep, speedH) {
   if (sw.rx || sw.ry || sw.rz) root.quaternion.premultiply(_q.setFromEuler(_e.set(sw.rx, sw.ry, sw.rz)));
 }
 
-export const Viewmodel = { init, equip, update, fire, ejectShell, rack, land, handShell, muzzleWorld, setVisible, visible };
+export const Viewmodel = { init, equip, update, fire, ejectShell, rack, land, muzzleWorld, setVisible, visible };
