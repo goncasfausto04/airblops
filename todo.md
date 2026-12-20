@@ -30,8 +30,8 @@ Work on one checkbox per session. Keep bugs in [problems.txt](problems.txt) and 
 
 ## Classes and attachments
 
-- [ ] **USP.** Remove the built-in suppressor and make it a muzzle attachment. Keep existing progress and check hand fit, skins and unlocks.
-- [ ] **Glock 17.** Give the Rusher and Sniper a fast, lower-damage sidearm. Include sights, attachments, skins, sound, hands, bots and arena loadouts. Leave other class pairings unchanged.
+- [x] **USP.** Remove the built-in suppressor and make it a muzzle attachment. Keep existing progress and check hand fit, skins and unlocks.
+- [x] **Glock 17.** Give the Rusher and Sniper a fast, lower-damage sidearm. Include sights, attachments, skins, sound, hands, bots and arena loadouts. Leave other class pairings unchanged.
 - [ ] **Foregrips.** Refit the support hand for each compatible gun.
 
 <details>

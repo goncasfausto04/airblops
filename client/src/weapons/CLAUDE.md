@@ -8,6 +8,7 @@ Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `z
 - The M4's stock (round 91) is a collapsible one over the buffer tube, its side tubes out to x ±0.03 beside the right forearm: after changing a long gun's stock, look at the forearm from below (`viewmodel/studio.mjs`).
 - Keep a pistol magazine leaning with its grip (the grip's bottom is further +Z, so the box rotates by a negative x).
 - **Viewmodel parts:** anything a viewmodel animates (or hides) must be in its `parts`, or under one: `bakeStatic` merges every other opaque visible mesh into per-material batches.
+- **Shared pistol fit (round 92)**. The USP and Glock 17 use `pistolFrame` in `models/pistol.js` and the same `uspR` and `uspL` poses. Recheck both guns and the Zephyr after changing the grip. Keep the muzzle device in `MOUNTS` and `addMuzzle` so the barrel, flash and suppressor follow the equipped look.
 - **The Zephyr's model** copies the USP's frame, guard, trigger and grip outlines (same geometry keys) so the USP's fitted hands hold it: a change to the USP's grip means the same change in `zephyr.js`. It plays like the classic zombies ray gun (the user asked for that, short of copying it) but looks like the generic 1950s pulp raygun: candy-apple red enamel, chrome, green glow. Keep its shape and name unlike Call of Duty's.
 
 ## Hands (fitting: the `fit-hand` skill)
