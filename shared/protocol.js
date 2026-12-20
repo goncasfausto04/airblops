@@ -56,7 +56,7 @@
  *
  * Game messages (client -> server -> the other clients in the room). A message
  * with a `to` field (a peer id) is delivered to that player only.
- *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, lean -1..1, mode
+ *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, footstep counter mod 256, lean -1..1, mode
  *             'mp' | 'zm' | 'ar', downed flag, health, kills, deaths, points), the gun held and its
  *             look (skin and attachments), and the account's level
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
@@ -101,7 +101,7 @@
 /** v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 16;
+export const PROTOCOL_VERSION = 17;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -289,7 +289,7 @@ const GAME_MESSAGES = {
     skin: word(m.skin), sight: word(m.sight), muzzle: word(m.muzzle), mag: word(m.mag), grip: word(m.grip), lvl: int(m.lvl, 0, 99),
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
-    crouch: flag(m.crouch), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),
+    crouch: flag(m.crouch), prone: flag(m.prone), step: int(m.step, 0, 255), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),
     mode: m.mode === 'zm' || m.mode === 'ar' ? m.mode : 'mp', down: flag(m.down), hp: int(m.hp, 0, 999),
     kills: int(m.kills, 0, 99999), deaths: int(m.deaths, 0, 9999), score: int(m.score, 0, 99999999)
   }),

@@ -163,7 +163,7 @@ function animate(dt, pl, wep, speedH) {
   // idle breathing
   px += Math.sin(now * 1.3) * 0.0011 * inv; py += Math.sin(now * 1.9) * 0.0014 * inv; rx += Math.sin(now * 1.6) * 0.004 * inv;
   // walking bob
-  if (pl.grounded && speedH > 0.6 && !pl.sliding) {
+  if (speedH > 0) {
     const k = Math.min(1, speedH / 6) * inv;
     px += Math.sin(pl.bobPhase) * 0.008 * k;
     py -= Math.abs(Math.cos(pl.bobPhase)) * 0.007 * k;
@@ -190,7 +190,8 @@ function animate(dt, pl, wep, speedH) {
   rz += VMS.slide * 0.26; px -= VMS.slide * 0.02;
   rz += pl.crouchAmt * 0.035 * inv;
   // mouse sway (inertia)
-  pl.swayX *= 1 - Math.min(1, dt * 9); pl.swayY *= 1 - Math.min(1, dt * 9);
+  const decay = Math.exp(-10 * dt);
+  pl.swayX *= decay; pl.swayY *= decay;
   px += pl.swayX * 0.5 * inv; py += pl.swayY * 0.4 * inv;
   ry += pl.swayX * 2.0 * (1 - ap * 0.6); rx += pl.swayY * 1.6 * (1 - ap * 0.6);
   py += U.clamp(-pl.vel.y * 0.0022, -0.02, 0.025) * inv;

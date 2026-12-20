@@ -379,7 +379,7 @@ function explosion(pos, opts = {}) {
 
   _v1.copy(pos).y += 0.35;   // blast origin slightly above ground for line-of-sight tests
   const reach = (o) => {     // distance to o's chest if the blast reaches it, else -1
-    _v2.set(o.pos.x, o.pos.y + 1.0, o.pos.z);
+    _v2.set(o.pos.x, o.pos.y + (o.prone ? Config.PHYS.chestProne : 1), o.pos.z);
     const d = _v2.distanceTo(pos);
     return d <= radius && World.lineClear(_v1, _v2) ? d : -1;
   };

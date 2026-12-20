@@ -58,6 +58,9 @@
  *                                        on/off (app/renderer.js applyQuality passes a preset)
  *
  * Queries
+ *   canRise(pos, radius, height) checks the space to uncrouch or get up
+ *   floorSurface(pos) supporting material at the feet, null when airborne
+ *   shotSpace(source, listener?) -> { indoor, muffled }
  *   resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
  *   raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface } | null
  *   lineClear(a, b), sunVisible(p), collideSphere(pos, r, vel, bounce)
@@ -81,7 +84,7 @@ import { getEnv, getMood, initEnvironment, setGraphics, setLight, setMood as set
 import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
 import { initMaterials, mats } from './materials.js';
 import { buildNav, findPath, flowField, flowStep, navFree, navState, nearestFreePoint, randomFreePoint, setBlocked, setNavState } from './navigation.js';
-import { collideSphere, lineClear, raycast, resolveMovement, sunVisible } from './physics.js';
+import { canRise, collideSphere, floorSurface, lineClear, raycast, resolveMovement, shotSpace, sunVisible } from './physics.js';
 import { props } from './props.js';
 import { SUN_DIR, bounds, colliders, footprints, pois, restoreState, routes, setBounds, snapshotState, spawns } from './state.js';
 import { decalTex, signTex } from './textures.js';
@@ -233,7 +236,7 @@ const B = {
 
 export const World = {
   init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
-  resolveMovement, raycast, lineClear, sunVisible, collideSphere,
+  resolveMovement, canRise, floorSurface, shotSpace, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,
   colliders, spawns, pois, routes, footprints, bounds, SUN_DIR,

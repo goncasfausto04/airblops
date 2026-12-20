@@ -139,6 +139,27 @@ export function animate(rig, dt, pose) {
   rig.move += ((moving ? 1 : 0) - rig.move) * ease(11);
   rig.time += dt;
 
+  if (pose.prone) {
+    // Keep the head over the player position. Lift the chest, then counter-rotate
+    // the weapon and head so the sight line stays level while the legs trail.
+    const crawl = rig.move * Math.sin(rig.phase);
+    const aim = U.clamp(pitch, -0.28, 0.85);
+    rig.fresh = false;
+    rig.hips.position.set(crawl * 0.025, 0.175, 0.55);
+    rig.hips.rotation.set(-1.51, 0, crawl * 0.08);
+    rig.spine.rotation.set(0.17 + aim * 0.2, 0, 0);
+    rig.head.rotation.set(1.19 + aim * 0.6, 0, rig.headRoll);
+    rig.arms.rotation.set(1.34 + aim * 0.8, 0, 0);
+    rig.gun.position.copy(rig.gunRest);
+    for (const leg of [rig.L, rig.R]) {
+      const bend = 0.16 + 0.15 * leg.side * crawl;
+      _ankle.set(leg.hip.x + leg.side * (0.15 + bend * 0.4), leg.hip.y - (THIGH + SHIN) + 0.025 + bend * 0.22, 0.015);
+      poseLeg(rig, leg, _ankle, 0.48, -leg.side * 0.6);
+    }
+    poseArms(rig);
+    return;
+  }
+
   // Hips turn toward the movement direction; the spine counter-rotates so the gun stays on target.
   const ma = pose.moveAng || 0;
   const backwards = moving && Math.abs(ma) > Math.PI * 0.6;

@@ -18,7 +18,7 @@ import { openGame, outDir, sleep } from '../lib/game.mjs';
 
 const dir = outDir('arena-online', process.argv[2]);
 fs.mkdirSync(dir, { recursive: true });
-const PORT = 8799, SERVER = `http://localhost:${PORT}`;
+const PORT = Number(process.env.ARENA_PORT || 8799), SERVER = `http://localhost:${PORT}`;
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'airblops-arena-'));
 // (its own small environment: never the real database or password)
 const server = spawn(process.execPath, [new URL('../../server/src/index.js', import.meta.url).pathname], {
@@ -98,7 +98,21 @@ const full = await a.get(async () => (await window.airblops.Net.listServers()).m
 check(full[0] === 'ar 2/2', `the server is full (${full})`);
 
 // --- a kill, a trade, time up
-await live(); await a.hit(150);
+await live();
+const remoteHead = async (prone) => {
+  await b.page.waitForFunction((wanted) => window.airblops.Net.matchPeers()[0]?.prone === wanted, { timeout: 5000 }, prone);
+  return b.get(() => {
+    const peer = window.airblops.Net.matchPeers()[0];
+    const head = peer.hitMeshes.find((m) => m.userData.hitZone === 'head');
+    return head.getWorldPosition(peer.pos.clone()).y - peer.pos.y;
+  });
+};
+await a.page.keyboard.press('KeyZ');
+const low = await remoteHead(true);
+await a.page.keyboard.press('KeyZ');
+const high = await remoteHead(false);
+check(low > 0.3 && low < 0.65 && high > 1.4, `remote head follows prone and standing (${low.toFixed(2)} / ${high.toFixed(2)} m)`);
+await a.hit(150);
 [x, y] = await over(); agree(x, y, '1 – 0', 'Ana kills Rui');
 await b.shot('3-lost');
 [x, y] = await countdown(2);

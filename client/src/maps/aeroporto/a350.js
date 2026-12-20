@@ -95,7 +95,7 @@ function hullColliders(B) {
     const cx = (xa + xb) / 2, [, hh, cy] = sec(cx);
     // Floor and the lower lobe (two slabs, each as wide as the hull at its lower edge)
     const half = (y) => minHalf(xa, xb, y);
-    put(xa, xb, F - 0.35, F, -half(F - 0.35), half(F - 0.35));
+    put(xa, xb, F - 0.35, F, -half(F - 0.35), half(F - 0.35), { ...metal, topSurface: 'fabric' });
     const yb = cy - hh * 0.9, ym = (yb + F - 0.35) / 2;
     put(xa, xb, ym, F - 0.35, -half(ym), half(ym));
     put(xa, xb, yb, ym, -half(yb), half(yb));

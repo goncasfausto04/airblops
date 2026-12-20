@@ -17,8 +17,8 @@ const profile = { name: 'Player_01', classId: 'soldier', mode: 'FFA', players: 6
 /** Physics & movement tuning shared by the player and bots. */
 const PHYS = {
   gravity: 21, stepHeight: 0.56,
-  playerRadius: 0.38, standHeight: 1.76, crouchHeight: 1.2,
-  eyeStand: 1.64, eyeCrouch: 1.08,
+  playerRadius: 0.38, standHeight: 1.76, crouchHeight: 1.2, proneHeight: 0.68,
+  eyeStand: 1.64, eyeCrouch: 1.08, eyeProne: 0.46, chestProne: 0.3, crawlMult: 0.22,
   walkSpeed: 6.0, sprintMult: 1.42, crouchMult: 0.5, jumpSpeed: 7.6
 };
 

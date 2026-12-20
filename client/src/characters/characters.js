@@ -31,7 +31,7 @@
  *   Characters.dispose(group)      remove it and free its skeleton (the meshes are shared)
  *   Characters.prewarm()           build the shared meshes and every gun's gloves while the page idles
  *   Characters.animate(rig, dt, pose)
- *        pose: { speed, moveAng, crouch 0..1, lean -1..1, pitch, flinch, kick, low 0..1 (gun lowered),
+ *        pose: { speed, moveAng, crouch 0..1, prone, lean -1..1, pitch, flinch, kick, low 0..1 (gun lowered),
  *                dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
  * ========================================================================== */
 import * as THREE from 'three';

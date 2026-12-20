@@ -110,6 +110,7 @@ const ACTIONS = {
   slot2: () => Player.switchSlot(2),
   slot3: () => Player.switchSlot(3),
   slot4: () => Player.switchSlot(4),
+  prone: () => Player.toggleProne(),
   lastWeapon: () => Player.switchSlot(S.player.lastSlot),
   reload: () => Player.startReload(),
   grenade: () => Player.throwGrenade(),

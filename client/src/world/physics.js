@@ -2,6 +2,7 @@
  * Physics queries against the analytic box colliders.
  *
  * resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
+ * canRise(pos, radius, height), floorSurface(pos), shotSpace(source, listener?)
  * raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface, collider } | null
  *     shotOnly: true (what stops bullets), false (every collider), 'move' (what stops movement)
  *     The returned object is reused: copy what you need before the next call.
@@ -13,7 +14,7 @@ import { Config } from '../core/config.js';
 import { SUN_DIR, colliders } from './state.js';
 
 export function resolveMovement(pos, radius, height, velY) {
-  const stepH = Config.PHYS.stepHeight, rSq = radius * radius, n = colliders.length;
+  const stepH = height === Config.PHYS.proneHeight ? 0.28 : Config.PHYS.stepHeight, rSq = radius * radius, n = colliders.length;
   for (let i = 0; i < n; i++) {
     const c = colliders[i];
     if (!c.move) continue;
@@ -72,9 +73,37 @@ function headroom(pos, fr, y, height, stepH) {
   return true;
 }
 
+/** Test the whole body before rising, including a roof below crouch height. */
+export function canRise(pos, radius, height) {
+  // Match the round collision body. A square footprint catches outside corners
+  // even when the player is clear of the wall.
+  for (const c of colliders) {
+    if (!c.move || c.maxY <= pos.y + Config.PHYS.stepHeight || c.minY >= pos.y + height - 0.04) continue;
+    if (!footprint(c, pos, radius)) continue;
+    const dx = pos.x - c.cx, dz = pos.z - c.cz;
+    const x = Math.max(0, Math.abs(dx * c.cos - dz * c.sin) - c.hx);
+    const z = Math.max(0, Math.abs(dx * c.sin + dz * c.cos) - c.hz);
+    if (x * x + z * z < radius * radius - 1e-8) return false;
+  }
+  return true;
+}
+
+/** Sample only on contact sounds. A foot can be supported at the edge of a slab. */
+export function floorSurface(pos) {
+  let nearest = 0.09, surface = Math.abs(pos.y) < 0.09 ? 'concrete' : null;
+  for (const c of colliders) {
+    const gap = Math.abs(c.maxY - pos.y);
+    if (gap < nearest && c.move && !c.thin && footprint(c, pos, 0.26)) {
+      nearest = gap;
+      surface = c.topSurface || c.surface;
+    }
+  }
+  return surface;
+}
+
 // Ray vs all colliders + ground plane. Returns {dist, point, normal, surface} or null
 const _hit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: 'concrete', collider: null };
-export function raycast(o, d, maxDist = 200, shotOnly = true) {
+export function raycast(o, d, maxDist = 200, shotOnly = true, testOnly = false) {
   let best = maxDist, bc = null, bnx = 0, bny = 0, bnz = 0;
   const moveOnly = shotOnly === 'move';
   for (let i = 0, n = colliders.length; i < n; i++) {
@@ -107,6 +136,7 @@ export function raycast(o, d, maxDist = 200, shotOnly = true) {
       if (t2 < tmax) tmax = t2;
     }
     if (tmin > tmax || tmax < 0 || tmin < 0) continue;
+    if (tmin < best && testOnly) return true;
     if (tmin < best) {
       best = tmin; bc = c;
       const lnx = ax === 0 ? sg : 0, lnz = ax === 2 ? sg : 0;
@@ -118,15 +148,25 @@ export function raycast(o, d, maxDist = 200, shotOnly = true) {
     if (tg > 0 && tg < best) { best = tg; bc = null; bnx = 0; bny = 1; bnz = 0; }
   }
   if (best >= maxDist) return null;
+  if (testOnly) return true;
   _hit.dist = best;
   _hit.point.copy(o).addScaledVector(d, best);
   _hit.normal.set(bnx, bny, bnz);
-  _hit.surface = bc ? bc.surface : 'concrete';
+  _hit.surface = bc ? (bny === 1 && bc.topSurface) || bc.surface : 'concrete';
   _hit.collider = bc;
   return _hit;
 }
 
 const _ro = new THREE.Vector3(), _rd = new THREE.Vector3();
+// Boolean probes leave the shared bullet hit intact, including for mirrored bot shots.
+const up = new THREE.Vector3(0, 1, 0);
+export function shotSpace(source, listener) {
+  const indoor = !!raycast(source, up, 8, true, true);
+  const d = listener ? _rd.subVectors(listener, source).length() : 0;
+  const muffled = d > 0.5 && !!raycast(source, _rd.multiplyScalar(1 / d), d - 0.05, true, true);
+  return { indoor, muffled };
+}
+
 export function lineClear(a, b) {
   _rd.subVectors(b, a);
   const dist = _rd.length();

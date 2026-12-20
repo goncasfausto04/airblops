@@ -41,7 +41,8 @@ for (const name of names) {
       } else if (type === 'cry') {   // one cry as Zombies plays it: 2 s, its level sin² (zombies/index.js updateScreams)
         const h = Sfx.scream({ shrill: kind === 'shrill' });
         for (let s = 0; s < 2; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, Math.pow(Math.sin(Math.PI * Math.min(1, (s / 2) * 1.1)), 2), s);
-      } else Sfx.play(type, { kind, suppressed: sup === 'sup', pos: positional ? { x: 0, y: 1.6, z: -6 } : null, important: true });
+      } else Sfx.play(type, { kind, surface: kind, suppressed: sup === 'sup', indoor: sup === 'indoor',
+        muffled: sup === 'muffled', crawl: sup === 'crawl', pos: positional ? { x: 0, y: 1.6, z: sup === 'far' ? -60 : -6 } : null, important: true });
       if (!made.length) return { error: 'no context made' };
       Sfx.setVolume(1);
       const buf = await made[0].startRendering();

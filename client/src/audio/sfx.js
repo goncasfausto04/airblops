@@ -85,7 +85,7 @@ function bus() { return ctx ? { ctx, out: master, reverb: reverbIn } : null; }
 function setListener(pos, yaw) { L.x = pos.x; L.y = pos.y; L.z = pos.z; L.yaw = yaw; }
 
 /** Output chain for one sound: gain -> distance low-pass -> stereo pan -> master (+ reverb send). Returns the input node. */
-function chain(pos, vol, rev = 0.25) {
+function chain(pos, vol, rev = 0.25, space = null) {
   const g = ctx.createGain();
   let node = g;
   let outVol = vol;
@@ -95,6 +95,7 @@ function chain(pos, vol, rev = 0.25) {
     outVol = vol / (1 + Math.pow(dist / 10, 1.4));
     const lp = ctx.createBiquadFilter();
     lp.type = 'lowpass'; lp.frequency.value = Math.max(700, 18000 / (1 + dist * 0.09));
+    if (space?.muffled) { lp.frequency.value = 780; outVol *= 0.42; }
     g.connect(lp); node = lp;
     if (ctx.createStereoPanner && dist > 0.05) {
       const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw);
@@ -103,6 +104,14 @@ function chain(pos, vol, rev = 0.25) {
       node.connect(p); node = p;
     }
     rev = Math.min(0.9, rev + dist * 0.012);
+  }
+  if (space?.indoor) {
+    // A short first reflection before the diffuse tail. Keep it behind the direct crack.
+    const wall = ctx.createDelay(0.1), gain = ctx.createGain();
+    wall.delayTime.value = 0.032; gain.gain.value = 0.23;
+    node.connect(wall); wall.connect(gain); gain.connect(master);
+    rev = Math.min(0.9, rev + 0.28);
+    outVol *= 0.94;
   }
   g.gain.value = outVol;
   node.connect(master);
@@ -368,6 +377,27 @@ function melody(dest, t, notes, beat, o = {}) {
   notes.forEach(([semi, at, len]) => tone(dest, t + at * beat, len * beat, { type: o.type || 'triangle', f0: 440 * Math.pow(2, semi / 12), vol: o.vol ?? 0.5, attack: o.attack || 0.004 }));
 }
 
+// Sole contact, material resonance and the following scuff share the same strike.
+const CONTACT = {
+  concrete: { grit: 1250, body: 125, level: 1 },
+  wood: { grit: 790, body: 168, level: 0.95, ring: 320 },
+  metal: { grit: 2050, body: 138, level: 0.9, ring: 870 },
+  glass: { grit: 2400, body: 145, level: 0.8, ring: 1640 },
+  fabric: { grit: 520, body: 94, level: 0.65 }
+};
+
+function contact(t, pos, opts, land) {
+  const mat = CONTACT[opts.surface] || CONTACT.concrete;
+  const out = chain(pos, (opts.volume ?? (land ? 0.22 : 0.16)) * mat.level, 0.05);
+  const k = 0.91 + Math.random() * 0.18;
+  if (!opts.crawl) {
+    tone(out, t, land ? 0.13 : 0.065, { f0: mat.body * k * (land ? 0.72 : 1), f1: 48, vol: land ? 0.65 : 0.48 });
+    if (mat.ring) tone(out, t, land ? 0.23 : 0.14, { f0: mat.ring * k, vol: land ? 0.21 : 0.13 });
+  }
+  noise(out, t, opts.crawl ? 0.26 : land ? 0.15 : 0.085, { type: 'bandpass', freq: mat.grit * k, q: 1, vol: 0.86, attack: opts.crawl ? 0.04 : 0.002 });
+  if (land || opts.crawl) noise(out, t + 0.04, 0.14, { freq: mat.grit * 1.4, vol: 0.42 });
+}
+
 function play(type, opts = {}) {
   const c = unlock();
   if (!c) return;
@@ -378,7 +408,7 @@ function play(type, opts = {}) {
   switch (type) {
     case 'shot': {
       if (opts.kind === 'ion') {   // the Zephyr: a falling zap and a crackle, a thump, the fan winding back up
-        const out = chain(pos, (opts.volume ?? 1) * 0.5, pos ? 0.3 : 0.25), j = 0.94 + Math.random() * 0.12;
+        const out = chain(pos, (opts.volume ?? 1) * 0.5, pos ? 0.3 : 0.25, opts), j = 0.94 + Math.random() * 0.12;
         tone(out, t, 0.24, { type: 'sawtooth', f0: 1500 * j, f1: 170, vol: 0.32 });
         tone(out, t, 0.13, { type: 'sine', f0: 2400 * j, f1: 640, vol: 0.34 });
         noise(out, t, 0.16, { type: 'bandpass', freq: 3200, freqEnd: 900, q: 2.2, vol: 0.55 });
@@ -388,7 +418,7 @@ function play(type, opts = {}) {
       }
       const kind = SHOT[opts.kind] ? opts.kind : 'rifle', p = SHOT[kind];
       const sup = !!opts.suppressed && GUN_KINDS.some(([k, s]) => s && k === kind);
-      const out = chain(pos, (opts.volume ?? 1) * p.vol * (sup ? SUPPRESSED : 1), sup ? 0.05 : p.rev);
+      const out = chain(pos, (opts.volume ?? 1) * p.vol * (sup ? SUPPRESSED : 1), sup ? 0.05 : p.rev, opts);
       // with distance the near take gives way to the far one: from 12 m, all of it by 60 m
       const d = pos ? Math.hypot(pos.x - L.x, pos.y - L.y, pos.z - L.z) : 0;
       const k = Math.max(0, Math.min(1, (d - 12) / 48));
@@ -396,13 +426,7 @@ function play(type, opts = {}) {
       if (k > 0) report(out, t, kind, sup, true, k);
       break;
     }
-    case 'footstep': {
-      const out = chain(pos, opts.volume ?? 0.16, 0.05);
-      const f = 380 + Math.random() * 260;
-      noise(out, t, 0.075, { type: 'bandpass', freq: f * 2.2, q: 1.1, vol: 0.9 });
-      tone(out, t, 0.05, { type: 'sine', f0: f * 0.25, f1: 50, vol: 0.5 });
-      break;
-    }
+    case 'footstep': case 'land': contact(t, pos, opts, type === 'land'); break;
     case 'explosion': {
       const out = chain(pos, 1.0, 0.65);
       noise(out, t, 1.4, { type: 'lowpass', freq: 1400, freqEnd: 120, vol: 1.0 });
@@ -475,12 +499,21 @@ function play(type, opts = {}) {
         noise(out, t, 0.06, { type: 'bandpass', freq: 900, q: 1.4, vol: 0.9 });
       } else if (surf === 'glass') {
         for (let i = 0; i < 4; i++) tone(out, t + i * 0.02, 0.08, { type: 'sine', f0: 3500 + Math.random() * 3000, vol: 0.25 });
+      } else if (surf === 'fabric') {
+        noise(out, t, 0.095, { freq: 720, vol: 0.82 });
+        noise(out, t + 0.012, 0.09, { type: 'bandpass', freq: 1900, vol: 0.23 });
       } else if (surf === 'flesh') {
         noise(out, t, 0.06, { type: 'lowpass', freq: 600, vol: 0.9 });
       } else {
         noise(out, t, 0.07, { type: 'bandpass', freq: 1700, q: 0.9, vol: 0.9 });
       }
-      if (opts.ricochet && Math.random() < 0.35) tone(out, t + 0.02, 0.28, { type: 'sine', f0: 3200, f1: 1100, vol: 0.18 });
+      // Splinters and stone chips settle after the initial strike.
+      if (surf === 'wood' || surf === 'concrete') {
+        const f = surf === 'wood' ? 740 : 2100;
+        for (let i = 0; i < 3; i++) noise(out, t + 0.045 + i * 0.049 + Math.random() * 0.03, 0.046,
+          { type: 'bandpass', freq: f * (0.8 + Math.random() * 0.6), q: 1.8, vol: 0.32 / (i + 1) });
+      }
+      if (surf === 'metal' && opts.ricochet && Math.random() < 0.35) tone(out, t + 0.02, 0.28, { type: 'sine', f0: 3200, f1: 1100, vol: 0.18 });
       break;
     }
     case 'knife_slash': { const out = chain(null, 0.35, 0.04); noise(out, t, 0.2, { type: 'bandpass', freq: 600, freqEnd: 3200, q: 1.6, vol: 0.8, attack: 0.04 }); break; }
@@ -493,7 +526,6 @@ function play(type, opts = {}) {
     }
     case 'nade_pin': { const out = chain(null, 0.3, 0.03); click(out, t, 4200, 0.8); tone(out, t + 0.02, 0.08, { type: 'triangle', f0: 5400, vol: 0.2 }); break; }
     case 'nade_bounce': { const out = chain(pos, 0.3, 0.05); tone(out, t, 0.08, { type: 'triangle', f0: 1700 + Math.random() * 500, f1: 1200, vol: 0.6 }); click(out, t, 1400, 0.5); break; }
-    case 'land': { const out = chain(null, 0.22, 0.02); noise(out, t, 0.12, { type: 'lowpass', freq: 500, vol: 0.9 }); tone(out, t, 0.1, { type: 'sine', f0: 90, f1: 40, vol: 0.6 }); break; }
     case 'slide': { const out = chain(null, 0.2, 0.02); noise(out, t, 0.42, { type: 'bandpass', freq: 700, freqEnd: 350, q: 0.8, vol: 0.8, attack: 0.03 }); break; }
     case 'jump': { const out = chain(null, 0.12, 0.01); noise(out, t, 0.08, { type: 'bandpass', freq: 600, q: 1, vol: 0.6 }); break; }
     case 'streak': {

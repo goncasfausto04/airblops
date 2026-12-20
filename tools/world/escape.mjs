@@ -1,6 +1,6 @@
 /**
  * Tries to get out of the A350's flight deck through its walls: thousands of random visits (walking,
- * sprinting, crouching, jumping) with the game's own movement resolver, at 60 and 30 frames a second.
+ * sprinting, crouching, crawling, jumping) with the game's own movement resolver, at 60 and 30 frames a second.
  * Fails (exit 1) if a body ends up outside the hull or ahead of the pilots' seat backs, where it must
  * not go. Leaving by the cockpit door is fine.
  *
@@ -25,11 +25,16 @@ const out = await page.evaluate((N) => {
         if (i % Math.round(fps / 3) === 0) {
           a = rnd() < 0.5 ? rnd() * Math.PI * 2 : (rnd() - 0.5) * 2.4;
           speed = P.walkSpeed * (rnd() < 0.4 ? P.sprintMult : 1);
-          if (grounded) h = rnd() < 0.3 ? P.crouchHeight : P.standHeight;   // (standing up in the air needs headroom)
+          if (grounded) {
+            const stance = rnd();
+            const next = stance < 0.2 ? P.proneHeight : stance < 0.5 ? P.crouchHeight : P.standHeight;
+            if (next <= h || World.canRise(p, P.playerRadius, next)) h = next;
+            if (h === P.proneHeight) speed = P.walkSpeed * P.crawlMult;
+          }
         }
         const was = p.clone();
         p.x += Math.cos(a) * speed * dt; p.z += Math.sin(a) * speed * dt;
-        if (grounded && rnd() < 0.2) { h = P.standHeight; vy = P.jumpSpeed; }
+        if (grounded && h !== P.proneHeight && rnd() < 0.2 && World.canRise(p, P.playerRadius, P.standHeight)) { h = P.standHeight; vy = P.jumpSpeed; }
         vy -= P.gravity * dt; p.y += vy * dt;
         const r = World.resolveMovement(p, P.playerRadius, h, vy);
         vy = r.velY; grounded = r.grounded;

@@ -28,7 +28,11 @@ export function building(B, M) {
 
 /** Pale stone, with carpet only where people sit. The physics' own ground is the floor. */
 function floors(B, O) {
-  const flat = (P, x0, z0, x1, z1, mat, tint, y) => P.vis(B.plane(x1 - x0, z1 - z0), mat, (x0 + x1) / 2, y, (z0 + z1) / 2, { ...c, tint });
+  const flat = (P, x0, z0, x1, z1, mat, tint, y) => {
+    const x = (x0 + x1) / 2, z = (z0 + z1) / 2;
+    P.vis(B.plane(x1 - x0, z1 - z0), mat, x, y, z, { ...c, tint });
+    if (mat === O.carpet) P.collider(x, -0.01, z, x1 - x0, 0.02, z1 - z0, 0, { surface: 'fabric', map: false });
+  };
   flat(B, -HX - 0.3, -HZ - 0.3, HX + 0.3, HZ + 0.3, O.stone, 0xcdbfa8, 0);
   [false, true].forEach((turn) => {
     const P = placed(B, { turn });
@@ -200,7 +204,7 @@ function parapet(P, O, axis, at, from, to) {
 
 /** A floor up there: carpet on top, plain underneath. */
 function slab(P, O, x0, z0, x1, z1) {
-  P.boxMM(x0, LOFT - SLAB, z0, x1, LOFT, z1, O.plain, { tint: C.white, map: false });
+  P.boxMM(x0, LOFT - SLAB, z0, x1, LOFT, z1, O.plain, { tint: C.white, topSurface: 'fabric', map: false });
   P.vis(P.plane(x1 - x0, z1 - z0), O.carpet, (x0 + x1) / 2, LOFT + 0.005, (z0 + z1) / 2, { ...c, tint: 0x9a9c99, groundY: LOFT });
 }
 

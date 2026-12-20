@@ -236,13 +236,13 @@ function recordNote(r) {
 function teamList() {
   let me = team.get('self');
   if (!me) { me = { key: 'self' }; team.set('self', me); }
-  Object.assign(me, { pos: P.pos, standing: standing(), name: P.name, peer: null });
+  Object.assign(me, { pos: P.pos, prone: P.prone, standing: standing(), name: P.name, peer: null });
   const peers = zmPeers();
   for (const k of team.keys()) if (k !== 'self' && !peers.some((p) => p.id === k)) team.delete(k);
   peers.forEach((p) => {
     let t = team.get(p.id);
     if (!t) { t = { key: p.id }; team.set(p.id, t); }
-    Object.assign(t, { pos: p.pos, standing: !p.dead && !p.down, name: p.name, peer: p });
+    Object.assign(t, { pos: p.pos, prone: p.prone, standing: !p.dead && !p.down, name: p.name, peer: p });
   });
   return [...team.values()];
 }
@@ -534,7 +534,7 @@ function zombieDied(z, killer, zone, gun) {
 function burst(z, killer, gun) {
   z.burst = true;
   const R = ZM.bloat.radius, at = new THREE.Vector3(z.pos.x, z.pos.y + 1.1, z.pos.z);
-  const me = _v.set(P.pos.x, P.pos.y + 1, P.pos.z), d = at.distanceTo(me);
+  const me = _v.set(P.pos.x, P.pos.y + (P.prone ? Config.PHYS.chestProne : 1), P.pos.z), d = at.distanceTo(me);
   Effects.bloaterBurst(at, Math.max(0, 1 - d / 12) * 0.6);
   Sfx.play('z_burst', { pos: at });
   if (d < R && standing() && World.lineClear(at, me)) hurt(Math.round(ZM.bloat.playerDamage * (1 - d / R)), at);

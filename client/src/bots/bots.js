@@ -190,7 +190,7 @@ function perceive(b, ctx, now) {
       const hd = Math.hypot(dx, dz) || 1;
       if ((fx * dx + fz * dz) / hd < 0.3) return;
     }
-    const chestY = crouched ? 0.85 : 1.25, headY = crouched ? 1.15 : 1.6;
+    const chestY = ent.prone ? Config.PHYS.chestProne : crouched ? 0.85 : 1.25, headY = ent.prone ? Config.PHYS.eyeProne : crouched ? 1.15 : 1.6;
     _tp.set(p.x, p.y + chestY, p.z);
     let vis = World.lineClear(_eye, _tp);
     if (!vis) { _tp.y = p.y + headY; vis = World.lineClear(_eye, _tp); }
@@ -376,7 +376,7 @@ function fireAt(b, ctx, now, dist) {
   const head = hit && Math.random() < (wep.isSniper ? 0.22 : 0.1) * b.skill;
   muzzleOf(b, _mz);
   const tp = tgt.pos;
-  _aim.set(tp.x, tp.y + (head ? (crouched ? 1.15 : 1.6) : (crouched ? 0.8 : 1.2)), tp.z);
+  _aim.set(tp.x, tp.y + (tgt.prone ? (head ? Config.PHYS.eyeProne : Config.PHYS.chestProne) : head ? (crouched ? 1.15 : 1.6) : (crouched ? 0.8 : 1.2)), tp.z);
   if (!hit) {
     const miss = 0.5 + dist * 0.035;
     _aim.x += (Math.random() - 0.5) * miss * 2; _aim.y += (Math.random() - 0.3) * miss; _aim.z += (Math.random() - 0.5) * miss * 2;
@@ -389,7 +389,7 @@ function fireAt(b, ctx, now, dist) {
   const blocked = hit && end !== _aim;
   const landed = hit && !blocked;
   ctx.onShot?.(b, end, (wallHit && !landed ? SHOT_FLAGS.wall : 0) | (landed ? SHOT_FLAGS.body : 0) | (landed && head ? SHOT_FLAGS.head : 0));
-  shotEffects(b, _mz, end);
+  shotEffects(b, _mz, end, ctx.cameraPos);
   if (!landed) {
     if (wallHit) wallImpact(wallHit, ctx.cameraPos);
     whiz(_mz, _d, ctx.cameraPos);
@@ -407,7 +407,7 @@ function fireAt(b, ctx, now, dist) {
 }
 
 /** Tracer, muzzle flash, gunshot and broken glass of one bot shot (the host and the mirrors alike). */
-function shotEffects(b, from, end) {
+function shotEffects(b, from, end, cameraPos) {
   const wep = Config.WEAPONS[b.weaponId];
   Effects.shatterAlong(from, end);
   Effects.tracer(from, end, 0xffb070, { opacity: 0.85 });
@@ -415,7 +415,17 @@ function shotEffects(b, from, end) {
     Effects.muzzle(from, wep.pellets ? 1.3 : 0.9, true);
     b.lastFireT = performance.now() / 1000;   // shows on the minimap (ui/map.js)
   }
-  Sfx.play('shot', { kind: wep.audio, suppressed: wep.suppressed, pos: from, volume: 0.9 });
+  Sfx.play('shot', { ...World.shotSpace(from, cameraPos), kind: wep.audio, suppressed: wep.suppressed, pos: from, volume: 0.9 });
+}
+
+function footsteps(b, speed, dt, cameraPos) {
+  if (speed <= 2.4 || b.crouch >= 0.5) return;
+  b.stepAcc += speed * dt;
+  if (b.stepAcc < 1.7) return;
+  b.stepAcc %= 1.7;
+  if (cameraPos.distanceTo(b.pos) >= 26) return;
+  const surface = World.floorSurface(b.pos);
+  if (surface) Sfx.play('footstep', { pos: b.pos, surface, volume: 0.32 });
 }
 
 function wallImpact(hit, cameraPos) {
@@ -466,7 +476,7 @@ function update(dt, ctx) {
       const tp = b.target.pos;
       const dx = tp.x - b.pos.x, dz = tp.z - b.pos.z, dist = Math.hypot(dx, dz) || 1;
       faceYaw = Math.atan2(-dx, -dz);
-      b.pitch = Math.atan2(tp.y + 1.2 - (b.pos.y + 1.45), dist);
+      b.pitch = Math.atan2(tp.y + (b.target.prone ? Config.PHYS.chestProne : 1.2) - (b.pos.y + 1.45), dist);
       if (!b.route && b.pos.y < 0.8) {
         b.strafeT -= dt;
         if (b.strafeT <= 0) { b.strafeT = 0.6 + Math.random() * 1.1; b.strafeDir = Math.random() < 0.75 ? -b.strafeDir : b.strafeDir; b.wantCrouch = !wep.pellets && Math.random() < (wep.isSniper ? 0.6 : 0.22); }
@@ -534,10 +544,7 @@ function update(dt, ctx) {
     Characters.animate(b.rig, dt, { speed: hs, moveAng, crouch: b.crouch, pitch: b.pitch, flinch: b.flinch, kick: b.kick });
 
     // footsteps
-    if (hs > 2.4 && b.crouch < 0.5) {
-      b.stepAcc += hs * dt;
-      if (b.stepAcc > 1.7) { b.stepAcc = 0; if (ctx.cameraPos.distanceTo(b.pos) < 26) Sfx.play('footstep', { pos: b.pos, volume: 0.32 }); }
-    }
+    if (res.grounded) footsteps(b, hs, dt, ctx.cameraPos);
 
     // ---- Weapon handling ----
     b.fireCd -= dt;
@@ -629,10 +636,7 @@ function updateMirror(dt, cameraPos) {
     const hs = Math.hypot(b.vel.x, b.vel.z);
     const moveAng = hs > 0.3 ? angDiff(Math.atan2(-b.vel.x, -b.vel.z), b.yaw) : 0;
     Characters.animate(b.rig, dt, { speed: hs, moveAng, crouch: b.crouch, pitch: b.pitch, flinch: b.flinch, kick: b.kick });
-    if (hs > 2.4 && b.crouch < 0.5) {
-      b.stepAcc += hs * dt;
-      if (b.stepAcc > 1.7) { b.stepAcc = 0; if (cameraPos.distanceTo(b.pos) < 26) Sfx.play('footstep', { pos: b.pos, volume: 0.32 }); }
-    }
+    footsteps(b, hs, dt, cameraPos);
   }
 }
 
@@ -641,7 +645,7 @@ function showShot(b, end, flags, cameraPos) {
   if (b.dead) return;
   b.kick = 1;
   muzzleOf(b, _mz);
-  shotEffects(b, _mz, end);
+  shotEffects(b, _mz, end, cameraPos);
   const dist = _mz.distanceTo(end);
   if (dist < 0.05) return;
   _d.subVectors(end, _mz).multiplyScalar(1 / dist);

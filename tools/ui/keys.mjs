@@ -43,6 +43,7 @@ await open();
 await page.screenshot({ path: `${dir}/defaults.png` });
 check('defaults shown', await text(box('forward')) === 'W' && await text(box('crouch', 1)) === 'Ctrl' && await text(box('fire')) === 'Left mouse');
 
+check('prone and last weapon defaults', await text(box('prone')) === 'Z' && await text(box('lastWeapon')) === 'B');
 await set('forward', 'KeyI');
 check('a key is bound', await text(box('forward')) === 'I', await text(box('forward')));
 await page.click(box('jump')); await page.screenshot({ path: `${dir}/waiting.png` });

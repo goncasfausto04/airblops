@@ -14,6 +14,8 @@
 import * as THREE from 'three';
 import { SLOTS, fits } from '@shared/attachments.js';
 import { SKINS, SKIN_GUNS } from '@shared/skins.js';
+import { Sfx } from '../audio/sfx.js';
+import { World } from '../world/index.js';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
@@ -79,7 +81,7 @@ export function createRemotePlayer(scene, id, state) {
     id, name: state.name, team: state.team, weaponId, look, lookKey: Weapons.lookKey(look), level: state.lvl || 0,
     group: null, rig: null, hitMeshes: [], sprite: makeNameSprite(state.name, tagColor(state.mode), state.lvl),
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
-    yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: 0, lean: 0, targetLean: 0,
+    yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: state.crouch ? 1 : 0, prone: state.prone, step: state.step, lastStep: state.step, lean: 0, targetLean: 0,
     dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
     mode: state.mode, down: false, hp: state.hp, score: 0, inMatch: state.inMatch
   };
@@ -99,7 +101,7 @@ export function applyState(p, s) {
   p.lastSeen = U.now();
   p.targetPos.set(s.x, s.y, s.z);
   if (p.pos.distanceTo(p.targetPos) > SNAP) { p.pos.copy(p.targetPos); p.yaw = s.yaw; }   // a spawn: don't slide across the map
-  p.targetYaw = s.yaw; p.pitch = s.pitch; p.crouch = s.crouch ? 1 : 0; p.targetLean = s.lean || 0;
+  p.targetYaw = s.yaw; p.pitch = s.pitch; p.crouch = s.crouch ? 1 : 0; p.prone = s.prone; p.step = s.step; p.targetLean = s.lean || 0;
   if ((s.dead || s.down) && !(p.dead || p.down)) p.deathT = 0;
   p.dead = s.dead; p.down = s.down; p.team = s.team;
   if (s.name !== p.name || (s.lvl || 0) !== p.level || s.mode !== p.mode) {   // a new tag (rare: a level up, a mode change)
@@ -127,12 +129,23 @@ export function animateRemotePlayer(p, dt) {
   p.group.position.copy(p.pos); p.group.rotation.y = p.yaw;
   const fallen = p.dead || p.down;
   if (fallen) p.deathT += dt;
-  p.sprite.position.y = fallen ? 0.8 : 2.15;   // over the body when down
+  // A prone casualty is already face down. Skip the upright start of the fall.
+  if (fallen && p.prone) p.deathT = Math.max(0.62, p.deathT);
+  p.sprite.position.y = fallen || p.prone ? 0.8 : p.crouch ? 1.8 : 2.15;   // over the body when down
   p.sprite.visible = !p.dead;                  // no tag on a corpse
   // up close the tag would fill the screen: within 5 m it keeps the same size on screen
   const near = U.clamp(S.three.camera.position.distanceTo(p.pos) / 5, 0.3, 1);
   p.sprite.scale.set(1.55 * near, 0.39 * near, 1);
   const speed = Math.hypot(p.vel.x, p.vel.z);
+  // Play the sender's actual contacts once, never the interpolation toward a snapshot.
+  if (p.step !== p.lastStep) {
+    const contact = p.step === ((p.lastStep + 1) & 255);
+    p.lastStep = p.step;
+    if (contact && !fallen && S.three.camera.position.distanceTo(p.pos) < 26) {
+      const surface = World.floorSurface(p.targetPos);
+      if (surface) Sfx.play('footstep', { pos: p.pos, surface, crawl: p.prone, volume: p.prone ? 0.06 : p.crouch ? 0.1 : 0.26 });
+    }
+  }
   const moveAng = speed > 0.3 ? U.angDiff(Math.atan2(-p.vel.x, -p.vel.z), p.yaw) : 0;
-  Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, lean: p.lean, pitch: p.pitch, dead: fallen, deathT: p.deathT, deathStyle: p.down ? 2 : 0 });
+  Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, prone: p.prone, lean: p.lean, pitch: p.pitch, dead: fallen, deathT: p.deathT, deathStyle: p.prone ? 1 : p.down ? 2 : 0 });
 }

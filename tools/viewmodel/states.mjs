@@ -3,7 +3,7 @@
  * walking, crouch-walking or aiming while walking, to see an animation as it plays.
  *
  *   node viewmodel/states.mjs [ids] [state] [frames] [outdir]     e.g. node viewmodel/states.mjs usp,deagle sprint 6
- *   state: sprint (default) | walk | crouch | ads | idle, or a one-shot action standing still:
+ *   state: sprint (default) | walk | crouch | prone | crawl | ads | idle, or a one-shot action standing still:
  *          attack (one left click: a shot, or the knife's slash) | attack2 (two quick slashes) |
  *          stab (a right click: the knife's heavy stab) | inspect (V) | reload (a shot, then R),
  *          or switch: sprinting, then a press of 2 (from the gun to the class's secondary, mid-run)
@@ -21,12 +21,14 @@ const gap = +(process.env.GAP || 90);
 const out = outDir('states', process.argv[5]);
 fs.mkdirSync(out, { recursive: true });
 const { browser, page, errors } = await openGame();
-const keys = { sprint: ['KeyW', 'ShiftLeft'], switch: ['KeyW', 'ShiftLeft'], walk: ['KeyW'], crouch: ['KeyW', 'KeyC'], ads: ['KeyW'], idle: [], attack: [], attack2: [], stab: [], inspect: [], reload: [] }[state];
+const keys = { sprint: ['KeyW', 'ShiftLeft'], switch: ['KeyW', 'ShiftLeft'], walk: ['KeyW'], crouch: ['KeyW', 'KeyC'], prone: [], crawl: ['KeyW'], ads: ['KeyW'], idle: [], attack: [], attack2: [], stab: [], inspect: [], reload: [] }[state];
 const start = await page.evaluate(() => window.airblops.S.player.pos.toArray());
 for (const id of ids) {
   await equip(page, id);
   await page.evaluate((p) => { const P = window.airblops.S.player; P.pos.fromArray(p); P.vel.set(0, 0, 0); }, start);
   if (state === 'ads') await page.evaluate(() => window.airblops.Player.setAds(true));
+  const prone = state === 'prone' || state === 'crawl';
+  if (prone) await page.keyboard.press('KeyZ');
   for (const k of keys) await page.keyboard.down(k);
   await sleep(800);   // up to speed, into the pose
   if (state === 'attack') { await page.mouse.down(); await sleep(40); await page.mouse.up(); }
@@ -42,6 +44,7 @@ for (const id of ids) {
   const st = await page.evaluate(() => { const P = window.airblops.S.player; return { sprinting: P.sprinting, speed: +Math.hypot(P.vel.x, P.vel.z).toFixed(1) }; });
   for (const k of keys) await page.keyboard.up(k);
   if (state === 'ads') await page.evaluate(() => window.airblops.Player.setAds(false));
+  if (prone) await page.keyboard.press('KeyZ');
   console.log(id, state, st);
   await sleep(300);
 }

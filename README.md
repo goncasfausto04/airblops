@@ -35,9 +35,10 @@ These are the defaults. To change them, open **Controls** (in the menu, or from 
 |---|---|
 | **WASD** · Shift · Space | move · sprint · jump |
 | **C** / Ctrl | crouch (slide while sprinting) |
+| **Z** | toggle prone · sprint to get up or hold crouch to rise into a crouch |
 | **Mouse** | aim and fire · wheel switches weapon · Shift steadies the scope |
 | **Q · E** | lean |
-| **R · Z · 1–3** | reload · last weapon · pick a weapon |
+| **R · B · 1–3** | reload · last weapon · pick a weapon |
 | **F · G · X** | quick melee · grenade · airstrike |
 | **V · Tab · Esc** | inspect knife · scoreboard · pause / change class |
 

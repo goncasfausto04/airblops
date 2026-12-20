@@ -135,13 +135,13 @@ const handlers = {
         if (msg.kind === 'ion') {                 // a Zephyr bolt (zombies): no brass, no bullet hole
           Effects.ionBolt(a, b);
           Effects.lightFlash(a, 2, 0x74ff7c);
-          Sfx.play('shot', { kind: 'ion', pos: a, volume: 0.9 });
+          Sfx.play('shot', { ...World.shotSpace(a, S.three.camera.position), kind: 'ion', pos: a, volume: 0.9 });
           break;
         }
         remoteImpact(a, b);
         Effects.tracer(a, b, 0x86efac);
         if (!msg.sup) Effects.muzzle(a, 0.9, true);
-        Sfx.play('shot', { kind: msg.kind, suppressed: msg.sup, pos: a, volume: 0.9 });
+        Sfx.play('shot', { ...World.shotSpace(a, S.three.camera.position), kind: msg.kind, suppressed: msg.sup, pos: a, volume: 0.9 });
         break;
       }
       case MSG.HIT: {
@@ -183,7 +183,10 @@ function remoteImpact(a, b) {
   const d = _dir.subVectors(b, a).length();
   if (d < 0.1) return;
   const hit = World.raycast(a, _dir.multiplyScalar(1 / d), d + 0.1, true);
-  if (hit && hit.dist > d - 0.15) Effects.impact(hit.point, hit.normal, hit.surface);
+  if (hit && hit.dist > d - 0.15) {
+    Effects.impact(hit.point, hit.normal, hit.surface);
+    if (S.three.camera.position.distanceTo(hit.point) < 10) Sfx.play('impact', { pos: hit.point, surface: hit.surface, ricochet: true });
+  }
 }
 
 /** Another player's shuriken: fly it from a to b (its aim point), breaking glass on the way. */
@@ -307,7 +310,7 @@ function sendState() {
   send({
     type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, lvl,
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
-    crouch: !!player.crouching, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
+    crouch: !!player.crouching, prone: !!player.prone, step: player.stepCount & 255, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
     mode: modeKey(), down: !!player.down, hp: Math.max(0, Math.ceil(player.hp)),
     kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score))
   });

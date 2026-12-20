@@ -2,7 +2,7 @@
  * Player — the local player: movement, camera and gunplay
  * --------------------------------------------------------------------------
  * State lives in S.player (see createState for every field). Each frame:
- *   updateMovement   WASD, sprint, crouch/slide, jump, collisions, step smoothing
+ *   updateMovement   WASD, sprint, crouch/slide, prone, jump, collisions, step smoothing
  *   updateWeapon     cooldowns, ADS blend, auto-fire, reloads, bolt/pump cycles,
  *                    knife timing, grenade throw, breath hold
  *   updateCamera     eye height, bob, recoil, scope sway, shake, FOV
@@ -16,7 +16,7 @@
  *
  * API
  *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
- *   switchSlot(n), cycleSlot(dir), spawnAt(spawn), update(dt)
+ *   switchSlot(n), cycleSlot(dir), toggleProne(), spawnAt(spawn), update(dt)
  *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
  *   setGod(on), setNoclip(on), setInfiniteAmmo(on), adminGive(id, up)
  *                               admin panel (testing); each marks the match P.cheated
@@ -64,8 +64,8 @@ function createState() {
     // body
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, smoothY: 0,
     hp: 100, maxHp: 100, lastDamageAt: -10, dead: false, respawnTimer: 0, killer: null,
-    grounded: true, crouching: false, crouchAmt: 0, sprinting: false,
-    sliding: false, slideTimer: 0, slideDir: new THREE.Vector3(), slideSpeed: 0, crouchHeld: false, jumpHeld: false,
+    grounded: true, crouching: false, crouchAmt: 0, prone: false, wantProne: false, proneAmt: 0, sprinting: false,
+    sliding: false, slideTimer: 0, slideDir: new THREE.Vector3(), slideSpeed: 0, crouchHeld: false, sprintHeld: false, jumpHeld: false,
     // inventory
     slots: { 1: null, 2: null, 3: null, 4: null }, activeSlot: 1, lastSlot: 2, grenades: 2, maxGrenades: 2,
     // weapon state (read by Viewmodel)
@@ -108,7 +108,7 @@ function reset() {
   Object.assign(P, {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
-    crouching: false, sliding: false, team: 'A', nextClass: null, down: false,
+    crouching: false, prone: false, wantProne: false, sliding: false, team: 'A', nextClass: null, down: false,
     lean: 0, leanAmt: 0, god: false, noclip: false, infAmmo: false, cheated: false, frozen: false, ceasefire: false
   });
   P.perks.clear();
@@ -190,7 +190,8 @@ function spawnAt(sp) {
   // Nothing in progress at the moment of death carries over: no grenade leaving the hand at the
   // spawn, no slide in the old direction, no crouch or lean, no pending return from a quick knife
   Object.assign(P, {
-    throwT: 0, nadeSpawned: false, sliding: false, slideTimer: 0, crouching: false, crouchAmt: 0,
+    throwT: 0, nadeSpawned: false, sliding: false, slideTimer: 0, crouching: false, crouchAmt: 0, prone: false, wantProne: false, proneAmt: 0,
+    grounded: true, sprinting: false, sprintHeld: false, crouchHeld: false, bobPhase: 0, stepCount: 0, swayX: 0, swayY: 0, roll: 0,
     lean: 0, leanAmt: 0, landDip: 0, knifeBack: null
   });
   [1, 2].forEach((s) => { if (P.slots[s]) P.slots[s].mag = slotSize(P.slots[s]); });
@@ -262,6 +263,7 @@ function removeWeapon(n) {
 /** Downed: crawl with a pistol (or whatever gun there is). */
 function setDowned(on) {
   P.down = on;
+  P.wantProne = false;
   stopActions();
   Object.assign(P, { ads: false, sprinting: false, sliding: false, throwT: 0, meleeTimer: 0, firing: false });
   if (!on) return;
@@ -278,8 +280,8 @@ function look(dx, dy) {
   const sens = 0.0021 * Config.settings.sensitivity * fovK;
   P.yaw -= dx * sens;
   P.pitch = U.clamp(P.pitch - dy * sens * (Config.settings.invertY ? -1 : 1), -1.45, 1.45);
-  P.swayX = U.clamp(P.swayX - dx * 0.00028, -0.035, 0.035);
-  P.swayY = U.clamp(P.swayY + dy * 0.00028, -0.035, 0.035);
+  P.swayX = U.clamp(P.swayX - dx * sens * 0.13, -0.035, 0.035);
+  P.swayY = U.clamp(P.swayY + dy * sens * 0.13, -0.035, 0.035);
 }
 /** Right mouse button: aim, or a heavy stab when holding the knife. */
 function setAds(on) {
@@ -366,7 +368,7 @@ function fire(carry = 0) {
   applyHits(wep, hits);
 
   // Sound, alerting bots, flash and recoil
-  Sfx.play('shot', { kind: wep.audio, suppressed: !!wep.suppressed, important: true });
+  Sfx.play('shot', { ...World.shotSpace(cam.position), kind: wep.audio, suppressed: !!wep.suppressed, important: true });
   if (wep.energy) Effects.lightFlash(muzzle, 2.4, slot.up ? 0xc59bff : 0x74ff7c);
   else if (!wep.suppressed) {
     Effects.lightFlash(muzzle, wep.pellets ? 3 : 2.2);
@@ -460,7 +462,7 @@ function boltLands(wep, b) {
   const s = wep.splash;
   if (!s) return;
   Zombies.blast(b.at, s.radius, s.damage * b.mult, b.zombie, wep.id);
-  const d = b.at.distanceTo(_v1.set(P.pos.x, P.pos.y + 1, P.pos.z));
+  const d = b.at.distanceTo(_v1.set(P.pos.x, P.pos.y + (P.prone ? PH.chestProne : 1), P.pos.z));
   if (s.selfDamage && d < s.selfRadius && !P.dead) Zombies.hurt(Math.round(s.selfDamage * (1 - d / s.selfRadius)), b.at);
 }
 
@@ -586,12 +588,12 @@ function resolveMelee() {
   }
   let best = null, bestD = wep.range;
   const consider = (o) => {
-    _v1.set(o.pos.x, o.pos.y + 1.1, o.pos.z).sub(cam.position);
+    _v1.set(o.pos.x, o.pos.y + (o.prone ? PH.chestProne : 1.1), o.pos.z).sub(cam.position);
     const d = _v1.length();
     if (d >= bestD || _fwd.dot(_v1.multiplyScalar(1 / d)) <= 0.6) return;
     // the 2.6 m reach would otherwise go through a thin wall: the chest or the head must be in the clear
-    if (!World.lineClear(cam.position, _v3.set(o.pos.x, o.pos.y + 1.1, o.pos.z)) &&
-        !World.lineClear(cam.position, _v3.set(o.pos.x, o.pos.y + 1.5, o.pos.z))) return;
+    if (!World.lineClear(cam.position, _v3.set(o.pos.x, o.pos.y + (o.prone ? PH.chestProne : 1.1), o.pos.z)) &&
+        !World.lineClear(cam.position, _v3.set(o.pos.x, o.pos.y + (o.prone ? PH.eyeProne : 1.5), o.pos.z))) return;
     bestD = d; best = o;
   };
   Bots.list.forEach((b) => { if (!b.dead) consider(b); });
@@ -601,7 +603,7 @@ function resolveMelee() {
   const backstab = _fwd.x * _right.x + _fwd.z * _right.z > 0.45;
   const dmg = backstab ? wep.backstabDamage : P.meleeHeavy ? wep.heavyDamage : wep.damage;
   const weaponName = backstab ? 'Knife (backstab)' : 'Knife';
-  Effects.bodyHit(_v2.set(best.pos.x, best.pos.y + 1.1, best.pos.z), _fwd, backstab);
+  Effects.bodyHit(_v2.set(best.pos.x, best.pos.y + (best.prone ? PH.chestProne : 1.1), best.pos.z), _fwd, backstab);
   Sfx.play('knife_hit');
   if (Net.peers.get(best.id) === best) {
     Net.send({ type: 'hit', to: best.id, dmg: Math.min(300, dmg), weaponName, head: false });
@@ -633,8 +635,13 @@ function releaseGrenade() {
 // ------------------------------------------------------------------
 // Per-frame update
 // ------------------------------------------------------------------
+// Keep the request separate from the stance so a low ceiling can delay rising.
+function toggleProne() {
+  if (!P.down && !P.noclip) P.wantProne = !P.wantProne;
+}
+
 function canStand() {
-  return !World.raycast(_v1.set(P.pos.x, P.pos.y + 1.0, P.pos.z), _up, 0.85, false);
+  return World.canRise(P.pos, PH.playerRadius, PH.standHeight);
 }
 
 function updateMovement(dt, cls, wep) {
@@ -644,8 +651,18 @@ function updateMovement(dt, cls, wep) {
   const crouchKey = Input.held('crouch');
   const shiftKey = Input.held('sprint');
   if (P.noclip) return flyNoclip(dt, fwdIn, sideIn, crouchKey, shiftKey);
-  const canSprint = fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0 && !P.down;
-  const wantSprint = shiftKey && canSprint;
+  // Only a new sprint request cancels prone. Holding steady aim or going
+  // prone mid-sprint should not immediately stand the player back up.
+  const sprint = shiftKey && fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0 && !P.down;
+  if ((sprint && !P.sprintHeld) || (crouchKey && !P.crouchHeld)) P.wantProne = false;
+  P.sprintHeld = sprint;
+  if (P.wantProne && P.grounded && !P.down) {
+    P.prone = true;
+    P.sliding = false;
+  } else if (P.prone && !P.wantProne && World.canRise(P.pos, PH.playerRadius, PH.crouchHeight)) {
+    P.prone = false;
+  }
+  const wantSprint = sprint && !P.prone;
 
   // Slide: press crouch while sprinting
   if (wantSprint && crouchKey && !P.sliding && P.sprinting && !P.crouchHeld) {
@@ -662,20 +679,22 @@ function updateMovement(dt, cls, wep) {
     P.slideSpeed *= 1 - dt * 1.6;
     if (P.slideTimer <= 0 || !P.grounded || P.slideSpeed < 3) P.sliding = false;
   }
-  if (P.sliding || crouchKey || P.down) P.crouching = true;
+  if (P.prone || P.sliding || crouchKey || P.down) P.crouching = true;
   else if (P.crouching && canStand()) P.crouching = false;
   P.sprinting = wantSprint && !P.sliding && !P.crouching;
   // Lean: Q left, E right (not while sprinting, sliding or down)
-  const leanIn = P.sprinting || P.sliding || P.down ? 0 : (Input.held('leanRight') ? 1 : 0) - (Input.held('leanLeft') ? 1 : 0);
+  const leanIn = P.sprinting || P.sliding || P.down || P.prone ? 0 : (Input.held('leanRight') ? 1 : 0) - (Input.held('leanLeft') ? 1 : 0);
   P.lean = U.lerp(P.lean, leanIn, Math.min(1, dt * 9));
   if (Math.abs(P.lean) < 1e-3) P.lean = 0;
-  P.crouchAmt = U.lerp(P.crouchAmt, P.crouching ? 1 : 0, Math.min(1, dt * 11));
+  P.crouchAmt = U.lerp(P.crouchAmt, P.crouching ? 1 : 0, 1 - Math.exp(-12 * dt));
+
+  P.proneAmt = U.lerp(P.proneAmt, P.prone ? 1 : 0, 1 - Math.exp(-9 * dt));
 
   // Target speed and acceleration
   const base = PH.walkSpeed * cls.speed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1) * (zombies() ? ZM.playerSpeed : 1);
   let target = base;
   if (P.sprinting) target = base * (cls.id === 'scout' ? 1.5 : PH.sprintMult);
-  else if (P.crouching) target = base * (P.down ? 0.2 : PH.crouchMult);
+  else if (P.crouching) target = base * (P.down ? 0.2 : P.prone ? PH.crawlMult : PH.crouchMult);
   if (P.adsProgress > 0.3) target *= U.lerp(1, 0.62, P.adsProgress);
   _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   _right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
@@ -683,47 +702,60 @@ function updateMovement(dt, cls, wep) {
   else {
     _wish.set(0, 0, 0).addScaledVector(_fwd, fwdIn).addScaledVector(_right, sideIn);
     if (_wish.lengthSq() > 0) _wish.normalize();
-    const accel = Math.min(1, (P.grounded ? 11 : 2.6) * dt);
+    const reversing = P.vel.dot(_wish) < 0;
+    const accel = 1 - Math.exp(-(P.grounded ? reversing ? 17 : 12 : 2.6) * dt);
     P.vel.x = U.lerp(P.vel.x, _wish.x * target, accel);
     P.vel.z = U.lerp(P.vel.z, _wish.z * target, accel);
   }
-  if (go && Input.held('jump') && P.grounded && !P.jumpHeld && !P.down) {
+  if (go && Input.held('jump') && P.grounded && !P.jumpHeld && !P.down && !P.prone) {
     if (P.crouching && canStand()) P.crouching = false;
     if (!P.crouching) { P.vel.y = PH.jumpSpeed; P.grounded = false; P.sliding = false; Sfx.play('jump'); }
   }
   P.jumpHeld = Input.held('jump');
 
   // Integrate and collide
+  const x = P.pos.x, z = P.pos.z;
   const wasGrounded = P.grounded, prevVy = P.vel.y;
   P.vel.y -= PH.gravity * dt;
   P.pos.addScaledVector(P.vel, dt);
-  const res = World.resolveMovement(P.pos, PH.playerRadius, P.crouching ? PH.crouchHeight : PH.standHeight, P.vel.y);
+  const res = World.resolveMovement(P.pos, PH.playerRadius, P.prone ? PH.proneHeight : P.crouching ? PH.crouchHeight : PH.standHeight, P.vel.y);
   P.vel.y = res.velY; P.grounded = res.grounded;
   const b = World.bounds;
   P.pos.x = U.clamp(P.pos.x, b.minX + 0.4, b.maxX - 0.4);
   P.pos.z = U.clamp(P.pos.z, b.minZ + 0.4, b.maxZ - 0.4);
-  if (!wasGrounded && P.grounded) {
-    P.landDip = Math.min(0.14, Math.max(0.02, -prevVy * 0.011));
-    if (prevVy < -4) Sfx.play('land');
-    Viewmodel.land(-prevVy * 0.05);
+  // Keep the resolved horizontal velocity so a wall cannot store sprint momentum.
+  const dx = P.pos.x - x, dz = P.pos.z - z, travel = Math.hypot(dx, dz);
+  const speed = travel / Math.max(dt, 1e-5);
+  if (dt > 0 && speed <= Math.hypot(P.vel.x, P.vel.z) + 0.01) {
+    P.vel.x = dx / dt; P.vel.z = dz / dt;
   }
-  // Smooth the eye over steps (but not over real drops)
-  if (P.grounded && Math.abs(P.pos.y - P.smoothY) < 1.2) P.smoothY = U.lerp(P.smoothY, P.pos.y, Math.min(1, dt * 15));
+  if (!P.grounded || speed < 0.6) P.sprinting = false;
+  if (speed < 0.6) P.sliding = false;
+  if (!wasGrounded && P.grounded && prevVy < -2.5) {
+    const force = U.clamp((-prevVy - 2.5) / 8, 0, 1);
+    P.landDip = force * (P.crouching ? 0.075 : 0.14);
+    if (prevVy < -4) Sfx.play('land', { surface: World.floorSurface(P.pos), volume: 0.1 + force * 0.19 });
+    Viewmodel.land(force * 0.6);
+  }
+  // Smooth the eye over steps, without adding a dip on every descending tread.
+  if (P.grounded && Math.abs(P.pos.y - P.smoothY) < 1.2) P.smoothY = U.lerp(P.smoothY, P.pos.y, 1 - Math.exp(-17 * dt));
   else P.smoothY = P.pos.y;
-  P.landDip = U.lerp(P.landDip, 0, Math.min(1, dt * 9));
+  P.landDip *= Math.exp(-9 * dt);
 
-  // Head-bob phase and footsteps (one per half bob cycle)
-  const speed = Math.hypot(P.vel.x, P.vel.z);
-  if (P.grounded && speed > 0.6 && !P.sliding) {
-    P.bobPhase += dt * (P.sprinting ? 13.2 : 9.2) * Math.min(1.2, speed / 5.5 + 0.35);
+  // One contact per half cycle. Air time, slides and collision corrections buy no steps.
+  const walking = wasGrounded && P.grounded && !P.sliding && speed > 0.1 && speed < 16;
+  if (walking) {
+    const stride = P.prone ? 0.84 : P.crouching ? 1.18 : P.sprinting ? 1.74 : 1.62;
+    P.bobPhase += Math.PI * travel / stride;
     const step = Math.floor(P.bobPhase / Math.PI);
     if (step !== P.stepCount) {
       P.stepCount = step;
-      const quiet = P.classId === 'specops';
-      Sfx.play('footstep', { volume: P.crouching ? 0.05 : P.sprinting ? (quiet ? 0.06 : 0.15) : (quiet ? 0.04 : 0.09) });
+      const volume = P.prone ? 0.038 : P.crouching ? 0.05 : P.sprinting ? 0.15 : 0.09;
+      Sfx.play('footstep', { surface: World.floorSurface(P.pos), crawl: P.prone, volume: volume * (P.classId === 'specops' ? 0.42 : 1) });
     }
   }
-  return { sideIn, shiftKey, speed };
+  const strafe = walking ? U.clamp((dx * _right.x + dz * _right.z) / (dt * base), -1, 1) : 0;
+  return { sideIn: strafe, shiftKey, speed: walking ? speed : 0 };
 }
 
 /** Admin noclip: fly where you look, through everything (Space up, C / Ctrl down, Shift fast). */
@@ -737,7 +769,8 @@ function flyNoclip(dt, fwdIn, sideIn, downKey, fast) {
   P.vel.lerp(_wish.multiplyScalar(fast ? 24 : 9), Math.min(1, dt * 10));
   P.pos.addScaledVector(P.vel, dt);
   P.smoothY = P.pos.y; P.grounded = false; P.sprinting = false; P.sliding = false; P.crouching = false;
-  P.crouchAmt = U.lerp(P.crouchAmt, 0, Math.min(1, dt * 11));
+  P.prone = false; P.wantProne = false; P.proneAmt = 0;
+  P.crouchAmt = U.lerp(P.crouchAmt, 0, 1 - Math.exp(-12 * dt));
   P.lean = 0; P.leanAmt = 0; P.landDip = 0;
   // the cheap way out of the world isn't wanted: stay within a few hundred metres
   P.pos.x = U.clamp(P.pos.x, -600, 600); P.pos.z = U.clamp(P.pos.z, -600, 600); P.pos.y = U.clamp(P.pos.y, -60, 300);
@@ -878,10 +911,11 @@ function updateCamera(dt, cls, wep, move, aim) {
     swayP = (Math.sin(now * 0.9) * 0.0032 + Math.sin(now * 2.3) * 0.0012) * amp;
     swayY = (Math.sin(now * 0.63 + 1) * 0.0038 + Math.cos(now * 1.7) * 0.0012) * amp;
   }
-  P.roll = U.lerp(P.roll, -move.sideIn * 0.012 * (1 - P.adsProgress) + (P.sliding ? 0.07 : 0), Math.min(1, dt * 8));
+  P.roll = U.lerp(P.roll, (-move.sideIn * 0.012 + P.swayX * 0.22) * (1 - P.adsProgress) + (P.sliding ? 0.07 : 0), Math.min(1, dt * 8));
 
-  const eye = U.lerp(PH.eyeStand, PH.eyeCrouch, P.crouchAmt) - P.landDip - (P.down ? 0.5 : 0);
-  const bobAmt = (1 - P.adsProgress * 0.85) * (P.grounded && move.speed > 0.6 && !P.sliding ? 1 : 0);
+  const raisedEye = U.lerp(PH.eyeStand, PH.eyeCrouch, P.crouchAmt) - (P.down ? 0.5 : 0);
+  const eye = U.lerp(raisedEye, PH.eyeProne, P.proneAmt) - P.landDip;
+  const bobAmt = (1 - P.adsProgress * 0.85) * Math.min(1, move.speed / 6);
   const bobY = Math.sin(P.bobPhase * 2) * 0.022 * (P.sprinting ? 1.5 : 1) * bobAmt;
   const bobX = Math.sin(P.bobPhase) * 0.016 * (P.sprinting ? 1.4 : 1) * bobAmt;
   const shake = Effects.shake();
@@ -942,7 +976,7 @@ function updateDeathCam(dt) {
   else UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
   cam.position.lerp(_v1.set(P.pos.x, P.smoothY + 0.35, P.pos.z), Math.min(1, dt * 4));
   if (P.killer && P.killer.pos) {
-    _v2.set(P.killer.pos.x, P.killer.pos.y + 1.3, P.killer.pos.z);
+    _v2.set(P.killer.pos.x, P.killer.pos.y + (P.killer.prone ? PH.eyeProne : 1.3), P.killer.pos.z);
     _q.setFromRotationMatrix(_m.lookAt(cam.position, _v2, _up));
     cam.quaternion.slerp(_q, Math.min(1, dt * 3));
   }
@@ -960,7 +994,7 @@ function update(dt) {
 }
 
 export const Player = {
-  reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, startReload, throwGrenade, inspect, quickKnife, ninja,
+  reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
   setupZombies, setupArena, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive

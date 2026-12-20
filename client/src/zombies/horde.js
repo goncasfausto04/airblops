@@ -54,7 +54,7 @@ const _za = new THREE.Vector3(), _zb = new THREE.Vector3();
  * Nothing solid between a zombie and its target at chest height: a zombie pressed against the other
  * side of a wall or a closed debris pile (0.9 m away through a 20 cm wall) mustn't swipe through it.
  */
-const inReach = (z, t) => World.lineClear(_za.set(z.pos.x, z.pos.y + 1.2, z.pos.z), _zb.set(t.pos.x, t.pos.y + 1.1, t.pos.z));
+const inReach = (z, t) => World.lineClear(_za.set(z.pos.x, z.pos.y + 1.2, z.pos.z), _zb.set(t.pos.x, t.pos.y + (t.prone ? Config.PHYS.chestProne : 1.1), t.pos.z));
 
 /** Small seeded random generator, so every screen gives zombie #id the same look. */
 function seeded(seed) {
