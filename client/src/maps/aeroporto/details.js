@@ -25,13 +25,36 @@ const STEEL = 0x8f969b, DARK = 0x2b3035, WHITE = 0xd2d5d9;
 // ---------------------------------------------------------------------------
 const TILES = ['pit', 'manhole', 'patch', 'arc', 'skid', 'walk', 'drain', 'crack', 'smoke', 'danger', 'limit', 'helmet', 'clock', 'zone', 'hose', 'army'];
 const S = 256;
+// Thin bands of rubber separated by grooves. Fade each pass in and out, breaking up the
+// shoulders more than the centre so turns and straight runs keep a soft edge at a distance.
+function tyreTracks(ctx, turn) {
+  const count = 64;
+  for (const centre of turn ? [196, 236] : [62, 178]) {
+    const width = turn ? 13 : 32;
+    for (let i = 0; i < count; i++) {
+      const fade = Math.sin(Math.PI * (i + 0.5) / count);
+      const pressure = fade * (0.32 + 0.22 * Assets.hash(i, centre, 8));
+      for (let j = 0; j < 4; j++) {
+        const pos = centre + (j - 1.5) * width / 4;
+        const edge = j === 0 || j === 3;
+        ctx.strokeStyle = `rgba(27,25,24,${pressure * (edge ? 0.65 : 1)})`;
+        ctx.lineWidth = width * (0.16 + 0.06 * Assets.hash(i, j, centre));
+        ctx.beginPath();
+        if (turn) ctx.arc(0, 0, pos, i * Math.PI / (2 * count), (i + 1) * Math.PI / (2 * count));
+        else { ctx.moveTo(pos, i * S / count); ctx.lineTo(pos, (i + 1) * S / count); }
+        ctx.stroke();
+      }
+    }
+  }
+}
+
 /** Each draws in a 256 px square. */
 const DRAW = {
   pit(x) { disc(x, 118, '#8d2018'); disc(x, 98, '#5d6064'); ring(x, 88, '#3a3d41', 5); x.fillStyle = '#34373b'; x.fillRect(70, 122, 116, 12); x.fillRect(108, 60, 40, 12); text(x, 'JET A-1', 172, 34, '#d9dcde'); },
   manhole(x) { disc(x, 108, '#3c3f43'); ring(x, 100, '#5b5f64', 6); x.fillStyle = 'rgba(120,125,130,0.5)'; for (let i = -4; i <= 4; i++) for (let j = -4; j <= 4; j++) if (i * i + j * j < 17) x.fillRect(122 + i * 20, 122 + j * 20, 12, 12); },
   patch(x) { x.fillStyle = 'rgba(58,58,58,0.85)'; x.fillRect(8, 8, 240, 240); speckle(x, 900); x.strokeStyle = 'rgba(22,22,23,0.95)'; x.lineWidth = 9; x.strokeRect(10, 10, 236, 236); },
-  arc(x) { [[236, 13], [196, 13]].forEach(([r, w]) => { for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI / 2, f = Math.sin((k + 0.5) / 14 * Math.PI); x.strokeStyle = `rgba(20,20,21,${0.42 * f})`; x.lineWidth = w; x.beginPath(); x.arc(0, 0, r, a, a + Math.PI / 28 + 0.004); x.stroke(); } }); },
-  skid(x) { [62, 178].forEach((u) => { const g = x.createLinearGradient(0, 0, 0, S); g.addColorStop(0, 'rgba(18,18,19,0)'); g.addColorStop(0.3, 'rgba(18,18,19,0.5)'); g.addColorStop(0.75, 'rgba(18,18,19,0.4)'); g.addColorStop(1, 'rgba(18,18,19,0)'); x.fillStyle = g; x.fillRect(u - 12, 0, 10, S); x.fillRect(u + 4, 0, 10, S); }); },
+  arc(x) { tyreTracks(x, true); },
+  skid(x) { tyreTracks(x, false); },
   walk(x) { x.fillStyle = 'rgba(214,218,216,0.85)'; x.beginPath(); x.arc(128, 50, 22, 0, 7); x.fill(); x.lineWidth = 24; x.lineCap = 'round'; x.strokeStyle = 'rgba(214,218,216,0.85)'; [[[128, 90], [124, 150]], [[124, 150], [92, 222]], [[124, 150], [160, 222]], [[128, 96], [82, 136]], [[128, 96], [172, 130]]].forEach(([a, b]) => { x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); }); },
   drain(x) { x.fillStyle = '#4b4f53'; x.fillRect(0, 70, S, 116); x.fillStyle = '#17191b'; for (let i = 0; i < 16; i++) x.fillRect(i * 16 + 4, 82, 8, 92); },
   crack(x) { x.strokeStyle = 'rgba(26,26,27,0.75)'; x.lineWidth = 6; x.lineJoin = 'round'; [[[10, 40], [70, 66], [96, 120], [160, 138], [196, 200], [246, 226]], [[96, 120], [60, 170], [72, 240]], [[160, 138], [206, 96], [214, 30]]].forEach((p) => { x.beginPath(); p.forEach((q, i) => (i ? x.lineTo(...q) : x.moveTo(...q))); x.stroke(); }); },
@@ -88,6 +111,9 @@ function ground(B) {
   // Tyre marks: turns off the service road, the tugs' straight runs
   [[-27, 24, 11, 0], [15, 20, 12, Math.PI / 2], [33, -8, 11, Math.PI], [-25, -13, 12, -Math.PI / 2], [38, 22, 10, 0.3], [56, 30, 14, 2.6]].forEach(([x, z, s, r]) => onGround(B, 'arc', x, z, s, s, r));
   [[-6, 31.4, 2.1, 17, Math.PI / 2], [24, 31.8, 2.1, 20, Math.PI / 2], [-30, -7, 2, 13, 0.2], [31, -15, 2.1, 15, -0.5], [1, -27.5, 2, 16, Math.PI / 2], [20, 12, 1.9, 11, 0.7], [66, 29, 2.2, 22, Math.PI / 2], [112, 28, 2.2, 22, Math.PI / 2]].forEach(([x, z, w, d, r]) => onGround(B, 'skid', x, z, w, d, r));
+  // Lead-in from the west, paired tyres either side of each gear strut.
+  for (const z of [-4.9, 4.9]) onGround(B, 'skid', -18, z, 2.42, 34, Math.PI / 2);
+  onGround(B, 'skid', 6, 0, 1.38, 37, Math.PI / 2);
   // The drain along the service road
   for (let x = -37; x < HALF_X - 1; x += 3) onGround(B, 'drain', x, 29.35, 3, 1);
   // The walkway along the terminal: its figure at each crossing

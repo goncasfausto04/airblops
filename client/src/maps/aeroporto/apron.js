@@ -43,17 +43,24 @@ export function apron(B, M) {
   APRONS.forEach(([x0, x1, z0, z1]) => B.vis(Assets.boxGeo(x1 - x0, 0.3, z1 - z0), slab, (x0 + x1) / 2, -0.15, (z0 + z1) / 2, c));
 
   // Stand 21: lead-in line (centre line of the nose gear), stop bar, stand number, safety lines
-  B.line(-36, 0, AC.nose + 6, 0, 0.16, M.yellow);
-  B.line(-38, 4, -36, 0, 0.16, M.yellow);
-  B.line(AC.nose - 5.4, -2.2, AC.nose - 5.4, 2.2, 0.35, M.yellow);
-  B.line(AC.nose - 5.4, 0, AC.nose - 3.2, 0, 0.16, M.yellow);
+  // One batch for all three colours. Project in metres so chips stay the same size on long lines.
+  const paint = M.yellow.clone();
+  paint.color.setHex(0xffffff); paint.vertexColors = true; paint.map = paintWear(); paint.alphaTest = 0.45;
+  const stripe = (x0, z0, x1, z1, width, tint) => {
+    B.vis(B.plane(width, Math.hypot(x1 - x0, z1 - z0)), paint, (x0 + x1) / 2, 0.012, (z0 + z1) / 2,
+      { ...c, tint, ry: Math.atan2(x1 - x0, z1 - z0), uv: 5, ao: false });
+  };
+  stripe(-36, 0, AC.nose + 6, 0, 0.16, 0xe2b52c);
+  stripe(-38, 4, -36, 0, 0.16, 0xe2b52c);
+  stripe(AC.nose - 5.4, -2.2, AC.nose - 5.4, 2.2, 0.35, 0xe2b52c);
+  stripe(AC.nose - 5.4, 0, AC.nose - 3.2, 0, 0.16, 0xe2b52c);
   B.vis(Assets.boxGeo(2.4, 0.02, 1.5), standMat(B), AC.nose + 3.2, 0.013, 0, { ...c, keepUV: true, ry: -Math.PI / 2 });
   // Red equipment restraint line round the stand, the stand's service road along the south edge
-  const red = M.red.clone(); red.color.setHex(0x8a1c10);   // (the shared red turned salmon pink in the daylight)
+  const red = 0x8a1c10;
   const x0 = -38.5, x1 = 36, z0 = -30.6, z1 = 28.5;
-  B.line(x0, z0, x1, z0, 0.2, red); B.line(x0, z1, x1, z1, 0.2, red); B.line(x1, z0, x1, z1, 0.2, red);
-  [30.2, 33].forEach((z) => B.line(-40, z, HALF_X + 2, z, 0.14, M.whiteLine));
-  for (let x = -40; x < HALF_X + 2; x += 6) B.line(x, 31.6, x + 3, 31.6, 0.12, M.whiteLine);
+  stripe(x0, z0, x1, z0, 0.2, red); stripe(x0, z1, x1, z1, 0.2, red); stripe(x1, z0, x1, z1, 0.2, red);
+  [30.2, 33].forEach((z) => stripe(-40, z, HALF_X + 2, z, 0.14, 0xe2e0da));
+  for (let x = -40; x < HALF_X + 2; x += 6) stripe(x, 31.6, x + 3, 31.6, 0.12, 0xe2e0da);
   // Hatched no-parking box under the jet bridge's drive column, and the hatched gate lane along the terminal
   hatch(B, JET.x, -8.2, 5.5, 3.4);
   hatch(B, 9, -32.05, 40, 2.3);   // (clear of the red line)
@@ -67,12 +74,33 @@ export function apron(B, M) {
   floodlights(B, M);
 }
 
+// Faded binder with patches worn through to the concrete. Keep the mip levels mostly opaque.
+let wear;
+function paintWear() {
+  if (!wear) wear = Assets.canvasTex(256, (ctx, w) => {
+    const img = ctx.createImageData(w, w);
+    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+      const grit = Assets.hash(x, y, 42), patch = Assets.fbm(x / 16, y / 16, 16, 12, 3);
+      const f = patch * 0.72 + grit * 0.28;
+      const i = (y * w + x) * 4;
+      img.data[i] = img.data[i + 1] = img.data[i + 2] = 155 + 145 * f;
+      img.data[i + 3] = f < 0.32 ? 0 : 255;
+    }
+    ctx.putImageData(img, 0, 0);
+  });
+  return wear;
+}
+
 /** Yellow diagonal hatching inside a yellow frame, centred at (x, z), w along X and d along Z. */
 function hatch(B, x, z, w, d) {
   const tex = B.decalTex((ctx, W, H) => {
     ctx.fillStyle = 'rgba(226,181,44,0.9)';
     for (let i = -H; i < W + H; i += 48) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 14, 0); ctx.lineTo(i + 14 - H, H); ctx.lineTo(i - H, H); ctx.closePath(); ctx.fill(); }
     ctx.strokeStyle = 'rgba(226,181,44,0.95)'; ctx.lineWidth = 10; ctx.strokeRect(5, 5, W - 10, H - 10);
+    ctx.globalCompositeOperation = 'destination-in';
+    ctx.fillStyle = ctx.createPattern(paintWear().image, 'repeat');
+    ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
   }, 512, Math.max(64, Math.round(512 * d / w)));
   B.vis(B.plane(w, d), B.decalMat(tex), x, 0.012, z, { ...c, keepUV: true });
 }

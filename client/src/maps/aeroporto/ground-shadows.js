@@ -2,7 +2,7 @@
  * Soft ground shadows on the airport apron. Four masks in one alpha map share the
  * distant vehicles' existing draw call. All footprints are fixed when the map is built.
  * patch for distant props, baseShade for low vehicles, gearShade for a wheel group,
- * tyreContact for tyres (axle along Z), solidShade for cover. apronProps, axle and
+ * tyreContact for tyres (axle along Z), solidShade for cover, seatShade for cabin rows. apronProps, axle and
  * wheel place the shadow together with the model.
  */
 import * as THREE from 'three';
@@ -38,7 +38,7 @@ function material() {
 }
 
 // Each placement may use the map builder or a rotated vehicle frame.
-function shade(B, tile, x, z, w, d, ry = 0) {
+function shade(B, tile, x, z, w, d, ry = 0, y = 0.022) {
   const plane = Assets.getGeo('apronShade' + tile, () => {
     const g = new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) {
@@ -46,9 +46,10 @@ function shade(B, tile, x, z, w, d, ry = 0) {
     }
     return g;
   });
-  B.vis(plane, material(), x, 0.022, z, { cast: false, keepUV: true, sx: w, sz: d, ry });
+  B.vis(plane, material(), x, y, z, { cast: false, keepUV: true, sx: w, sz: d, ry });
 }
 
+export const seatShade = (B, x, floor, z, pitch, width) => shade(B, BODY, x, z, pitch * 1.32, width + 0.48, 0, floor + 0.006);
 export const patch = (B, x, z, w, d, ry) => shade(B, FAR, x, z, w, d, ry);
 export const baseShade = (B, x, z, w, d, ry) => shade(B, BODY, x, z, w, d, ry);
 export const gearShade = (B, x, z, w, d) => shade(B, GEAR, x, z, w, d);

@@ -8,6 +8,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { seatShade } from './ground-shadows.js';
 import { F, liningHalf } from './hull.js';
 
 /** Seen from the apron (a low camera) only what stands above this shows, over the windows' sills and the floor: the rest is hidden then (`deck`). */
@@ -53,6 +54,7 @@ export function rows(B, m, c, x0, x1) {
 }
 
 function group(B, m, c, x, z, width, n) {
+  seatShade(B, x, F, z, c.pitch, width);
   const sw = Math.round((width / n) * 100) / 100, k = seatKit(n, sw, c);
   const tint = Assets.hash(Math.round(x * 3), Math.round(z * 3), 7) < 0.15 ? c.alt : c.fabric;
   B.vis(k.fabric, m.seat, x, F, z, { tint, ...inner });
@@ -113,7 +115,26 @@ function seatKit(n, sw, c) {
     built = P;
     return P;
   };
-  return Object.fromEntries(PARTS.map((p) => [p, Assets.getGeo(`a350Seats_${c.name}_${n}_${sw}_${p}`, () => Assets.mergeGeometries(build()[p]))]));
+  return Object.fromEntries(PARTS.map((p) => [p, Assets.getGeo(`a350Seats_${c.name}_${n}_${sw}_${p}`, () => {
+    const geo = Assets.mergeGeometries(build()[p]);
+    if (p === 'fabric' || p === 'shell') shadeSeat(geo, n, sw);
+    return geo;
+  })]));
+}
+
+// Bake into each cached seat kit, before the row tint is applied. The end facing the aisle
+// gets more light than the narrow gaps, and the pan darkens as it meets the reclined back.
+function shadeSeat(geo, n, sw) {
+  const pos = geo.attributes.position, shade = new Float32Array(pos.count);
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i) + n * sw / 2;
+    const seam = Math.round(z / sw);
+    const gap = seam > 0 && seam < n ? Math.max(0, 1 - Math.abs(z - seam * sw) / 0.11) : 0;
+    const low = THREE.MathUtils.clamp((1.17 - y) / 0.68, 0, 1);
+    const crease = low * THREE.MathUtils.clamp((0.18 - x) / 0.35, 0, 1);
+    shade[i] = (1 - 0.42 * gap) * (1 - 0.28 * low - 0.34 * crease);
+  }
+  geo.setAttribute('bakedShade', new THREE.BufferAttribute(shade, 1));
 }
 
 // ---------------------------------------------------------------------------
@@ -160,6 +181,7 @@ export function suites(B, m, x0, x1) {
     cols.forEach(([z0, z1], i) => {
       const wall = liningHalf(x, F + 0.6) - 0.04, za = Math.max(z0, -wall), zb = Math.min(z1, wall);
       const aisle = i === 0 || i === 2 ? 1 : -1;   // which side of the suite faces the aisle (+Z or -Z)
+      seatShade(B, x, F, (za + zb) / 2, SUITE, zb - za);
       suite(B, m, x, aisle > 0 ? za : zb, aisle, Math.round((zb - za) * 50) / 50, i === 1 || i === 2, first);
     });
     // The divider between the middle pair, raised beside the seats

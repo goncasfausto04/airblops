@@ -142,6 +142,7 @@ function sourceIndex(g) {
  * uvScale > 0 gives world-space UVs (metres per repeat), projected along the axis the triangle faces
  * most: chosen per triangle, so a curved surface never mixes two projections inside one triangle
  * (that smeared the texture into streaks); a vertex shared by triangles projected differently is split.
+ * An optional bakedShade attribute multiplies the tint per vertex.
  * ao darkens vertex colours near the ground. indexed: false keeps three vertices per triangle in item
  * order (the glass panes collapse their own vertex ranges). it.bone (an index) adds skinIndex/skinWeight
  * binding the item's vertices wholly to that bone (a rigid part of a SkinnedMesh).
@@ -159,6 +160,7 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
   let o = 0, ic = 0;
   for (const it of items) {
     const g = it.geo, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv;
+    const shade = g.attributes.bakedShade;
     const src = indexed ? sourceIndex(g) : (g.index ? g.index.array : null);
     const tris = (src ? src.length : P.count) / 3;
     const proj = it.uvScale ? 3 : 1;
@@ -210,6 +212,7 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
             if (_n.y < -0.6) f = 0.55;
             else if (_n.y < 0.6) { const s = Math.min(1, Math.max(0, h / 1.3)); f = 0.52 + 0.48 * (s * s * (3 - 2 * s)); }
           }
+          if (shade) f *= shade.getX(i);
           col[o * 3] = cr * f; col[o * 3 + 1] = cg * f; col[o * 3 + 2] = cb * f;
         }
         if (skin) skin[o * 4] = it.bone || 0;

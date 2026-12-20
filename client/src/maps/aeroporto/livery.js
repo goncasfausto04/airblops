@@ -62,6 +62,15 @@ function title(ctx, str, cx, cy, size, sx, sy, dir, width, o = {}) {
 // ---------------------------------------------------------------------------
 // Fuselage
 // ---------------------------------------------------------------------------
+// A soft deposit at a panel lip, thinning with water run-off (+s) or airflow (−x on the wing).
+function streak(ctx, x, y, width, length, opacity) {
+  const g = ctx.createLinearGradient(x, y, x, y + length);
+  g.addColorStop(0, `rgba(55,49,42,${opacity})`);
+  g.addColorStop(1, 'rgba(55,49,42,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x - width / 2, y, width, length);
+}
+
 function skinTex() {
   const W = 4096, H = 1024, sx = W / LENGTH, sy = H / (6 * Math.PI);
   const sOf = (y) => 3 * Math.acos(Math.max(-1, Math.min(1, (y - 5.2) / 3)));   // metres round from the crown (constant section)
@@ -84,7 +93,18 @@ function skinTex() {
       ctx.lineTo(-23.2, 9.5); ctx.bezierCurveTo(-26.4, 6.4, -28.4, 4, -31, 2.6); ctx.lineTo(-31, -0.1); ctx.closePath(); ctx.fill();
       ctx.fillStyle = '#d2d5d9'; ctx.beginPath(); ctx.moveTo(-23.2, -0.1); ctx.bezierCurveTo(-22.6, 3, -21.9, 5.4, -17.6, 9.5); ctx.lineTo(-15, 9.5); ctx.lineTo(-15, -0.1); ctx.closePath(); ctx.fill();
       // Barrel joints and the long panels' laps
-      [20.1, 13.4, 5.2, -5.6, -13.2, -18.6, -24.6, -28.6].forEach((x) => line([[x, 0], [x, 9.42]], 0.018));
+      [20.1, 13.4, 5.2, -5.6, -13.2, -18.6, -24.6, -28.6].forEach((x) => {
+        const joint = [[x, 0], [x, 9.42]];
+        line(joint, 0.18, 'rgba(67,61,55,0.055)');
+        line(joint, 0.065, 'rgba(67,61,55,0.10)');
+        line(joint, 0.018);
+      });
+      // Water gathers below the lower lap and around the door sills.
+      streak(ctx, -0.3, 6.7, 48.6, 0.26, 0.12);
+      for (let i = 0; i < 145; i++) {
+        const x = -24.6 + Assets.hash(i, side, 43) * 48.6;
+        streak(ctx, x, 6.7, 0.02 + Assets.hash(i, 2, 44) * 0.09, 0.12 + Assets.hash(i, 3, 45) * 0.85, 0.14);
+      }
       [2.05, 6.7].forEach((s) => line([[-24.6, s], [24, s]], 0.014, 'rgba(70,78,88,0.28)'));
       // The radome's joint, the nose gear's doors
       line([[27.9, 0], [27.75, 9.42]], 0.03);
@@ -92,6 +112,11 @@ function skinTex() {
       // Doors: the seam, the sill, a window and the handle (an open door's own panel wears them: doors.js)
       AC.doors.forEach((x, i) => {
         const { t0, t1 } = doorRect(i), s0 = 3 * t0 - 0.07, s1 = 3 * t1 + 0.04, sill = 3 * t1;
+        for (const edge of [-1, 1]) {
+          const corner = x + edge * (DW / 2 - 0.04);
+          streak(ctx, corner, s1, 0.18, 0.54, 0.1);
+          streak(ctx, corner, s1, 0.04, 0.87, 0.17);
+        }
         rr(x - DW / 2 - 0.07, s0, DW + 0.14, s1 - s0, 0.16); ctx.strokeStyle = 'rgba(60,68,78,0.75)'; ctx.lineWidth = 0.035; ctx.stroke();
         rr(x - 0.1, sill - 1.62, 0.2, 0.28, 0.08); ctx.fillStyle = '#20262c'; ctx.fill();
         rr(x - 0.2, sill - 1.1, 0.4, 0.11, 0.03); ctx.fillStyle = '#7b838c'; ctx.fill();
@@ -114,11 +139,7 @@ function skinTex() {
       put('F-WLIS', -18.4, 4.55, 0.42, 1.9, { fill: BLUE, weight: 700 });
     });
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    // Streaks under the panels and a few scorch marks from the fighting, on the aft fuselage
-    for (let i = 0; i < 220; i++) {
-      const side = i % 2 ? 1 : -1, len = (0.3 + Assets.hash(i, 3, 5) * 0.9) * sy, s = (4.8 + Assets.hash(i, 2, 5) * 3.5) * sy;
-      ctx.fillStyle = 'rgba(80,80,80,0.05)'; ctx.fillRect(Assets.hash(i, 1, 5) * W, side > 0 ? s : H - s - len, 3, len);
-    }
+    // A few scorch marks from the fighting on the aft fuselage
     for (let i = 0; i < 4; i++) {
       const x = (0.14 + Assets.hash(i, 4, 5) * 0.3) * W, y = (0.25 + Assets.hash(i, 5, 5) * 0.5) * H, r = 60 + Assets.hash(i, 6, 5) * 80;
       const g = ctx.createRadialGradient(x, y, 0, x, y, r);
@@ -192,6 +213,15 @@ function wingTex() {
         for (let z = 4; z < 26; z += 0.95) { const [a, b] = at(z, 0.38); ctx.beginPath(); ctx.ellipse(a, b, 0.2, 0.34, 0, 0, Math.PI * 2); ctx.strokeStyle = 'rgba(48,55,64,0.4)'; ctx.lineWidth = 0.025; ctx.stroke(); }
       }
       [6.2, 11.1, 16.2, 21.2, 25].forEach((z) => line([at(z, 0.1), at(z, 0.6)], 0.03, 'rgba(48,55,64,0.35)'));
+      // Grime in the flap hinges, drawn aft in fine streaks over the control surfaces.
+      for (const [a, b, chord] of [[3.2, 10.8, 0.76], [10.9, 19.4, 0.74], [19.6, 26, 0.73]]) {
+        line(span(a, b, chord), 0.16, 'rgba(45,42,38,0.12)');
+        for (let i = 0; i < 64; i++) {
+          const z = a + (b - a) * Assets.hash(i, half, 51);
+          const [, x] = at(z, chord);
+          streak(ctx, z, x, 0.03 + Assets.hash(i, 4, 52) * 0.1, -0.9 * Assets.hash(i, 5, 53), 0.23);
+        }
+      }
       // The blended tip in the fin's blue
       ctx.fillStyle = BLUE; ctx.beginPath(); ctx.moveTo(28.1, -8); ctx.lineTo(28.7, -16); ctx.lineTo(32, -16); ctx.lineTo(32, -8); ctx.closePath(); ctx.fill();
       ctx.restore();
