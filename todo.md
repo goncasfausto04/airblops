@@ -16,7 +16,7 @@ Work on one checkbox per session. Keep bugs in [problems.txt](problems.txt) and 
 
 ### Maps and lighting
 
-- [ ] **Airport.** Add wear to apron markings, tyre tracks and weathering on aircraft panels. Try baked shading between cabin seats.
+- [x] **Airport.** Add wear to apron markings, tyre tracks and weathering on aircraft panels. Try baked shading between cabin seats.
 - [ ] **Ponte.** Weather the asphalt, paint and steel. Add contact shadows under vehicles and cover, and remove the explosion holes on the road.
 - [ ] **Office.** Improve glass, metal and worn flooring. Shade furniture and wall joints.
 - [ ] **Lighting.** Soften transitions between sunlight and interiors, including on hands and guns. Check window light, distant haze and night visibility in zombies.

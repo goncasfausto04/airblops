@@ -11,6 +11,7 @@ Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles an
 - **Doors:** `doorRect(i)` measures a door's hole on the hull where it is (the rear fuselage rises). Panels are cut from the hull's loft. Anything docked at a door (bellows, rails, posts) ends in the wall, not in the cabin: use `doorSeal` or `halfAt`.
 - **The catering box's windows** stay 50 cm high, too low for a crouch-jump: the cabin is a sealed paid area in zombies.
 - Interior materials glow rather than take the sky's light (the hemisphere's brown ground colour tints every ceiling). A new one is registered for the night in `cabin-materials.js` (`lights`, or `dimAtNight` from another file); mood light is painted into emissive maps, never a real light.
+- **Seat shading (round 97)** travels with each cached seat kit. Keep its scalar `bakedShade` attribute through the final merge into vertex colours. Use `seatShade` at cabin floor height for the carpet under rows and suites.
 - **Seats are repeated hundreds of times:** build parts with `slab` and keep `soft` at 6 mm or under for anything small (round 50's first version added 250,000 triangles).
 - **The flight deck is solid to bodies from `AC.cabin.seats` forward** (one deep box, `a350.js`): players stand behind the pilots' seats only. Keep solid props out of the space behind the seats: they shove players into the walls. Run `tools/world/escape.mjs` after a change there.
 
@@ -61,6 +62,7 @@ Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles an
 - **Seats:** `deck` in `seats.js` hides their lower half from the ground; keep anything seen through the windows above `LAP`.
 
 ## Ground
+- **Stand paint (round 97)** shares one tinted material. Keep the wear mapped in metres so chips stay the same size across different stripe lengths. Match the paired tracks in `details.js` to the gear spacing in `airframe.js`.
 - **No grass under paving:** anything paved outdoors goes in `site.js` `paved()`, which `grassAround` leaves out (`scenery.js`), and paved pieces meet edge to edge. Surfaces a few centimetres apart swap places seen from afar.
 - The daylight blows out light ground: keep the slab's base grey near 100.
 - **Apron contact shadows (round 88)** share the alpha map and transparent batch in `ground-shadows.js`. Use its wheel and axle helpers for grounded vehicles, `solidShade` for ground-level cover only and `baseShade` for a chassis. Keep stacked objects and spare wheels from casting extra ground patches. Compare HIGH and LOW.
