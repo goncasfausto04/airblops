@@ -47,6 +47,7 @@ Files: `layout.js` (plan and numbers), `hull.js` (the A350's stations, angles an
 - **Budget:** about 600,000 triangles a frame on the apron and 750,000 in the cabin, averaged over eight directions (round 64, `match/cost.mjs`); a vehicle costs up to about 6,600. Wheels and bevels are where they go.
 
 ## Cover and the edge walls (round 65)
+- **Tent roofs (round 96)** use nested fabric colliders from the wall top to the ridge in `military.js`. Keep their width and length tied to the visible canvas. If either tent moves or changes size, update the landing and shot samples in `tools/world/routes.mjs`.
 - **No open run much over 8 m on the apron:** cover is few, solid pieces in `cover.js`, about half chest-high and half over a player's head. No small clutter that protects nobody (the user's choice). The file's header lists what must stay clear.
 - **The walls are 2.5 m** (the user's choice, `EDGE` in `apron.js`). A change in height changes the zombies' climb too (`top` in `zombies/places/aeroporto.js`, about 35 cm more).
 - Bare concrete is `buildingMats().plain`.

@@ -876,6 +876,11 @@ explains them). Add a round here after each piece of work.
     - At rest, `pen.mjs` measured 0.1 mm of support-hand overlap on the M4A1 and 0.8 mm on the USP. The shooting hands measured 3.0 and 1.6 mm. Sampled finger paths informed the release and bolt lift. Checks do not rule out momentary clipping between samples. The stubbed admin harness passed 41 checks. Bridge profiling and airport cost scans had no page errors. Bridge frame gaps at p95 were 21 ms before and 18 ms after in separate matches.
     - The sandbox blocked local tests at first. With local sockets allowed, `npm run check` passed lint, 70 server tests and the build with the large chunk warning. Four database tests skipped. Lint and the build passed again after the final AUG adjustment. No live deployment.
 
+97. **Round 96.** The user reported that the tent roofs in Aeroporto were hollow. Both the command tent and the field hospital stopped players and shots only up to the 1.7 m walls.
+    - In `military.js`, `tent()` now uses 16 nested fabric boxes from the wall top to the 3 m ridge. Each width follows the slope halfway up its band, keeping the height within 4.1 cm of the canvas. Overlapping the boxes prevents horizontal shots slipping through seams. The visible roof and minimap stay the same.
+    - Extended `tools/world/routes.mjs` with five landings and five downward shots per tent, plus horizontal shots at 2.4 m and 3.1 m. Before the fix all ten landings reached 1.7 m and shots missed the roofs. Afterwards both tents passed, along with the jet bridge and cabin routes in both directions, 16 spawns and 30 patrol points. Removed the local entry from `problems.txt`.
+    - Reviewed both tents in Firefox. The airport slice scan found no unexpected walk-through surfaces, invisible walls or floating objects. A seven-bot airport match ran without page errors. `npm run check` passed lint, 70 server tests and the production build. Four database tests skipped. No live deployment.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
