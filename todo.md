@@ -23,9 +23,9 @@ Work on one checkbox per session. Keep bugs in [problems.txt](problems.txt) and 
 
 ### Movement, sound and AI
 
-- [ ] **Movement.** Tie footsteps and camera and weapon bob to actual ground travel. Stop them when blocked. Refine crouching, turning and landings.
+- [x] **Movement.** Tie footsteps and camera and weapon bob to actual ground travel. Stop them when blocked. Refine crouching, turning and landings. Add Proning
 - [ ] **Weapon handling.** Tune weight, breathing, wall clearance and sprint recovery while preserving aim and fire rates.
-- [ ] **Sound and impacts.** Match footsteps, landings, debris and hit sounds to surfaces. Distinguish indoor, distant and muffled shots.
+- [x] **Sound and impacts.** Match footsteps, landings, debris and hit sounds to surfaces. Distinguish indoor, distant and muffled shots.
 - [ ] **Bots.** Use cover during reloads, investigate last known positions, reposition and fire in bursts. Make missed shots visibly miss.
 - [ ] **Multiplayer.** Show recoil on remote players and smooth their movement without shifting hitboxes. Check whether bots react equally to hosts and guests.
 - [ ] **Zombies.** Vary gait, timing, hit reactions, staggering and falls.

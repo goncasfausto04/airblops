@@ -12,3 +12,4 @@ Files: `sfx.js` (every procedural sound effect, the master bus with its compress
 - **When a sound is rejected twice, stop guessing:** measure real recordings (band levels over time; Freesound previews, for analysis only), render two or three versions at the same loudness and let the user pick.
 - **The master compressor's attack (10 ms)** is what lets a shot's snap through; shortening it flattens every gun.
 - **Offline renders start quiet:** Firefox's compressor starts closed and opens only while something plays, so anything rendered at time 0 measures far too low. `compare.mjs` plays a faint click a second ahead; `render.mjs` doesn't, so compare its levels only with each other.
+- Pass `World.shotSpace` from the firing site so offline renders work without a map. Compare the same shot with `:indoor`, `:muffled` and `:far` in `tools/audio/render.mjs`.

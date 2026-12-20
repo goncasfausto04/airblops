@@ -8,7 +8,7 @@ Files: `main.js` (boot and frame loop), `renderer.js` (renderer, `PRESETS`, `fra
 ## Keys
 The player can change them (round 59): `core/keybinds.js` has the list of actions and defaults, and a new action goes there. A key belongs to one action at a time; Esc, Backspace, ` and the mouse wheel stay fixed. Saved settings hold only what differs from the defaults, so a default can change later. `tools/ui/keys.mjs` checks it all.
 
-Defaults: Q/E lean, Z last weapon, F quick melee (in zombies, the use/revive key wherever a prompt shows: `Zombies.interact()` returns true), V knife inspect, ` the admin panel (admins only). Don't bind E to an action. The pause menu's "Kill and respawn" (`Match.suicide`, free-for-all only; it works in god mode) is a normal self-death: no kill credit, the score penalty.
+Defaults: Q/E lean, Z toggle prone, B last weapon, F quick melee (in zombies, the use/revive key wherever a prompt shows: `Zombies.interact()` returns true), V knife inspect, ` the admin panel (admins only). Don't bind E to an action. The pause menu's "Kill and respawn" (`Match.suicide`, free-for-all only; it works in god mode) is a normal self-death: no kill credit, the score penalty.
 
 ## Menu
 - The screens are `start` → `modes` → `servers` (multiplayer only) → `mp` (class), `zm` or `ar` (briefings); `armoury` opens from `start` (key 3). Keep anything new for a mode on its screen and account things on start; use the `.sp-only` / `.mp-only` / `.ffa-only` / `.zm-only` / `.ar-only` / `.no-ar` classes rather than new show/hide code.
