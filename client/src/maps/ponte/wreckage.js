@@ -1,22 +1,18 @@
 /**
- * What the war broke on the bridge: heaps of shattered deck, concrete barriers knocked over, the blast holes
- * through the road, and the railings torn off their posts. Everything is built of the same few pieces: broken
+ * What the war broke on the bridge: heaps of shattered deck, concrete barriers knocked over
+ * and the railings torn off their posts. Everything is built of the same few pieces: broken
  * slabs with their reinforcement showing, angular lumps, bent bars and tubes.
  *
  * API: heap(B, M, x, z, r, h, seed, o) (o.col: it blocks movement), barriers(B, M, x, z, ry, seed),
- *      crater(B, M, i) (hole i of HOLES), cutHoles(w, d) (a ground sheet with the holes left out, as flat geometry),
  *      tornRail(B, M, x0, x1, z, side, rails, seed), sandWall(B, M, x, z, ry, len, rows, back) (cheap sandbags),
- *      bent(k), bentFar(k), slabPiece(k) (the pieces, as geometry), scorch(B, x, z, size, rot), HOLES, HOLE_R
+ *      bent(k), bentFar(k), slabPiece(k) (the pieces, as geometry), scorch(B, x, z, size, rot)
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { baseShade, solidShade } from '../ground-shadows.js';
 import { ponteMats } from './materials.js';
 
 const { hash } = Assets, RUST = 0x7a4a30, no = { cast: false };
-
-/** Blast holes in the road of the two yards, where zombies crawl up from the rail deck below. */
-export const HOLES = [[-33, -11.5], [-32.5, 9.5], [-30.5, 0], [33, -11.5], [32.5, 9.5], [30.5, 0]];
-export const HOLE_R = 1.05;
 
 // ------------------------------------------------------------------ pieces
 const flat = (g) => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
@@ -53,6 +49,7 @@ export const bentFar = (k) => Assets.getGeo(`wkBarFar${k % 3}`, () => new THREE.
  * bars sticking out, and lumps that get smaller the further they rolled. r: radius, h: height.
  */
 export function heap(B, M, x, z, r, h, seed = 1, o = {}) {
+  if (o.col) baseShade(B, x, z, r * 2.8, r * 2.4);
   const P = ponteMats(), RINGS = 5, SEG = 16, H = (i, k) => hash(i, k, seed * 17 + 3);
   const g = new THREE.BufferGeometry(), pos = [], idx = [];
   for (let k = 0; k <= RINGS; k++) for (let j = 0; j < SEG; j++) {
@@ -102,6 +99,7 @@ const barrierGeo = (len, broken) => Assets.getGeo(`wkBarrier${len}${broken ? 'b'
 /** Two concrete road barriers: one standing, its neighbour snapped and thrown on its side (low cover). */
 export function barriers(B, M, x, z, ry, seed = 1) {
   const P = ponteMats(), f = B.frame(x, z, ry), tint = 0xd8d1c4, s = hash(seed, 1, 9) > 0.5 ? 1 : -1;
+  solidShade(f, -s * 0.75, 0, 1.9, 0.58);
   f.vis(barrierGeo(1.9, false), P.conc, -s * 0.75, 0, 0, { tint });
   [-0.6, 0.6].forEach((d) => f.vis(Assets.boxGeo(0.2, 0.06, 0.612), M.dark, -s * 0.75 + d, 0.03, 0, no));   // the forklift slots
   f.vis(Assets.boxGeo(0.34, 0.1, 0.24), P.trim, -s * 0.75, 0.83, 0, { tint: 0xc4502a });                        // its marker block
@@ -109,6 +107,7 @@ export function barriers(B, M, x, z, ry, seed = 1) {
   f.col(-s * 0.75, 0.58, 0, 1.9, 0.48, 0.3, { surface: 'concrete' });
   // On its side: the foot's slope on the ground, the crown away from the road
   const t = B.frame(...f.pt(s * 1.05, 0.3), ry + s * 0.35);
+  solidShade(t, -0.08, 0, 1.15, 0.8);
   t.vis(barrierGeo(1.3, true), P.conc, 0, 0.26, -0.42, { rx: Math.PI / 2 - 0.03, tint: 0xc9c1b3 });
   [-0.12, 0.02, 0.15].forEach((d, i) => t.vis(bent(i), M.steel, 0.4, 0.26 + d, -0.1 + i * 0.1, { tint: RUST, ...no }));
   t.col(-0.08, 0.28, 0, 1.15, 0.56, 0.8, { surface: 'concrete' });
@@ -123,6 +122,7 @@ export function barriers(B, M, x, z, ry, seed = 1) {
  * a plain core hidden in the bags, and with `back` (a wall behind it) the bags nobody can see are left out.
  */
 export function sandWall(B, M, x, z, ry, len, rows = 6, back = 0) {
+  solidShade(B, x, z, len, 0.65, ry);
   const f = B.frame(x, z, ry), n = Math.max(2, Math.round(len / 0.54)), bag = Assets.sphGeo(1, 8, 4), tall = rows * 0.155;
   for (let r = 0; r < rows; r++) for (let i = 0; i < n - (r % 2); i++) [-1, 1].forEach((side, k) => {
     if (side === back && r < rows - 1) return;
@@ -131,61 +131,6 @@ export function sandWall(B, M, x, z, ry, len, rows = 6, back = 0) {
   });
   f.vis(Assets.boxGeo(+(len - 0.3).toFixed(2), +(tall - 0.05).toFixed(3), 0.42), M.fabric, 0, tall / 2 - 0.025, 0, { tint: 0x6a6146 });
   f.col(0, tall / 2 + 0.03, 0, len, tall + 0.06, 0.68, { surface: 'fabric' });
-}
-
-// ------------------------------------------------------------------ blast holes
-/** The ragged edge of hole i, as points round its middle. */
-const outline = (i) => Array.from({ length: 16 }, (_, k) => {
-  const a = (k / 16) * Math.PI * 2, r = HOLE_R * (0.72 + hash(k, i, 19) * 0.34);
-  return [Math.cos(a) * r, Math.sin(a) * r];
-});
-/** A flat sheet w x d (along X and Z, facing up) with the blast holes cut out. */
-export function cutHoles(w, d) {
-  const shape = new THREE.Shape([[-w / 2, -d / 2], [w / 2, -d / 2], [w / 2, d / 2], [-w / 2, d / 2]].map(([a, b]) => new THREE.Vector2(a, b)));
-  HOLES.forEach(([hx, hz], i) => { if (Math.abs(hz) < d / 2) shape.holes.push(new THREE.Path(outline(i).map(([a, b]) => new THREE.Vector2(hx + a, -hz - b)))); });
-  return new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2);
-}
-/** A dark box open at the top, seen from inside: what you look down into through a hole. */
-const well = () => Assets.getGeo('wkWell', () => {
-  const g = new THREE.BoxGeometry(5.2, 2.2, 5.2).toNonIndexed(), P = g.attributes.position;
-  for (let i = 0; i < P.count; i += 3) { const a = [P.getX(i), P.getY(i), P.getZ(i)]; P.setXYZ(i, P.getX(i + 1), P.getY(i + 1), P.getZ(i + 1)); P.setXYZ(i + 1, ...a); }
-  g.setDrawRange(0, Infinity);
-  return flat(g);
-});
-/**
- * Hole i: the deck's broken thickness, its mesh of bars torn and bent down, the girders in the dark underneath,
- * plates of road thrown up round the edge and grit everywhere.
- */
-export function crater(B, M, i) {
-  const P = ponteMats(), [x, z] = HOLES[i], rim = outline(i), n = rim.length, pos = [], H = (a, b) => hash(a, b, 50 + i);
-  for (let k = 0; k < n; k++) {
-    const [a, b] = rim[k], [c, d] = rim[(k + 1) % n], q = 1.0 + H(k, 1) * 0.12, r = 1.0 + H((k + 1) % n, 1) * 0.12, y = -0.34;
-    pos.push(a, 0, b, a * q, y, b * q, c, 0, d, c, 0, d, a * q, y, b * q, c * r, y, d * r);
-  }
-  const wall = new THREE.BufferGeometry();
-  wall.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); wall.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((pos.length / 3) * 2).fill(0), 2));
-  wall.computeVertexNormals();
-  B.vis(wall, P.broken, x, 0, z, { tint: 0xa79d90, ao: false, ...no });
-  B.vis(well(), M.dark, x, -1.5, z, { ...no, ao: false });
-  [-0.55, 0.6].forEach((d) => {
-    B.vis(Assets.boxGeo(5, 0.08, 0.34), P.steel, x, -0.62, z + d, { tint: 0x4c2018, ao: false, ...no });
-    B.vis(Assets.boxGeo(5, 0.5, 0.05), P.steel, x, -0.88, z + d, { tint: 0x32150f, ao: false, ...no });
-  });
-  B.vis(Assets.boxGeo(0.22, 0.12, 5), P.steel, x + 0.25, -1.2, z, { tint: 0x2a120d, ao: false, ...no });
-  // The bars in the slab: sheared off, what is left of them bent down into the hole
-  for (let k = 0; k < 14; k++) {
-    const a = (k / 14) * Math.PI * 2 + (H(k, 2) - 0.5) * 0.3, r = HOLE_R * 0.92, s = 0.6 + H(k, 3) * 0.5;
-    B.vis(bentFar(k % 4 ? 1 : 2), M.steel, x + Math.cos(a) * r, -0.1 - (k % 2) * 0.09, z + Math.sin(a) * r, { ry: Math.PI - a + (H(k, 4) - 0.5) * 0.7, sx: s, sy: s, sz: s, tint: RUST, ao: false, ...no });
-  }
-  // Plates of road surface heaved up round the edge
-  for (let k = 0; k < 11; k++) {
-    const a = ((k + H(k, 5) * 0.6) / 11) * Math.PI * 2, s = 0.2 + H(k, 6) * 0.17, tip = 0.22 + H(k, 7) * 0.4, r = HOLE_R * 1.06 + s * 0.5;
-    B.vis(slabPiece(k), k % 4 ? P.road : P.broken, x + Math.cos(a) * r, 0.02 + s * Math.sin(tip) * 0.6, z + Math.sin(a) * r, { ry: -a, rz: -tip, sx: s, sy: 0.22, sz: s * 1.15, order: 'YXZ', tint: k % 4 ? 0xffffff : 0xb8aea0 });
-  }
-  for (let k = 0; k < 26; k++) {
-    const a = H(k, 8) * Math.PI * 2, d = HOLE_R * (1.1 + H(k, 9) ** 2 * 1.5), s = 0.02 + H(k, 10) ** 3 * 0.09;
-    B.vis(lump(k), k % 2 ? P.broken : P.conc, x + Math.cos(a) * d, s * 0.4, z + Math.sin(a) * d, { sx: s * 1.3, sy: s, sz: s, rx: k, ry: k * 2, tint: k % 3 ? 0xa39a8c : 0x77706a, ...no });
-  }
 }
 
 // ------------------------------------------------------------------ railings

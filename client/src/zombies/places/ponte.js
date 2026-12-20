@@ -2,31 +2,23 @@
  * Zombies places on the bridge (north = -Z). Show house depth d -> world x = s * (OPS.front + d).
  *
  * Zombies climb in over the torn bays of the north and south railings (up the girders, along the
- * walkway outside) and crawl up through the blast holes in each yard's road. The upper floors of
- * both show houses and the bus's upper deck stay closed until someone pays: debris at the foot
+ * walkway outside). The upper floors of both houses and the bus stay closed until someone pays.
+ * Each staircase has debris at the foot
  * of each staircase (where you pay) and a lid of debris filling the stairwell at the top, so
  * jumping past the foot pile onto the steps leads nowhere.
  */
 import { BUS, HALF_X, HALF_Z, OPS } from '../../maps/ponte/layout.js';
 import { FENCE, FULL } from '../../maps/ponte/site.js';
-import { HOLES } from '../../maps/ponte/wreckage.js';
 
 const X = (s, d) => s * (OPS.front + d);
 
 /** Where the players start (co-op players spread around it). */
 const start = [{ x: 0, z: 14 }, { x: -2.2, z: 14.6 }, { x: 2.2, z: 14.6 }, { x: 0, z: 16 }, { x: -3.5, z: 13 }, { x: 3.5, z: 13 }, { x: -1.2, z: 12.5 }, { x: 1.2, z: 12.5 }];
 
-/**
- * Entries: climb (from outside over something `top` high to a landing inside), walk (out of a
- * door), rise (up out of the ground). Landings are moved to the nearest free ground by the horde.
- */
-const entries = [
-  ...[-1, 1].flatMap((sz) => FENCE[sz]
-    .map((h, i) => ({ x: -HALF_X + i * 4 + 2, h }))
-    .filter((b) => b.h < FULL && Math.abs(b.x) < HALF_X - 3)
-    .map((b) => ({ kind: 'climb', x0: b.x, z0: sz * (HALF_Z + 3), x1: b.x, z1: sz * (HALF_Z - 2.6), top: b.h + 0.45 }))),
-  ...HOLES.map(([x, z]) => ({ kind: 'rise', x, z }))
-];
+const entries = [-1, 1].flatMap((sz) => FENCE[sz]
+  .map((h, i) => ({ x: -HALF_X + i * 4 + 2, h }))
+  .filter((b) => b.h < FULL && Math.abs(b.x) < HALF_X - 3)
+  .map((b) => ({ kind: 'climb', x0: b.x, z0: sz * (HALF_Z + 3), x1: b.x, z1: sz * (HALF_Z - 2.6), top: b.h + 0.45 })));
 
 /** Weapons on wall racks: on a wall face at (x, z) facing direction (nx, nz). */
 const wallBuys = [

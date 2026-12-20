@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { bar, bodyGeo, louvres } from '../../world/vehicle-kit.js';
+import { baseShade, solidShade } from '../ground-shadows.js';
 import { ponteMats } from './materials.js';
 import { scorch } from './wreckage.js';
 
@@ -76,6 +77,8 @@ function runningGear(f, M, s, thrown) {
 
 export function tank(B, M, x, z, ry, turret = 0) {
   const P = ponteMats(), f = B.frame(x, z, ry), skin = P.burnt, hull = { tint: HULL }, metal = { surface: 'metal' };
+  baseShade(f, 0, 0, 4.5, 8.2);
+  for (const side of [-1, 1]) solidShade(f, side * 1.35, 0, 0.6, 5.4);
   // Hull: the narrow belly between the tracks and the wide upper part over them
   f.vis(Assets.boxGeo(2.0, 0.6, 5.9), skin, 0, 0.74, 0.05, { tint: DARK });
   f.vis(bodyGeo('tankHull', 3.3, [[-3.22, 0.98], [-3.28, 1.08], [-1.75, 1.47], [1.3, 1.5], [3.2, 1.5], [3.27, 1.42], [3.12, 0.98]], 0.98, [], { bevel: 0.03, crease: 20 }), skin, 0, 0, 0, hull);

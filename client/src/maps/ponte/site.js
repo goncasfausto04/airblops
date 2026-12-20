@@ -12,7 +12,7 @@ import { Assets } from '../../assets/index.js';
 import { HALF_X, HALF_Z, OPS, RAIL } from './layout.js';
 import { ponteMats } from './materials.js';
 import { LAWN } from './show-house.js';
-import { cutHoles, HOLE_R, HOLES, sandWall, tornRail } from './wreckage.js';
+import { sandWall, tornRail } from './wreckage.js';
 
 /** Where the deck slab ends on each side (the walkway runs from the railing to here). */
 export const DECK_EDGE = 30;
@@ -20,19 +20,17 @@ export const DECK_EDGE = 30;
 export function ground(B, M) {
   const P = ponteMats();
   // Road surface under the play area and a little beyond (bridge.js builds the deck past it)
-  // (one sheet, the blast holes cut out of it: wreckage.js builds what shows in them)
-  B.vis(cutHoles(HALF_X * 2 + 3, DECK_EDGE * 2), P.road, 0, 0, 0, { cast: false });
+  B.vis(B.plane(HALF_X * 2 + 3, DECK_EDGE * 2), P.road, 0, 0, 0, { cast: false });
   // The real bridge's middle lanes are open steel grating: here the two lanes either side of the centre line
-  B.vis(cutHoles(HALF_X * 2 + 3, 7.4), P.grate, 0, 0.006, 0, { cast: false });
+  B.vis(B.plane(HALF_X * 2 + 3, 7.4), P.grate, 0, 0.006, 0, { cast: false });
   const joint = B.markMat(0x2a2c2f);
   // Lane markings: double centre line, dashed lanes, solid edge lines; a kerb and the walkway beyond the railing
   // (never under the houses and their lawns: those are 1 to 3 cm thick, and the lines' polygon offset showed
   // them through at a grazing angle)
   const stripe = (x0, x1, z, width) => B.vis(B.plane(+(x1 - x0).toFixed(3), width), P.line, (x0 + x1) / 2, 0.012, z, { cast: false });
   const paint = (x0, x1, z, width) => {
-    const cuts = HOLES.filter(([, hz]) => Math.abs(hz - z) < HOLE_R).map(([hx]) => [hx - HOLE_R - 0.1, hx + HOLE_R + 0.1]);
-    if (Math.abs(z) < LAWN.edge + 0.1) cuts.push([-OPS.front - OPS.depth, -OPS.front], [OPS.front, OPS.front + OPS.depth]);
-    cuts.sort((p, q) => p[0] - q[0]);
+    if (Math.abs(z) >= LAWN.edge + 0.1) return stripe(x0, x1, z, width);
+    const cuts = [[-OPS.front - OPS.depth, -OPS.front], [OPS.front, OPS.front + OPS.depth]];
     let a = x0;
     for (const [c0, c1] of cuts) {
       if (c1 <= a || c0 >= x1) continue;

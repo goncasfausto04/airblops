@@ -12,7 +12,8 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { axle, bar, bodyGeo, cab, groupFrame, kitMats, lamp, louvres, mirror, plate, screen, seam, slab, wheel } from '../../world/vehicle-kit.js';
+import { bar, bodyGeo, cab, groupFrame, kitMats, lamp, louvres, mirror, plate, screen, seam, slab, wheel } from '../../world/vehicle-kit.js';
+import { axle, baseShade, solidShade, tyreContact } from '../ground-shadows.js';
 import { ponteMats } from './materials.js';
 import { scorch } from './wreckage.js';
 
@@ -33,17 +34,20 @@ export function car(B, M, x, z, ry, tint, o = {}) {
   const body = new THREE.Group(); pose.add(body);
   if (roll) body.position.y = -0.75;   // turn about the body's middle
   const cw = wid - 0.14, cabin = o.saloon ? len * 0.48 : len * 0.58, cz = o.saloon ? 0.05 : 0.25;
-  carBody(groupFrame(body), M, { len, wid, paint, burnt, c0: cz - cabin / 2, c1: cz + cabin / 2, saloon: !!o.saloon });
+  const f = B.frame(x, z, ry);
+  carBody(groupFrame(body), M, { ground: roll ? null : f, len, wid, paint, burnt, c0: cz - cabin / 2, c1: cz + cabin / 2, saloon: !!o.saloon });
   B.group(root);
   // Colliders in the pose: the body full length, the cabin only over its own length (one box to the
   // roof made an invisible wall over the bonnet and the boot). On its side the car's up is local
   // -sign(roll) X: the body slab lies against the wheels' side, the cabin beyond it
-  const f = B.frame(x, z, ry), metal = { surface: 'metal' };
+  const metal = { surface: 'metal' };
   if (roll) {
     const sg = Math.sign(roll);
+    baseShade(f, 0, 0, 2, len + 1);
     f.col(sg * 0.23, wid / 2, 0, 0.85, wid, len, metal);
     f.col(-sg * 0.43, wid / 2, cz, 0.52, cw, cabin, { ...metal, map: false });
   } else {
+    baseShade(f, 0, 0, wid + 0.9, len + 1.4);
     f.col(0, 0.47, 0, wid, 0.94, len, metal);
     f.col(0, 1.18, cz, cw, 0.52, cabin, { ...metal, map: false });
   }
@@ -54,7 +58,7 @@ export function car(B, M, x, z, ry, tint, o = {}) {
  * The car itself: one shell from bonnet to boot, leaning in toward the roof and closing in at the ends, with its
  * windows, seams and lamps laid on it. c0 and c1: where the cabin starts and ends. Burnt: soot, empty windows, bare rims.
  */
-function carBody(f, M, { len, wid, paint, burnt, c0, c1, saloon }) {
+function carBody(f, M, { ground, len, wid, paint, burnt, c0, c1, saloon }) {
   const h = len / 2, r = 0.31, R = 0.37, yb = 0.26, az = h - 0.72, key = `car_${len}_${wid}_${saloon ? 's' : 'h'}`, P = kitMats().paint;
   const taper = [0.9, 1.45, 0.17], ends = [h * 0.55, 0.05], skin = burnt ? ponteMats().burnt : P, no = { cast: false }, BLACK = 0x17191c;
   const tail = saloon ? [[c1 - 0.42, 1.43], [c1 + 0.04, 0.99], [h - 0.08, 0.95], [h, 0.84]] : [[c1 - 0.24, 1.43], [c1 + 0.1, 1.0], [h - 0.14, 0.92], [h - 0.02, 0.8]];
@@ -68,7 +72,8 @@ function carBody(f, M, { len, wid, paint, burnt, c0, c1, saloon }) {
   bar(f, [-wid / 2 + 0.2, 0.25, az], [wid / 2 - 0.2, 0.25, az], 0.08, M.steel, iron);
   bar(f, [0.3, 0.21, -0.6], [0.4, 0.21, h - 0.1], 0.07, M.steel, { tint: 0x4a4542 });
   f.vis(Assets.boxGeo(0.34, 0.1, 0.7), M.steel, 0.36, 0.2, h - 1.35, { tint: 0x4a4542 });
-  [-az, az].forEach((z) => axle(f, M, z, { x: wid / 2 - 0.015, r: burnt ? 0.25 : r, w: 0.2, arch: burnt ? R + 0.06 : R, yb, bare: burnt }));
+  const tyre = { x: wid / 2 - 0.015, r: burnt ? 0.25 : r, w: 0.2, arch: burnt ? R + 0.06 : R, yb, bare: burnt };
+  for (const z of [-az, az]) axle(f, M, z, tyre, ground);
   // Windscreen, rear window, two windows a side in one dark band
   const gw = wid * 0.74;
   screen(f, M, [c0 - 0.1, 0.97], [c0 + 0.4, 1.365], gw, { out: 0.045, burnt, wipers: !burnt });
@@ -107,6 +112,7 @@ function carBody(f, M, { len, wid, paint, burnt, c0, c1, saloon }) {
 /** Army truck along local Z: cab at -Z, canvas-covered cargo bed (6.2 x 2.3 m, 3 m high). */
 export function armyTruck(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), len = 6.2, wid = 2.3, P = kitMats().paint, olive = { tint: OLIVE }, dark = { tint: 0x2b2e27 }, metal = { surface: 'metal' }, no = { cast: false };
+  baseShade(f, 0, 0, wid + 1.2, len + 2);
   f.col(0, 0.75, 0, wid, 0.5, len, metal);
   f.col(0, 1.65, -len / 2 + 0.95, wid - 0.05, 1.3, 1.8, metal);
   f.col(0, 1.35, 1.0, wid, 0.7, 4.2, metal);
@@ -173,8 +179,12 @@ function starMaterial() {
  */
 export function wingTrailer(B, M, x, z) {
   const deck = 1.15, half = 6.5;
+  baseShade(B, x, z, half * 2 + 3, 4.2);
   B.box(x, 0.8, z, half * 2, 0.7, 2.8, M.paint, { tint: 0xd8a31f, surface: 'metal', bevel: 0.06 });
-  for (let k = -half + 0.8; k <= half - 0.8; k += 1.15) [-1, 1].forEach((s) => B.vis(Assets.cylGeo(0.3, 0.3, 0.3, 12), M.rubber, x + k, 0.3, z + s * 1.05, { rx: Math.PI / 2 }));
+  for (let k = -half + 0.8; k <= half - 0.8; k += 1.15) [-1, 1].forEach((s) => {
+    tyreContact(B, x + k, z + s * 1.05, 0.3, 0.3);
+    B.vis(Assets.cylGeo(0.3, 0.3, 0.3, 12), M.rubber, x + k, 0.3, z + s * 1.05, { rx: Math.PI / 2 });
+  });
   B.vis(Assets.boxGeo(half * 2 - 0.3, 0.12, 2.0), M.dark, x, 0.4, z, { cast: false });
   // Cradle: A-frames along the wing
   [-5, -1.5, 2, 5.2].forEach((dx) => {
@@ -228,6 +238,7 @@ function wingMaterial() {
  */
 export function rampTruck(B, M, x, z, ry) {
   const f = B.frame(x, z, ry), P = kitMats().paint, w = 1.86, r = 0.34, R = 0.42, yb = 0.28, no = { cast: false }, dark = { tint: 0x34393f };
+  baseShade(f, 0, 0, w + 1, 5.6);
   f.col(0, 0.7, 0, 1.9, 0.7, 4.0, { surface: 'metal' });
   // A low body with its wheels in the arches: the driver sits on the left, the engine is on the right
   const arches = [[-1.28, R, r], [1.28, R, r]];
@@ -270,5 +281,6 @@ export function ammoBoxes(B, M, x, z, ry = 0) {
     f.vis(Assets.boxGeo(1.25, 0.32, 0.58), ponteMats().ammo, dx, y, dz, { tint: k % 2 ? 0x66704f : 0x737b5a, ry: (k - 1) * 0.06, keepUV: true });
     f.vis(Assets.boxGeo(1.28, 0.025, 0.61), M.steel, dx, y + 0.1, dz, { tint: 0x4b4f45, ry: (k - 1) * 0.06, cast: false });
   });
+  solidShade(f, 0, 0, 1.3, 0.62);
   f.col(0, 0.5, 0, 1.3, 1.0, 0.62, { surface: 'wood' });
 }

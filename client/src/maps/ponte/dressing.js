@@ -1,7 +1,7 @@
 /**
  * Post-war set dressing on the deck: Portuguese radiation warnings, fallout-
  * shelter signs over each team's rear door, scorch marks, and where the broken
- * deck, barriers and blast holes go (built in wreckage.js).
+ * deck and barriers go (built in wreckage.js).
  * The street party's bunting hangs over the lanes (bunting).
  * Everything else sits against walls and railings, away from doorways and lanes.
  */
@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { HALF_X, HALF_Z, OPS } from './layout.js';
 import { ponteMats } from './materials.js';
-import { barriers, crater, heap, HOLES, scorch } from './wreckage.js';
+import { barriers, heap, scorch } from './wreckage.js';
 
 export function dressing(B, M) {
   const radiation = signMat(radiationTex()), shelter = signMat(shelterTex()), zone = signMat(zoneTex());
@@ -31,8 +31,6 @@ export function dressing(B, M) {
   [[-31, -24.4, 1.3, 0.9], [31, -24.4, 1.3, 0.9], [-25.6, 24.2, 1.2, 0.8], [25.6, 24.2, 1.2, 0.8]].forEach(([x, z, r, h], i) => heap(B, M, x, z, r, h, i + 3, { col: true }));
   [[-10.5, -24.1, 0.05], [10.5, -24.1, -0.08], [-9.8, 23.9, 3.2], [9.2, 23.9, 3.08]].forEach(([x, z, ry], i) => barriers(B, M, x, z, ry, i));
   [[-17.6, 8.9], [17.6, -8.9], [-4.3, -25.2], [14.6, 25.1]].forEach(([x, z], i) => heap(B, M, x, z, 0.6, 0.2, i + 20));
-  // Blast holes through the road in the yards
-  HOLES.forEach((_, i) => crater(B, M, i));
 }
 
 /**

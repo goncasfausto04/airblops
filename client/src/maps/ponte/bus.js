@@ -15,6 +15,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { baseShade, tyreContact } from '../ground-shadows.js';
 import { BUS } from './layout.js';
 import { scorch } from './wreckage.js';
 
@@ -53,8 +54,10 @@ export function bus(B, M) {
   B.vis(Assets.boxGeo(1.2, 0.26, 0.03), dest, 0, 2.6, L + 0.03, { keepUV: true, cast: false });
 
   // ---- Running gear: wheels in the arches, the front +X tyre flat
+  baseShade(B, 0, 0, 2 * W + 1, 2 * L + 1.8);
   [[ARCHES[0], 0], [ARCHES[1], 1]].forEach(([z, rear]) => [-1, 1].forEach((s) => {
     const flat = !rear && s > 0;
+    tyreContact(B, s * (W - (rear ? 0.27 : 0.18)), z, 0.5, rear ? 0.5 : 0.32, Math.PI / 2);
     B.vis(Assets.cylGeo(0.5, 0.5, rear ? 0.5 : 0.32, 16), M.rubber, s * (W - (rear ? 0.27 : 0.18)), flat ? 0.42 : 0.5, z, { rz: Math.PI / 2, sy: 1, sx: flat ? 0.84 : 1 });
     B.vis(Assets.cylGeo(0.26, 0.26, 0.04, 12), M.steel, s * (W - 0.01), flat ? 0.42 : 0.5, z, { rz: Math.PI / 2, tint: 0x8a8f94 });
   }));

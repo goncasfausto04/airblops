@@ -11,7 +11,6 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { HOLES } from './wreckage.js';
 
 let shared = null;
 
@@ -48,8 +47,8 @@ function roadTex() {
   const { hash, vnoise } = Assets;
   return Assets.pixelTex(1024, (u, v, x, y) => {
     const stone = vnoise(u * 400, v * 400, 400, 8), grit = hash(x, y, 2), soft = vnoise(u * 40, v * 40, 40, 5);
-    let g = 79 + (soft - 0.5) * 6 + (grit - 0.5) * 15 + (stone > 0.74 ? (stone - 0.74) * 95 : 0);
-    if (stone < 0.16) g -= (0.16 - stone) * 110;
+    let g = 79 + (soft - 0.5) * 13 + (grit - 0.5) * 23 + (stone > 0.74 ? (stone - 0.74) * 95 : 0);
+    if (stone < 0.21) g -= (0.21 - stone) * 125;
     return [g * 1.015, g, g * 0.97];
   });
 }
@@ -68,7 +67,7 @@ function wearTex() {
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       const n = fbm((x / W) * 6, (y / H) * 22, 1e6, 61, 3), m = fbm((x / W) * 18, (y / H) * 14, 18, 62, 3), i = (y * W + x) * 4;
       // (the streaky layer isn't periodic: fade it out at the ends, where the map repeats)
-      const g = 128 + (n - 0.5) * 34 * Math.min(1, Math.min(x, W - x) / 90) + (m - 0.5) * 30;
+      const g = 128 + (n - 0.5) * 62 * Math.min(1, Math.min(x, W - x) / 90) + (m - 0.5) * 45;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = g; img.data[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
@@ -80,8 +79,8 @@ function wearTex() {
     };
     const lanes = [5.65, 9.55, 13.45, 17.35, 21.2];
     [-1, 1].forEach((s) => lanes.forEach((c) => {
-      [-0.85, 0.85].forEach((d) => band(s * c + d, 0.9, 0.2));
-      band(s * c, 0.8, 0.13);
+      [-0.85, 0.85].forEach((d) => band(s * c + d, 1.05, 0.32));
+      band(s * c, 0.8, 0.18);
     }));
     [-1, 1].forEach((s) => { band(s * 23.9, 1.8, 0.2, true); [7.7, 15.5, 23.0].forEach((j) => { ctx.fillStyle = 'rgba(15,15,15,0.4)'; ctx.fillRect(0, z(s * j) - 1, W, 1.6); }); });
     // Oil drips down the middle of the lanes
@@ -94,15 +93,13 @@ function wearTex() {
       ctx.fillStyle = i % 3 ? 'rgba(30,30,31,0.42)' : 'rgba(205,202,196,0.2)'; ctx.fillRect(x * X, z(c - h / 2), w * X, h * Z);
       ctx.strokeStyle = 'rgba(8,8,8,0.6)'; ctx.lineWidth = 1.8; ctx.strokeRect(x * X, z(c - h / 2), w * X, h * Z);
     });
-    // Soot and dust round the blast holes (wreckage.js HOLES)
-    HOLES.forEach(([hx, hz], i) => {
-      const cx = (hx / WEAR[0] + 0.5) * W, cy = z(hz), r = 3.2 * Z;
-      const g = ctx.createRadialGradient(cx, cy, r * 0.25, cx, cy, r);
-      g.addColorStop(0, 'rgba(10,9,8,0.75)'); g.addColorStop(0.45, 'rgba(14,13,12,0.4)'); g.addColorStop(1, 'rgba(14,13,12,0)');
-      ctx.fillStyle = g; ctx.beginPath();
-      for (let k = 0; k <= 36; k++) { const a = (k / 36) * Math.PI * 2, d = r * (0.62 + hash(k % 36, i, 64) * 0.5); ctx.lineTo(cx + Math.cos(a) * d * (X / Z), cy + Math.sin(a) * d); }
-      ctx.fill();
-    });
+    // Aggregate breaking away along the tar seams and lighter, dusty shoulders.
+    for (let i = 0; i < 2400; i++) {
+      const seam = [7.7, 15.5, 23][i % 3] * (i % 2 ? 1 : -1);
+      const offset = (hash(i, 0, 64) * 2 - 1) ** 3;
+      ctx.fillStyle = i % 4 ? 'rgba(24,22,20,0.28)' : 'rgba(225,213,192,0.38)';
+      ctx.fillRect(hash(i, 1, 64) * W, z(seam + offset * 0.36), 1 + hash(i, 2, 64) * 4, 1.4);
+    }
     // Tyre marks where drivers braked and swerved
     ctx.lineCap = 'round';
     [[8, 5, 22, 8.5], [30, -6, 46, -9.4], [48, 17, 63, 21.5], [12, -13, 27, -13.6], [55, -18, 68, -21], [26, 13, 40, 17.5]].forEach(([x0, z0, x1, z1]) => [-0.75, 0.75].forEach((d) => {
@@ -131,9 +128,11 @@ function paintTex() {
     const img = ctx.createImageData(w, w);
     for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
       const n = Assets.fbm((x / w) * 14, (y / w) * 14, 14, 71, 4), b = Assets.vnoise((x / w) * 4, (y / w) * 4, 4, 72), i = (y * w + x) * 4;
-      const g = 214 + (n - 0.5) * 60;
+      // Coarse missing flakes with pinholes and dark grit at the exposed edges.
+      const grit = Assets.hash(x, y, 73), wear = n + (b - 0.5) * 0.29 + (grit - 0.5) * 0.22;
+      const g = 209 + (n - 0.5) * 54 - Math.max(0, wear - 0.52) * 205;
       img.data[i] = g; img.data[i + 1] = g * 0.99; img.data[i + 2] = g * 0.95;
-      img.data[i + 3] = Math.max(0, Math.min(1, (0.71 - n + (0.5 - b) * 0.2) * 9)) * 225;
+      img.data[i + 3] = Math.max(0, Math.min(1, (0.68 - wear) * 12)) * 212;
     }
     ctx.putImageData(img, 0, 0);
   });
@@ -147,14 +146,17 @@ function paintTex() {
 function steelTex() {
   const { hash, fbm } = Assets;
   return Assets.canvasTex(512, (ctx, w) => {
-    const img = ctx.createImageData(w, w);
+    const img = ctx.createImageData(w, w), half = w / 2;
     for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, run = fbm((x / w) * 40, (y / w) * 3, 1e6, 81, 3), n = fbm((x / w) * 7, (y / w) * 7, 7, 82, 3);
-      const g = 208 + (n - 0.5) * 34 + (run - 0.5) * 26 * Math.min(1, Math.min(x, w - x, y, w - y) / 40);
-      img.data[i] = g; img.data[i + 1] = g * 0.985; img.data[i + 2] = g * 0.97; img.data[i + 3] = 255;
+      // Chips cluster at plate laps. Use the same noise for streaks below the exposed steel.
+      const edge = Math.min(x % half, y % half, half - x % half, half - y % half);
+      const chip = n + (hash(x, y, 84) - 0.5) * 0.24 + 0.26 * Math.max(0, 1 - edge / 24);
+      const rust = Math.min(1, Math.max(0, (chip - 0.71) * 7));
+      const g = 208 + (n - 0.5) * 52 + (run - 0.5) * 48 * Math.min(1, Math.min(x, w - x, y, w - y) / 40);
+      img.data[i] = g - 57 * rust; img.data[i + 1] = g * 0.985 - 119 * rust; img.data[i + 2] = g * 0.97 - 148 * rust; img.data[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
-    const half = w / 2;
     [0, half].forEach((k) => {
       ctx.fillStyle = 'rgba(40,24,18,0.55)'; ctx.fillRect(0, k, w, 3); ctx.fillRect(k, 0, 3, w);
       ctx.fillStyle = 'rgba(255,250,244,0.4)'; ctx.fillRect(0, k + 3, w, 2); ctx.fillRect(k + 3, 0, 2, w);
