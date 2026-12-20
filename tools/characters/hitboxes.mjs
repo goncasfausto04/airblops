@@ -4,6 +4,7 @@
  *
  *   OLD_URL=http://127.0.0.1:5191 node characters/hitboxes.mjs [gun]
  *
+ * FOREGRIP=1 compares the standard hold to the foregrip on the same server (M4A1 or M249).
  * OLD_URL serves the version to compare with (a checkout of the last release); AIRBLOPS_URL the new one.
  * Prints the biggest move of each box's centre (cm). The head and body may move 3 cm standing or
  * crouched, 6 cm moving; the limbs follow the animation, so theirs are only printed.
@@ -12,16 +13,16 @@ import puppeteer from 'puppeteer-core';
 import { GAME_URL } from '../lib/game.mjs';
 
 const gun = process.argv[2] || 'm4a1';
-async function measure(url) {
+async function measure(url, look = null) {
   const browser = await puppeteer.launch({ browser: 'firefox', executablePath: process.env.FIREFOX || '/usr/bin/firefox', headless: true });
   const page = await browser.newPage();
   await page.goto(`${url}/?debug&server=`, { waitUntil: 'load' });
   await page.waitForFunction(() => window.airblops && window.airblops.World, { timeout: 30000 });
-  const out = await page.evaluate(async (gun) => {
+  const out = await page.evaluate(async ({ gun, look }) => {
     const { Characters } = await import('/src/characters/characters.js');
     const stances = { stand: {}, crouch: { crouch: 1 }, up: { pitch: 0.6 }, down: { pitch: -0.6 }, lean: { lean: 1 }, walk: { speed: 2.4 }, run: { speed: 5.6 }, crouchWalk: { speed: 2, crouch: 1 } }, res = {};
     for (const [name, pose] of Object.entries(stances)) {
-      const g = Characters.create('A', gun, 0), n = 120, sum = {};
+      const g = Characters.create('A', gun, 0, look), n = 120, sum = {};
       g.userData.rig.phase = 0;
       for (let k = 0; k < n + 60; k++) {
         Characters.animate(g.userData.rig, 0.016, pose);
@@ -36,11 +37,12 @@ async function measure(url) {
       Characters.dispose(g);
     }
     return res;
-  }, gun);
+  }, { gun, look });
   await browser.close();
   return out;
 }
-const old = await measure(process.env.OLD_URL), now = await measure(GAME_URL);
+const grip = process.env.FOREGRIP === '1';
+const old = await measure(grip ? GAME_URL : process.env.OLD_URL), now = await measure(GAME_URL, grip ? { grip: 'foregrip' } : null);
 let bad = 0;
 for (const s of Object.keys(now)) {
   const row = [];

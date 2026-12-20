@@ -12,9 +12,14 @@
  * coordinate system and the info object.
  */
 import { Config } from '../../core/config.js';
-import { extended, mountSight, sightOf } from '../attachments.js';
+import { extended, mountForegrip, mountSight, sightOf } from '../attachments.js';
 import { M } from '../kit.js';
 import { frontPost, peepSight } from '../optics.js';
+
+const SUPPORT = {
+  grip: { pose: 'm4GripL', pos: [-0.0139, -0.081, -0.1886], palm: [0.9553, 0, -0.2955], fingers: [-0.2955, 0, -0.9553], elbow: [-0.0831, -0.1533, 0.1154] },
+  left: { pose: 'm4L', pos: [-0.0435, -0.0376, -0.2349], palm: [0.48, 0.85, 0.25], fingers: [0.66, -0.1, -0.74], elbow: [-0.2378, -0.183, -0.0263] }
+};
 
 export function buildM4(K, R, parts, look = null) {
   const rec = M.alloy, furn = M.polymerTan;
@@ -136,12 +141,15 @@ export function buildM4(K, R, parts, look = null) {
   parts.mag = mag;
 
   mountSight(K, R, gun, sight);
+  const grip = look?.grip === 'foregrip';
+  if (grip) mountForegrip(K, R, -0.021, -0.252);
   return {
-    grips: { right: [0, -0.068, 0.066], left: [-0.004, -0.03, -0.235] },
+    foregrip: SUPPORT.grip,
+    grips: { right: [0, -0.068, 0.066], left: grip ? [0, -0.075, -0.252] : [-0.004, -0.03, -0.235] },
     muzzleZ, ejector: [0.018, 0.012, -0.03], flashScale: 1,
     hands: {
       right: { pose: 'm4R', pos: [0.0353, -0.046, 0.1358], palm: [-0.998, 0, 0.06], fingers: [-0.06, -0.2, -0.98], elbow: [0.0783, -0.0798, 0.4307] },
-      left: { pose: 'm4L', pos: [-0.0435, -0.0376, -0.2349], palm: [0.48, 0.85, 0.25], fingers: [0.66, -0.1, -0.74], elbow: [-0.2378, -0.183, -0.0263] }
+      left: grip ? SUPPORT.grip : SUPPORT.left
     },
     magWell: [0, -0.06, -0.059]
   };

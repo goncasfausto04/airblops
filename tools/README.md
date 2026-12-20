@@ -107,3 +107,11 @@ the hand sits (`palm`, `fingers`, `anchor` → `at`) and the thumb, a spec can t
 
 Keep elbows derived from the wrist's bend (`ext` and `dev` in the spec), not typed in: about 30° of extension
 and 25° of ulnar deviation is as far as a real wrist goes comfortably.
+
+### Optional vertical foregrip
+Use `FOREGRIP=1 node viewmodel/dump.mjs m4a1,m249 out/foregrip` for the two fitted versions.
+Run the fit steps above with `m4GripL` or `m249GripL` and use `grip` as the hand key in
+`apply.py`. The standard hold still uses `left`. Set `FOREGRIP=1` for the viewmodel tools
+that call `equip` (shots, studio, pen, states and phases), or for `characters/hitboxes.mjs`
+to compare a gun with and without its grip. Use `node characters/studio.mjs m4a1Grip,m249Grip`
+for both soldiers.

@@ -4,8 +4,8 @@
  *   gunMeshes(weaponId, look)   [{ geo, mat }] the low-detail gun, merged per material, on the gun's bone
  *                           (look: its skin, as for Weapons.build)
  *   gunMarkers(weaponId)    its markers (the muzzle), to hang on the gun's bone
- *   gloveMesh(weaponId, lo, inverses) both gloves and cuffs in one geometry, on the hands' and wrists' bones
- *   handSpecs(weaponId)     { right, left }: each glove's pose, place and direction on the gun
+ *   gloveMesh(weaponId, lo, inverses, spec) both gloves and cuffs in one geometry, on the hands' and wrists' bones
+ *   handSpecs(info)     { right, left }: each glove's pose, place and direction on the gun
  *
  * Everything is cached per weapon and shared by every soldier holding it, so it is never disposed.
  * The gloves are the first-person ones (weapons/hands.js), already fitted to each gun, meshed coarser.
@@ -71,8 +71,8 @@ export const gunMarkers = (id) => Weapons.build(id, false).children.filter((o) =
 
 /** The free hand of a knife or a star: a loose guard in front of the chest (in the spine's frame). */
 const GUARD = { pose: 'mp5L', pos: [-0.13, 0.27, -0.27], palm: [0.88, -0.1, 0.45], fingers: [0.35, 0.75, -0.55], free: true };
-export function handSpecs(id) {
-  const h = Weapons.info(id).hands;
+export function handSpecs(info) {
+  const h = info.hands;
   return { right: h.right, left: h.left || GUARD };
 }
 
@@ -82,13 +82,14 @@ function piece(key, make) {
   return pieces.get(key);
 }
 /** inverses: the skeleton's (the cuffs are bound where the wrists are in the bind pose). */
-export function gloveMesh(id, lo, inverses) {
-  const key = `${id}|${lo}`;
+export function gloveMesh(id, lo, inverses, spec = handSpecs(Weapons.info(id))) {
+  const key = `${id}|${spec.left.pose}|${lo}`;
   if (gloves.has(key)) return gloves.get(key);
-  const spec = handSpecs(id), h = lo ? 0.0095 : 0.0055, parts = [];
+  const turned = spec.left === Weapons.info(id).foregrip;
+  const h = lo ? 0.0095 : 0.0055, parts = [];
   for (const [side, k, hand, twist] of [[1, 'right', BONE.handR, BONE.twistR], [-1, 'left', BONE.handL, BONE.twistL]]) {
     parts.push([piece(`${side}|${spec[k].pose}|${lo}`, () => gloveGeometry(side, spec[k].pose, h)), hand]);
-    parts.push([piece(`${side}|cuff|${lo}`, () => cuffGeometry(side, h).applyMatrix4(inverses[twist].clone().invert())), twist]);
+    parts.push([piece(`${side}|cuff|${lo}|${side < 0 && turned}`, () => cuffGeometry(side, h).applyMatrix4(inverses[twist].clone().invert())), twist]);
   }
   const count = parts.reduce((n, [g]) => n + g.attributes.position.count, 0), geo = new THREE.BufferGeometry();
   const si = new Uint16Array(count * 4), sw = new Float32Array(count * 4), idx = [];

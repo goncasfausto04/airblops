@@ -14,8 +14,13 @@
  */
 import { M } from '../kit.js';
 import { Config } from '../../core/config.js';
-import { mountSight, sightOf } from '../attachments.js';
+import { mountForegrip, mountSight, sightOf } from '../attachments.js';
 import { frontPost, leafSight } from '../optics.js';
+
+const SUPPORT = {
+  grip: { pose: 'm249GripL', pos: [-0.0139, -0.109, -0.2406], palm: [0.9553, 0, -0.2955], fingers: [-0.2955, 0, -0.9553], elbow: [-0.0831, -0.1813, 0.0634] },
+  left: { pose: 'm249L', pos: [-0.0441, -0.0655, -0.2652], palm: [0.48, 0.85, 0.25], fingers: [0.66, -0.1, -0.74], elbow: [-0.2383, -0.2109, -0.0565] }
+};
 
 export function buildM249(K, R, parts, look = null) {
   const fine = !K.lod;
@@ -102,12 +107,15 @@ export function buildM249(K, R, parts, look = null) {
   }
   parts.mag = mag;
   mountSight(K, R, 'm249', sight);
+  const grip = look?.grip === 'foregrip';
+  if (grip) mountForegrip(K, R, -0.049, -0.304);
   return {
-    grips: { right: [0, -0.088, 0.078], left: [-0.004, -0.05, -0.265] },
+    foregrip: SUPPORT.grip,
+    grips: { right: [0, -0.088, 0.078], left: grip ? [0, -0.103, -0.304] : [-0.004, -0.05, -0.265] },
     muzzleZ: -0.664, muzzleY: 0.004, ejector: [0.028, 0.024, -0.05], flashScale: 1.15,
     hands: {
       right: { pose: 'm249R', pos: [0.0353, -0.0715, 0.1408], palm: [-0.998, 0, 0.06], fingers: [-0.06, -0.2, -0.98], elbow: [0.0783, -0.1053, 0.4357] },
-      left: { pose: 'm249L', pos: [-0.0441, -0.0655, -0.2652], palm: [0.48, 0.85, 0.25], fingers: [0.66, -0.1, -0.74], elbow: [-0.2383, -0.2109, -0.0565] }
+      left: grip ? SUPPORT.grip : SUPPORT.left
     },
     magWell: [-0.012, -0.05, -0.065]
   };

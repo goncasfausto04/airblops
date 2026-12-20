@@ -23,7 +23,7 @@
  * API
  *   placeMenuOperators(scene)   once at boot: the hangar's squad
  *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gun'
- *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag }; null: as it came)
+ *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came)
  *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back
  *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)

@@ -3,7 +3,7 @@
  * and a gun's numbers with its attachments on. What they are, what fits and what they do to the numbers
  * is shared/attachments.js; which ones are on your guns is match/armoury.js.
  *
- * A gun's look is { skin, sight, muzzle, mag } (any of them missing: its own part or finish). The model
+ * A gun's look is { skin, sight, muzzle, mag, grip } (any of them missing: its own part or finish). The model
  * builders take it, so do the caches (lookKey).
  *
  * API
@@ -13,6 +13,7 @@
  *   muzzleOf(gun, look)             the muzzle device the look puts on it ('flashhider' | 'suppressor' | 'compensator' | null)
  *   addMuzzle(K, R, gun, info, id)  builds it over the muzzle and moves info's muzzle to its end, its flash
  *                                   changed (none through a suppressor)
+ *   mountForegrip(K, R, y, z)      fits a vertical handle below the handguard
  *   extended(gun, look)             does the look put an extended magazine in it?
  *   hasAttachments(look)            any attachment in the look?
  *   lookKey(look)                   a cache key for a look ('' for a plain gun)
@@ -68,9 +69,18 @@ export function mountSight(K, parent, gun, sight) {
   else if (sight === 'acog') acog(K, parent, sy, m.z, m.railTop);
 }
 
+export function mountForegrip(K, R, y, z) {
+  const p = K.group(R, 'foregrip');
+  p.userData.plain = true;
+  K.box(p, 0.026, 0.014, 0.052, M.steelDark, 0, y - 0.004, z, 0.003);
+  K.lathe(p, 'rail_grip', [[0, 0], [0.016, 0], [0.016, 0.005], [0.014, 0.012], [0.0136, 0.022],
+    [0.0146, 0.034], [0.0138, 0.046], [0.0148, 0.058], [0.014, 0.07], [0.0172, 0.082],
+    [0.0176, 0.094], [0.014, 0.098], [0, 0.098]], M.polymer, 0, y - 0.009, z, 20).rotation.x = -Math.PI / 2;
+}
+
 export const muzzleOf = (gun, look) => (look?.muzzle && fits(gun, 'muzzle', look.muzzle) && MOUNTS[gun]?.sup ? look.muzzle : null);
 export const extended = (gun, look) => look?.mag === 'extmag' && !!FITS[gun]?.mag;
-export const hasAttachments = (look) => !!(look && (look.sight || look.muzzle || look.mag));
+export const hasAttachments = (look) => !!(look && (look.sight || look.muzzle || look.mag || look.grip));
 
 /**
  * A muzzle device over the gun's own (which stays inside it); none takes a skin.
@@ -117,7 +127,7 @@ function addSuppressor(K, R, gun, info) {
 
 export function lookKey(look) {
   if (!look) return '';
-  return [look.skin, look.sight, look.muzzle, look.mag].map((v) => v || '').join('|').replace(/\|+$/, '');
+  return [look.skin, look.sight, look.muzzle, look.mag, look.grip].map((v) => v || '').join('|').replace(/\|+$/, '');
 }
 
 const statsCache = new Map();

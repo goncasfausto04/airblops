@@ -12,9 +12,9 @@
  * has none, and a build without a server has every one open.
  *
  * API
- *   look(gun, withParts) { skin, sight, muzzle, mag } for Weapons.build and Characters.create, or null for the gun
+ *   look(gun, withParts) { skin, sight, muzzle, mag, grip } for Weapons.build and Characters.create, or null for the gun
  *                        as it came; the attachments only when withParts (free-for-all, the Armoury's own view)
- *   picks(gun)           { sight, muzzle, mag }: what is on it that fits and is open (null: its own part)
+ *   picks(gun)           { sight, muzzle, mag, grip }: what is on it that fits and is open (null: its own part)
  *   kills(gun)           the kills that count for its attachments (Infinity in a build without a server; null for
  *                        a guest or while the server hasn't answered)
  *   partState(gun, slot, id)  'on' | 'open' | 'locked' (too few kills with it) | 'guest' | 'unknown' (no count yet)
@@ -36,7 +36,7 @@ import { Net } from '../net/net.js';
 import { Progress } from './progress.js';
 
 const KEY = 'airblops.armoury';          // { [account]: { [gun]: skin } }
-const PARTS_KEY = 'airblops.attachments'; // { [account]: { [gun]: { sight, muzzle, mag } } }
+const PARTS_KEY = 'airblops.attachments'; // { [account]: { [gun]: { sight, muzzle, mag, grip } } }
 const stores = {};
 
 /**
@@ -94,7 +94,7 @@ function picks(gun) {
 function look(gun, withParts = false) {
   const skin = equipped(gun);
   const p = withParts ? picks(gun) : null;
-  if (!skin && !(p && (p.sight || p.muzzle || p.mag))) return null;
+  if (!skin && !(p && (p.sight || p.muzzle || p.mag || p.grip))) return null;
   return p ? { skin, ...p } : { skin };
 }
 

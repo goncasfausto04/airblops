@@ -40,13 +40,18 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
   // the rules alone: the AWP's other sights only lose the zoom, the muzzle devices
   const W = { id: 'awp', magSize: 5, isSniper: true, adsFov: 20, adsTime: 0.3, spreadAds: 0.0005, recoilKick: 0.05, recoilSide: 0.01, moveMult: 0.9 };
   const holo = applyAttachments(W, { sight: 'holo' }), comp = applyAttachments({ ...W, id: 'm4a1', isSniper: false }, { muzzle: 'compensator' });
+  for (const id of ['m4a1', 'm249']) {
+    const grip = applyAttachments({ ...W, id }, { grip: 'foregrip' });
+    check(grip.recoilKick === W.recoilKick * 0.85 && grip.moveMult === W.moveMult * 0.97 && attachmentsOpened(id, 29, 30).includes('foregrip'), id + ' foregrip unlock and trade-off');
+  }
+  check(applyAttachments(W, { grip: 'foregrip' }) === W, 'no foregrip on the AWP');
   const fh = applyAttachments({ ...W, id: 'm4a1', isSniper: false }, { muzzle: 'flashhider' });
   check(!holo.isSniper && holo.sniperHip && holo.adsFov > 40 && holo.adsTime >= W.adsTime,
     `the AWP with a holo loses the scope's zoom, not its slow aim or wild hip fire (fov ${holo.adsFov}, ${holo.adsTime} s)`);
   check(comp.recoilKick < W.recoilKick && comp.adsTime > W.adsTime && comp.moveMult === W.moveMult, 'the compensator cuts kick and aims a little slower');
   check(['recoilKick', 'recoilSide', 'adsTime', 'moveMult', 'rangeEnd'].every((k) => fh[k] === W[k]), 'the flash hider changes no numbers (only the flash)');
 }
-check(attachmentsOpened('m4a1', 9, 10).join() === 'reddot' && attachmentsOpened('m4a1', 0, 200).length === 7 && attachmentsOpened('awp', 0, 15).includes('iron'),
+check(attachmentsOpened('m4a1', 9, 10).join() === 'reddot' && attachmentsOpened('m4a1', 0, 200).length === 8 && attachmentsOpened('awp', 0, 15).includes('iron'),
   'kills with a gun open its attachments one by one (the AWP\'s iron sights too)');
 for (const gun of ['usp', 'glock']) {
   check(attachmentsOpened(gun, 0, 200).sort().join() === 'compensator,extmag,flashhider,reddot,suppressor', `${gun} opens all pistol parts`);
@@ -114,6 +119,8 @@ await part('muzzle', 'suppressor'); await part('mag', 'extmag'); await part('sig
 check(await stateOf('sight', 'acog') === 'on' && /3 attachments/.test(await text('arm-guns')), '110 kills: ACOG, suppressor and long magazine on');
 check(await gunMeshes() > plainCount, `the Armoury's gun shows them (${plainCount} -> ${await gunMeshes()} triangles)`);
 check(/magazine 30 → 45/i.test(await text('arm-part-desc')) || /zoom/i.test(await text('arm-part-desc')), `the description gives the numbers ("${await text('arm-part-desc')}")`);
+await part('grip', 'foregrip');
+check(await stateOf('grip', 'foregrip') === 'on' && /4 attachments/.test(await text('arm-guns')), 'the foregrip fits alongside all three parts');
 await shot('m4a1_all');
 
 // Every gun with all that fits (pictures), the pistols with their red dot
@@ -123,6 +130,7 @@ for (const [gun, f] of Object.entries(FITS)) {
   const sight = f.sight.includes('acog') ? 'acog' : f.sight.includes('reddot') ? 'reddot' : f.sight.includes('iron') ? 'iron' : null;
   if (sight) await part('sight', sight);
   if (f.muzzle) await part('muzzle', 'suppressor');
+  if (f.grip) await part('grip', 'foregrip');
   if (f.mag) await part('mag', 'extmag');
   await shot(`${gun}_all`);
   if (gun === 'm870' || gun === 'mp5k' || gun === 'awp') { await part('sight', 'holo'); await shot(`${gun}_holo`); }
@@ -148,7 +156,7 @@ await home();
 await click('#play-sp', 700); await click('#mode-mp', 2500);
 await page.evaluate(() => [...document.querySelectorAll('#class-list .class-item')].find((b) => b.querySelector('.ci-meta').textContent.endsWith(`· ${window.airblops.Config.WEAPONS.m4a1.name}`)).click());
 await sleep(700);
-check(await screen() === 'mp' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true', `the class card shows what is on the M4A1 (acog ${await pressed('sight', 'acog')})`);
+check(await screen() === 'mp' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true' && await pressed('grip', 'foregrip') === 'true', `the class card shows what is on the M4A1 (acog ${await pressed('sight', 'acog')})`);
 await shot('class_card');
 await click(chip('sight', ''), 600);
 check(await pressed('sight', '') === 'true' && await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('airblops.attachments'))).every((a) => !a.m4a1?.sight)), 'a chip puts the gun\'s own sight back');

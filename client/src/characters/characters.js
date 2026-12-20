@@ -128,7 +128,7 @@ function create(skinKey, weaponId, tone = 0, look = null) {
   const legL = leg(-1, 'L'), legR = leg(1, 'R');
 
   // The gun and the arms hang from a frame at shoulder height: they swing down (or over the head) in a death
-  const info = Weapons.info(weaponId), hold = HOLDS[info.hold] || HOLDS.rifle, specs = handSpecs(weaponId);
+  const info = Weapons.info(weaponId), hold = HOLDS[info.hold] || HOLDS.rifle, specs = handSpecs(info);
   const arms = new THREE.Group(); arms.position.y = ARMS_Y; spine.add(arms);
   const gun = bone('gun', arms);
   gunMarkers(weaponId).forEach((m) => gun.add(m));
@@ -169,7 +169,22 @@ function create(skinKey, weaponId, tone = 0, look = null) {
     hitbox(spine, 0.13, 0.13, 0.13, (a.shoulder.x + elbow.x) / 2, (a.shoulder.y + elbow.y) / 2 + ARMS_Y, (a.shoulder.z + elbow.z) / 2, 'limb');
   });
 
-  const skeleton = new THREE.Skeleton(bones, boneInverses().map((m) => m.clone())), bind = new THREE.Matrix4();
+  // Fit the optional fist after placing the standard arm hitboxes. The back of this glove faces
+  // the opposite way to the bind wrist. Turn the sleeve's bind axis too, or the two ends of the
+  // forearm blend through a half-turn and pinch the sleeve flat. Bind the cuff in the same frame.
+  const binds = boneInverses().map((m) => m.clone());
+  if (look?.grip === 'foregrip' && info.foregrip) {
+    const support = armList[1];
+    specs.left = info.foregrip;
+    support.rest.fromArray(specs.left.pos);
+    orientHand(support.hand, specs.left.palm, specs.left.fingers);
+    support.restQ.copy(support.hand.quaternion);
+    support.hand.position.copy(support.rest).applyMatrix4(gun.matrix);
+    support.hand.quaternion.premultiply(gun.quaternion);
+    poseArm(support);
+    binds[BONE.twistL].premultiply(new THREE.Matrix4().makeRotationY(Math.PI));
+  }
+  const skeleton = new THREE.Skeleton(bones, binds), bind = new THREE.Matrix4();
   const mesh = (geo, mat, level = -1) => {
     const m = new THREE.SkinnedMesh(geo, mat);
     geo.boundingSphere = CULL_SPHERE;
@@ -181,7 +196,7 @@ function create(skinKey, weaponId, tone = 0, look = null) {
     const s = soldierMeshes(level);
     mesh(s.body, soldierMaterial(skinKey, tone), level);
     mesh(s.lens, lensMaterial(skinKey), level);
-    mesh(gloveMesh(weaponId, level === 1, boneInverses()), gloveMaterial(true), level);
+    mesh(gloveMesh(weaponId, level === 1, binds, specs), gloveMaterial(true), level);
   });
   gunMeshes(weaponId, look).forEach(({ geo, mat }) => mesh(geo, mat));
 

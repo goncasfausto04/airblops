@@ -8,16 +8,16 @@
  *   ATTACHMENTS                       { [id]: { slot, name, kills, up, down, pistol? } }, in the order they open
  *                                     (pistol: { up, down } said instead on a pistol)
  *   SIGHTS                            names of every sight, the guns' own ones included (iron, scope)
- *   FITS                              { [gun]: { sight: [own, ...others], muzzle, mag } }: muzzle true when the
+ *   FITS                              { [gun]: { sight: [own, ...others], muzzle, mag, grip? } }: muzzle true when the
  *                                     muzzle devices fit, mag the rounds of
- *                                     an extended magazine (0: none fits)
- *   SLOTS                             ['sight', 'muzzle', 'mag']
+ *                                     an extended magazine (0: none fits), grip true for the vertical foregrip
+ *   SLOTS                             ['sight', 'muzzle', 'mag', 'grip']
  *   attachmentsOpened(gun, from, to)  ids of the attachments that fit the gun and open between from (not
  *                                     included) and to kills with it
  *   choices(gun, slot)                what can go in a slot of that gun: [null (its own part), ...ids]
  *   fits(gun, slot, id)               can it go there? (null, its own part, always can)
  *   unlocked(id, kills)               open after that many kills with the gun? (null always is)
- *   cleanPicks(gun, picks, kills)     { sight, muzzle, mag } with only what fits and is open (null: its own)
+ *   cleanPicks(gun, picks, kills)     { sight, muzzle, mag, grip } with only what fits and is open (null: its own)
  *   applyAttachments(def, picks)      a copy of Config.WEAPONS[gun] changed by the picks (or def itself if none)
  *
  * Each attachment has a downside (the flash hider's is only the slot it takes), so using a gun more gives a
@@ -26,13 +26,14 @@
  * changes nothing, and it is never locked. Iron sights are an attachment only on the AWP, whose every
  * sight but the scope makes it aim like a rifle (no scope view, no breath hold: `unscoped` below).
  */
-export const SLOTS = Object.freeze(['sight', 'muzzle', 'mag']);
+export const SLOTS = Object.freeze(['sight', 'muzzle', 'mag', 'grip']);
 
 export const ATTACHMENTS = Object.freeze({
   flashhider: { slot: 'muzzle', name: 'Flash hider', kills: 5, up: 'Hardly any flash in your view.', down: 'Takes the muzzle: no suppressor or compensator.' },
   reddot: { slot: 'sight', name: 'Red dot', kills: 10, up: 'Aims faster.', down: 'No zoom.', pistol: { up: 'Steadier aim.', down: 'Aims slower.' } },
   iron: { slot: 'sight', name: 'AWP iron sights', kills: 15, up: 'Sees the whole field.', down: 'No zoom, and still slow to aim.' },
   suppressor: { slot: 'muzzle', name: 'Suppressor', kills: 25, up: 'Quiet, no flash, off the minimap.', down: 'Less range.' },
+  foregrip: { slot: 'grip', name: 'Vertical foregrip', kills: 30, up: 'Less vertical recoil.', down: 'Slightly slower movement.' },
   extmag: { slot: 'mag', name: 'Extended magazine', kills: 40, up: 'More rounds.', down: 'Slower reload.' },
   holo: { slot: 'sight', name: 'Holographic sight', kills: 60, up: 'Steadier aim, a little zoom.', down: 'Aims a little slower.' },
   compensator: { slot: 'muzzle', name: 'Compensator', kills: 80, up: 'Much less recoil.', down: 'Aims a little slower, and a bigger flash.' },
@@ -46,10 +47,10 @@ const MUZZLES = ['flashhider', 'suppressor', 'compensator'];
 export const SIGHTS = Object.freeze({ iron: 'Iron sights', scope: 'Sniper scope', reddot: 'Red dot', holo: 'Holographic sight', acog: 'ACOG' });
 
 export const FITS = Object.freeze({
-  m4a1: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 45 },
+  m4a1: { grip: true, sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 45 },
   aug: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 42 },
   mp5k: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 45 },
-  m249: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 0 },
+  m249: { grip: true, sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 0 },
   awp: { sight: ['scope', 'iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 8 },
   m870: { sight: ['iron', 'reddot', 'holo', 'acog'], muzzle: true, mag: 0 },
   deagle: { sight: ['iron', 'reddot'], muzzle: true, mag: 10 },
@@ -70,6 +71,7 @@ const EFFECTS = {
   // wild from the hip as with it (sniperHip), so it never becomes a one-shot rifle
   unscoped: { '=adsFov': 58, '=spreadAds': 0.0015, '=isSniper': false, '=sniperHip': true },
   suppressor: { rangeStart: 0.8, rangeEnd: 0.8, damageMin: 0.9, '=suppressed': true },
+  foregrip: { recoilKick: 0.85, moveMult: 0.97 },
   extmag: { reloadTime: 1.2, reloadEmptyTime: 1.2 },
   flashhider: {},
   compensator: { recoilKick: 0.78, recoilSide: 0.7, adsTime: 1.05 }
@@ -87,6 +89,7 @@ export function choices(gun, slot) {
   if (!f) return [null];
   if (slot === 'sight') return [null, ...f.sight.slice(1)];
   if (slot === 'muzzle') return f.muzzle ? [null, ...MUZZLES] : [null];
+  if (slot === 'grip' && f.grip) return [null, 'foregrip'];
   if (slot === 'mag') return f.mag ? [null, 'extmag'] : [null];
   return [null];
 }
@@ -95,7 +98,7 @@ export const fits = (gun, slot, id) => id === null || choices(gun, slot).include
 export const unlocked = (id, kills) => id === null || (Object.hasOwn(ATTACHMENTS, id) && kills >= ATTACHMENTS[id].kills);
 
 export function cleanPicks(gun, picks, kills) {
-  const out = { sight: null, muzzle: null, mag: null };
+  const out = { sight: null, muzzle: null, mag: null, grip: null };
   if (!picks || typeof picks !== 'object') return out;
   for (const slot of SLOTS) {
     const id = Object.hasOwn(picks, slot) ? picks[slot] : null;
@@ -121,6 +124,7 @@ export function applyAttachments(def, picks) {
     out.sight = picks.sight;
   }
   if (picks.muzzle && fits(def.id, 'muzzle', picks.muzzle)) apply(EFFECTS[picks.muzzle]);
+  if (picks.grip === 'foregrip' && f.grip) apply(EFFECTS.foregrip);
   if (picks.mag === 'extmag' && f.mag) { apply(EFFECTS.extmag); out.magSize = f.mag; }
   return out;
 }

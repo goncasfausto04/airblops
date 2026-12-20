@@ -59,7 +59,7 @@ await sleep(600);
 // (straight into this browser's storage and a reload: an imported Armoury would be a second copy of the module)
 await a.get(() => {
   localStorage.setItem('airblops.armoury', JSON.stringify({ ana_teste: { m4a1: 'gold' } }));
-  localStorage.setItem('airblops.attachments', JSON.stringify({ ana_teste: { m4a1: { sight: 'reddot', muzzle: 'suppressor', mag: null } } }));
+  localStorage.setItem('airblops.attachments', JSON.stringify({ ana_teste: { m4a1: { sight: 'reddot', muzzle: 'suppressor', mag: null, grip: 'foregrip' } } }));
 });
 await a.page.reload({ waitUntil: 'load' });
 await a.page.waitForFunction(() => window.airblops?.World && window.airblops.Net.username() && window.airblops.Progress.current(), { timeout: 30000 });
@@ -93,7 +93,7 @@ const until = async (p, fn, ms = 15000) => { const end = Date.now() + ms; let s;
 
 let seen = await until(b, (s) => s.level === 10 && s.look?.skin === 'gold');
 check(seen?.level === 10, `Rui sees Ana at level 10 (${seen?.level})`);
-check(seen?.gun === 'm4a1' && seen.look?.skin === 'gold' && seen.look?.sight === 'reddot' && seen.look?.muzzle === 'suppressor', `and her look: ${JSON.stringify(seen?.look)}`);
+check(seen?.gun === 'm4a1' && seen.look?.skin === 'gold' && seen.look?.sight === 'reddot' && seen.look?.muzzle === 'suppressor' && seen.look?.grip === 'foregrip', `and her look: ${JSON.stringify(seen?.look)}`);
 const mine = await a.get(() => JSON.stringify(window.airblops.S.player.slots[1].look));
 check(/"skin":"gold".*"sight":"reddot"/.test(mine), `Ana's own gun has them (${mine})`);
 check(/m4a1:gold/.test(seen?.skins || ''), `her avatar's M4A1 is painted gold (${seen?.skins})`);

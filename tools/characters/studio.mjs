@@ -29,6 +29,7 @@ const result = await page.evaluate(async (threeUrl, want) => {
   const views = { front: [[-0.5, 1.25, -5], [0, 0.95, 0], 25], side: [[-5, 1.2, -0.4], [0, 0.95, -0.2], 25], back: [[1.6, 1.4, 4.8], [0, 0.95, 0], 25], right: [[4, 1.5, -3], [0, 0.95, -0.1], 25],
     torso: [[-0.9, 1.5, -2.2], [0, 1.2, 0], 30], face: [[-0.45, 1.7, -1.15], [0, 1.62, 0], 26], hands: [[-1.1, 1.75, -0.9], [0, 1.45, -0.35], 34], boots: [[-0.9, 0.5, -1.5], [0, 0.22, 0], 30], rear: [[0.7, 1.75, 1.6], [0, 1.3, 0], 34] };
   const all = {}; Object.entries(views).forEach(([k, v]) => { all[k] = [one, v]; });
+  for (const gun of ['m4a1', 'm249']) all[gun + 'Grip'] = [[{ ...M('A', gun), look: { grip: 'foregrip' } }], views.hands];
   const wide = (n, y = 1.2, z = -6.5) => [[0, y, z], [0, 0.95, 0], 2 * Math.atan((n * 1.15 / 2 + 0.2) / (1500 / 900) / Math.abs(z)) * 180 / Math.PI];
   all.skins = [['A', 'B', 'C', 'D', 'E'].map((s, i) => M(s, guns[i % guns.length], {}, 40, i)), wide(5)];
   all.far = [['A', 'B', 'C', 'D', 'E'].map((s) => ({ ...M(s, 'm4a1'), far: true })), wide(5)];
@@ -47,7 +48,7 @@ const result = await page.evaluate(async (threeUrl, want) => {
   for (const [name, [list, [from, to, fov]]] of Object.entries(all)) {
     if (want && !want.includes(name)) continue;
     const gs = list.map((m, i) => {
-      const g = Characters.create(m.skin, m.gun, m.tone), gap = m.gap || 1.15;
+      const g = Characters.create(m.skin, m.gun, m.tone, m.look), gap = m.gap || 1.15;
       g.position.set(-(i - (list.length - 1) / 2) * gap, 0, 0); g.rotation.y = m.turn || 0;
       g.userData.rig.phase = m.phase; sc.add(g);
       const real = T.camera.position.clone(); T.camera.position.set(g.position.x, 1, m.far ? 400 : -3);

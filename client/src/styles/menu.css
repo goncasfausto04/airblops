@@ -267,6 +267,12 @@
 .arm-slot { margin: 6px 0 1px; font: 500 12px/1 var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
 .arm-slot:first-child { margin-top: 0; }
 .arm-part { grid-template-columns: 1fr auto; padding: 7px 12px; }
+/* Leave room for the grip choices and their description on shorter screens. */
+@media (max-height: 850px) {
+  .arm-panel[data-tab="parts"]:has([data-slot="grip"]) { gap: 6px; }
+  .arm-skins:has([data-slot="grip"]) { gap: 2px; }
+  .arm-skins:has([data-slot="grip"]) .arm-part { padding-block: 3px; }
+}
 .arm-part .as-name { font-size: 17px; }
 .arm-part[data-state="on"] .as-state { color: var(--accent); }
 .arm-part[data-state="locked"] .as-name, .arm-part[data-state="guest"] .as-name { opacity: 0.6; }

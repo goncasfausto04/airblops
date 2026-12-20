@@ -1,7 +1,7 @@
 /**
  * The Armoury screen: the guns that can wear a skin on the left, the chosen one hanging in the hangar (backdrop.js),
  * and on the right two tabs. Skins: each with what it needs, and one button that buys, puts on or takes off.
- * Attachments: the sight, muzzle and magazine rows, the gun's own part first; clicking an open one puts it on.
+ * Attachments: the sight, muzzle, magazine and grip rows, the gun's own part first; clicking an open one puts it on.
  *
  * Clicking a skin only shows it on the gun; any skin can be looked at, also by a guest or before it opens.
  * A gun that none of the player's open classes carries has a padlock and says which class brings it; it can still
@@ -14,7 +14,7 @@
  *   wireArmoury(onLogin)   once; onLogin() opens the login screen
  *   openArmoury(gun?)      the screen opens: show the gun (the last one looked at if none) with what is on it
  *   syncArmoury()          the account, its level or its credits changed
- *   loadoutParts(gun)      the class card's chips for one gun's sight, muzzle and magazine (HTML), and its
+ *   loadoutParts(gun)      the class card's chips for one gun's sight, muzzle, magazine and grip (HTML), and its
  *                          Customize link
  *   wireLoadout(root, { changed, open })   once: clicks on those chips put a part on (then changed()),
  *                          the link calls open(gun)
@@ -93,13 +93,14 @@ const LOCK_ICON = '<svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="
 // ------------------------------------------------------------------
 // Attachments
 // ------------------------------------------------------------------
-const SLOT_NAMES = { sight: 'Sight', muzzle: 'Muzzle', mag: 'Magazine' };
+const SLOT_NAMES = { sight: 'Sight', muzzle: 'Muzzle', mag: 'Magazine', grip: 'Grip' };
 const plural = (n) => (n === 1 ? '' : 's');
 
 function partName(slot, id) {
   const w = Config.WEAPONS[gun];
   if (slot === 'sight') return SIGHTS[id || FITS[gun].sight[0]];
   if (slot === 'muzzle') return id ? ATTACHMENTS[id].name : 'Standard muzzle';
+  if (slot === 'grip') return id ? ATTACHMENTS[id].name : 'No foregrip';
   const rounds = id ? FITS[gun].mag : w.magSize, what = w.shellReload ? 'shell' : 'round';
   return `${id ? 'Extended' : w.shellReload ? 'Tube' : 'Standard'} (${rounds} ${what}${plural(rounds)})`;
 }
@@ -142,11 +143,11 @@ function partTag(slot, id, state) {
   return state === 'locked' || state === 'guest' || state === 'unknown' ? `${ATTACHMENTS[id].kills} kills` : 'Put on';
 }
 
-/** The rows of the gun's three slots (built again when the gun changes: each takes different parts). */
+/** The rows of the gun's slots (built again when the gun changes: each takes different parts). */
 function partRows() {
   rowsFor = gun;
   if (!Object.hasOwn(FITS, gun)) { U.$('arm-parts').innerHTML = '<p class="arm-desc">Nothing fits on this one.</p>'; return; }
-  U.$('arm-parts').innerHTML = SLOTS.map((slot) => `<div class="arm-slot">${SLOT_NAMES[slot]}</div>` + choices(gun, slot).map((id) =>
+  U.$('arm-parts').innerHTML = SLOTS.filter((slot) => slot !== 'grip' || FITS[gun].grip).map((slot) => `<div class="arm-slot">${SLOT_NAMES[slot]}</div>` + choices(gun, slot).map((id) =>
     `<button class="arm-skin arm-part" data-slot="${slot}" data-v="${id || ''}"><span class="as-name">${U.esc(partName(slot, id))}</span><span class="as-state"></span></button>`).join('')).join('');
   U.$('arm-parts').querySelectorAll('button').forEach((b) => { b.onclick = () => pickPart(b.dataset.slot, b.dataset.v || null); });
 }
@@ -285,6 +286,7 @@ const MUZZLE_SHORT = { flashhider: 'Flash hider', suppressor: 'Suppressor', comp
 function chipName(g, slot, id) {
   if (slot === 'sight') return SHORT[id || FITS[g].sight[0]];
   if (slot === 'muzzle') return id ? MUZZLE_SHORT[id] : 'Standard';
+  if (slot === 'grip') return id ? 'Vertical' : 'None';
   const w = Config.WEAPONS[g];
   return `${id ? FITS[g].mag : w.magSize} ${w.shellReload ? 'shells' : 'rounds'}`;
 }

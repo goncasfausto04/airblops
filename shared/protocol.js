@@ -98,9 +98,10 @@
  * friendly matches but not cheat-proof.
  */
 
-/** v15: the Glock 17 and its shot sound, optional USP suppressor.
+/** v16: the optional foregrip in player state.
+ * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 15;
+export const PROTOCOL_VERSION = 16;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -285,7 +286,7 @@ const GAME_MESSAGES = {
     team: m.team === 'B' ? 'B' : 'A',
     weaponId: text(m.weaponId, 16),
     // how that gun looks (ids of shared/skins.js and attachments.js; '' for its own) and the account's level (0: none)
-    skin: word(m.skin), sight: word(m.sight), muzzle: word(m.muzzle), mag: word(m.mag), lvl: int(m.lvl, 0, 99),
+    skin: word(m.skin), sight: word(m.sight), muzzle: word(m.muzzle), mag: word(m.mag), grip: word(m.grip), lvl: int(m.lvl, 0, 99),
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
     crouch: flag(m.crouch), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),

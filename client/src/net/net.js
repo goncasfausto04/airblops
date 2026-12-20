@@ -295,7 +295,7 @@ function showing(id) {
   const t = U.now();
   if (!shown || shown.id !== id || t - shown.at > 2) {
     const slot = S.player.slots[1], look = (slot?.id === id && slot.look) || Armoury.look(id);
-    shown = { id, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '',
+    shown = { id, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '', grip: look?.grip || '',
       lvl: session ? Progress.current()?.level ?? 0 : 0 };
   }
   return shown;
@@ -303,9 +303,9 @@ function showing(id) {
 
 /** Our state snapshot (position, aim, stance, mode, score, the gun's look, the level). */
 function sendState() {
-  const player = S.player, slot = player.slots[1], weaponId = slot ? slot.id : 'm4a1', { skin, sight, muzzle, mag, lvl } = showing(weaponId);
+  const player = S.player, slot = player.slots[1], weaponId = slot ? slot.id : 'm4a1', { skin, sight, muzzle, mag, grip, lvl } = showing(weaponId);
   send({
-    type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, lvl,
+    type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, lvl,
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
     crouch: !!player.crouching, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
     mode: modeKey(), down: !!player.down, hp: Math.max(0, Math.ceil(player.hp)),

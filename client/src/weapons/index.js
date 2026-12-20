@@ -19,10 +19,10 @@
  * API
  *   Weapons.build(id, firstPerson, look)   firstPerson = full detail + hands + flash;
  *                                    otherwise a merged low-detail world model.
- *                                    look: { skin, sight, muzzle, mag } (shared/skins.js, shared/attachments.js),
+ *                                    look: { skin, sight, muzzle, mag, grip } (shared/skins.js, shared/attachments.js),
  *                                    any of them missing for the gun's own finish or part
  *   Weapons.display(id, look)        full detail without hands or flash, to look at (the Armoury)
- *   Weapons.info(id)                 the info object for a weapon (its own parts: a suppressor moves the muzzle)
+ *   Weapons.info(id)                 standard weapon info including the optional foregrip hand spec
  *   Weapons.stats(id, look)          Config.WEAPONS[id] with the look's attachments applied (weapons/attachments.js)
  *   Weapons.lookKey(look)            a cache key for a look
  *   Weapons.prewarm()                mesh the usual first-person gloves while the page idles
