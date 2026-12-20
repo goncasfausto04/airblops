@@ -13,7 +13,7 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import { openGame, equip, sleep, outDir } from '../lib/game.mjs';
 
-const GUNS = ['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp'];
+const GUNS = ['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock'];
 const out = outDir('irons', process.argv[3]);
 fs.mkdirSync(out, { recursive: true });
 const ids = process.argv[2] ? process.argv[2].split(',') : GUNS;

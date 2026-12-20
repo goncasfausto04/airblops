@@ -42,7 +42,7 @@ const result = await page.evaluate(async (threeUrl, want) => {
   all.bodies = [[0, 1, 2].map((s) => ({ ...M('B', 'm4a1', { dead: true, deathT: 2, deathStyle: s }), gap: 2 })), [[0.5, 2.4, -5], [0, 0.1, 0], 44]];
   all.dead = [[0.15, 0.4, 2].flatMap((t) => [0, 1, 2].map((s) => M('E', 'm4a1', { dead: true, deathT: t, deathStyle: s }))).slice(0, 9).map((m) => ({ ...m, gap: 1.5 })), [[0, 3.2, -9], [0, 0.5, 0], 60]];
   const t0 = performance.now(); Characters.dispose(Characters.create('A', 'm4a1', 0)); const buildMs = Math.round(performance.now() - t0);
-  for (const g of ['usp', 'm9', 'shuriken', 'awp', 'm249', 'm870', 'mp5k', 'deagle']) all[g] = [[M('C', g)], [[-1.4, 1.7, -1.9], [0, 1.35, -0.25], 34]];
+  for (const g of ['usp', 'glock', 'm9', 'shuriken', 'awp', 'm249', 'm870', 'mp5k', 'deagle']) all[g] = [[M('C', g)], [[-1.4, 1.7, -1.9], [0, 1.35, -0.25], 34]];
   const shots = {}, stats = {}, size = R.getSize(new THREE.Vector2());
   for (const [name, [list, [from, to, fov]]] of Object.entries(all)) {
     if (want && !want.includes(name)) continue;

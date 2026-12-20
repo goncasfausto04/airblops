@@ -100,12 +100,20 @@ const WEAPONS = {
     stats: { damage: 84, rate: 30, range: 58, mobility: 88 }
   },
   usp: {
-    id: 'usp', name: 'USP-S', slot: 2, category: 'Suppressed pistol', audio: 'pistol', pistol: true, suppressed: true,
-    damage: 34, damageMin: 24, rangeStart: 14, rangeEnd: 34, headMult: 2.1, fireRate: 0.14, auto: false,
+    id: 'usp', name: 'USP', slot: 2, category: 'Pistol', audio: 'pistol', pistol: true,
+    damage: 34, damageMin: 26, rangeStart: 17, rangeEnd: 42, headMult: 2.1, fireRate: 0.14, auto: false,
     magSize: 12, reloadTime: 1.55, reloadEmptyTime: 1.85,
     spreadHip: 0.018, spreadAds: 0.0022, spreadMove: 0.014, recoilKick: 0.018, recoilSide: 0.006,
     adsTime: 0.13, adsFov: 68, moveMult: 1.06, sightY: 0.0360, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.19,
-    stats: { damage: 54, rate: 56, range: 50, mobility: 92 }
+    stats: { damage: 54, rate: 56, range: 58, mobility: 92 }
+  },
+  glock: {
+    id: 'glock', name: 'Glock 17', slot: 2, category: 'Light pistol', audio: 'glock', pistol: true,
+    damage: 26, damageMin: 18, rangeStart: 12, rangeEnd: 30, headMult: 2, fireRate: 0.11, auto: false,
+    magSize: 17, reloadTime: 1.4, reloadEmptyTime: 1.7,
+    spreadHip: 0.020, spreadAds: 0.0028, spreadMove: 0.012, recoilKick: 0.014, recoilSide: 0.006,
+    adsTime: 0.12, adsFov: 68, moveMult: 1.08, sightY: 0.031, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.19,
+    stats: { damage: 44, rate: 70, range: 40, mobility: 96 }
   },
   // Zombies only: the loot crate's wonder weapon. Slow glowing bolts (boltSpeed m/s) that hurt what
   // they hit when they get there and burst round it (splash), the shooter too when it's too close
@@ -138,8 +146,8 @@ const WEAPONS = {
 /** Player classes. `grenades` = frag count, `speed` = movement multiplier. */
 const CLASSES = [
   { id: 'soldier',  name: 'A320 Striker',  role: 'Rifleman',    primary: 'm4a1',  secondary: 'usp',    hp: 100, speed: 1.00, grenades: 2, perk: 'Sleight of hand', perkDesc: 'Reloads 25% faster.' },
-  { id: 'sniper',   name: 'A350 Marksman', role: 'Sniper',      primary: 'awp',   secondary: 'deagle', hp: 95,  speed: 0.96, grenades: 2, perk: 'Steady aim',      perkDesc: 'Faster aiming, less scope sway, longer breath hold.' },
-  { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'usp',    hp: 90,  speed: 1.12, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
+  { id: 'sniper',   name: 'A350 Marksman', role: 'Sniper',      primary: 'awp',   secondary: 'glock',  hp: 95,  speed: 0.96, grenades: 2, perk: 'Steady aim',      perkDesc: 'Faster aiming, less scope sway, longer breath hold.' },
+  { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'glock',  hp: 90,  speed: 1.12, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
   { id: 'heavy',    name: 'A380 Heavy',    role: 'Gunner',      primary: 'm249',  secondary: 'deagle', hp: 130, speed: 0.88, grenades: 2, perk: 'Flak jacket',     perkDesc: 'Takes 50% less explosive damage.' },
   { id: 'breacher', name: 'A330 Breacher', role: 'Entry',       primary: 'm870',  secondary: 'deagle', hp: 110, speed: 1.02, grenades: 3, perk: 'Danger close',    perkDesc: 'Carries 3 frags with a larger blast radius.' },
   { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'aug',   secondary: 'usp',    hp: 100, speed: 1.05, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }

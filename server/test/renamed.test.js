@@ -5,7 +5,8 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { GUNS, RENAMED, cleanReport, emptyProgress, migrateProgress, renameGuns } from '../../shared/progress.js';
+import { cleanPicks } from '../../shared/attachments.js';
+import { GUNS, RENAMED, cleanReport, emptyProgress, gunKills, migrateProgress, renameGuns } from '../../shared/progress.js';
 import { MASTERY_GUNS, SKIN_GUNS, hasDiamond, hasGold, ownsSkin } from '../../shared/skins.js';
 import { createProgress } from '../src/progress.js';
 import { createLocalStore } from '../src/store/local.js';
@@ -36,11 +37,18 @@ test('the USP-S becomes the USP, the M4A1-S alone becomes the M4A1', () => {
   assert.ok(ownsSkin(p, 'usp', 'ramp') && ownsSkin(p, 'm4a1', 'woodland'));
 });
 
+test('legacy USP kills unlock the new muzzle without giving the Glock a head start', () => {
+  const p = migrateProgress(old({ guns: { usps: [24, 2, 10, 0] } }));
+  const picks = { muzzle: 'suppressor' };
+  assert.equal(cleanPicks('usp', picks, gunKills(p, 'usp')).muzzle, 'suppressor');
+  assert.equal(cleanPicks('glock', picks, gunKills(p, 'glock')).muzzle, null);
+});
+
 test('gold and diamond earned before are kept', () => {
   const was = ['m4a1', 'm4a1s', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usps'];
   const golds = migrateProgress(old({ guns: Object.fromEntries(was.map((g) => [g, [150, 30, 0, 0]])) }));
   assert.ok(hasGold(golds, 'usp') && hasGold(golds, 'm4a1'));
-  // diamond takes gold on every gun, the AUG (added after the rename) too
+  // the seven distinct guns after merging need one more gold for diamond
   assert.ok(!hasDiamond(golds));
   const all = migrateProgress(old({ guns: Object.fromEntries([...was, 'aug'].map((g) => [g, [150, 30, 0, 0]])) }));
   assert.ok(hasDiamond(all));

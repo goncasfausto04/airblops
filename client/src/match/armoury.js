@@ -30,7 +30,7 @@
  */
 import { ATTACHMENTS, cleanPicks, fits } from '@shared/attachments.js';
 import { CLASS_LEVELS, RENAMED, gunKills, renameGuns } from '@shared/progress.js';
-import { MASTERY_GUNS, SKINS, SKIN_GUNS, goldProgress, hasGold, ownsSkin, skinKills } from '@shared/skins.js';
+import { DIAMOND_GOLDS, SKINS, SKIN_GUNS, goldCount, goldProgress, ownsSkin, skinKills } from '@shared/skins.js';
 import { Config } from '../core/config.js';
 import { Net } from '../net/net.js';
 import { Progress } from './progress.js';
@@ -126,11 +126,11 @@ function state(gun, skin) {
   return p.credits < SKINS[skin].price ? 'poor' : 'buy';
 }
 
-/** How far the account is towards gold on a gun, and towards diamond (gold on the eight class guns); null without counts. */
+/** How far the account is towards gold on a gun, and towards diamond (gold on any eight class guns); null without counts. */
 function mastery(gun) {
   const p = !free() && Net.username() ? Progress.current() : null;
   if (!p) return null;
-  return { gold: goldProgress(p, gun), golds: MASTERY_GUNS.filter((g) => hasGold(p, g)).length, of: MASTERY_GUNS.length };
+  return { gold: goldProgress(p, gun), golds: Math.min(goldCount(p), DIAMOND_GOLDS), of: DIAMOND_GOLDS };
 }
 
 /** null when the gun is in a class open to this player (the knife always is), else { cls, level }: the first class with it. */

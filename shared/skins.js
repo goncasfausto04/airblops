@@ -8,6 +8,7 @@
  *                                     earned ones (gold, diamond) have no price and are never sold
  *   SKIN_GUNS                         ids (Config.WEAPONS) of the guns that can wear one; the rest keep their own look
  *   MASTERY_GUNS                      the guns whose gold makes diamond: the class guns (not the knife)
+ *   DIAMOND_GOLDS, goldCount(progress)    class guns needed for Diamond and how many have Gold
  *   GOLD                              { kills, heads, knife }: what gold needs with one gun (the knife: kills only)
  *   skinKills(gun, skin)              kills with that gun that open a shop skin on it (the knife needs a third)
  *   goldProgress(progress, gun)       { kills, heads, needKills, needHeads, done }
@@ -34,7 +35,7 @@ export const SKINS = Object.freeze({
   diamond: { name: 'Diamond', desc: 'Cut crystal that throws the light back. Earned, never sold.', kills: 0, price: null, earned: true }
 });
 
-export const SKIN_GUNS = Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'm9']);
+export const SKIN_GUNS = Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'm9']);
 export const MASTERY_GUNS = Object.freeze(SKIN_GUNS.filter((g) => g !== 'm9'));
 export const GOLD = Object.freeze({ kills: 150, heads: 30, knife: 50 });
 
@@ -50,7 +51,10 @@ export function goldProgress(progress, gun) {
 }
 
 export const hasGold = (progress, gun) => SKIN_GUNS.includes(gun) && goldProgress(progress, gun).done;
-export const hasDiamond = (progress) => MASTERY_GUNS.every((g) => hasGold(progress, g));
+// Keep Diamond earned before the Glock joined the class guns.
+export const DIAMOND_GOLDS = 8;
+export const goldCount = (progress) => MASTERY_GUNS.filter((g) => hasGold(progress, g)).length;
+export const hasDiamond = (progress) => goldCount(progress) >= DIAMOND_GOLDS;
 
 const owned = (progress, gun) => (progress.skins && Object.hasOwn(progress.skins, gun) ? progress.skins[gun] : []);
 

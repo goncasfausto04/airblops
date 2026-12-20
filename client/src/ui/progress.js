@@ -82,7 +82,7 @@ export function matchProgress(last, progress) {
     const earned = skins?.filter(([, s]) => SKINS[s].earned) ?? [], shop = skins?.filter(([, s]) => !SKINS[s].earned) ?? [];
     for (const [gun, s] of earned) {
       html += `<div class="pg-up pg-${s}"><b>${s === 'diamond' ? 'Diamond' : 'Gold'}</b><span>${U.esc(s === 'diamond'
-        ? 'Gold on every gun: diamond is yours, on any of them' : `${gunLabel(gun)} mastered: gold is in the Armoury`)}</span></div>`;
+        ? 'Diamond unlocked for every weapon' : `${gunLabel(gun)} mastered: gold is in the Armoury`)}</span></div>`;
     }
     if (shop.length) {
       const byGun = new Map();

@@ -28,7 +28,8 @@ const GUNS = {
   awp: { also: [G.steelDark], span: [-0.73, 0.36] },
   m870: { also: [G.steelDark], span: [-0.61, 0.33] },
   deagle: { span: [-0.18, 0.09] },
-  usp: { also: [G.steel, G.steelDark], span: [-0.3, 0.07] },
+  usp: { also: [G.steel, G.steelDark], span: [-0.135, 0.09] },
+  glock: { also: [G.steel, G.steelDark], span: [-0.13, 0.09] },
   m9: { not: [G.stainless], span: [-0.18, 0.02] }   // (the ground edge stays bright)
 };
 

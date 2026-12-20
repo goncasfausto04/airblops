@@ -46,7 +46,7 @@ import { World } from '../world/index.js';
 
 const bots = [];
 const BOT_NAMES = ['A350_Ghost', 'Beluga_XL', 'A380_Titan', 'Toulouse_01', 'Hamburg_FAL', 'A321_Neo', 'Getafe_Ops', 'Filton_Wing', 'Mobile_AL', 'Tianjin_04', 'Broughton_W', 'Blagnac_Six'];
-const BOT_WEAPONS = ['m4a1', 'mp5k', 'awp', 'm870', 'm249', 'aug'];
+const BOT_WEAPONS = ['m4a1', 'mp5k', 'awp', 'm870', 'm249', 'aug', 'glock'];
 const FFA_SKINS = ['B', 'C', 'D', 'E'];
 const _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
 let botSkill = 1, nextId = 1, names = BOT_NAMES.slice();
@@ -471,7 +471,7 @@ function update(dt, ctx) {
         b.strafeT -= dt;
         if (b.strafeT <= 0) { b.strafeT = 0.6 + Math.random() * 1.1; b.strafeDir = Math.random() < 0.75 ? -b.strafeDir : b.strafeDir; b.wantCrouch = !wep.pellets && Math.random() < (wep.isSniper ? 0.6 : 0.22); }
         const sx = Math.cos(faceYaw), sz = -Math.sin(faceYaw);
-        const pref = wep.isSniper ? 0 : (wep.pellets || wep.id === 'mp5k' ? 7 : 22);
+        const pref = wep.isSniper ? 0 : (wep.pellets || wep.id === 'mp5k' || wep.pistol ? 7 : 22);
         let fwd = 0;
         if (pref && dist > pref + 4) fwd = 1; else if (dist < 4.5) fwd = -0.6;
         if (b.wantCrouch && !fwd) { speed = 0; }

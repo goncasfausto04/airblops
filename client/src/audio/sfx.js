@@ -34,6 +34,7 @@ const SHOT = {
   lmg:     { vol: 0.56, rev: 0.12 },
   sniper:  { vol: 0.75, rev: 0.26 },
   shotgun: { vol: 0.70, rev: 0.20 },
+  glock:   { vol: 0.44, rev: 0.075 },
   pistol:  { vol: 0.44, rev: 0.08 },
   magnum:  { vol: 0.65, rev: 0.17 }
 };

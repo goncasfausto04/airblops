@@ -47,7 +47,7 @@ const menuOperators = [];
 let model = null, modelGun = '';     // the class screen's operator, and the gun it carries with its skin
 let shownGun = null, gunId = 'm4a1', gunLook = null, turned = 0;   // the Armoury's gun
 const guns = new Map();              // the Armoury's guns built so far, by gun and look
-const frames = new Map();            // each gun's middle and length as it came (attachments don't move or shrink it)
+const frames = new Map();            // keep long guns steady as attachments change
 let veil = null;                     // the dark sheet between that gun and the room, so the gun stands out
 let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
@@ -88,13 +88,18 @@ function showGun() {
   const key = `${gunId}|${Weapons.lookKey(gunLook)}`;
   let g = guns.get(key);
   if (!g) {
-    if (!frames.has(gunId)) {
-      const box = new THREE.Box3().setFromObject(Weapons.display(gunId));
-      frames.set(gunId, { centre: box.getCenter(new THREE.Vector3()), length: box.max.z - box.min.z });
+    const gun = Weapons.display(gunId, gunLook);
+    // On a pistol a suppressor nearly doubles the length. Frame the actual
+    // build so the muzzle and extended magazine stay clear of the panels.
+    const pistol = Config.WEAPONS[gunId].pistol;
+    let frame = pistol ? null : frames.get(gunId);
+    if (!frame) {
+      const box = new THREE.Box3().setFromObject(pistol ? gun : Weapons.display(gunId));
+      frame = { centre: box.getCenter(new THREE.Vector3()), length: box.max.z - box.min.z, height: box.max.y - box.min.y };
+      if (!pistol) frames.set(gunId, frame);
     }
-    const gun = Weapons.display(gunId, gunLook), frame = frames.get(gunId);
     g = new THREE.Group();
-    g.userData.length = frame.length;
+    g.userData.frame = frame;
     gun.position.copy(frame.centre).negate();
     g.add(gun);
     S.three.scene.add(g);
@@ -248,7 +253,9 @@ export function menuCamera(ms) {
     // Side on, the muzzle to the right; where it hangs depends only on GUN_SPOT, so it stays put while the camera glides
     turned *= Math.exp(-dt * (Math.abs(turned) > Math.PI ? 1 : 0.35));
     const { cam, look, fov, width } = GUN_SPOT;
-    const away = shownGun.userData.length / (width * camera.aspect * 2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
+    const { length, height } = shownGun.userData.frame;
+    const viewHeight = Math.max(length / (width * camera.aspect), height / 0.72);
+    const away = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
     _pos.set(...cam); _look.set(...look).sub(_pos).normalize();
     shownGun.position.copy(_pos).addScaledVector(_look, away);
     veil.position.copy(_pos).addScaledVector(_look, 4.2);   // (behind the longest gun, before everything in the room)

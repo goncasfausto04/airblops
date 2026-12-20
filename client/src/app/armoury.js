@@ -21,7 +21,7 @@
  */
 import { ATTACHMENTS, FITS, SIGHTS, SLOTS, applyAttachments, choices } from '@shared/attachments.js';
 import { gunKills } from '@shared/progress.js';
-import { SKINS, SKIN_GUNS, skinKills } from '@shared/skins.js';
+import { DIAMOND_GOLDS, SKINS, SKIN_GUNS, skinKills } from '@shared/skins.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
@@ -68,7 +68,7 @@ function action(skin, state) {
     case 'buy': return [`Buy for ${num(SKINS[skin].price)} credits`, true];
     case 'poor': return [`${num(SKINS[skin].price - Progress.current().credits)} credits short`, false];
     case 'locked': return [`Opens after ${skinKills(gun, skin)} kills`, false];
-    case 'earn': return [skin === 'diamond' ? 'Earned with gold on every gun' : 'Earned with kills and headshots', false];
+    case 'earn': return [skin === 'diamond' ? `Earned with gold on ${DIAMOND_GOLDS} guns` : 'Earned with kills and headshots', false];
     case 'guest': return [SKINS[skin].earned ? 'Log in to earn it' : 'Log in to buy skins', true];
     default: return ['Waiting for the server…', false];
   }
@@ -80,7 +80,7 @@ function describe(skin) {
   if (Net.openAll()) return desc;
   if (!earned) return `${desc} Opens after ${skinKills(gun, skin)} kills with the ${w}${soFar()}, then ${num(price)} credits, for this gun only.`;
   const m = Armoury.mastery(gun);
-  if (skin === 'diamond') return `${desc} Needs gold on all eight class guns${m ? ` (${m.golds} so far)` : ''}, then it goes on any of them.`;
+  if (skin === 'diamond') return `${desc} Needs gold on any ${DIAMOND_GOLDS} class guns${m ? ` (${m.golds} so far)` : ''}, then it goes on any of them.`;
   const g = m?.gold;
   if (gun === 'm9') return `${desc} Needs 50 kills with the ${w}${g ? ` (${num(g.kills)} so far)` : ''}.`;
   return `${desc} Needs 150 kills and 30 headshots with the ${w}${g ? ` (${num(g.kills)} and ${num(g.heads)} so far)` : ''}. Ten zombies count as one.`;
@@ -99,7 +99,7 @@ const plural = (n) => (n === 1 ? '' : 's');
 function partName(slot, id) {
   const w = Config.WEAPONS[gun];
   if (slot === 'sight') return SIGHTS[id || FITS[gun].sight[0]];
-  if (slot === 'muzzle') return id ? ATTACHMENTS[id].name : w.suppressed ? 'Built-in suppressor' : 'Standard muzzle';
+  if (slot === 'muzzle') return id ? ATTACHMENTS[id].name : 'Standard muzzle';
   const rounds = id ? FITS[gun].mag : w.magSize, what = w.shellReload ? 'shell' : 'round';
   return `${id ? 'Extended' : w.shellReload ? 'Tube' : 'Standard'} (${rounds} ${what}${plural(rounds)})`;
 }
@@ -129,7 +129,7 @@ function opensAt(g, id) {
 }
 
 function describePart(slot, id) {
-  if (!id) return Config.WEAPONS[gun].suppressed && slot === 'muzzle' ? 'Built into the gun.' : 'What the gun came with: its numbers as they are.';
+  if (!id) return 'Standard equipment. Uses the base weapon stats.';
   const a = ATTACHMENTS[id], text = (Config.WEAPONS[gun].pistol && a.pistol) || a, state = Armoury.partState(gun, slot, id);
   const why = state === 'locked' || state === 'unknown' ? ` ${opensAt(gun, id)}.` : state === 'guest' ? ' Log in to use attachments.' : '';
   const what = changes(slot, id);

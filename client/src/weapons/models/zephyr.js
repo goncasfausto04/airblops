@@ -26,7 +26,7 @@ const core = new THREE.MeshBasicMaterial({ color: 0xe4ffe6 });
 export function buildZephyr(K, R, parts) {
   const fine = !K.lod;
 
-  // ---- the USP's lower half: frame, guard, trigger, grip (same keys as weapons/models/usp.js) ----
+  // ---- the USP's lower half: frame, guard, trigger, grip (same keys as weapons/models/pistol.js) ----
   K.shape(R, 'usp_frame2', [[0.08, -0.0035], [-0.12, -0.0035], [-0.123, -0.019, 0.003], [-0.116, -0.0235, 0.003], [-0.03, -0.0235], [0.03, -0.022], [0.078, -0.022]], 0.027, enamel, { edge: 0.0025 });
   K.shape(R, 'usp_guard2', [[-0.024, -0.022], [-0.034, -0.047, 0.004], [-0.033, -0.0535, 0.003], [-0.026, -0.054, 0.003], [0.034, -0.051, 0.007], [0.036, -0.026]], 0.0105, M.stainless,
     { edge: 0.002, holes: [[[-0.022, -0.0245], [0.029, -0.0245], [0.029, -0.0455, 0.006], [-0.027, -0.0475, 0.003]]] });

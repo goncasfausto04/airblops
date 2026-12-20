@@ -38,7 +38,8 @@ const MOUNTS = {
   awp: { sight: { z: -0.055, railTop: 0.0255 }, iron: 0.038, ironZ: -0.12, sup: { z: -0.655, y: 0, r: 0.019, len: 0.17 } },
   m870: { sight: { z: -0.03, railTop: 0.0345 }, sup: { z: -0.585, y: 0.007, r: 0.0172, len: 0.16 } },
   deagle: { sight: { z: 0.052, railTop: 0.031, slide: true }, sup: { z: -0.172, y: 0.0085, r: 0.0175, len: 0.13 } },
-  usp: { sight: { z: 0.046, railTop: 0.027, slide: true } }
+  usp: { sight: { z: 0.046, railTop: 0.027, slide: true }, sup: { z: -0.125, y: 0.007, r: 0.0162, len: 0.172 } },
+  glock: { sight: { z: 0.046, railTop: 0.022, slide: true }, sup: { z: -0.122, y: 0.009, r: 0.015, len: 0.13 } }
 };
 /** Optical centre above the rail (or the slide, for the pistols' small dot) of each sight that can be put on. */
 const RISE = { reddot: 0.0325, holo: 0.033, acog: 0.036, dotPistol: 0.0215 };

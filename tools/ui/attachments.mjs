@@ -1,5 +1,5 @@
 /**
- * Weapon attachments against a game server this harness starts itself (port 8799, a scratch account): a guest sees
+ * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): a guest sees
  * them all locked, kills with a gun open them on that gun one by one, they show on the Armoury's gun and in hand, the class card's chips
  * change them (and its Customize opens the Armoury on that gun, Back returning there), a free-for-all match
  * carries their numbers (the ACOG's scope view, the extended magazine, the suppressor), zombies leave them off, and
@@ -20,7 +20,7 @@ import { gunKills } from '../../shared/progress.js';
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('attachments', dirArg);
 fs.mkdirSync(dir, { recursive: true });
-const PORT = 8799, SERVER = `http://localhost:${PORT}`, PASS = 'harness-pass-1';
+const PORT = Number(process.env.ATTACHMENTS_PORT || 8799), SERVER = `http://localhost:${PORT}`, PASS = 'harness-pass-1';
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'airblops-attach-')), file = path.join(scratch, 'accounts.json');
 let server = null;
 async function serve() {
@@ -48,7 +48,10 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
 }
 check(attachmentsOpened('m4a1', 9, 10).join() === 'reddot' && attachmentsOpened('m4a1', 0, 200).length === 7 && attachmentsOpened('awp', 0, 15).includes('iron'),
   'kills with a gun open its attachments one by one (the AWP\'s iron sights too)');
-check(attachmentsOpened('usp', 0, 200).sort().join() === 'extmag,reddot', 'only what fits opens on a gun (the USP: red dot, long magazine)');
+for (const gun of ['usp', 'glock']) {
+  check(attachmentsOpened(gun, 0, 200).sort().join() === 'compensator,extmag,flashhider,reddot,suppressor', `${gun} opens all pistol parts`);
+  check(attachmentsOpened(gun, 24, 25).join() === 'suppressor', `${gun} earns its suppressor at 25 kills`);
+}
 check(gunKills({ guns: { m4a1: [12, 3, 25, 0] } }, 'm4a1') === 14 && gunKills({ guns: {} }, 'm4a1') === 0, 'ten zombies count as one kill');
 
 const { browser, page, errors } = await openGame({ start: false, server: SERVER, width: +w, height: +h, admin: false });
@@ -64,7 +67,7 @@ const home = async () => { for (let i = 0; i < 3 && await screen() !== 'start'; 
 /** Triangles in the backdrop's gun (its meshes are merged by material, so count triangles), growing with each part. */
 const gunMeshes = () => page.evaluate(() => {
   let c = 0, g = null;
-  window.airblops.S.three.scene.traverseVisible((o) => { if (o.userData.length) g = o; });
+  window.airblops.S.three.scene.traverseVisible((o) => { if (o.userData.frame?.length) g = o; });
   g?.traverseVisible((o) => { if (o.isMesh) c += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   return c;
 });
@@ -152,7 +155,7 @@ check(await pressed('sight', '') === 'true' && await page.evaluate(() => Object.
 await click(chip('sight', 'acog'), 600);
 check(await pressed('sight', 'acog') === 'true', 'and the ACOG on again');
 await click('#class-detail .cd-custom[data-gun="usp"]', 1500);
-check(await screen() === 'armoury' && /USP-S/.test(await text('arm-gun')), `Customize opens the Armoury on that gun (${await text('arm-gun')})`);
+check(await screen() === 'armoury' && /\bUSP\b(?!-S)/.test(await text('arm-gun')), `Customize opens the Armoury on that gun (${await text('arm-gun')})`);
 await click('#btn-back', 1500);
 check(await screen() === 'mp', `Back goes to the class screen again (${await screen()})`);
 
@@ -172,7 +175,7 @@ await shot('match_acog');
 await page.evaluate(() => window.airblops.Player.setAds(false)); await sleep(500);
 await page.evaluate(() => window.airblops.Player.switchSlot(2)); await sleep(800);
 wp = await wep();
-check(wp.id === 'usp' && wp.mag === 18 && !wp.scope && wp.sightY !== wp.base, `the USP has its slide red dot and long magazine (${JSON.stringify(wp)})`);
+check(wp.id === 'usp' && wp.sup && wp.mag === 18 && !wp.scope && wp.sightY !== wp.base, `the USP has its suppressor, slide red dot and long magazine (${JSON.stringify(wp)})`);
 await page.evaluate(() => window.airblops.Player.setAds(true)); await sleep(700); await shot('match_pistol_ads');
 await page.evaluate(() => window.airblops.Player.setAds(false));
 await page.evaluate(() => window.airblops.Match.leave()); await sleep(1200);
@@ -194,7 +197,7 @@ await click(chip('sight', 'acog'), 500);
 check(await pressed('sight', '') === 'true', 'and clicking one changes nothing');
 await shot('class_card_guest');
 
-const real = errors.filter((e) => !/8799|NetworkError|Cross-Origin/.test(e));
+const real = errors.filter((e) => !e.includes(String(PORT)) && !/NetworkError|Cross-Origin/.test(e));
 check(!real.length, `no page errors ${real.slice(0, 5).join(' | ')}`);
 console.log(`${n} shots in ${dir}`);
 await browser.close();

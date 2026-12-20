@@ -41,6 +41,7 @@ import { buildM4 } from './models/m4.js';
 import { buildM870 } from './models/m870.js';
 import { buildMP5 } from './models/mp5.js';
 import { buildShuriken } from './models/shuriken.js';
+import { buildGlock } from './models/glock.js';
 import { buildUSP } from './models/usp.js';
 import { buildZephyr } from './models/zephyr.js';
 import { addFlash } from './muzzle-flash.js';
@@ -62,6 +63,7 @@ function createModel(id, vm, look, held = vm) {
     case 'awp': info = buildAWP(K, R, parts, look); break;
     case 'm870': info = buildM870(K, R, parts, look); break;
     case 'deagle': info = buildDeagle(K, R, parts, look); break;
+    case 'glock': info = buildGlock(K, R, parts, look); break;
     case 'usp': info = buildUSP(K, R, parts, look); break;
     case 'zephyr': info = buildZephyr(K, R, parts); break;
     case 'm9': info = buildKnife(K, R, parts); break;

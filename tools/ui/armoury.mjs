@@ -110,14 +110,14 @@ await click('#arm-action');
 check(/M4A1 Woodland/i.test(await text('arm-guns')) && (await me()).credits === 900, 'and it did');
 
 // Turning the gun
-const yaw = () => page.evaluate(() => { let y = null; window.airblops.S.three.scene.traverseVisible((o) => { if (o.userData.length) y = o.rotation.y; }); return y; });
+const yaw = () => page.evaluate(() => { let y = null; window.airblops.S.three.scene.traverseVisible((o) => { if (o.userData.frame?.length) y = o.rotation.y; }); return y; });
 const before = await yaw();
 await page.mouse.move(+w / 2, +h / 2); await page.mouse.down(); await page.mouse.move(+w / 2 + 160, +h / 2, { steps: 8 }); await page.mouse.up(); await sleep(150);
 check(Math.abs(await yaw() - before) > 0.7, `dragging turns it (${before?.toFixed(2)} -> ${(await yaw())?.toFixed(2)})`);
 await shot('turned');
 
 // Every gun and every skin
-for (const gun of ['aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'm9', 'm4a1']) { await pick(gun); if (gun === 'awp') { await see('titanium'); await shot('awp_titanium'); } if (gun === 'deagle') { await see('arctic'); await shot('deagle_arctic'); } }
+for (const gun of ['aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'm9', 'm4a1']) { await pick(gun); if (gun === 'awp') { await see('titanium'); await shot('awp_titanium'); } if (gun === 'deagle') { await see('arctic'); await shot('deagle_arctic'); } }
 check(!errors.length, 'every gun shows');
 
 // The class screen's operator and the match carry it; what isn't looked at any more is gone
@@ -157,7 +157,7 @@ check(/Nothing was bought/.test(await text('arm-note')) && await button() === 'B
 await shot('server_down');
 await serve();
 
-// Gold: 150 kills and 30 headshots with a gun; diamond: gold on all eight class guns
+// Gold: 150 kills and 30 headshots with a gun; diamond: gold on any eight class guns
 await grant(150, 0, 29); await pick('awp'); await see('gold');
 check(/29\/30 heads/i.test(await text('arm-skins')) && /Earned with kills/.test(await button()),
   `gold one headshot short ("${await button()}", "${await text('arm-desc')}")`);
