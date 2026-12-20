@@ -94,18 +94,27 @@ function tent(B, M, x, z, ry, w, d, tint, roofMat = null) {
   const f = B.frame(x, z, ry), wall = 1.7, ridge = 3.0;
   solidShade(f, 0, 0, w, d);
   f.box(0, wall / 2, 0, w, wall, d, M.fabric, { tint, surface: 'fabric' });
-  const roof = Assets.profileGeo(`tentRoof_${w}`, [[-w / 2 - 0.15, 0], [w / 2 + 0.15, 0], [0, ridge - wall]], 1, 0);
+  const half = w / 2 + 0.15, rise = ridge - wall, length = d + 0.2;
+  const roof = Assets.profileGeo(`tentRoof_${w}`, [[-half, 0], [half, 0], [0, rise]], 1, 0);
   // (profileGeo extrudes along X: turned so it runs along the tent's Z)
-  f.vis(roof, M.fabric, 0, wall, 0, { ry: Math.PI / 2, sx: d + 0.2, tint });
+  f.vis(roof, M.fabric, 0, wall, 0, { ry: Math.PI / 2, sx: length, tint });
+  // Nested boxes start at the wall top so horizontal shots cannot slip through
+  // a seam. Sample each band halfway up to stay within 4.1 cm of the canvas.
+  const bands = 16;
+  for (let i = 1; i <= bands; i++) {
+    const height = rise * i / bands;
+    const width = 2 * half * (1 - (i - 0.5) / bands);
+    f.col(0, wall + height / 2, 0, width, height, length, { surface: 'fabric', map: false });
+  }
   // Panels laid on the roof's slopes (the slope runs from the eave, w / 2 + 0.15 out, to the ridge)
   if (roofMat) {
-    const half = w / 2 + 0.15, slope = Math.atan2(ridge - wall, half), y = wall + (ridge - wall) * (1 - w / 4 / half) + 0.02 / Math.cos(slope);
+    const slope = Math.atan2(rise, half), y = wall + rise * (1 - w / 4 / half) + 0.02 / Math.cos(slope);
     [-1, 1].forEach((s) => f.vis(Assets.boxGeo(1.2, 0.02, 1.2), roofMat, s * w / 4, y, 0, { rz: -s * slope, ...c0 }));
   }
   // The frame showing through: ridge and eave poles, seams over the roof, a vent and laced windows
   const pole = { tint: 0x4f4a3c };
   f.vis(Assets.cylGeo(0.04, 0.04, d + 0.5, 8), M.wood, 0, ridge - 0.02, 0, { rx: Math.PI / 2, ...pole });
-  const half = w / 2 + 0.15, up = Math.atan2(ridge - wall, half), L = Math.hypot(half, ridge - wall);
+  const up = Math.atan2(rise, half), L = Math.hypot(half, rise);
   [-1, 1].forEach((s) => {
     f.vis(Assets.boxGeo(0.04, 0.26, d + 0.16), M.fabric, s * (w / 2 + 0.13), wall - 0.09, 0, { tint });   // valance
     for (let k = -1; k <= 1; k++) f.vis(Assets.boxGeo(+L.toFixed(3), 0.02, 0.07), M.fabric, s * half / 2, (wall + ridge) / 2 + 0.005, k * d * 0.34, { ...c0, rz: -s * up, tint: new THREE.Color(tint).multiplyScalar(0.8) });

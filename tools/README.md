@@ -43,7 +43,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `world/slice.mjs [map]` | compares what you see with what blocks you over the play area: things you walk into, invisible walls, floating objects (what a map hides while the camera is low counts too; exit 1 on any not in its `ALLOW` list; `SELFTEST=1` plants one of each and checks they are found) |
 | `world/colliders.mjs <map> save\|compare <file>` | proves a visual change left the play area alone: lists every collider that came, went or moved since the save (exit 1 if any) |
 | `node --test world/site.test.mjs` | checks the airport's site plan (`maps/aeroporto/site.js`): paving that overlaps, buildings on it, the moving airliners' round. No browser |
-| `world/routes.mjs [map]` | walks every elevated route there and back with the real movement resolver, and checks spawns and patrol points are free (exit 1 on a failure) |
+| `world/routes.mjs [map]` | walks every elevated route there and back with the real movement resolver, checks spawns and patrol points are free, and tests airport tent landings and shots (exit 1 on a failure) |
 | `world/escape.mjs [visits]` | tries to get out of the A350's flight deck with random walks, sprints, crawls and jumps through the real movement resolver (exit 1 if anyone does) |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
 | `viewmodel/irons.mjs [ids] [outdir]` | each gun's own iron sights at the hip and aiming, plus a 2× crop of the sight picture with a red cross at screen centre (the AWP with its irons on); exits 1 on a page error |
