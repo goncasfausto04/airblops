@@ -10,7 +10,7 @@ Work on one checkbox per session. Keep bugs in [problems.txt](problems.txt) and 
 
 - [x] **Fix the MP5K model and iron sights.** Check proportions, hand fit and how much of the target the hood and post obscure. Keep the point of aim centred. Compare hip fire, aiming and reloads against bright and dark backgrounds.
 - [x] **Foregrips.** Fit the support hand to the optional vertical grip on the M4A1 and M249 (round 93).
-- [ ] **Redo reload animations and fix the hands.** Make each reload look realistic. Keep the hands in contact with the parts they move, avoid clipping and wrist twists, and return the support hand to the right hold with or without a foregrip. Check partial and empty reloads.
+- [x] **Redo reload animations and fix the hands.** Make each reload look realistic. Keep the hands in contact with the parts they move, avoid clipping and wrist twists, and return the support hand to the right hold with or without a foregrip. Check partial and empty reloads.
 - [ ] **Review the other guns** one at a time for model, sight and attachment issues. Check both first- and third-person views, and also make them look more realistic and detailed. Done: M4A1 (round 91).
 - [ ] **Add wallbangs through selected walls.** Explicitly mark penetrable panels. Start with a thin wooden partition and test reduced damage behind it. Keep solid cover bulletproof by default. Check shots from both sides, a second solid wall behind the first, existing glass behaviour and multiplayer hits. Keep movement, vision and melee blocking unchanged.
 
