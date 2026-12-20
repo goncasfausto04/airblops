@@ -13,3 +13,4 @@ The soldiers: bots, other players' avatars and the menu's operators. `characters
 - **Materials need `skinning: true`** (r128), and `soldier-material.js` replaces r128 shader chunks.
 - Zombies are not characters: they are instanced bodies in `zombies/model.js`.
 - **Holds:** a gun picks its stance by `info.hold` (`HOLDS`). The AUG's `bullpup` hold points the support elbow out to the side: a fist on a vertical foregrip at arm's length twists the forearm under the rifle hold's elbow (round 85). Look at a new gun's soldier (`tools/characters/studio.mjs hands`).
+- **Optional foregrips (round 93).** Apply the fist after placing the standard hitboxes. Keep the left cuff and sleeve in the same turned bind frame. Check both holds with `FOREGRIP=1 node characters/hitboxes.mjs <gun>` and inspect the sleeves in `characters/studio.mjs m4a1Grip,m249Grip`.
