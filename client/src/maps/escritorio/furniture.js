@@ -59,9 +59,9 @@ function loft(P, M, O, n) {
   const H = 2.3, wall = (x0, z0, x1, z1, tint) => P.boxMM(x0, 0, z0, x1, H, z1, O.plain, { tint, ...wood });
   wall(-26.4, -12.1, -21.5, -12, C.white); wall(-21.6, -12.9, -21.5, -12.1, C.white); wall(-21.6, -18, -21.5, -16.8, C.white);
   P.pane(-21.55, 1.2, -15.6, 0.03, 2.2, 2.3);
-  [-16.75, -14.45].forEach((z) => P.box(-21.55, H / 2, z, 0.1, H, 0.1, O.plain, { tint: C.dark, ...metal }));
-  P.boxMM(-21.6, H, -18, -21.5, H + 0.08, -12, O.plain, { tint: C.dark, ...metal });
-  P.boxMM(-28, H, -12.1, -21.6, H + 0.08, -12, O.plain, { tint: C.dark, ...metal });
+  [-16.75, -14.45].forEach((z) => P.box(-21.55, H / 2, z, 0.1, H, 0.1, O.steel, { tint: C.dark, ...metal }));
+  P.boxMM(-21.6, H, -18, -21.5, H + 0.08, -12, O.steel, { tint: C.dark, ...metal });
+  P.boxMM(-28, H, -12.1, -21.6, H + 0.08, -12, O.steel, { tint: C.dark, ...metal });
   desk(P, O, -24.8, -15.4, 2.2); chair(P, O, -24.8, -16.4, 0, C.slate); airliner(P, O, -24.2, -15.4, 0.86, 0.6, 0.32);
   sofa(P, O, -27.3, -14.8, Math.PI / 2, C.clay);
   print(P, O, -24.2, 1.45, -12, 0, 0.8, n % 4);
@@ -73,7 +73,7 @@ function loft(P, M, O, n) {
   // on the bridge, one each side; on the meeting room's roof, the air conditioning
   planter(P, O, -6.6, -1.1, 0, n + 3);
   const roof = ROOM.h + 0.12 - LOFT;
-  P.box(-3, roof + 0.5, 2.9, 1.5, 1.0, 0.9, O.plain, { tint: C.pale, bevel: 0.03, ...metal });
+  P.box(-3, roof + 0.5, 2.9, 1.5, 1.0, 0.9, O.steel, { tint: C.pale, bevel: 0.03, ...metal });
   for (let k = 0; k < 5; k++) P.vis(Assets.boxGeo(1.3, 0.05, 0.02), O.plain, -3, roof + 0.2 + k * 0.15, 3.36, { ...c, tint: C.greige });
 }
 
@@ -85,7 +85,7 @@ function focusRoom(P, M, O, H) {
   wall(-22.5, -4.5, -22.4, -3.1, C.white);
   P.boxMM(-22.5, 2.3, -3.1, -22.4, H, 1, O.plain, { tint: C.white });
   P.pane(-22.45, 1.17, -0.3, 0.03, 2.2, 2.4);
-  [-1.65, 0.95].forEach((z) => P.box(-22.45, 1.15, z, 0.1, 2.3, 0.1, O.plain, { tint: C.dark, ...metal }));
+  [-1.65, 0.95].forEach((z) => P.box(-22.45, 1.15, z, 0.1, 2.3, 0.1, O.steel, { tint: C.dark, ...metal }));
   P.vis(face(5.5, H, 0, 0, 5.5 / 0.8, 1), O.slats, -25.25, H / 2, -4.492, { ...c, keepUV: true, tint: 0xffffff });
   desk(P, O, -25.4, -2.1, 1.8); chair(P, O, -25.4, -3.0, 0, C.clay); chair(P, O, -25.2, -1.2, Math.PI + 0.4, C.slate);
   drawers(P, O, -27.65, -2.6, Math.PI / 2);
@@ -209,7 +209,7 @@ function drawers(P, O, x, z, ry) {
 function archive(P, O) {
   [-26.1, -23.9, -21.6].forEach((x, i) => bookcase(P, O, x, -14.6, i + 1, 3.2));
   [-23.4, -22.3].forEach((x) => {
-    P.box(x, 0.55, -HZ + 0.42, 0.85, 1.1, 0.75, O.plain, { tint: C.pale, bevel: 0.02, ...metal });
+    P.box(x, 0.55, -HZ + 0.42, 0.85, 1.1, 0.75, O.steel, { tint: C.pale, bevel: 0.02, ...metal });
     [0.5, 0.26].forEach((y) => P.vis(Assets.boxGeo(0.7, 0.03, 0.02), O.plain, x, y, -HZ + 0.8, { ...c, tint: C.greige }));
     P.vis(Assets.boxGeo(0.26, 0.02, 0.18), O.plain, x - 0.22, 1.14, -HZ + 0.62, { ...c, rx: 0.4, tint: 0x15181c });
   });
@@ -220,7 +220,7 @@ function chair(B, O, x, z, ry, tint = C.dark) {
   const f = B.frame(x, z, ry);
   f.box(0, 0.47, 0, 0.48, 0.08, 0.46, O.plain, { tint, bevel: 0.02, noCol: true });
   f.box(0, 0.76, -0.23, 0.44, 0.5, 0.06, O.plain, { tint, bevel: 0.02, noCol: true });
-  f.vis(Assets.cylGeo(0.03, 0.03, 0.4, 8), O.gloss, 0, 0.25, 0, { ...c, tint: 0x9aa2aa });
+  f.vis(Assets.cylGeo(0.03, 0.03, 0.4, 8, true), O.steel, 0, 0.25, 0, { ...c, tint: 0x9aa2aa });
   [0, 1, 2, 3, 4].forEach((k) => f.vis(Assets.boxGeo(0.05, 0.04, 0.27), O.plain, Math.sin(k * 1.257) * 0.14, 0.06, Math.cos(k * 1.257) * 0.14, { ...c, ry: k * 1.257, tint: 0x3a4149 }));
   f.col(0, 0.26, 0, 0.5, 0.52, 0.48, cloth);
   f.col(0, 0.76, -0.23, 0.44, 0.5, 0.08, { ...cloth, map: false });
@@ -234,7 +234,7 @@ function pod(B, M, O, x, z, ry, seed) {
   [-1.58, 1.58].forEach((lx) => f.box(lx, 0.35, 0, 0.04, 0.7, 1.5, O.plain, { tint: C.white, ...wood }));
   [-1, 1].forEach((sx) => [-1, 1].forEach((sz) => {
     const k = (sx + 1) + (sz + 1) / 2, mx = sx * 0.8;
-    f.box(mx + 0.5 * sx, 0.285, sz * 0.45, 0.4, 0.55, 0.55, O.plain, { tint: C.pale, ...metal });   // drawers
+    f.box(mx + 0.5 * sx, 0.285, sz * 0.45, 0.4, 0.55, 0.55, O.steel, { tint: C.pale, ...metal });   // drawers
     // monitor on its foot, keyboard, mouse, and whatever this one keeps on the desk
     f.vis(Assets.boxGeo(0.62, 0.37, 0.03), O.plain, mx, 1.06, sz * 0.23, { ...c, tint: 0x15181c });
     f.vis(Assets.getGeo('officeScreen', () => new THREE.PlaneGeometry(0.58, 0.326)), O.screen, mx, 1.06, sz * 0.247, { ...c, keepUV: true, ry: sz > 0 ? 0 : Math.PI });
@@ -286,16 +286,16 @@ function kitchen(B, M, O) {
   for (let k = 0; k < 7; k++) B.vis(Assets.boxGeo(0.78, 0.76, 0.015), O.plain, X - 2.4 + k * 0.8, 0.46, z + 0.315, { ...c, tint: 0x8c9a86 });
   B.vis(face(5.6, 0.7, 0, 0, 14, 1.75), tiles(), X, 1.29, -HZ + 0.006, { ...c, keepUV: true });
   B.box(X, 1.95, -HZ + 0.18, 5.6, 0.6, 0.34, O.oak, { tint: C.oak, ...wood });
-  B.box(X + 3.4, 1.0, -HZ + 0.36, 0.75, 2.0, 0.7, O.gloss, { tint: 0xc9d0d6, ...metal });
-  B.vis(Assets.boxGeo(0.7, 0.012, 0.02), O.plain, X + 3.4, 1.3, -HZ + 0.715, { ...c, tint: 0x4b545c });
-  B.vis(Assets.boxGeo(0.03, 0.5, 0.04), O.gloss, X + 3.14, 1.6, -HZ + 0.73, { ...c, tint: 0x4b545c });
+  B.box(X + 3.4, 1.0, -HZ + 0.36, 0.75, 2.0, 0.7, O.steel, { tint: 0xc9d0d6, ...metal });
+  B.vis(Assets.boxGeo(0.7, 0.012, 0.02), O.steel, X + 3.4, 1.3, -HZ + 0.715, { ...c, tint: 0x4b545c });
+  B.vis(Assets.boxGeo(0.03, 0.5, 0.04), O.steel, X + 3.14, 1.6, -HZ + 0.73, { ...c, tint: 0x4b545c });
   // coffee machine, cups, a basin with its tap
-  B.box(X - 1.8, 1.14, z - 0.04, 0.36, 0.42, 0.42, O.gloss, { tint: 0x23272c, ...metal });
+  B.box(X - 1.8, 1.14, z - 0.04, 0.36, 0.42, 0.42, O.steel, { tint: 0x23272c, ...metal });
   B.vis(Assets.boxGeo(0.2, 0.06, 0.02), M.lightPanel, X - 1.8, 1.28, z + 0.175, { ...c, tint: 0x9ad0f0 });
   [0, 1, 2, 3].forEach((k) => B.vis(Assets.cylGeo(0.04, 0.034, 0.1, 10), O.gloss, X - 1.3 + k * 0.11, 0.985, z + (k % 2) * 0.1, { ...c, tint: k % 2 ? C.white : C.clay }));
-  B.vis(Assets.boxGeo(0.55, 0.012, 0.4), M.steel, X + 0.8, 0.938, z, { ...c, tint: 0x8d959c });
-  B.vis(Assets.cylGeo(0.015, 0.015, 0.26, 8), M.chrome, X + 0.8, 1.06, z - 0.22, c);
-  B.vis(Assets.boxGeo(0.025, 0.02, 0.18), M.chrome, X + 0.8, 1.19, z - 0.14, c);
+  B.vis(Assets.boxGeo(0.55, 0.012, 0.4), O.steel, X + 0.8, 0.938, z, { ...c, tint: 0x8d959c });
+  B.vis(Assets.cylGeo(0.015, 0.015, 0.26, 8), O.steel, X + 0.8, 1.06, z - 0.22, c);
+  B.vis(Assets.boxGeo(0.025, 0.02, 0.18), O.steel, X + 0.8, 1.19, z - 0.14, c);
   print(B, O, -25.6, 1.5, -11.1, Math.PI, 0.9, 1); print(B, O, -24.3, 1.5, -11.1, Math.PI, 0.9, 3);
   // the high table and its stools
   B.box(-23.4, 1.06, -14.2, 2.4, 0.06, 0.8, O.oak, { tint: C.oak, ...wood });
@@ -315,7 +315,7 @@ function plinth(B, M, O, x, z) {
   B.vis(Assets.boxGeo(1.72, 0.06, 0.72), O.plain, x, 0.06, z, { ...c, tint: C.navy });
   plate ||= sign([{ text: 'A350-900', y: 0.52, size: 0.62 }], { w: 512, h: 128, bg: '#f4f6f8', fg: '#00205b' });
   [1, -1].forEach((s) => B.vis(new THREE.PlaneGeometry(0.8, 0.2), plate, x, 0.72, z + s * 0.353, { ...c, keepUV: true, ry: s > 0 ? 0 : Math.PI }));
-  B.vis(Assets.cylGeo(0.02, 0.05, 0.28, 10), O.gloss, x, 1.13, z, { ...c, tint: 0x9aa2aa });
+  B.vis(Assets.cylGeo(0.02, 0.05, 0.28, 10), O.steel, x, 1.13, z, { ...c, tint: 0x9aa2aa });
   airliner(B, O, x, z, 1.34, 0.35, 0.85);
   B.collider(x, 1.33, z, 1.5, 0.2, 0.5, 0, { ...metal, map: false });
 }

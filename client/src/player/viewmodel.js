@@ -31,7 +31,7 @@ import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 
-let scene = null, camera = null, root = null, key = null, hemi = null;
+let scene = null, camera = null, root = null, key = null, hemi = null, rim = null;
 let model = null, parts = {};
 // Scale each response to the old 60 Hz peak. An impulse of 1 now peaks at 1 / (k * e).
 const spring = (k, gain) => ({ k, gain, x: 0, v: 0 });
@@ -45,14 +45,14 @@ const _e = new THREE.Euler();
 const SWING = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };   // knife swing offsets, unsmoothed
 const _v = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
-let flashT = 0, sunT = 0, sunVis = 1, sunSmooth = 1;
+let flashT = 0, sunT = 0, sunVis = 1, sunSmooth = null;
 
 function init(vmScene, vmCamera) {
   scene = vmScene; camera = vmCamera;
   scene.environment = World.getEnv();
   hemi = new THREE.HemisphereLight(0xdfeaff, 0x3a3630, 0.3); scene.add(hemi);
   key = new THREE.DirectionalLight(0xfff1dc, 1.2); scene.add(key);
-  const rim = new THREE.DirectionalLight(0xbcd8ff, 0.35); rim.position.set(-1, 0.6, 1); scene.add(rim);
+  rim = new THREE.DirectionalLight(0xbcd8ff, 0.35); rim.position.set(-1, 0.6, 1); scene.add(rim);
   root = new THREE.Group(); scene.add(root);
   Effects.initFirstPerson(scene);
 }
@@ -127,14 +127,21 @@ function step(s, dt) {
 /** Key light follows the sun direction relative to the camera and dims in shade. */
 function updateLighting(dt, cam) {
   sunT -= dt;
-  if (sunT <= 0) { sunT = 0.15; sunVis = World.sunVisible(cam.position) ? 1 : 0; }
-  sunSmooth = U.lerp(sunSmooth, sunVis, Math.min(1, dt * 5));
+  if (sunT <= 0) {
+    // At a doorway the gun can catch the light before the eyes do.
+    sunT = 0.1;
+    _v.set(0.1, -0.18, -0.45).applyQuaternion(cam.quaternion).add(cam.position);
+    sunVis = (World.sunVisible(cam.position) + World.sunVisible(_v)) * 0.5;
+    sunSmooth ??= sunVis;
+  }
+  sunSmooth = U.lerp(sunSmooth, sunVis, 1 - Math.exp(-5 * dt));
   key.position.copy(World.SUN_DIR).applyQuaternion(_q.copy(cam.quaternion).invert());
   // (at night, zombies: moonlight, and the night sky's image-based lighting)
   const night = World.mood() === 'night';
   if (scene.environment !== World.getEnv()) scene.environment = World.getEnv();
-  key.intensity = (0.25 + 1.05 * sunSmooth) * (night ? 0.22 : 1);
-  hemi.intensity = (0.22 + 0.14 * sunSmooth) * (night ? 0.5 : 1);
+  key.intensity = (0.34 + 0.88 * sunSmooth) * (night ? 0.22 : 1);
+  hemi.intensity = (0.27 + 0.10 * sunSmooth) * (night ? 0.5 : 1);
+  rim.intensity = night ? 0.21 : 0.26 + 0.09 * sunSmooth;
 }
 
 // Aiming through iron sights narrows the viewmodel's view (and ironZ brings the eye to a cheek weld), so the

@@ -23,8 +23,8 @@ const _size = new THREE.Vector2(), _fwd = new THREE.Vector3(), _right = new THRE
 
 /** Light, fog and sky for each mood (night: lowLit is the low preset's, with no flashlight). */
 const MOODS = {
-  day: { hemiSky: 0xd4e4ff, hemiGround: 0x6b6964, hemi: 0.55, sun: 0xfff0dc, sunI: 2.3, fog: 0xc2c8c8, fogD: 0.0009, night: 0 },
-  night: { hemiSky: 0x5a6a92, hemiGround: 0x23242a, hemi: 0.2, sun: 0xa7b8dc, sunI: 0.34, fog: 0x0b0c11, fogD: 0.019, night: 1, lowLit: { hemi: 0.42, sunI: 0.5 } }
+  day: { hemiSky: 0xd4e4ff, hemiGround: 0x6b6964, hemi: 0.69, sun: 0xfff0dc, sunI: 2.12, fog: 0xc2cbd1, fogD: 0.00108, night: 0 },
+  night: { hemiSky: 0x5a6a92, hemiGround: 0x23242a, hemi: 0.245, sun: 0xa7b8dc, sunI: 0.34, fog: 0x0b0c11, fogD: 0.0175, night: 1, lowLit: { hemi: 0.42, sunI: 0.5 } }
 };
 
 /** Horizontal direction of the mushroom cloud (south-west, beyond the river and the bridge). */

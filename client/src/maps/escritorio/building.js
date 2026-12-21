@@ -7,7 +7,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { BRIDGE, C, CEILING, CORE, GALLERY, HX, HZ, LOFT, ROOM, SEATS, SLAB, STAIRS } from './layout.js';
+import { BRIDGE, C, CEILING, CORE, GALLERY, GLASS_FROM, HX, HZ, LOFT, ROOM, SEATS, SLAB, STAIRS } from './layout.js';
 import { face, letters, officeMats, sign } from './materials.js';
 import { placed } from './placed.js';
 
@@ -62,18 +62,31 @@ function ceiling(B, M, O) {
   });
 }
 
-/** Where the ends stop being solid and the windows start. */
-const GLASS_FROM = -10.5;
+// Pull the first and last subdivisions close to the joints. Shade the corners
+// without darkening a whole eight-metre wall or adding a decal over the paint.
+function wall(B, O, x, z, width, angle) {
+  const geo = new THREE.BoxGeometry(width, CEILING, 0.4, 3, 3, 1), p = geo.attributes.position;
+  const shade = new THREE.BufferAttribute(new Float32Array(p.count), 1);
+  for (let i = 0; i < p.count; i++) {
+    const a = p.getX(i), b = p.getY(i);
+    const end = Math.abs(a) > width * 0.4, edge = Math.abs(b) > CEILING * 0.4;
+    if (!end) p.setX(i, Math.sign(a) * (width / 2 - 0.65));
+    if (!edge) p.setY(i, Math.sign(b) * (CEILING / 2 - 0.65));
+    shade.setX(i, (end ? 0.68 : 1) * (edge ? 0.63 : 1));
+  }
+  geo.setAttribute('bakedShade', shade);
+  B.vis(geo, O.plain, x, CEILING / 2, z, { tint: C.white, ry: angle, ao: false });
+  B.collider(x, CEILING / 2, z, angle ? 0.4 : width, CEILING, angle ? width : 0.4);
+}
 
 function walls(B, O) {
   const T = 0.4;
-  B.boxMM(-HX - T, 0, -HZ - T, HX + T, CEILING, -HZ, O.plain, { tint: C.white });                       // north: solid
+  wall(B, O, 0, -HZ - T / 2, 2 * (HX + T), 0);
+  const name = letters([{ text: 'AIRBUS', y: 0.4, size: 0.5, weight: 800, color: '#1d3557' }, { text: 'Lisboa', y: 0.82, size: 0.2, weight: 400, color: '#34699a' }], 1024, 400);
   // The ends: solid beside the kitchen and the archive, glazed along the desks (windows())
   [-1, 1].forEach((s) => {
-    const x0 = s * HX, x1 = s * (HX + T);
-    B.boxMM(Math.min(x0, x1), 0, -HZ, Math.max(x0, x1), CEILING, GLASS_FROM, O.plain, { tint: C.white });
+    wall(B, O, s * (HX + T / 2), (GLASS_FROM - HZ) / 2, HZ + GLASS_FROM, Math.PI / 2);
     // the company's name in plain letters (no logo), on both ends
-    const name = letters([{ text: 'AIRBUS', y: 0.4, size: 0.5, weight: 800, color: '#1d3557' }, { text: 'Lisboa', y: 0.82, size: 0.2, weight: 400, color: '#34699a' }], 1024, 400);
     B.vis(new THREE.PlaneGeometry(4.8, 1.875), name, s * (HX - 0.006), 6.5, -14.2, { cast: false, keepUV: true, ry: -s * Math.PI / 2 });
     // prints on the north wall, over the galleries' ends and beside the lifts (the hall's are large)
     [[20.2, 5.3, 1.0], [24.6, 5.3, 1.0], [9.4, 4.4, 2.3], [13.6, 4.4, 2.3]].forEach(([x, y, w], k) => print(B, O, s * x, y, -HZ, 0, w, (k + (s > 0 ? 2 : 0)) % 4));
@@ -100,8 +113,8 @@ function glazed(B, O, axis, at, from, to, out) {
   slab(from, to, 0, y0, lo, hi, O.plain, { tint: C.white });
   slab(from, to, y1, CEILING, lo, hi, O.plain, { tint: C.white });
   const c0 = at + out * 0.14, c1 = at + out * 0.26, p0 = Math.min(c0, c1), p1 = Math.max(c0, c1), n = Math.round(len / 3.5);
-  for (let i = 0; i <= n; i++) { const a = from + (len * i) / n; slab(Math.max(from, a - 0.035), Math.min(to, a + 0.035), y0, y1, p0, p1, O.plain, { noCol: true, tint: C.dark }); }
-  slab(from, to, LOFT - SLAB, LOFT - 0.02, Math.min(at + out * 0.12, at + out * 0.28), Math.max(at + out * 0.12, at + out * 0.28), O.plain, { noCol: true, tint: C.dark, ao: false });
+  for (let i = 0; i <= n; i++) { const a = from + (len * i) / n; slab(Math.max(from, a - 0.035), Math.min(to, a + 0.035), y0, y1, p0, p1, O.steel, { noCol: true, tint: C.dark }); }
+  slab(from, to, LOFT - SLAB, LOFT - 0.02, Math.min(at + out * 0.12, at + out * 0.28), Math.max(at + out * 0.12, at + out * 0.28), O.steel, { noCol: true, tint: C.dark, ao: false });
   const g = at + out * 0.2, h = y1 - y0, y = (y0 + y1) / 2;
   // (one sheet the whole length, and hardly any colour, or the city goes grey)
   const sheet = axis === 'x' ? B.vis(Assets.boxGeo(len, h, 0.02), facadeGlass(), mid, y, g, { ...c, keepUV: true }) : B.vis(Assets.boxGeo(0.02, h, len), facadeGlass(), g, y, mid, { ...c, keepUV: true });
@@ -112,7 +125,23 @@ function glazed(B, O, axis, at, from, to, out) {
 
 // (unlit: it lies over most of the picture, so a lit material here would cost more than the whole city)
 let glass = null;
-const facadeGlass = () => (glass ||= new THREE.MeshBasicMaterial({ color: 0xd6ecf4, transparent: true, opacity: 0.045, depthWrite: false }));
+function facadeGlass() {
+  if (glass) return glass;
+  // A cool sky reflection at grazing angles. Keep the view straight out clear.
+  glass = new THREE.MeshBasicMaterial({ color: 0xc3e1ef, transparent: true, opacity: 0.035, depthWrite: false });
+  glass.onBeforeCompile = (shader) => {
+    const vars = 'varying vec3 eyeRay; varying vec3 paneNormal;\n';
+    shader.vertexShader = vars + shader.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      eyeRay = mvPosition.xyz;
+      paneNormal = normalMatrix * normal;`);
+    shader.fragmentShader = vars + shader.fragmentShader.replace('#include <color_fragment>', `
+      #include <color_fragment>
+      float grazing = 1.0 - abs(dot(normalize(eyeRay), paneNormal));
+      diffuseColor.a += 0.24 * grazing * grazing;`);
+  };
+  return glass;
+}
 
 function windows(B, O) {
   glazed(B, O, 'x', HZ, -HX, HX, 1);
@@ -129,10 +158,10 @@ function core(B, M, O) {
   [-1, 1].forEach((s) => B.vis(face(HZ + z, CEILING, 0, 0, (HZ + z) / 0.8, 3), O.slats, s * (X + 0.012), CEILING / 2, (z - HZ) / 2, { ...c, keepUV: true, ry: s * Math.PI / 2, tint: 0xffffff }));
   [-3.9, -1.7].forEach((x) => {
     B.vis(Assets.boxGeo(1.5, 2.36, 0.05), O.plain, x, 1.18, z + 0.012, { cast: false, tint: C.dark });
-    [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.62, 2.22, 0.05), O.gloss, x + s * 0.315, 1.11, z + 0.025, { cast: false, tint: 0xc4c5c4 }));
+    [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.62, 2.22, 0.05), O.steel, x + s * 0.315, 1.11, z + 0.025, { cast: false, tint: 0xc4c5c4 }));
     B.vis(Assets.boxGeo(0.3, 0.1, 0.03), M.lightPanel, x, 2.5, z + 0.01, { cast: false, tint: 0xfff0d8 });
   });
-  B.vis(Assets.boxGeo(0.12, 0.24, 0.03), O.gloss, -2.8, 1.15, z + 0.01, { cast: false, tint: 0xd0d5da });
+  B.vis(Assets.boxGeo(0.12, 0.24, 0.03), O.steel, -2.8, 1.15, z + 0.01, { cast: false, tint: 0xd0d5da });
   const write = (lines, w, h, x, y, W, off = 0.006) => B.vis(new THREE.PlaneGeometry(W, (W * h) / w), letters(lines, w, h), x, y, z + off, { cast: false, keepUV: true });
   write([{ text: '5', y: 0.54, size: 1.05, weight: 800, color: '#1d3557' }], 512, 512, 0.9, 1.5, 2.0);
   write([{ text: '5.º PISO', y: 0.34, size: 0.4, color: '#1d3557' }, { text: 'Elevadores · Lifts', y: 0.74, size: 0.22, weight: 400, color: '#34699a' }], 512, 256, 2.7, 1.7, 1.6);
@@ -150,8 +179,8 @@ function core(B, M, O) {
  * long side (opposite corners), so the room is both a window across the floor and a place to hide.
  */
 function meetingRoom(B, M, O) {
-  const { x: X, z: Z } = ROOM, H = ROOM.h - 0.1, t = 0.1, post = (x, z) => B.box(x, H / 2, z, t, H, t, O.plain, { tint: C.dark, surface: 'metal' });
-  const rail = (x0, z0, x1, z1, y0, y1) => B.boxMM(Math.min(x0, x1) - t / 2, y0, Math.min(z0, z1) - t / 2, Math.max(x0, x1) + t / 2, y1, Math.max(z0, z1) + t / 2, O.plain, { noCol: true, tint: C.dark });
+  const { x: X, z: Z } = ROOM, H = ROOM.h - 0.1, t = 0.1, post = (x, z) => B.box(x, H / 2, z, t, H, t, O.steel, { tint: C.dark, surface: 'metal' });
+  const rail = (x0, z0, x1, z1, y0, y1) => B.boxMM(Math.min(x0, x1) - t / 2, y0, Math.min(z0, z1) - t / 2, Math.max(x0, x1) + t / 2, y1, Math.max(z0, z1) + t / 2, O.steel, { noCol: true, tint: C.dark });
   const pane = (x, z, len, axis) => (axis === 'x' ? B.pane(x, 1.2, z, len, 2.24, 0.03) : B.pane(x, 1.2, z, 0.03, 2.24, len));
   [-1, 1].forEach((s) => {
     // long side: the solid panel at one end, slatted outside, and three panes
@@ -226,7 +255,7 @@ function stairs(P, O, x, z, dx, dz) {
     f.vis(Assets.boxGeo(0.07, 0.3, len), O.plain, X, LOFT / 2 - 0.05, mid, { rx, tint: C.white });
     f.vis(Assets.boxGeo(0.07, 0.05, len), O.oak, X, LOFT / 2 + 0.98, mid, { rx, tint: C.oak });
     f.vis(Assets.boxGeo(0.014, 0.86, len), stairGlass(), X, LOFT / 2 + 0.53, mid, { ...c, rx, keepUV: true });
-    [0.03, 0.97].forEach((t) => f.vis(Assets.boxGeo(0.05, 1.0, 0.05), O.plain, X, LOFT * t + 0.5, steps * run * t, { ...c, tint: C.dark }));
+    [0.03, 0.97].forEach((t) => f.vis(Assets.boxGeo(0.05, 1.0, 0.05), O.steel, X, LOFT * t + 0.5, steps * run * t, { ...c, tint: C.dark }));
   });
 }
 let guard = null;

@@ -4,7 +4,7 @@
  * resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
  * canRise(pos, radius, height), floorSurface(pos), shotSpace(source, listener?)
  * raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface, collider } | null
- *     shotOnly: true (what stops bullets), false (every collider), 'move' (what stops movement)
+ *     shotOnly: true (what stops bullets), false (every collider), 'move' (what stops movement), 'sun' (opaque cover)
  *     The returned object is reused: copy what you need before the next call.
  * lineClear(a, b), sunVisible(p)
  * collideSphere(pos, r, vel, bounce) -> hit?   (grenades; mutates pos and vel)
@@ -105,10 +105,11 @@ export function floorSurface(pos) {
 const _hit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), surface: 'concrete', collider: null };
 export function raycast(o, d, maxDist = 200, shotOnly = true, testOnly = false) {
   let best = maxDist, bc = null, bnx = 0, bny = 0, bnz = 0;
-  const moveOnly = shotOnly === 'move';
+  const moveOnly = shotOnly === 'move', sunlight = shotOnly === 'sun';
   for (let i = 0, n = colliders.length; i < n; i++) {
     const c = colliders[i];
     if (moveOnly ? !c.move : shotOnly && !c.shot) continue;
+    if (sunlight && c.surface === 'glass') continue;
     const ox = o.x - c.cx, oz = o.z - c.cz;
     const lox = ox * c.cos - oz * c.sin, loz = ox * c.sin + oz * c.cos, loy = o.y - c.cy;
     const ldx = d.x * c.cos - d.z * c.sin, ldz = d.x * c.sin + d.z * c.cos, ldy = d.y;
@@ -157,7 +158,7 @@ export function raycast(o, d, maxDist = 200, shotOnly = true, testOnly = false) 
   return _hit;
 }
 
-const _ro = new THREE.Vector3(), _rd = new THREE.Vector3();
+const _rd = new THREE.Vector3();
 // Boolean probes leave the shared bullet hit intact, including for mirrored bot shots.
 const up = new THREE.Vector3(0, 1, 0);
 export function shotSpace(source, listener) {
@@ -175,8 +176,8 @@ export function lineClear(a, b) {
   return !raycast(a, _rd, dist - 0.05, true);
 }
 export function sunVisible(p) {
-  _ro.copy(p);
-  return !raycast(_ro, SUN_DIR, 120, true) || false;
+  // The office's fixed windows stop shots but transmit light.
+  return !raycast(p, SUN_DIR, 120, 'sun', true);
 }
 
 // Sphere vs boxes (grenades): pushes out and reflects velocity

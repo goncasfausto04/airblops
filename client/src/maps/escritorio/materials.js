@@ -2,7 +2,7 @@
  * The office's own materials: plain laminate and paint, carpet, stone, oak, slats, a bookcase's shelves, prints,
  * leaves, screens. Quiet on purpose (round 70): no grid or pattern that shimmers at a distance or hides a person. Made once.
  *
- * API: officeMats() -> { plain, gloss, carpet, stone, oak, slats (keepUV: 80 cm a repeat), books (keepUV: 4 bays),
+ * API: officeMats() -> { plain, gloss, steel, carpet, stone, oak, slats (keepUV: 80 cm a repeat), books (keepUV: 4 bays),
  *      art (keepUV: 4 prints side by side), screen, plant }, sign(lines, o) -> material (a board),
  *      letters(lines, w, h) -> material (only the lettering, on whatever wall is behind),
  *      face(w, h, u0, v0, u1, v1) -> an upright sheet showing that part of a picture
@@ -25,6 +25,35 @@ export function officeMats() {
     for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { const v = 226 + Assets.hash(x, y, 7) * 9; ctx.fillStyle = `rgb(${v},${v - 1},${v - 3})`; ctx.fillRect(x * t, y * t, t, t); }
     dots(ctx, w, w, 5200, 9, ['rgba(255,255,255,0.35)', 'rgba(120,108,92,0.16)', 'rgba(150,130,105,0.16)'], 3.4);
     ctx.fillStyle = 'rgba(110,102,90,0.42)'; [0, t].forEach((k) => { ctx.fillRect(k, 0, 3, w); ctx.fillRect(0, k, w, 3); });
+    // Dirt in the joints, short rubber scuffs and pale scratches.
+    for (let j = 1; j <= 14; j++) {
+      ctx.fillStyle = 'rgba(86,72,52,0.010)';
+      ctx.fillRect(t - j, 0, 3 + 2 * j, w);
+      ctx.fillRect(0, t - j, w, 3 + 2 * j);
+      ctx.fillRect(0, 0, 3 + j, w); ctx.fillRect(w - j, 0, j, w);
+      ctx.fillRect(0, 0, w, 3 + j); ctx.fillRect(0, w - j, w, j);
+    }
+    for (let i = 0; i < 110; i++) {
+      const r = (k) => Assets.hash(i, k, 75), len = 6 + r(2) * 54;
+      ctx.save();
+      ctx.translate(65 + r(0) * (w - 130), 65 + r(1) * (w - 130));
+      ctx.rotate(r(3) * Math.PI);
+      const ink = ctx.createLinearGradient(0, 0, len, 0);
+      ink.addColorStop(0, 'transparent'); ink.addColorStop(1, 'transparent');
+      ink.addColorStop(0.55, i % 3 ? 'rgba(70,62,54,0.16)' : 'rgba(255,255,255,0.65)');
+      ctx.fillStyle = ink;
+      for (let j = 0; j < 4; j++) ctx.fillRect(0, r(4 + j) * 6, len, 0.6 + r(8 + j) * 1.4);
+      ctx.restore();
+    }
+  });
+  const steel = Assets.canvasTex(256, (ctx, w) => {
+    const g = ctx.createLinearGradient(0, 0, w, 0);
+    ['#b2b6bb', '#e1e4e6', '#c4c6c8', '#d2d5d9', '#b2b6bb'].forEach((tone, i) => g.addColorStop(i / 4, tone));
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, w);
+    for (let i = 0; i < w; i++) {
+      ctx.fillStyle = `rgba(255,255,255,${Assets.hash(i, 1, 35) * 0.23})`;
+      ctx.fillRect(0, i, w, 1);
+    }
   });
   // Oak: straight grain, no boards
   const oak = Assets.canvasTex(512, (ctx, w) => {
@@ -79,6 +108,7 @@ export function officeMats() {
   const uv = (m, k) => { m.userData.uv = k; return m; };
   mats = {
     plain: V({ roughness: 0.72 }),
+    steel: uv(V({ map: steel, roughness: 0.34, metalness: 0.55 }), 1.25),
     gloss: V({ roughness: 0.25, metalness: 0.1 }),
     carpet: uv(V({ map: carpet, roughness: 1 }), 1),
     stone: uv(V({ map: stone, roughness: 0.55 }), 3),

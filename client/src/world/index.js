@@ -106,6 +106,7 @@ function finish(parent, map) {
     footprints.push({ cx: c.cx, cz: c.cz, hx: c.hx, hz: c.hz, rotY: c.rotY, h: c.maxY });
   });
   const batches = flush(parent, map.VIEW);
+  map.bake?.(parent, colliders);  // static lighting on the merged, world-space vertices
   buildPanes(parent);
   buildNav();
   routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });

@@ -25,6 +25,7 @@
  */
 export const NAME = 'Escritório, 5.º piso';
 export const HX = 28, HZ = 18;          // half the floor: x and z
+export const GLASS_FROM = -10.5;        // where the end walls give way to windows
 export const CEILING = 8;
 export const LOFT = 3.2;                // the galleries' and the bridge's floor
 export const SLAB = 0.25;               // how thick it is
