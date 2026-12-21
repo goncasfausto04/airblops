@@ -13,3 +13,4 @@ Files: `index.js` (`MAPS`, `MAP_IDS`, `MENU_MAP`, `mapFor`), `ponte/` (the bridg
 - **Far-away art:** draw a big canvas texture at full size and store it smaller with `canvasTex(..., { res })` (`assets/textures.js`); keep the stored size a power of two.
 - **Menu pictures:** the menu's mode tiles are shot on the airport around (25, 12), the bridge around (12, 16) and the office around (-12, 6); a change there needs `SHOTS` in `app/menu-art.js` checked again.
 - **The hangar's wrecks** use the airport's A321neo (`a321Part`, `a321-shape.js`, the `works` livery, which is no airline's): a change to it shows in the menu (`tools/ui/home.mjs`).
+- Keep the office stone and carpet on the floor only. Their second UV set selects a storey in the contact shade atlas baked from colliders after batching. Check both levels on LOW when changing furniture or floor heights.

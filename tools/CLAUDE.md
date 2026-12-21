@@ -12,3 +12,4 @@ Test harnesses and the glove-fitting tools, driving the system Firefox headless 
 - **Elevated cover** needs landing and shot checks in addition to `world/slice.mjs`, which only compares movement at body height. See the airport tent cases in `world/routes.mjs`.
 - **Reloads** use `viewmodel/reloads.mjs` for moving contacts, ammo and return to the fitted hold. Inspect clearance separately in `viewmodel/phases.mjs`. Use `reload!:<id>` for an empty reload and `FOREGRIP=1` for optional grips.
 - **Sounds:** `audio/render.mjs` renders sounds offline (OfflineAudioContext) to WAVs and spectrograms; the `check-sound` skill says how to judge one.
+- Run `world/light.mjs` after changing first-person lighting or office glazing. Keep its two camera positions in shade and direct window light respectively.

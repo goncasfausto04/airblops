@@ -13,3 +13,4 @@ Files: `player.js` (movement, weapons, firing, melee, classes, damage taken, adm
 - **Zombies:** the Zephyr's bolts hurt when they land (`boltLands`); see `zombies/CLAUDE.md`. Movement in zombies is scaled by `ZM.playerSpeed`.
 - **Visual recoil (round 87)** uses an exact critically damped step. Keep the gun stable through 50 ms frames. Run `tools/viewmodel/recoil.mjs` after changing the springs or kick. Check hip and aimed shots separately.
 - Keep footsteps and both bobs on the same post-collision travel in `updateMovement`. Use `wantProne` for the toggle and `prone` for the actual stance. A fresh sprint or crouch cancels the request, but rising still needs clearance. Check `tools/match/movement.mjs`.
+- Keep the eye and weapon sunlight samples in sync with the world and ease the result by elapsed time. Check the transition with `tools/world/light.mjs`.
