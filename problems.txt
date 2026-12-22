@@ -1,8 +1,8 @@
 AIRBLOPS: KNOWN PROBLEMS
-Bugs noticed while working on something else, and things nobody has checked yet.
+Bugs noticed while working on something else, and things nobody has checked yet. Planned work goes in todo.md.
 
 How to use it
-- Found a bug you aren't fixing now? Add it under OPEN: what happens, where, how to see it, the date.
+- Found a bug you aren't fixing now? Add it under OPEN: what happens, how to see it, where, the date.
 - Fixed one? Delete it here; the fix is recorded in docs/history.md.
 - Only write what was really seen. A guess goes under NOT CHECKED, or is marked as a guess.
 - No passwords, keys or personal details in this file.
@@ -10,33 +10,47 @@ How to use it
 
 OPEN
 
-1. Multiplayer: a player can cheat (known from the start, matters more since sign-up opened to everyone, 2026-12-17)
+1. Multiplayer: a player can cheat (known from the start, 2026-12-17)
    What:  each player's own browser decides its hits and reports its own zombies runs; the server only checks
           that messages are well formed. A changed client can fake kills and records, and earn XP and credits
           for matches that were never played.
-   Notes: how the game is built, not a slip. For levels and credits the server limits it: it works out the pay
-          itself, cuts each match to what a very good player could do in that time, pays each match once, and
-          pays no more match time than has really passed. So a cheat earns at most like a very good player who
-          never stops. The records (kills, zombies runs) have no such limit.
+   Notes: how the game is built, not a slip. It matters more since sign-up opened to everyone. The server
+          limits levels and credits: it works out the pay itself, cuts each match to what a very good player
+          could do in that time, pays each match once, and pays no more match time than has really passed. The
+          records (kills, zombies runs) have no such limit.
    Where: shared/protocol.js (sanitizeGameMessage), server/src/connection.js, server/src/stats.js;
           the limits: shared/progress.js (LIMITS), server/src/progress.js
 
-2. Ponte 25 de Abril — fix the centre bus hitbox (reported by the user, 2026-12-19)
-   The exact spot and whether it affects movement, shots or both are still unconfirmed.
-   Check the burnt-out double-decker from inside and outside. Walk through the lower doors
-   and blast opening, climb both stairs, then fire through open windows and at solid panels
-   on both decks. Compare where movement and bullets stop with the visible bodywork.
-   See client/src/maps/ponte/bus.js, especially sideWall, windowBand, endWall and busStairs.
+2. Ponte: the centre bus's hitbox is wrong (reported by the user, 2026-12-19)
+   What:  the exact spot, and whether it affects movement, shots or both, are still unconfirmed.
+   See:   go through the burnt-out double-decker's lower doors and blast opening, climb both stairs, then fire
+          through open windows and at solid panels on both decks. Compare where movement and bullets stop with
+          the visible bodywork.
+   Where: client/src/maps/ponte/bus.js (sideWall, windowBand, endWall, busStairs)
+
+3. Aeroporto: sprinting down the A350's wing stutters (reported in a playtest, 2026-12-22)
+   What:  the sprint starts and stops all the way down instead of being one fluid motion.
+   See:   sprint along the wing from the tip towards the fuselage.
+   Notes: likely cause, from reading the code, not tested: the wing's colliders are flat slices 2 m wide, each
+          15 to 23 cm lower than the last. resolveMovement only keeps the feet on a floor up to 6 cm below, so
+          each edge is a short fall, and sprinting needs P.grounded. Stairs and ramps may do the same. Idea:
+          when the player was on the ground and didn't jump, snap down to a floor within a small step.
+   Where: client/src/player/player.js (updateMovement), client/src/world/physics.js (resolveMovement; zombies
+          and bots share it), client/src/maps/aeroporto/airframe.js (the wing's colliders)
 
 
 NOT CHECKED (may be fine)
 
-- The per-address limits (wrong logins, new accounts) may be easy to dodge: the server takes the first address in
-  the X-Forwarded-For header, which a visitor might be able to fake on Render. A guess: never tried on the live
-  server. Where: clientAddress in server/src/auth.js. (2026-12-17)
-- The airport on a weak graphics card: never tried. Round 64 brought a frame on the apron down to about
-  601,000 triangles (692,000 before it), with more draw calls (about 239, from 185).
-- Getting out of the A350's cockpit by hand, with the keyboard: only tested by tools/world/escape.mjs.
-- Zombies finding their way round the A350's new wings and engines (changed in round 49).
-- tools/match/arena.mjs: "the bot comes up the stairs after a player on the gallery" failed once (99.0 m)
-  and passed on the rerun (2026-12-18), so the office bot's stair route is sometimes missed.
+1. Accounts: the per-address limits (wrong logins, new accounts) may be easy to dodge (2026-12-17)
+   What:  the server takes the first address in the X-Forwarded-For header, which a visitor might be able to
+          fake on Render. A guess: never tried on the live server.
+   Where: server/src/auth.js (clientAddress)
+
+2. Aeroporto: two things about the A350 never tried in play (2026-12-12)
+   What:  walking out of the cockpit with the keyboard (only tested by tools/world/escape.mjs), and zombies
+          finding their way round the wings and engines rebuilt in round 49.
+
+3. Office: the bot sometimes misses the stairs (2026-12-18)
+   What:  "the bot comes up the stairs after a player on the gallery" failed once (99.0 m) and passed on the
+          rerun.
+   See:   from tools/ with Vite running, node match/arena.mjs
