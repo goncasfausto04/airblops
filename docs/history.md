@@ -924,6 +924,13 @@ explains them). Add a round here after each piece of work.
     - Checked with the expanded `tools/audio/compare.mjs`. Peaks for Kaboom went from 1.20 to 0.91, two blasts with the M249 from 0.98 to 0.82 and four kill tones from 0.69 to 0.46. A stale Vite dependency caused a timeout and a page error. After restarting, nine isolated renders passed. The repeat comparison stopped after its mix rows and the zombie rows ran separately. The climb and rise peaked at 0.12 and 0.07 against a groan at 0.18.
     - Checked the kinds pictures and burst chain. All 41 stubbed admin checks passed, including the tighter one-caller limit (18 of 80 samples active). Zombies matches on both maps ran at 60 FPS without page errors. After allowing local test sockets, `npm run check` passed (70 passed, four skipped). No direct listening, online co-op test or deploy.
 
+104. **Round 103.** The user asked for slimmer pistol iron sights (USP, Glock 17, Desert Eagle, and the Zephyr, which shares them): "too big and bulky", hiding the target's body when aiming. The USP went first and the rest followed once they liked it.
+   - **Rear:** `notchSight` in `optics.js`, now used by all four: 15.2 mm wide at the base and 11.2 mm at the top (22.4 before, 24.4 on the Desert Eagle), sloped shoulders, rounded top corners, dots of 0.6 mm radius (1.0 and 1.2 before). The notch is 3.8 mm wide and 3.2 mm deep.
+   - **Front:** the post is 4.6 mm wide (5.2 before), 5 mm on the Desert Eagle (7.4 before), whose front sight is further off. It looks a little over half as wide as the notch.
+   - **Heights:** the sights stand 6.5 mm over the slide on the USP (`sightY` 0.036 → 0.0335) and Glock (0.031 → 0.0285), 7 mm on the Desert Eagle (0.042 → 0.038, its rear foot lowered below the notch). The Zephyr keeps 0.062, because its body's crown is just under the line of sight.
+   - **Eye:** `ironZ` moved back 4 cm on all four (USP and Glock −0.19 → −0.23, Desert Eagle −0.2 → −0.24, Zephyr −0.155 → −0.195), since the slide filled the view too. The hammer and some glove now show at the bottom of the USP's aimed view.
+   - Checked: before and after screenshots on the bridge with a soldier 16 m off, all four aimed and at the hip; the small red dot on the USP, Glock and Desert Eagle (clear); the USP also at the airport and on a dark background. No page errors. `npm run check`'s three parts pass (70 server tests, 4 skipped). Not checked: the other three on a dark background, reloads, and the soldiers' copies up close.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.

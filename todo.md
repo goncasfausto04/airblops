@@ -12,7 +12,7 @@ Work on one checkbox per session. Keep bugs in [problems.txt](problems.txt) and 
 - [x] **Foregrips.** Fit the support hand to the optional vertical grip on the M4A1 and M249 (round 93).
 - [x] **Redo reload animations and fix the hands.** Make each reload look realistic. Keep the hands in contact with the parts they move, avoid clipping and wrist twists, and return the support hand to the right hold with or without a foregrip. Check partial and empty reloads.
 - [x] **Review the other guns** one at a time for model, sight and attachment issues, in first and third person, and make them more realistic and detailed. Done: M4A1 (round 91), M249 (round 100), M870, AWP and Desert Eagle (round 101).
-- [ ] **Slimmer pistol iron sights** (USP, Glock 17, Desert Eagle; the Zephyr shares `ironSights`). They are too big and bulky: the rear block is about 22 to 24 mm wide, nearly the whole slide, and 9 to 11 mm tall, so it hides the target's body when aiming.
+- [x] **Slimmer pistol iron sights** (USP, Glock 17, Desert Eagle; the Zephyr shares `ironSights`). They are too big and bulky: the rear block is about 22 to 24 mm wide, nearly the whole slide, and 9 to 11 mm tall, so it hides the target's body when aiming.
   - Try one pistol first and show it aimed, before and after. Aim for a rear block about two thirds as wide and 6 to 7 mm tall, with sloped shoulders and a rounded top edge, a thinner front post and smaller dots.
   - A lower sight means a lower `sightY` in `core/config.js`. Check the small red dot too (`sightY(gun, 'reddot')`), and that the slide's top and the hammer stay under the line of sight.
   - If the back of the slide still fills the view, move the eye back a little (`ironZ`, now about 13 cm behind the notch) before shrinking the sight further.
