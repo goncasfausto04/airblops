@@ -81,7 +81,7 @@ const Z = {
   instakillUntil: 0, doubleUntil: 0,
   points: 0, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
   down: null, out: false, revive: null, station: null, prompt: null,
-  crateRefunded: false, groanAt: 0, reported: false, best: null
+  crateRefunded: false, groanAt: 0, scrambleAt: 0, reported: false, best: null
 };
 const team = new Map();     // key ('self' | peer id) -> { key, pos, standing, name, peer }
 const _fwd = new THREE.Vector3(), _a = new THREE.Vector3(), _v = new THREE.Vector3();
@@ -118,7 +118,7 @@ function start() {
     dropSeq: Math.floor(Math.random() * 9e6), dropsThisRound: 0, instakillUntil: 0, doubleUntil: 0,
     points: ZM.startPoints, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
     down: null, out: false, revive: null, station: null, prompt: null,
-    crateRefunded: false, groanAt: 0, reported: false, best: null
+    crateRefunded: false, groanAt: 0, scrambleAt: 0, reported: false, best: null
   });
   Z.synced.clear(); Z.picked.clear(); team.clear();
   Horde.reset(); clearDrops();
@@ -299,39 +299,56 @@ function hostUpdate(dt, players) {
   }
 }
 
-/**
- * Runners and sprinters cry out while they run: not all the time (round 44's held scream was too
- * much), a wail of 1.2-2.4 s, then 4-9 s of quiet (moans), the first soon after one starts running,
- * so a cry warns that a fast one is coming. Running: from SCREAM_SPEED (m/s), kept while above
- * SCREAM_KEEP or clawing at someone. The nearest SCREAMERS crying within range are heard.
- */
-const SCREAM_SPEED = 2.3, SCREAM_KEEP = 0.9, SCREAMERS = 2, SCREAM_RANGE = 45;
-const screamers = new Map();   // zombie -> its cry (Sfx.scream)
-const running = (z) => !z.dead && (z.tier === 1 || z.tier === 2) &&
-  (z.cry?.on ? z.anim.speed > SCREAM_KEEP || z.anim.attack >= 0 : z.anim.speed > SCREAM_SPEED);
-
-/** Every frame: each running zombie's cry and quiet in turn; the nearest crying ones are heard. `silence` stops them all. */
+// One complete cry at a time, with a pause even when a whole crowd is running.
+let caller = null, cryGap = 0;
 function updateScreams(dt, silence = false) {
-  const cam = S.three.camera.position, near = [];
-  if (!silence) {
-    for (const z of Horde.list) {
-      if (!running(z)) { if (z.cry) z.cry.on = false; continue; }
-      const c = z.cry || (z.cry = { on: false, t: 0.4 + Math.random() * 2.2, dur: 1 });
-      if ((c.t -= dt) <= 0) { c.on = !c.on; c.t = c.dur = c.on ? 1.2 + Math.random() * 1.2 : 4 + Math.random() * 5; }
-      if (!c.on) continue;
-      const d = cam.distanceTo(z.pos);
-      if (d < SCREAM_RANGE) near.push([d, z]);
-    }
-    near.sort((a, b) => a[0] - b[0]).length = Math.min(near.length, SCREAMERS);
+  if (silence) {
+    caller?.voice.stop();
+    caller = null;
+    cryGap = 0;
+    return;
   }
-  const keep = new Set(near.map(([, z]) => z));
-  screamers.forEach((h, z) => { if (!keep.has(z)) { h.stop(); screamers.delete(z); } });
-  keep.forEach((z) => {
-    let h = screamers.get(z);
-    if (!h) { h = Sfx.scream({ shrill: z.tier === 2 }); if (!h) return; screamers.set(z, h); }
-    const k = 1 - z.cry.t / z.cry.dur;   // the cry fades in slowly, swells and dies away
-    h.set(_v.set(z.pos.x, z.pos.y + 1.5, z.pos.z), Math.pow(Math.sin(Math.PI * Math.min(1, k * 1.1)), 2));
-  });
+  const cam = S.three.camera.position;
+  cryGap -= dt;
+  let next = null, nearest = 45, scramble = null, closest = 18;
+  for (const z of Horde.list) {
+    if (z.dead) continue;
+    const d = cam.distanceTo(z.pos);
+    // Host and guests both animate the climb flag. Only sound its leading edge.
+    if (z.anim.climb && !z.wasClimbing && d < closest) {
+      scramble = z;
+      closest = d;
+    }
+    z.wasClimbing = z.anim.climb;
+    if (z.tier !== 1 && z.tier !== 2) continue;
+    if (z.cryWait == null) z.cryWait = 0.4 + Math.random() * 2.2;
+    if (z.anim.speed > 2.3 && (z.cryWait -= dt) <= 0 && d < nearest) {
+      next = z;
+      nearest = d;
+    }
+  }
+  if (scramble && now() >= Z.scrambleAt) {
+    const rising = isHost() ? scramble.state === 'rise' : !!(scramble.net?.flags & 16);
+    Sfx.play(rising ? 'z_rise' : 'z_climb', { pos: scramble.pos });
+    Z.scrambleAt = now() + 0.75;
+  }
+  if (!caller && next && cryGap <= 0) {
+    const voice = Sfx.scream({ shrill: next.tier === 2 });
+    if (voice) caller = { z: next, voice, elapsed: 0, duration: 1.2 + Math.random() * 1.2 };
+  }
+  if (!caller) return;
+  const { z, voice, duration } = caller;
+  caller.elapsed += dt;
+  if (caller.elapsed >= duration || z.dead || !Horde.list.includes(z) || cam.distanceTo(z.pos) >= 45 ||
+      (z.anim.speed <= 0.9 && z.anim.attack < 0)) {
+    voice.stop();
+    z.cryWait = 4 + Math.random() * 5;
+    caller = null;
+    cryGap = 2 + Math.random() * 2;
+    return;
+  }
+  const k = Math.min(1, caller.elapsed / duration * 1.1);
+  voice.set(_v.set(z.pos.x, z.pos.y + 1.5, z.pos.z), Math.sin(Math.PI * k) ** 2);
 }
 
 /** Host: bring players who just joined the game up to date. */
@@ -355,14 +372,14 @@ function onAttack(z, t) {
 function onSwing(z) { if (Math.random() < 0.6) Sfx.play('z_snarl', { pos: z.pos }); }
 
 /**
- * Zombie moans, a few a second at most, only from zombies within earshot. A runner or sprinter
+ * Zombie moans, roughly one a second at most, only from zombies within earshot. A runner or sprinter
  * crying out doesn't moan (updateScreams); a bloater gurgles.
  */
 function groan(z) {
   const t = now();
-  if (screamers.has(z)) return;
+  if (caller?.z === z) return;
   if (t < Z.groanAt || S.three.camera.position.distanceTo(z.pos) > 30) return;
-  Z.groanAt = t + 0.35;
+  Z.groanAt = t + 0.85 + Math.random() * 0.65;
   Sfx.play(z.tier === 3 ? 'z_gurgle' : 'z_groan', { pos: _v.set(z.pos.x, z.pos.y + 1.5, z.pos.z) });
 }
 
@@ -928,6 +945,6 @@ function seeded(seed) {
 
 export const Zombies = {
   init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
-  scoreboard, results, minimapDots, showcase, screaming: () => screamers.size, admin,
+  scoreboard, results, minimapDots, showcase, screaming: () => caller ? 1 : 0, admin,
   isHost: () => isHost()
 };

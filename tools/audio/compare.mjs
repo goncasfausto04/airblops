@@ -1,6 +1,6 @@
 /**
- * The guns' sounds before and after a change, side by side: renders each gun (your own single shot, your
- * own burst at its real rate, someone else's at 12 m and 50 m) and the reload and bolt sounds, with
+ * Combat and zombie sounds before and after a change, side by side: renders each gun (your own single shot, your
+ * own burst at its real rate, someone else's at 12 m and 50 m) plus reloads, bolts, busy mixes and zombie cues, with
  * audio/ as it was at a git ref and as it is now, prints their levels, and writes index.html to play them.
  *
  *   node audio/compare.mjs [ref] [outdir]       default HEAD and tools/out/audio-compare
@@ -31,6 +31,11 @@ for (const [name, kind, sup, rate] of GUNS) {
 }
 const seq = (...a) => a.map(([s, delay]) => [s, { delay: LEAD + delay }]);
 rows.push(['Mix', 'two explosions and the M249', [['explosion', { pos: [0, 1.6, -3], important: true, delay: LEAD }], ['explosion', { pos: [2, 1.6, -3], important: true, delay: LEAD + 0.1 }], ...rows.find((r) => r[0] === 'M249' && /shots/.test(r[1]))[2]]]);
+rows.push(['Mix', 'Kaboom', seq(['pu_kaboom', 0])],
+  ['Mix', 'chain kill', seq(['kill', 0], ['kill', 0], ['kill', 0.04], ['kill', 0.08])]);
+for (const type of ['z_climb', 'z_rise', 'z_groan']) {
+  rows.push(['Zombies', type, [[type, { pos: [0, 1.6, -6], delay: LEAD }]]]);
+}
 rows.push(['Reload', 'rifle, from empty', seq(['mag_out', 0], ['mag_in', 0.6], ['charge', 1.1])], ['Reload', 'pistol, from empty', seq(['mag_out', 0], ['mag_in', 0.5], ['slide_rel', 0.9])],
   ['Reload', 'shotgun shells', seq(['shell_in', 0], ['shell_in', 0.5], ['pump', 1])], ['Bolt', 'AWP', seq(['bolt_up', 0], ['bolt_back', 0.15], ['bolt_fwd', 0.4])]);
 
@@ -95,10 +100,10 @@ for (const [name, what, events] of rows) {
   last = name;
   html.push(`<div><span>${what}</span><button data-f="${files.old}">Old</button><button class="new" data-f="${files.new}">New</button></div>`);
 }
-fs.writeFileSync(`${dir}/index.html`, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Gun sounds, old and new</title>
+fs.writeFileSync(`${dir}/index.html`, `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sounds, old and new</title>
 <style>body{font:16px system-ui;background:#14181d;color:#e8ecf0;max-width:560px;margin:32px auto;padding:0 16px}h2{font-size:18px;margin:26px 0 8px}div{display:flex;gap:8px;align-items:center;margin:6px 0}span{flex:1;color:#aab4be}
 button{font:inherit;min-width:84px;padding:8px 14px;border:1px solid #46515c;border-radius:6px;background:#222931;color:inherit;cursor:pointer}button.new{background:#24577f;border-color:#3b7cae}button:focus-visible{outline:2px solid #fff}button.on{box-shadow:0 0 0 2px #f2c14e}</style>
-<h1>Gun sounds, old and new</h1><p>Rendered through the game's own audio. The level is the game's at full volume.</p>${html.join('\n')}
+<h1>Sounds, old and new</h1><p>Rendered through the game's own audio. The level is the game's at full volume.</p>${html.join('\n')}
 <script>let a,b;document.onclick=(e)=>{const t=e.target;if(!t.dataset.f)return;a?.pause();b?.classList.remove('on');b=t;t.classList.add('on');a=new Audio(t.dataset.f);a.onended=()=>t.classList.remove('on');a.play()}</script></html>`);
 console.log(`in ${dir}`, errors.length ? { errors } : '');
 await browser.close();

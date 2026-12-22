@@ -23,7 +23,7 @@ import { Config } from '../core/config.js';
 import { GUN_KINDS, renderShot } from './gunshots.js';
 
 let ctx = null, master = null, reverbIn = null, noiseBuffer = null;
-let voices = 0;
+let voices = 0, lastKill = -Infinity;
 const L = { x: 0, y: 1.6, z: 0, yaw: 0 };
 
 // Each gun's level, and how much of it goes to the shared reverb (its own tail is in the sound: gunshots.js)
@@ -53,7 +53,14 @@ function unlock() {
     // (an attack slow enough to let a gunshot's snap through: at 2 ms it flattened every one)
     comp.attack.value = 0.01; comp.release.value = 0.2;
     master = ctx.createGain(); master.gain.value = Config.settings.volume;
-    master.connect(comp); comp.connect(ctx.destination);
+    // Let ordinary transients through unchanged. Round off only the peaks that
+    // escape the compressor during its attack (overlapping blasts in particular).
+    const ceiling = ctx.createWaveShaper();
+    ceiling.curve = Float32Array.from({ length: 4097 }, (_, i) => {
+      const x = i / 2048 - 1, excess = Math.abs(x) - 0.78;
+      return excess <= 0 ? x : Math.sign(x) * (0.78 + 0.16 * Math.tanh(excess / 0.16));
+    });
+    master.connect(comp); comp.connect(ceiling); ceiling.connect(ctx.destination);
 
     // Generated stereo impulse response -> airy open-air reverb
     const len = Math.floor(ctx.sampleRate * 1.9);
@@ -428,9 +435,9 @@ function play(type, opts = {}) {
     }
     case 'footstep': case 'land': contact(t, pos, opts, type === 'land'); break;
     case 'explosion': {
-      const out = chain(pos, 1.0, 0.65);
+      const out = chain(pos, 0.83, 0.65);
       noise(out, t, 1.4, { type: 'lowpass', freq: 1400, freqEnd: 120, vol: 1.0 });
-      tone(out, t, 0.7, { type: 'sine', f0: 72, f1: 22, vol: 1.3 });
+      tone(out, t, 0.7, { type: 'sine', f0: 72, f1: 22, vol: 1.05 });
       noise(out, t + 0.03, 0.35, { type: 'highpass', freq: 2200, vol: 0.35 });
       for (let i = 0; i < 5; i++) click(out, t + 0.15 + Math.random() * 0.6, 1800 + Math.random() * 2500, 0.18, 0.04);
       break;
@@ -472,10 +479,13 @@ function play(type, opts = {}) {
       break;
     }
     case 'kill': {
+      // A chain of bloater kills should give one confirmation.
+      if (t - lastKill < 0.1) break;
+      lastKill = t;
       const out = chain(null, 0.36, 0.08);
       tone(out, t, 0.06, { type: 'sine', f0: 1500, f1: 700, vol: 0.9 });
       tone(out, t + 0.02, 0.2, { type: 'triangle', f0: 2750, vol: 0.5 });
-      tone(out, t + 0.07, 0.24, { type: 'triangle', f0: 4120, vol: 0.32 });
+      tone(out, t + 0.07, 0.14, { type: 'triangle', f0: 3650, vol: 0.19 });
       break;
     }
     case 'hurt': {
@@ -609,18 +619,21 @@ function play(type, opts = {}) {
       break;
     }
     case 'z_climb': {
-      const out = chain(pos, opts.volume ?? 0.35, 0.2);
-      for (let i = 0; i < 6; i++) {
-        const at = t + i * 0.16 + Math.random() * 0.05;
-        click(out, at, 1800 + Math.random() * 1500, 0.6, 0.04);
-        tone(out, at, 0.12, { type: 'triangle', f0: 600 + Math.random() * 500, f1: 400, vol: 0.18 });
-      }
+      // Fingers catch, drag along the lip, then the body pulls against it.
+      const out = chain(pos, opts.volume ?? 0.31, 0.14);
+      const pull = t + 0.22 + Math.random() * 0.14;
+      noise(out, t, 0.12, { freq: 1450, vol: 0.65, attack: 0.008 });
+      noise(out, t + 0.035, 0.45, { type: 'bandpass', freq: 1350 + Math.random() * 350, freqEnd: 420, q: 1.4, vol: 0.85, attack: 0.1 });
+      noise(out, pull, 0.28, { freq: 700, freqEnd: 240, vol: 0.85, attack: 0.025 });
+      tone(out, pull, 0.16, { f0: 125 + Math.random() * 30, f1: 55, vol: 0.43, attack: 0.012 });
       break;
     }
     case 'z_rise': {
-      const out = chain(pos, opts.volume ?? 0.5, 0.2);
-      noise(out, t, 1.2, { type: 'lowpass', freq: 380, freqEnd: 160, vol: 0.9, attack: 0.2 });
-      for (let i = 0; i < 8; i++) click(out, t + Math.random() * 1.1, 500 + Math.random() * 700, 0.35, 0.05);
+      // Earth shifts, then a short hollow intake of breath.
+      const out = chain(pos, opts.volume ?? 0.33, 0.2);
+      noise(out, t, 0.85, { freq: 480, freqEnd: 160, vol: 1, attack: 0.13 });
+      for (let i = 0; i < 3; i++) noise(out, t + 0.08 + Math.random() * 0.32, 0.09, { freq: 1200, vol: 0.48 });
+      noise(out, t + 0.36, 0.72, { type: 'bandpass', freq: 390, freqEnd: 1050, q: 1.8, vol: 1.2, attack: 0.26 });
       break;
     }
     case 'round_start': {
@@ -723,10 +736,10 @@ function play(type, opts = {}) {
       break;
     }
     case 'pu_kaboom': {
-      const out = chain(null, 1.0, 0.8);
+      const out = chain(null, 0.66, 0.8);
       dread(out, t + 0.05, { root: -24 });
       noise(out, t, 2.6, { type: 'lowpass', freq: 1800, freqEnd: 70, vol: 1.0 });
-      tone(out, t, 1.6, { type: 'sine', f0: 60, f1: 18, vol: 1.4 });
+      tone(out, t, 1.6, { type: 'sine', f0: 60, f1: 26, vol: 0.86 });
       noise(out, t + 0.1, 0.6, { type: 'highpass', freq: 2500, vol: 0.4 });
       for (let i = 0; i < 9; i++) click(out, t + 0.2 + Math.random() * 1.5, 1200 + Math.random() * 3000, 0.25, 0.05);
       break;
