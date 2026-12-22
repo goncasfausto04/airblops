@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
 import { ironSights } from '../optics.js';
+import { GUARD_HOLE, USP_GUARD } from './pistol.js';
 
 /** Bore axis height; the body's rounded back and the emitter bell's mouth. */
 const YA = 0.032, BACK = 0.078, BELL = -0.188;
@@ -28,8 +29,7 @@ export function buildZephyr(K, R, parts) {
 
   // ---- the USP's lower half: frame, guard, trigger, grip (same keys as weapons/models/pistol.js) ----
   K.shape(R, 'usp_frame2', [[0.08, -0.0035], [-0.12, -0.0035], [-0.123, -0.019, 0.003], [-0.116, -0.0235, 0.003], [-0.03, -0.0235], [0.03, -0.022], [0.078, -0.022]], 0.027, enamel, { edge: 0.0025 });
-  K.shape(R, 'usp_guard2', [[-0.024, -0.022], [-0.034, -0.047, 0.004], [-0.033, -0.0535, 0.003], [-0.026, -0.054, 0.003], [0.034, -0.051, 0.007], [0.036, -0.026]], 0.0105, M.stainless,
-    { edge: 0.002, holes: [[[-0.022, -0.0245], [0.029, -0.0245], [0.029, -0.0455, 0.006], [-0.027, -0.0475, 0.003]]] });
+  K.shape(R, 'usp_guard4', [...USP_GUARD, [-0.026, -0.054, 0.003], [0.034, -0.051, 0.007], [0.036, -0.018]], 0.0105, M.stainless, { edge: 0.002, holes: [GUARD_HOLE] });
   K.shape(R, 'usp_trig', [[-0.002, -0.012], [0.003, -0.012], [0.0038, -0.027, 0.004], [0.009, -0.0365, 0.002], [0.0058, -0.037], [-0.0012, -0.0275, 0.004]], 0.0058, M.steelBright, { edge: 0.0009 });
   K.cylX(R, 0.0028, 0.0028, 0.03, M.steelBright, 0, -0.012, -0.014, 10);
   K.shape(R, 'usp_grip2', [
