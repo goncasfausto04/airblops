@@ -53,10 +53,11 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `viewmodel/compare.mjs <before url> <after url> [ids] [quality]` | the same views of two builds (the old one served from a git worktree), from one fixed spot |
 | `viewmodel/states.mjs [ids] [state] [frames]` | weapons while really moving (keys held): `sprint`, `walk`, `crouch`, `prone`, `crawl`, `ads`, or one `attack`, `attack2`, `stab`, `inspect` or `reload` |
 | `viewmodel/recoil.mjs` | checks first-person M4A1 recoil at the hip and aiming with 20, 25, 30, 60 and 120 FPS time steps |
-| `viewmodel/phases.mjs [moves] [phases]` | the knife's moves or a gun's reload (`reload:<id>`) frozen at set phases, to judge an animation frame by frame |
+| `viewmodel/phases.mjs [moves] [phases]` | the knife's moves, a gun's reload (`reload:<id>`) or the M870's and AWP's action (`pump`, `bolt`) frozen at set phases, to judge an animation frame by frame |
 | `viewmodel/reloads.mjs` | partial and empty reloads, moving contacts and return to the equipped grip |
 | `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
-| `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |
+| `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser (`HOLD=bolt:0.3` or `pump:0.5`: with that action frozen part way) |
+| `viewmodel/bench.mjs [ids] [outdir]` | a gun alone in even light, one sheet from every side, to judge the model (`LOOK`, `WORLD=1` the soldiers' version, `BACK=0.027` slide back, `AT`/`FROM`/`SPAN` a close-up) |
 | `viewmodel/calls.mjs [ids\|all]` | what each gun costs to draw: meshes (draw calls) and triangles in the hands, triangles on a soldier. Compare before and after a model change |
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
 | `fit/check-hand.mjs out/geo/<id>.json` | the same check as `pen.mjs`, offline and per finger, for iterating on a pose |

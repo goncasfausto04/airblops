@@ -28,7 +28,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Melee, walls, swipes | `match/melee.mjs` |
 | A sound | the `check-sound` skill |
-| A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |
+| A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/bench.mjs` (the model alone), `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |
 | A viewmodel animation or pose | `viewmodel/states.mjs` (real keys), `viewmodel/phases.mjs` (frozen frames) |
 | Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`); after a change to the A350's flight deck or `world/physics.js`, `world/escape.mjs` |
 | Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures; `ui/servers.mjs` for the login, the server list or joining; `ui/progress.mjs` for levels, credits, class locks or anything that earns; `ui/armoury.mjs` for the Armoury, skins or buying |
