@@ -931,6 +931,15 @@ explains them). Add a round here after each piece of work.
    - **Eye:** `ironZ` moved back 4 cm on all four (USP and Glock −0.19 → −0.23, Desert Eagle −0.2 → −0.24, Zephyr −0.155 → −0.195), since the slide filled the view too. The hammer and some glove now show at the bottom of the USP's aimed view.
    - Checked: before and after screenshots on the bridge with a soldier 16 m off, all four aimed and at the hip; the small red dot on the USP, Glock and Desert Eagle (clear); the USP also at the airport and on a dark background. No page errors. `npm run check`'s three parts pass (70 server tests, 4 skipped). Not checked: the other three on a dark background, reloads, and the soldiers' copies up close.
 
+105. **Round 104.** The user asked for the "AUG" step of "Refine the other guns" in `todo.md`, to the level of round 101: the receiver was a plain box, the stock flat, and the rear sight a tall slab covering much of the view. All in `weapons/models/aug.js`.
+    - **Stock:** lofted from the ovals in `BODY`, with an open ejection port cut into its right side (`PORT_Z`, `PORT_Y`, `PORT_X`), the bolt inside, a deflector, a blanking cover on the left, ribs, a sling pin and a rubber pad.
+    - **Receiver:** shaped sections (`SIDE`, `RECEIVER`, `SLOTTED`, `PORTED`) with an open slot for the charging handle, seams, pins and screws. The guard is a smooth curve (`GUARD_IN`, `GUARD_OUT`) running under the grip, whose sides have grooves.
+    - **Rear sight:** `ringSight`, local to the AUG: a ring with a 6 mm aperture on a slim stem. `sightY` is unchanged.
+    - **Barrel and magazine:** one lathe closes the old gap behind the collar; shaped gas block, regulator, three open prongs, and a curved magazine with ribs. A thicker rear barrel put the left palm 4.9 mm into the gun (2.6 before), so its radius went back to 0.0104.
+    - The grip, trigger, foregrip and `aug_front` outlines, the hands and `muzzleZ` did not change, so nothing was refitted.
+    - First-person triangles 8,080 → 17,328 (the first version had 19,816), meshes 11 → 14. On a soldier 1,628 → 1,548.
+    - Checked: bench pictures in first person and of the soldiers' copy (no gaps seen), `irons.mjs`, three skin and attachment combinations. All 40 reloads passed, and the reload phases looked right. Worst glove overlap in `pen.mjs` 0.9 mm right and 2.2 mm left, as before. 15 s bot matches on Ponte and the airport ran at 60 FPS without page errors. Render time with the AUG held at the airport, two runs each: 2.02 and 3.01 ms before, 1.82 and 1.84 after (noisy). Lint, the server tests (70 passed, four skipped) and the production build passed, with other sessions' unfinished gun edits in the same folder. `phases.mjs` and bot matches must run alone: beside another browser the game pauses. Not checked: LOW on a weak GPU, online play, a deploy, or the forearms from below.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
