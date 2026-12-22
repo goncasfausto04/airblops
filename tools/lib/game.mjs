@@ -49,14 +49,14 @@ export async function openGame({ width = 1280, height = 720, map = 'ponte', mode
 
 /** Put weapon id in slot 2 and switch to it, god mode on, looking along the bridge. */
 export async function equip(page, id, wait = 900) {
-  await page.evaluate(({ id, grip }) => {
+  await page.evaluate(({ id, look }) => {
     const A = window.airblops, P = A.S.player;
     P.god = true;
     P.slots[1] = { id, mag: A.Config.WEAPONS[id].magSize };
-    if (grip) P.slots[1].look = { grip: 'foregrip' };
+    if (look) P.slots[1].look = look;
     P.activeSlot = 2; A.Player.switchSlot(1); P.drawTimer = 0;
     P.yaw = Math.PI / 2 + 0.6; P.pitch = 0.1;
-  }, { id, grip: process.env.FOREGRIP === '1' });
+  }, { id, look: process.env.LOOK ? JSON.parse(process.env.LOOK) : process.env.FOREGRIP === '1' ? { grip: 'foregrip' } : null });
   await sleep(wait);
 }
 

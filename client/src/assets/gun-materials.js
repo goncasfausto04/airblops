@@ -30,25 +30,30 @@ const fabric = pixelTex(64, (u, v, x, y) => {
   const w = ((x + y) % 4 < 2 ? 150 : 100) + (Math.sin(x * 0.8) * 20) + hash(x, y, 5) * 50;
   return [w, w, w];
 }, { srgb: false, repeat: [30, 30] });
-
+/** The same weave much finer (woven nylon, a thread about 0.5 mm), for pouches and webbing. */
+const nylon = fabric.clone();
+nylon.repeat.set(110, 110); nylon.needsUpdate = true;
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const gunMats = {
   steel:      std({ color: 0x45484d, metalness: 0.8, roughness: 0.4, roughnessMap: gunNoise }),        // parkerised / nitrided steel
   steelDark:  std({ color: 0x303236, metalness: 0.6, roughness: 0.46, roughnessMap: gunNoise }),
+  phosphate:  std({ color: 0x3d403f, metalness: 0.42, roughness: 0.62, roughnessMap: gunNoise }),       // the M249's matte grey receiver
   steelBright:std({ color: 0x9aa1aa, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
   alloy:      std({ color: 0x313438, metalness: 0.32, roughness: 0.42, roughnessMap: gunNoise }),       // hard-anodised aluminium
   cerakote:   std({ color: 0x2a3446, metalness: 0.32, roughness: 0.56, roughnessMap: gunNoise }),
   polymer:    std({ color: 0x2f3033, metalness: 0.02, roughness: 0.66 }),
   polymerTan: std({ color: 0x8d7856, metalness: 0.02, roughness: 0.8 }),                                 // flat dark earth
   odGreen:    std({ color: 0x46523a, metalness: 0.04, roughness: 0.82 }),
-  odFabric:   std({ color: 0x4f5a3e, metalness: 0.0, roughness: 0.95, bumpMap: fabric, bumpScale: 0.004 }),
+  odFabric:   std({ color: 0x5c5a43, metalness: 0.0, roughness: 0.95, bumpMap: nylon, bumpScale: 0.0012 }),
+  webbing:    std({ color: 0x3d3c2b, metalness: 0.0, roughness: 0.95, bumpMap: nylon, bumpScale: 0.0015 }),
   rubber:     std({ color: 0x222326, metalness: 0.0, roughness: 0.88, bumpMap: stipple, bumpScale: 0.004 }),
   gripChecker:std({ color: 0x1d1e20, metalness: 0.0, roughness: 0.74, bumpMap: checker, bumpScale: 0.003 }),   // moulded nylon, checkered
   stainless:  std({ color: 0xb9bec5, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
   stainDark:  std({ color: 0x7a8088, metalness: 1.0, roughness: 0.38, roughnessMap: gunNoise }),
   brass:      std({ color: 0xd8a94a, metalness: 1.0, roughness: 0.26 }),
   copper:     std({ color: 0xb9683c, metalness: 1.0, roughness: 0.3 }),
+  tipGreen:   std({ color: 0x2f6b3a, metalness: 0.1, roughness: 0.5 }),
   shellRed:   std({ color: 0x9e1f1a, metalness: 0.0, roughness: 0.5 }),
   inset:      std({ color: 0x0b0c0d, metalness: 0.2, roughness: 0.9 }),
   lens:       std({ color: 0x3a6a8c, metalness: 0.15, roughness: 0.03, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2.5 }),

@@ -57,6 +57,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `viewmodel/reloads.mjs` | partial and empty reloads, moving contacts and return to the equipped grip |
 | `viewmodel/throw.mjs` | the shuriken through its throw, the draw and a sprint |
 | `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser |
+| `viewmodel/calls.mjs [ids\|all]` | what each gun costs to draw: meshes (draw calls) and triangles in the hands, triangles on a soldier. Compare before and after a model change |
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
 | `fit/check-hand.mjs out/geo/<id>.json` | the same check as `pen.mjs`, offline and per finger, for iterating on a pose |
 | `fit/close-hand.mjs fit/specs/<id>.json` | fits a hand from a spec: slides the palm to contact, closes the fingers, solves the thumb, derives the elbow (see the file's header); with `keep` it solves only the thumb of a hand already in place |
@@ -126,4 +127,5 @@ Run the fit steps above with `m4GripL` or `m249GripL` and use `grip` as the hand
 `apply.py`. The standard hold still uses `left`. Set `FOREGRIP=1` for the viewmodel tools
 that call `equip` (shots, studio, pen, states and phases), or for `characters/hitboxes.mjs`
 to compare a gun with and without its grip. Use `node characters/studio.mjs m4a1Grip,m249Grip`
-for both soldiers.
+for both soldiers. `LOOK='{"skin":"desert","sight":"acog","muzzle":"suppressor"}'` puts
+any skin and attachments on the gun in the same viewmodel tools.

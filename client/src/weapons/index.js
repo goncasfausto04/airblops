@@ -90,18 +90,18 @@ function createModel(id, vm, look, held = vm) {
 }
 
 /**
- * Viewmodel: merge the meshes that never move on their own (every mesh outside the animated parts,
- * the hands, the arms and the flash; transparent ones keep their own sorting) into one mesh per
- * material. A gun is about a hundred small meshes otherwise, each a draw call. The merged geometry
- * is cached per weapon, so equipping again reuses it. With a skin the painted meshes become one mesh
- * per kind of paint, in the animated parts too; that geometry is the same for every skin.
+ * Viewmodel: merge the meshes that move together (the fixed ones, and each animated part's own; not the
+ * hands, the arms and the flash; transparent ones keep their own sorting) into one mesh per material.
+ * A gun is about a hundred small meshes otherwise, each a draw call. The merged geometry is cached per
+ * weapon, so equipping again reuses it. With a skin the painted meshes become one mesh per kind of
+ * paint; that geometry is the same for every skin.
  */
 const staticCache = new Map();
-const PAINTED_PARTS = ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
+const BAKED_PARTS = ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
 function bakeStatic(id, R, parts, look) {
   const paint = hasSkin(look), key = `${id}|${paint}|${lookKey({ ...look, skin: null })}`;
   const moving = new Set(Object.values(parts).filter((o) => o && o.isObject3D));
-  const painted = new Set(paint ? PAINTED_PARTS.map((k) => parts[k]).filter(Boolean) : []);
+  const baked = new Set(BAKED_PARTS.map((k) => parts[k]).filter(Boolean));
   R.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(R.matrixWorld).invert();
   const found = [];
@@ -113,7 +113,7 @@ function bakeStatic(id, R, parts, look) {
       if (home === R && moving.has(p)) home = p;
     }
     const coat = paint ? paintOf(id, o) : null;
-    if (home === R || (coat && painted.has(home))) found.push({ o, home, as: coat || o.material });
+    if (home === R || baked.has(home)) found.push({ o, home, as: coat || o.material });
   });
   let merged = staticCache.get(key);
   if (!merged) {
