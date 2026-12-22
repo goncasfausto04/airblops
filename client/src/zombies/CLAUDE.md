@@ -18,7 +18,7 @@ Files: `rules.js` (every number: health, horde, speeds, kinds, perks, damage, `Z
 - Kills that shouldn't burst (Kaboom, the admin round change) use `Horde.kill`. Balance harnesses skip bloaters (2.5× health). `tools/match/kinds.mjs` checks the burst.
 
 ## Cries (rounds 41–46)
-- Runners and sprinters cry out while they run, now and then: each wails 1.2–2.4 s, then is quiet 4–9 s; the nearest two crying within 45 m are heard (`updateScreams`). A cry is a held voice (`Sfx.scream({ shrill })`; see `audio/CLAUDE.md`), stopped on leave.
+- Runners and sprinters cry out while they run, now and then: each wails 1.2–2.4 s, then is quiet 4–9 s; the nearest ready runner or sprinter within 45 m gets one whole cry, with a 2–4 s gap for the horde (`updateScreams`). A cry is a held voice (`Sfx.scream({ shrill })`; see `audio/CLAUDE.md`), stopped on leave.
 - Keep it quiet, low and soft, and occasional: the user rejected a constant, loud, high, rough scream twice (rounds 45 and 46). They want it creepy and a warning that fast ones are coming. Check a change with the `check-sound` skill.
 
 ## Balance and movement

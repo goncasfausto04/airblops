@@ -32,6 +32,18 @@ Work on one checkbox per session. Keep bugs in [problems.txt](problems.txt) and 
 - [ ] **Bots.** Use cover during reloads, investigate last known positions, reposition and fire in bursts. Make missed shots visibly miss.
 - [ ] **Multiplayer.** Show recoil on remote players and smooth their movement without shifting hitboxes. Check whether bots react equally to hosts and guests.
 - [ ] **Zombies.** Vary gait, timing, hit reactions, staggering and falls.
+- [ ] **Perk machines.** Give each perk a distinctive cabinet, readable sign and recognizable dispensing mechanism. Show one example up close and from across the room at night before reworking the rest. Check both maps on LOW and keep prices and effects unchanged.
+
+## Sound and atmosphere
+
+Follow the [audio review and plan](docs/audio-plan.md). Compare each change at matched loudness on headphones and laptop speakers. Keep synthesis available offline and check performance in busy matches.
+
+- [x] **Balance blast peaks and group rapid kill tones.** Round 102 also spaced out horde cries and added nearby climbing and rising sounds.
+- [ ] **Keep nearby warnings audible.** Prioritize threats over debris, distant deaths and crate ticks when the mix is busy.
+- [ ] **Make zombies scarier.** Add directional breathing, distinct footsteps and missed swings. Keep cries low and soft. Try one runner at the A350 and a crowd by the bridge bus in solo and co-op.
+- [ ] **Give each map its own sound.** Try the transition from apron to cabin first. Vary background noise, reflections and muffling across the airport, bridge and office. Keep footsteps clear.
+- [ ] **Refine combat and movement.** Vary reloads by weapon and casing drops, slides and impacts by surface. Give grenade throws their own sound. Check sustained fire, near misses, melee and hit feedback for repetition.
+- [ ] **Polish music, prompts and announcements.** Reduce repetition in the menu, round cues, crate and purchases. Leave room for speech over power-ups. Check transitions and mute, and add separate ambience and announcer controls.
 
 ## Performance ideas to test when profiling shows a bottleneck
 

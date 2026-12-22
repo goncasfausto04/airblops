@@ -31,9 +31,6 @@ OPEN
 
 NOT CHECKED (may be fine)
 
-- Audio at full volume: two explosions over an M249 burst peaked at 1.01 in one offline render, 0.98
-  on the rerun. Audible clipping is unconfirmed. From tools/ with Vite running, use
-  ONLY=Mix node audio/compare.mjs and check the new peak. See client/src/audio/sfx.js. (2026-12-20)
 - The per-address limits (wrong logins, new accounts) may be easy to dodge: the server takes the first address in
   the X-Forwarded-For header, which a visitor might be able to fake on Render. A guess: never tried on the live
   server. Where: clientAddress in server/src/auth.js. (2026-12-17)
