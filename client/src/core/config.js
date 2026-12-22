@@ -80,7 +80,7 @@ const WEAPONS = {
     damage: 115, damageMin: 105, rangeStart: 40, rangeEnd: 90, headMult: 2.5, fireRate: 1.25, auto: false,
     magSize: 5, reloadTime: 2.9, reloadEmptyTime: 3.2,
     spreadHip: 0.085, spreadAds: 0.0, spreadMove: 0.06, recoilKick: 0.045, recoilSide: 0.01,
-    adsTime: 0.30, adsFov: 17, moveMult: 0.90, sightY: 0.0760, hip: [0.132, -0.135, -0.27], adsZ: -0.2,
+    adsTime: 0.30, adsFov: 17, moveMult: 0.90, sightY: 0.0570, hip: [0.132, -0.135, -0.27], adsZ: -0.2,
     stats: { damage: 100, rate: 14, range: 100, mobility: 50 }
   },
   m870: {

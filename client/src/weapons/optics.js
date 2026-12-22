@@ -69,28 +69,53 @@ export function redDot(K, parent, sy, z, railTop) {
   }
 }
 
+/**
+ * The AWP's scope: a 30 mm tube in two broad rings (clamp, post, split ring with its cap screws), a turret
+ * block with the elevation and windage drums and the focus drum on the left, a flared objective with a
+ * recessed glass, the magnification ring with its lever ahead of the eyepiece.
+ */
 export function scope(K, parent, sy, z, railTop) {
-  const p = plain(parent);
+  const p = plain(parent), fine = !K.lod;
   // z = centre of the main tube; objective toward -Z, ocular toward +Z
-  const r = 0.0152;
-  K.cylZ(p, r, r, 0.17, M.steelDark, 0, sy, z, 24);
-  K.lathe(p, 'sc_obj', [[0, 0], [r * 0.9, 0], [r, 0.001], [r, 0.012], [0.0245, 0.048], [0.0255, 0.05], [0.0255, 0.105], [0.0235, 0.108], [0.0215, 0.108], [0.0215, 0.104], [0, 0.104]], M.steelDark, 0, sy, z - 0.085, 26);
-  K.lathe(p, 'sc_oc', [[0, 0], [0.0195, 0], [0.0205, 0.004], [0.0205, 0.04], [0.0175, 0.052], [r, 0.07], [0, 0.07]], M.steelDark, 0, sy, z + 0.155, 26);
-  K.cylY(p, 0.0115, 0.0115, 0.022, M.steelDark, 0, sy + r + 0.009, z - 0.01, 18);
-  K.cylX(p, 0.0105, 0.0105, 0.02, M.steelDark, r + 0.008, sy, z - 0.01, 18);
-  if (!K.lod) {
-    K.cylY(p, 0.0118, 0.0118, 0.005, M.steel, 0, sy + r + 0.021, z - 0.01, 18);
-    K.cylX(p, 0.007, 0.007, 0.012, M.steelDark, -r - 0.004, sy, z - 0.01, 14);
-    K.add(p, Assets.getGeo('sc_lens_f', () => new THREE.CircleGeometry(0.0215, 24)), M.lensDark, 0, sy, z - 0.085 - 0.1, 0, Math.PI, 0);
-    K.add(p, Assets.getGeo('sc_lens_r', () => new THREE.CircleGeometry(0.0195, 24)), M.lensDark, 0, sy, z + 0.156);
+  const r = 0.0152, tz = z - 0.008;
+  K.cylZ(p, r, r, 0.17, M.steelDark, 0, sy, z, 28);
+  K.lathe(p, 'sc_obj2', !fine ? [[r - 0.001, -0.003], [r, 0.01], [0.0255, 0.05], [0.0255, 0.108], [0.022, 0.108], [0, 0.104]] : [[0, 0], [r * 0.9, 0], [r, 0.001], [r, 0.01], [0.0168, 0.018], [0.0242, 0.046], [0.0255, 0.051], [0.0255, 0.076], [0.0249, 0.0766], [0.0249, 0.0784], [0.0255, 0.079],
+    [0.0255, 0.107], [0.0247, 0.1085], [0.0228, 0.1085], [0.0222, 0.1], [0, 0.1]], M.steelDark, 0, sy, z - 0.085, 36);
+  K.lathe(p, 'sc_oc2', !fine ? [[0, 0.002], [0.0186, 0], [0.0207, 0.003], [0.0207, 0.036], [0.019, 0.06], [r - 0.001, 0.073]] : [[0, 0.004], [0.0176, 0.004], [0.0186, 0], [0.0202, 0.0004], [0.0207, 0.003], [0.0207, 0.016], [0.02, 0.0168], [0.02, 0.0185], [0.0207, 0.0193], [0.0207, 0.036], [0.0188, 0.045], [0.0188, 0.048],
+    [0.0196, 0.0486], [0.0196, 0.0592], [0.0188, 0.0598], [0.0165, 0.064], [r, 0.07], [0, 0.07]], M.steelDark, 0, sy, z + 0.155, 32);
+  const drum = !fine ? [[0, -0.013], [0.0112, -0.013], [0.0112, 0.0045], [0, 0.0045]] : [[0, -0.013], [0.0104, -0.013], [0.0112, -0.0122], [0.0112, -0.004], [0.0104, -0.0034], [0.0104, -0.0024], [0.0118, -0.0018], [0.0118, 0.0045], [0, 0.0045]];
+  const turret = (dir, dist) => {   // a drum along +X (1), -X (-1) or +Y (0), its foot this far from the tube's axis
+    const m = K.lathe(p, 'sc_drum', drum, M.steelDark, dir * dist, sy + (dir ? 0 : dist), tz, 24);
+    if (dir) m.rotation.y = dir * Math.PI / 2; else m.rotation.x = -Math.PI / 2;
+  };
+  turret(0, r + 0.0075); turret(1, r + 0.0075); turret(-1, r + 0.0055);
+  K.section(p, 'sc_block', [[-0.0185, -0.0105, 0.005], [0.0185, -0.0105, 0.005], [0.0185, 0.0105, 0.004], [0.0105, 0.0185, 0.004], [-0.0105, 0.0185, 0.004], [-0.0185, 0.0105, 0.004]], 0.031, M.steelDark, { y: sy, z: tz, edge: 0.0025 });
+  if (fine) {
+    for (let i = 0; i < 20; i++) {   // the drums' fluted caps and the magnification ring's grip
+      const a = i * Math.PI / 10, c = Math.cos(a), s = Math.sin(a);
+      K.box(p, 0.0014, 0.0066, 0.001, M.steelDark, 0.0113 * s, sy + r + 0.0161, tz + 0.0113 * c, 0, 0, a);
+      K.box(p, 0.0066, 0.0014, 0.001, M.steelDark, r + 0.0161, sy + 0.0113 * s, tz + 0.0113 * c, 0, -a);
+      K.box(p, 0.0014, 0.0009, 0.0086, M.steelDark, 0.0198 * c, sy + 0.0198 * s, z + 0.1011, 0, 0, 0, a + Math.PI / 2);
+    }
+    for (let i = -3; i <= 3; i++) {   // the elevation drum's scale, toward the shooter
+      const a = i * 0.24;
+      K.box(p, 0.0004, i % 3 ? 0.0012 : 0.0022, 0.0002, M.steelBright, 0.0119 * Math.sin(a), sy + r + 0.0068, tz + 0.0119 * Math.cos(a), 0, 0, a);
+    }
+    K.box(p, 0.0045, 0.0075, 0.006, M.steelDark, 0, sy + 0.0222, z + 0.1011, 0.001);                  // throw lever
+    K.add(p, Assets.getGeo('sc_lens_f2', () => new THREE.CircleGeometry(0.0224, 28)), M.lensDark, 0, sy, z - 0.085 - 0.1012, 0, Math.PI, 0);
+    K.add(p, Assets.getGeo('sc_lens_r2', () => new THREE.CircleGeometry(0.0178, 28)), M.lensDark, 0, sy, z + 0.1512);
   }
-  // rings: a clamp on the rail, a narrow neck, the ring round the tube and its cross bolt
-  [z + 0.045, z - 0.06].forEach(zz => {
-    const neck = sy - r - railTop;
-    K.box(p, 0.03, 0.008, 0.018, M.steelDark, 0, railTop + 0.004, zz, 0.0015);
-    K.box(p, 0.013, neck, 0.014, M.steelDark, 0, railTop + neck / 2, zz, 0.0015);
-    K.cylZ(p, r + 0.003, r + 0.003, 0.016, M.steelDark, 0, sy, zz, 22);
-    if (!K.lod) K.cylX(p, 0.0032, 0.0032, 0.035, M.steel, 0, railTop + 0.004, zz, 8);
+  [z + 0.052, z - 0.062].forEach((zz) => {
+    const h = sy - railTop, k = mm(h);
+    K.section(p, `sc_ring_${k}`, [[-0.0142, -0.0085], [-0.0112, -0.0085], [-0.0112, -0.0008], [0.0112, -0.0008], [0.0112, -0.0085], [0.0142, -0.0085], [0.0158, -0.004, 0.001], [0.0142, 0.004, 0.002], [0.0122, 0.0075, 0.004],
+      [0.0152, h - 0.0095, 0.006], [0.0222, h - 0.0035, 0.001], [0.0222, h + 0.0035, 0.001], [0.016, h + 0.0105, 0.005], [0.0085, h + 0.0186, 0.006], [-0.0085, h + 0.0186, 0.006], [-0.016, h + 0.0105, 0.005],
+      [-0.0222, h + 0.0035, 0.001], [-0.0222, h - 0.0035, 0.001], [-0.0152, h - 0.0095, 0.006], [-0.0122, 0.0075, 0.004], [-0.0142, 0.004, 0.002], [-0.0158, -0.004, 0.001]], 0.019, M.steelDark, { y: railTop, z: zz, edge: 0.0011, seg: 1, curve: 3 });
+    if (!fine) return;
+    [-1, 1].forEach((s) => {
+      K.box(p, 0.0066, 0.0005, 0.0192, M.inset, s * 0.0191, sy, zz, 0);                               // where the ring's halves meet
+      [-0.005, 0.005].forEach((o) => K.cylY(p, 0.0019, 0.0019, 0.0018, M.steelBright, s * 0.0193, sy + 0.004, zz + o, 10));
+    });
+    K.cylX(p, 0.0036, 0.0036, 0.0365, M.steelBright, 0, railTop - 0.003, zz, 6);                      // cross bolt
   });
 }
 
@@ -202,24 +227,31 @@ export function leafSight(K, parent, sy, baseTop, z) {
 }
 
 /**
- * The shotgun's ghost ring: a thick ring with a wide opening (the eye centres it without trying) on a
- * block, between tall ears. Its front is frontBlade.
+ * The shotgun's ghost ring: a slim ring with a wide opening (the eye centres it without trying) standing on
+ * a neck out of a saddle that follows the receiver's rounded top (its flat at baseTop), between two ears
+ * that end under the opening's middle. Windage screw on the right. Its front is frontBlade.
  */
 export function ghostRing(K, parent, sy, baseTop, z) {
-  const p = plain(parent), b = baseTop + 0.004, h = sy - b, top = h + 0.0082;
-  K.box(p, 0.03, 0.004, 0.018, M.steelDark, 0, baseTop + 0.002, z, 0.001);
-  K.section(p, `ghost2_${mm(h)}`, [[-0.0086, 0], [0.0086, 0], [0.0086, top, 0.0075], [-0.0086, top, 0.0075]], 0.004, M.steelDark,
-    { y: b, z, edge: 0.0006, curve: 10, holes: [circle(0.0044, 0, h, 24)] });
-  [-1, 1].forEach((s) => K.section(p, `ghost2_ear${s}_${mm(top)}`, [[s * 0.0098, 0], [s * 0.0138, 0], [s * 0.0122, top + 0.001, 0.001], [s * 0.01, top + 0.001, 0.0008]],
-    0.012, M.steelDark, { y: b, z, edge: 0.0005 }));
+  const p = plain(parent), b = baseTop + 0.0035, h = sy - b, n = K.lod ? 12 : 32;
+  K.section(p, 'ghost3_saddle', [[-0.0128, -0.006], [-0.0085, -0.0015], [0.0085, -0.0015], [0.0128, -0.006], [0.0138, -0.0055, 0.0006], [0.0118, 0.0022, 0.002], [0.0098, 0.0035, 0.0012],
+    [-0.0098, 0.0035, 0.0012], [-0.0118, 0.0022, 0.002], [-0.0138, -0.0055, 0.0006]], 0.024, M.steelDark, { y: baseTop, z, edge: 0.0007 });
+  K.section(p, `ghost3_ring_${mm(h)}`, circle(0.0066, 0, h, n), 0.0032, M.steelDark, { y: b, z, edge: 0.0004, seg: 1, holes: [circle(0.0051, 0, h, n)] });
+  K.section(p, `ghost3_neck_${mm(h)}`, [[-0.0048, -0.001], [0.0048, -0.001], [0.003, h - 0.0052], [-0.003, h - 0.0052]], 0.005, M.steelDark, { y: b, z, edge: 0.0005 });
+  [-1, 1].forEach((s) => K.shape(p, `ghost3_ear_${mm(h)}`, [[-0.0085, -0.001], [0.0085, -0.001], [0.0045, h - 0.0012, 0.0018], [-0.0025, h - 0.0012, 0.0018]], 0.0018, M.steelDark,
+    { x: s * 0.0092, y: b, z, edge: 0.0004 }));
+  if (K.lod) return;
+  K.cylX(p, 0.0021, 0.0021, 0.0015, M.steelDark, 0.0106, b + 0.0032, z, 14);
+  K.box(p, 0.0004, 0.0007, 0.0034, M.inset, 0.0113, b + 0.0032, z, 0, 0.5);
 }
 
-/** The shotgun's front: a ramped blade on the barrel, its top (sy) a glowing fibre rod. */
+/** The shotgun's front: a ramped blade on the barrel, a glowing fibre rod (its top at sy) held between two posts. */
 export function frontBlade(K, parent, sy, baseTop, z) {
-  const p = plain(parent), r = 0.002;
-  K.shape(p, `blade2_${mm(sy - baseTop)}`, [[-0.008, 0], [0.008, 0], [0.004, sy - r - baseTop, 0.001], [-0.004, sy - r - baseTop, 0.0015]],
-    0.0034, M.steelDark, { y: baseTop, z, edge: 0.0005 });
-  K.cylZ(p, r, r, 0.009, M.fiber, 0, sy - r, z, 8);
+  const p = plain(parent), r = 0.0023, h = sy - baseTop, c = 0.0029;
+  K.shape(p, `blade4_${mm(h)}`, [[-0.011, -0.001], [0.012, -0.001], [0.0065, h - 2 * r, 0.001], [-0.0065, h - 2 * r, 0.001]],
+    0.0046, M.steelDark, { y: baseTop, z, edge: 0.0005 });
+  K.cylZ(p, r, r, 0.012, M.fiber, 0, sy - r, z, 12);
+  if (!K.lod) [-0.0045, 0.0015].forEach((o) => K.section(p, 'blade4_clip', [[-c, -0.003], [c, -0.003], [c, 0], [r, 0], [r, -0.0024], [-r, -0.0024], [-r, 0], [-c, 0]],
+    0.0016, M.steelDark, { y: sy - r, z: z + o, edge: 0 }));
 }
 
 /**

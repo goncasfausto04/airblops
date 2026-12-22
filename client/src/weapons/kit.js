@@ -14,6 +14,10 @@
  *   K.section(p, key, pts, length, mat, o) a cross-section [[x, y, r?], ...] extruded along Z (centred
  *       on o.z), edges rounded by o.edge: handguards, slides, barrels with flats.
  * Both keep their outline's exact size (the rounding is taken from inside it).
+ * And for a part whose section changes along the gun (a stock, a forend, a receiver's sloped tail):
+ *   K.loft(p, key, rings, mat, o)         a skin over rings from low z to high z, each [z, bottom, top, half
+ *       width, power?] (an oval: power 2 an ellipse, 4 nearly a rounded box; default 2.8) or { z, pts } with the
+ *       same number of points in each, counter-clockwise seen from behind. o.crease: degrees kept sharp (50).
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
@@ -59,6 +63,38 @@ function roundedExtrude(key, pts, depth, edge, seg, r0, holes, curveSeg) {
   });
 }
 
+/** A closed skin over rings along Z (see K.loft); u runs round the section and v along it, in metres. */
+function loftGeo(rings, n, crease) {
+  const R = rings.map((r) => {
+    if (r.pts) return { z: r.z, pts: r.pts };
+    const [z, lo, hi, w, pow = 2.8] = r, pts = [];
+    for (let i = 0; i < n; i++) {
+      const a = (2 * Math.PI * (i + 0.5)) / n, c = Math.cos(a), s = Math.sin(a), e = 2 / pow;
+      pts.push([w * Math.sign(c) * Math.abs(c) ** e, (lo + hi) / 2 + (hi - lo) / 2 * Math.sign(s) * Math.abs(s) ** e]);
+    }
+    return { z, pts };
+  });
+  const m = R[0].pts.length, pos = [], uv = [];
+  const put = (r, j, u, v) => { pos.push(r.pts[j % m][0], r.pts[j % m][1], r.z); uv.push(u, v); };
+  for (let i = 0; i + 1 < R.length; i++) {
+    const a = R[i], b = R[i + 1];
+    for (let j = 0, u = 0; j < m; j++) {
+      const p = a.pts[j], q = a.pts[(j + 1) % m], u1 = u + Math.hypot(q[0] - p[0], q[1] - p[1]);
+      put(a, j, u, a.z); put(a, j + 1, u1, a.z); put(b, j, u, b.z);
+      put(a, j + 1, u1, a.z); put(b, j + 1, u1, b.z); put(b, j, u, b.z);
+      u = u1;
+    }
+  }
+  for (const [r, d] of [[R[0], -1], [R[R.length - 1], 1]]) {
+    for (let j = 1; j + 1 < m; j++) for (const k of d > 0 ? [0, j, j + 1] : [0, j + 1, j]) put(r, k, r.pts[k][0], r.pts[k][1]);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return Assets.creaseNormals(g, crease);
+}
+
 /** Mesh-building helpers bound to a detail level (lod = world model: fewer segments, no bevels). */
 export function makeKit(lod) {
   const add = (p, geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
@@ -91,6 +127,8 @@ export function makeKit(lod) {
       const geo = roundedExtrude(`se_${key}${lod ? '_l' : ''}`, pts, length, edge, o.seg ?? 2, lod ? (o.r ?? 0) * 0.5 : (o.r ?? 0), o.holes, lod ? 1 : (o.curve ?? 4));
       return add(p, geo, mat, o.x || 0, o.y || 0, o.z || 0);
     },
+    loft: (p, key, rings, mat, o = {}) =>
+      add(p, Assets.getGeo(`lo_${key}${lod ? '_l' : ''}`, () => loftGeo(rings, lod ? 8 : (o.n ?? 24), o.crease ?? 50)), mat, o.x || 0, o.y || 0, o.z || 0),
     sph: (p, r, mat, x, y, z, ws = 10, hs = 8) => add(p, Assets.sphGeo(r, lod ? 6 : ws, lod ? 5 : hs), mat, x, y, z),
     group: (p, name, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); p.add(g); return g; },
     /** Picatinny rail along Z: top at yTop, centred on z; slots every 10 mm. */

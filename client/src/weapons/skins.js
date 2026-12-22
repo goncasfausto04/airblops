@@ -18,15 +18,15 @@ import { SKINS } from '@shared/skins.js';
 import { Assets } from '../assets/index.js';
 
 const G = Assets.gun;
-const HARD = [G.alloy, G.cerakote, G.stainless, G.stainDark, G.blade], SOFT = [G.polymer, G.polymerTan, G.odGreen];
+const HARD = [G.alloy, G.cerakote, G.stainless, G.brushed, G.stainDark, G.blade], SOFT = [G.polymer, G.polymerTan, G.odGreen];
 /** Per gun: materials painted besides HARD and SOFT (or kept plain), and where it starts and ends along z (metres). */
 const GUNS = {
   m4a1: { span: [-0.54, 0.27] },
   aug: { also: [G.steelDark], span: [-0.45, 0.375] },
   mp5k: { also: [G.steelDark], span: [-0.32, 0.2] },
   m249: { also: [G.steelDark, G.phosphate], span: [-0.66, 0.34] },
-  awp: { also: [G.steelDark], span: [-0.73, 0.36] },
-  m870: { also: [G.steelDark], span: [-0.61, 0.33] },
+  awp: { also: [G.steelDark, G.phosphate], span: [-0.73, 0.36] },
+  m870: { also: [G.steelDark, G.phosphate], span: [-0.61, 0.33] },
   deagle: { span: [-0.18, 0.09] },
   usp: { also: [G.steel, G.steelDark], span: [-0.135, 0.09] },
   glock: { also: [G.steel, G.steelDark], span: [-0.13, 0.09] },

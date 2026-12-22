@@ -42,6 +42,7 @@ const VMS = { pos: new THREE.Vector3(), rot: new THREE.Vector3(), sprint: 0, sli
 const MAX_DIP = 0.45;
 const KICK = { rifle: [0.5, 2.0], bullpup: [0.42, 1.6], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6], glock: [0.5, 2.8], ion: [0.8, 4.6] };
 const _e = new THREE.Euler();
+const PUMP = 0.064;   // the M870's pump travel: its rear stops just short of the receiver (models/m870.js)
 const SWING = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };   // knife swing offsets, unsmoothed
 const _v = new THREE.Vector3(), _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _q = new THREE.Quaternion();
 const _m = new THREE.Matrix4();
@@ -256,8 +257,8 @@ function animate(dt, pl, wep, speedH) {
   if (pl.action === 'pump' && P.pump) {
     const t = pl.actionT / pl.actionDur;
     const off = U.smooth(U.seg(t, 0.1, 0.4)) - U.smooth(U.seg(t, 0.45, 0.78));
-    P.pump.position.z += off * 0.088;
-    if (P.leftHand) P.leftHand.position.z += off * 0.088;
+    P.pump.position.z += off * PUMP;
+    if (P.leftHand) P.leftHand.position.z += off * PUMP;
     rx -= 0.05 * off; pz += 0.012 * off;
   }
   if (wep.pistol && P.slide) {

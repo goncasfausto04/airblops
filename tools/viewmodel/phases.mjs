@@ -5,7 +5,8 @@
  *
  *   node viewmodel/phases.mjs [moves] [phases] [outdir]
  *   moves:  the knife's slash,backhand,stab,inspect (the default), or reload:<weapon id> (one insertion for the
- *           M870; reload!:<id> for an empty one)     phases: count across each move (default 8)
+ *           M870; reload!:<id> for an empty one), or pump / bolt (the M870 and AWP between shots)
+ *           phases: count across each move (default 8)
  *
  * Frames go to out/phases/<move>_<nn>.png (two digits, so they sort); montage them to compare.
  */
@@ -20,7 +21,7 @@ const { browser, page, errors } = await openGame();
 const SLOW = 1000;
 for (const move of moves) {
   const [kind, gun] = move.split(':');
-  await equip(page, gun || 'm9');
+  await equip(page, gun || { pump: 'm870', bolt: 'awp' }[kind] || 'm9');
   for (let i = 0; i < phases; i++) {
     const t = i / (phases - 1) * 0.999;
     await page.evaluate((move, kind, t, SLOW) => {
@@ -33,6 +34,7 @@ for (const move of moves) {
         }
         P.reloadDuration = 2.5 * SLOW; P.reloadTimer = P.reloadDuration * (1 - t) + 1e-3; return;
       }
+      if (kind === 'pump' || kind === 'bolt') { P.action = kind; P.actionDur = SLOW; P.actionT = SLOW * t; P.actionFlags = {}; return; }
       if (move === 'inspect') { P.meleeTimer = 0; P.inspectTimer = 1.2 * (1 - t) + 1e-4; return; }
       P.inspectTimer = 0; P.meleePending = -1;
       P.meleeHeavy = move === 'stab'; P.meleeSide = move === 'backhand' ? -1 : 1;
@@ -44,7 +46,7 @@ for (const move of moves) {
     await page.screenshot({ path: `${out}/${move.replace(/[:!]/g, '_')}_${String(i).padStart(2, '0')}.png` });
     await page.evaluate(() => clearInterval(window.__hold));
   }
-  await page.evaluate(() => { const P = window.airblops.S.player; P.meleeTimer = 0; P.inspectTimer = 0; P.reloadTimer = Math.min(P.reloadTimer, 1e-3); if (P.shellPhase) P.shellTimer = 0; });
+  await page.evaluate(() => { const P = window.airblops.S.player; P.meleeTimer = 0; P.inspectTimer = 0; P.action = null; P.reloadTimer = Math.min(P.reloadTimer, 1e-3); if (P.shellPhase) P.shellTimer = 0; });
   await sleep(300);
 }
 console.log(`frames in ${out}`, errors.length ? { errors: errors.slice(0, 10) } : '');

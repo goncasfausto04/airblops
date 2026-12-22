@@ -26,6 +26,13 @@ const checker = pixelTex(32, (u, v, x, y) => {
   return [g, g, g];
 }, { srgb: false, repeat: [140, 140] });
 
+/** Brushed metal: fine streaks along v (along the bore on a K.section part), each a few centimetres long. */
+const streaks = pixelTex(128, (u, v, x) => {
+  const f = v * 4, i = Math.floor(f), t = f - i, at = (k) => hash(x, k % 4, 23);
+  const g = 165 + 90 * (0.55 * hash(x >> 1, 9, 4) + 0.45 * (at(i) * (1 - t) + at(i + 1) * t));
+  return [g, g, g];
+}, { srgb: false, repeat: [18, 9] });
+
 const fabric = pixelTex(64, (u, v, x, y) => {
   const w = ((x + y) % 4 < 2 ? 150 : 100) + (Math.sin(x * 0.8) * 20) + hash(x, y, 5) * 50;
   return [w, w, w];
@@ -50,6 +57,7 @@ export const gunMats = {
   rubber:     std({ color: 0x222326, metalness: 0.0, roughness: 0.88, bumpMap: stipple, bumpScale: 0.004 }),
   gripChecker:std({ color: 0x1d1e20, metalness: 0.0, roughness: 0.74, bumpMap: checker, bumpScale: 0.003 }),   // moulded nylon, checkered
   stainless:  std({ color: 0xb9bec5, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
+  brushed:    std({ color: 0xb4b8bd, metalness: 1.0, roughness: 0.4, roughnessMap: streaks }),             // brushed stainless (the Desert Eagle's slide and barrel)
   stainDark:  std({ color: 0x7a8088, metalness: 1.0, roughness: 0.38, roughnessMap: gunNoise }),
   brass:      std({ color: 0xd8a94a, metalness: 1.0, roughness: 0.26 }),
   copper:     std({ color: 0xb9683c, metalness: 1.0, roughness: 0.3 }),
