@@ -18,7 +18,7 @@ import { Assets } from '../../assets/index.js';
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
 import { extended, mountSight, sightOf } from '../attachments.js';
-import { plain } from '../optics.js';
+import { notchSight, plain } from '../optics.js';
 
 const boreGeo = () => Assets.getGeo('de_bore2', () => new THREE.CircleGeometry(0.0066, 16));
 
@@ -115,26 +115,20 @@ export function buildDeagle(K, R, parts, look = null) {
   };
 }
 
-/**
- * Rear sight: a block in a dovetail across the slide, its notch narrower than the other pistols' (the front
- * sight is twice as far off), a dot each side and the windage screw on the right.
- */
+/** Rear sight: the pistols' notch on a low dovetailed foot, the windage screw on the foot's right. */
 function rearSight(K, slide, sy) {
-  const p = plain(slide), h = sy - 0.031, g = 0.0028, nb = h - 0.0045;
-  K.section(p, `de_rear_${h.toFixed(4)}`, [[-0.0122, 0], [0.0122, 0], [0.0118, h, 0.001], [g, h, 0.0002], [g, nb, 0.0004], [-g, nb, 0.0004], [-g, h, 0.0002], [-0.0118, h, 0.001]],
-    0.008, M.steelDark, { y: 0.031, z: 0.067, edge: 0.0006 });
-  K.shape(p, 'de_rearFoot', [[0.077, 0.0305], [0.077, 0.0335, 0.001], [0.069, 0.036, 0.001], [0.058, 0.0345, 0.001], [0.053, 0.0305]], 0.0178, M.steelDark, { edge: 0.0006 });
-  if (K.lod) return;
-  [-1, 1].forEach((s) => K.cylZ(p, 0.0012, 0.0012, 0.0008, M.tritium, s * 0.0071, sy - 0.0027, 0.071, 12));
-  K.cylX(p, 0.002, 0.002, 0.0012, M.steelDark, 0.0124, 0.0358, 0.067, 10);
+  const p = plain(slide);
+  notchSight(K, p, sy, 0.031, 0.067);
+  K.shape(p, 'de_rearFoot2', [[0.077, 0.0305], [0.077, 0.0325, 0.0008], [0.069, 0.0335, 0.001], [0.058, 0.0332, 0.001], [0.053, 0.0305]], 0.0178, M.steelDark, { edge: 0.0006 });
+  if (!K.lod) K.cylX(p, 0.0009, 0.0009, 0.0012, M.steelBright, 0.0089, 0.0321, 0.067, 10);
 }
 
 /** Front sight on the rib: a ramp rising to a square post, a little over half as wide as the rear notch looks. */
 function frontSight(K, R, sy) {
   const p = plain(R);
-  K.shape(p, `de_ramp_${sy.toFixed(4)}`, [[-0.1465, 0.0318], [-0.1465, 0.0338, 0.0004], [-0.1515, 0.0342, 0.0006], [-0.1525, sy, 0.0003], [-0.1575, sy, 0.0006], [-0.1695, 0.0338, 0.002], [-0.1695, 0.0318]],
-    0.0074, M.steelDark, { edge: 0.0004, seg: 1 });
-  if (!K.lod) K.cylZ(p, 0.0016, 0.0016, 0.0008, M.tritium, 0, sy - 0.0027, -0.1521, 14);
+  K.shape(p, `de_ramp2_${sy.toFixed(4)}`, [[-0.1465, 0.0318], [-0.1465, 0.0338, 0.0004], [-0.1515, 0.0342, 0.0006], [-0.1525, sy, 0.0003], [-0.1575, sy, 0.0006], [-0.1695, 0.0338, 0.002], [-0.1695, 0.0318]],
+    0.005, M.steelDark, { edge: 0.0004, seg: 1 });
+  if (!K.lod) K.cylZ(p, 0.0011, 0.0011, 0.0008, M.tritium, 0, sy - 0.0021, -0.1519, 14);
 }
 
 /** Extended magazine: the base plate further down the magazine's lean, a sleeve filling the gap. */

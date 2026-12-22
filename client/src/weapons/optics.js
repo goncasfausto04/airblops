@@ -129,23 +129,30 @@ const circle = (r, cx, cy, n = 18) => Array.from({ length: n }, (_, i) =>
 const mm = (v) => (v * 1000).toFixed(1);
 
 /**
- * Pistols (and the Zephyr): a one-piece rear with a square notch, its top level with the post's tip (the
- * aim point, sy), a tritium dot either side; a post on the slide with a bigger dot (fibre: orange). Like a
- * real 3-dot sight, the post fills a little over half the notch at this eye distance, a bar of light either side.
+ * A pistol's rear sight: a block about half the slide's width with sloped shoulders and rounded top corners,
+ * so the target's body shows either side of it, a square notch and a small tritium dot either side.
+ * Its top is at sy, its foot at baseTop.
+ */
+export function notchSight(K, p, sy, baseTop, z) {
+  const h = sy - baseTop, g = 0.0019, nb = h - 0.0032;   // notch half-width, notch bottom
+  K.section(p, `notch_${mm(h)}`, [[-0.0076, 0], [0.0076, 0], [0.0074, h * 0.36, 0.0012], [0.0056, h, 0.0014], [g, h, 0.0002], [g, nb, 0.0004],
+    [-g, nb, 0.0004], [-g, h, 0.0002], [-0.0056, h, 0.0014], [-0.0074, h * 0.36, 0.0012]], 0.009, M.steelDark, { y: baseTop, z, edge: 0.0005 });
+  if (!K.lod) [-1, 1].forEach((s) => K.sph(p, 0.0006, M.tritium, s * 0.0038, sy - 0.0021, z + 0.0045, 10, 8));
+}
+
+/**
+ * Pistols (and the Zephyr): the notch above, its top level with the post's tip (the aim point, sy), and a
+ * thin post on the slide with a dot (fibre: orange). Like a real 3-dot sight, the post fills a little over
+ * half the notch from ironZ, a bar of light either side.
  * rearZ or frontZ null: no rear (a red dot stands there) or no front sight.
  */
 export function ironSights(K, parent, sy, slideTop, rearZ, frontZ, fiber = false) {
   const p = plain(parent), h = sy - slideTop;
-  if (rearZ != null) {
-    const g = 0.0033, nb = h - 0.0042;   // notch half-width, notch bottom
-    K.section(p, `irs_rear2_${mm(h)}`, [[-0.0112, 0], [0.0112, 0], [0.0112, h, 0.0009], [g, h, 0.0003], [g, nb, 0.0005],
-      [-g, nb, 0.0005], [-g, h, 0.0003], [-0.0112, h, 0.0009]], 0.009, M.steelDark, { y: slideTop, z: rearZ, edge: 0.0006 });
-    if (!K.lod) [-1, 1].forEach((s) => K.sph(p, 0.0010, M.tritium, s * 0.0072, sy - 0.0022, rearZ + 0.0045, 10, 8));
-  }
+  if (rearZ != null) notchSight(K, p, sy, slideTop, rearZ);
   if (frontZ != null) {
-    K.section(p, `irs_post2_${mm(h)}`, [[-0.0026, 0], [0.0026, 0], [0.0025, h, 0.0004], [-0.0025, h, 0.0004]], 0.009, M.steelDark,
-      { y: slideTop, z: frontZ, edge: 0.0005 });
-    if (!K.lod) K.sph(p, 0.0017, fiber ? M.fiber : M.tritium, 0, sy - 0.0022, frontZ + 0.0043, 10, 8);
+    K.section(p, `irs_post3_${mm(h)}`, [[-0.0023, 0], [0.0023, 0], [0.0022, h, 0.0003], [-0.0022, h, 0.0003]], 0.009, M.steelDark,
+      { y: slideTop, z: frontZ, edge: 0.0004 });
+    if (!K.lod) K.sph(p, 0.0011, fiber ? M.fiber : M.tritium, 0, sy - 0.0021, frontZ + 0.0043, 10, 8);
   }
 }
 
