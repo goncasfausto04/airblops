@@ -38,6 +38,14 @@ OPEN
    Where: client/src/player/player.js (updateMovement), client/src/world/physics.js (resolveMovement; zombies
           and bots share it), client/src/maps/aeroporto/airframe.js (the wing's colliders)
 
+4. USP, Glock 17 and Zephyr: a small fold on top of the grip's tail (seen on the bench, 2026-12-22)
+   What:  the thin tail over the web of the hand has a small crease and notch in its top edge. The hand hides
+          most of it.
+   See:   from tools/ with Vite running, node viewmodel/bench.mjs usp,glock, the rear views.
+   Notes: older than round 106. The rounded edge (0.0075) is wider than the tail is thick there, so it folds
+          over itself. The glove rests on this surface: check the hand (fit-hand skill) after changing it.
+   Where: client/src/weapons/models/pistol.js (the grip, usp_grip2)
+
 5. MP5K: the charging handle passes through the receiver when pulled back (seen on the bench, 2026-12-22)
    What:  on an empty reload the handle slides back past the end of its slot in the cocking tube and through the
           receiver's upper left side.
