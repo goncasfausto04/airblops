@@ -44,7 +44,7 @@ These are the defaults. To change them, open **Controls** (in the menu, or from 
 
 In zombies, the melee key (**F**) also buys and revives wherever a prompt shows. Esc and the mouse wheel can't be changed.
 
-💻 **Older laptop?** Press Esc and look at **Graphics**. *Auto* picks a setting for your graphics card and lowers the resolution when a match runs slow. *Low* turns off shadows, clouds, the falling dust and the zombies flashlight (the night is a little brighter instead).
+💻 **Older laptop?** Press Esc and look at **Graphics**. *Auto* picks a setting for your graphics card and lowers the resolution when a match runs slow. *Low* turns off people's shadows, the smoke on the horizon, the falling dust and the zombies flashlight (the night is a little brighter instead).
 
 ## 🥷 Psst…
 Type **`ninja`** during a match: unlimited shurikens on key 4, and each one kills in one hit.

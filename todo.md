@@ -15,6 +15,16 @@ Small changes to the damage numbers. Run `tools/match/zbalance.mjs` after each, 
 
 **Improve the graphics without losing performance. Aim for a speedup wherever possible.** Keep LOW playable and enemies easy to see. Review one or two examples before rolling out a visual change. Compare the same views and workloads with `tools/match/profile.mjs` and `tools/match/cost.mjs`. Check slow frames as well as averages.
 
+### Full graphics revamp
+
+Asked for on 2026-12-23: more realistic, no flickering, and as fast as before or faster. Compare every step with the version before (`tools/match/gpu.mjs`, `tools/world/flicker.mjs`).
+
+- [x] **1. Light, sky and surfaces**, with the crates and the cars (round 107).
+- [ ] **2. The rest of the vehicles and cover.** The bus, trucks and army truck are still boxy. First fix the A350's dark smudges and the dark crates at night (`problems.txt`).
+- [ ] **3. Soldiers and zombies.** The zombies look blocky.
+- [ ] **4. The remaining guns** (the last pass below), with the pistol grip's fold and the MP5K's charging handle from `problems.txt`.
+- [ ] **5. Airport and office detail pass.**
+
 ### Guns and combat
 
 - [x] **Slimmer pistol iron sights.** For the USP, Glock 17 and Desert Eagle; the Zephyr shares `ironSights`. They are too big and bulky: the rear block is about 22 to 24 mm wide, nearly the whole slide, and 9 to 11 mm tall, so it hides the target's body when aiming.

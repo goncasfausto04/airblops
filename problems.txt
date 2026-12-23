@@ -54,6 +54,22 @@ OPEN
           that pulls it (mp5kAction, fit-hand skill).
    Where: client/src/weapons/models/mp5.js (the charge group), client/src/player/reload.js
 
+6. Aeroporto: small dark smudges on the A350 (seen in pictures, 2026-12-23)
+   What:  at the wing's edge and on top of the engine nozzle.
+   See:   by day, from the apron, looking up at the wing and the back of the engine.
+   Notes: from the soft light of round 107: its points are wider apart than these parts are thick, so the dark
+          inside them shows through.
+   Where: client/src/world/light-volume.js (CLEAN_FS, GROW_FS)
+
+7. Ponte: the wooden crates are too dark at night (seen in pictures, 2026-12-23)
+   See:   zombies on the bridge, the stacks away from the lamps.
+   Where: client/src/world/textures.js (the crate), client/src/world/environment.js (MOODS.night)
+
+8. Tools: four studio pictures aren't lit as the game is (2026-12-23)
+   What:  they add a HemisphereLight, which the game's own shading (round 107) no longer reads as before. They need
+          World.lightFrom in their scene's onBeforeRender. holes.mjs still passes.
+   Where: tools/viewmodel/glove.mjs, tools/viewmodel/bench.mjs, tools/characters/holes.mjs, tools/characters/studio.mjs
+
 
 NOT CHECKED (may be fine)
 
