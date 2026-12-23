@@ -27,16 +27,12 @@ Asked for on 2026-12-23: more realistic, no flickering, and as fast as before or
 
 ### Guns and combat
 
-- [x] **Slimmer pistol iron sights.** For the USP, Glock 17 and Desert Eagle; the Zephyr shares `ironSights`. They are too big and bulky: the rear block is about 22 to 24 mm wide, nearly the whole slide, and 9 to 11 mm tall, so it hides the target's body when aiming.
-  - Try one pistol first and show it aimed, before and after. Aim for a rear block about two thirds as wide and 6 to 7 mm tall, with sloped shoulders and a rounded top edge, a thinner front post and smaller dots.
-  - A lower sight means a lower `sightY` in `core/config.js`. Check the small red dot too (`sightY(gun, 'reddot')`), and that the slide's top and the hammer stay under the line of sight.
-  - If the back of the slide still fills the view, move the eye back a little (`ironZ`, now about 13 cm behind the notch) before shrinking the sight further.
-  - Keep the post's tip on the point of aim and a little over half as wide as the notch looks. Check with `tools/viewmodel/irons.mjs` on bright and dark backgrounds.
 - [ ] **Refine the other guns**, one per session, to the level of round 101. Start from `tools/viewmodel/bench.mjs` pictures, keep every surface a glove touches (or refit with `fit-hand`), and keep the soldiers' copies under about 1,900 triangles with no gaps at the joins.
-  - [x] **USP and Glock 17** (together: they share `models/pistol.js`). They look like the same gun. Give each its own slide shape, a real ejection port with the barrel in it, proper serrations and slide release, and fill the odd web in the trigger guard. Recheck the Zephyr after a frame change.
-  - [x] **AUG.** The receiver is a plain box, the stock is flat, and the rear sight is a tall slab that covers much of the view. Add a port, seams, a moulded stock and grip guard, and a slimmer rear sight.
-  - [x] **MP5K.** Sights were done in round 90. The receiver, handguard and grip are still plain: add the pressed ribs, the port with its bolt, welds, pins and grip texture.
-  - [ ] **Last pass on the M4A1, M249, M9 and Zephyr.** Compare them with the rebuilt guns and fix only what looks plain beside them.
+  - [ ] **Last pass on the M4A1, M249 and M9.** Compare them with the rebuilt guns and fix only what looks plain beside them.
+- [ ] **Redo the Zephyr.** Asked for on 2026-12-23: it looks bad. A new design, not a touch-up. One step per session.
+  - [ ] **1. Agree the look.** Wait for the user's reference images before designing. Take shapes, materials and mood from them, but keep the design and name our own, unlike Call of Duty's ray gun. Agree whether the red enamel, chrome and green glow stay, then show one rough model on the bench, in hand and aimed.
+  - [ ] **2. Build the model** (`weapons/models/zephyr.js`) to the level of the rebuilt guns. Decide first whether it keeps the USP's grip, guard and trigger, so the fitted hands still hold it, or gets its own and a `fit-hand` refit. Include the sights, the power cell and the soldiers' copy (under about 1,900 triangles).
+  - [ ] **3. Bring it to life.** Match the reload, glow, muzzle flash, bolt and burst to the new look. Check it in the crate, on other players, as a Mk II, at night and on LOW. Keep damage and bolt speed unchanged. Its new sound belongs to step 3 of the audio revamp.
 - [ ] **Wallbangs through selected walls.** Explicitly mark penetrable panels. Start with a thin wooden partition and test reduced damage behind it. Keep solid cover bulletproof by default. Check shots from both sides, a second solid wall behind the first, existing glass behaviour and multiplayer hits. Keep movement, vision and melee blocking unchanged.
 - [ ] **Weapon handling.** Tune weight, breathing, wall clearance and sprint recovery while preserving aim and fire rates.
 
@@ -78,16 +74,22 @@ Do the steps in order, and leave the final balance (the next section) until the 
 - [ ] **Scale the difficulty with the number of players.** *(playtest)* It doesn't feel harder with more people in the lobby. Today only the number of zombies grows (+50% per extra player, `zombiesInRound`); health, spawn delay and the limit of 24 alive stay the same.
 - [ ] **Spawn zombies in hordes.** *(playtest)* They should mostly arrive in groups instead of one at a time.
 
-## Sound and atmosphere
+## Full audio revamp
 
-Follow the [audio review and plan](docs/audio-plan.md). Compare each change at matched loudness on headphones and laptop speakers. Keep synthesis available offline and check performance in busy matches.
+Asked for on 2026-12-23: redo all the game's sound, one family per step. The [audio review and plan](docs/audio-plan.md) has the measurements and details; where they differ, this list wins.
 
-- [x] **Balance blast peaks and group rapid kill tones.** Round 102 also spaced out horde cries and added nearby climbing and rising sounds.
-- [ ] **Keep nearby warnings audible.** Prioritize threats over debris, distant deaths and crate ticks when the mix is busy.
-- [ ] **Make zombies scarier.** Add directional breathing, distinct footsteps and missed swings. Keep cries low and soft. Try one runner at the A350 and a crowd by the bridge bus in solo and co-op.
-- [ ] **Give each map its own sound.** Try the transition from apron to cabin first. Vary background noise, reflections and muffling across the airport, bridge and office. Keep footsteps clear.
-- [ ] **Refine combat and movement.** Vary reloads by weapon and casing drops, slides and impacts by surface. Give grenade throws their own sound. Check sustained fire, near misses, melee and hit feedback for repetition.
-- [ ] **Polish music, prompts and announcements.** Reduce repetition in the menu, round cues, crate and purchases. Leave room for speech over power-ups. Check transitions and mute, and add separate ambience and announcer controls.
+For every step, render two or three versions at matched loudness and let the user pick on headphones and laptop speakers (`check-sound`). Sound must work offline, and busy matches must run as fast as before. Keep what the user already chose unless they reopen it: the suppressed shots, no falling tone in gunshots, and low, soft zombie cries.
+
+Done before the revamp: blast peaks balanced and rapid kill tones grouped (round 102).
+
+- [ ] **1. Agree the direction.** List every sound and have the user mark each one keep, improve or replace, with reference clips where they have them. Decide whether everything stays synthesised or free-licence (CC0) recordings are allowed too. Recordings could sound more real, but add download size and must be bundled for offline play. Compare one gunshot, one footstep and one zombie groan made both ways before deciding.
+- [ ] **2. Mix and space.** Do this before the sounds themselves, since it changes how they all sound. Keep nearby threats audible over debris, distant deaths and crate ticks when the mix is busy. Tell front from behind. Give the airport, bridge and office their own reflections and muffling, trying the apron to the A350 cabin first. Add separate ambience and announcer volumes.
+- [ ] **3. Guns.** Shots near, far and indoors, then reloads by weapon, dry clicks, casings by surface and a new Zephyr sound, after its redo. Check sustained fire for repetition.
+- [ ] **4. Movement, impacts and explosions.** Footsteps, slides and landings by surface; bullet hits, near misses, glass, melee and grenades, with a throw sound of their own. Keep enemy footsteps clear.
+- [ ] **5. Zombies.** Make them scarier through timing: directional breathing, distinct footsteps for each kind and swings you hear even when they miss. Try one runner at the A350 and a crowd by the bridge bus, in solo and co-op.
+- [ ] **6. Ambience.** A quiet background for each map, day and night, that varies and never sounds like a false threat.
+- [ ] **7. Music, prompts and announcer.** Menu theme, round cues, crate, purchases, power-ups, hit and kill feedback and interface clicks. Reduce repetition and leave room for speech. Check transitions and mute.
+- [ ] **8. Final mix.** Play whole matches in every mode and ten minutes of late zombies rounds. Fix anything tiring, masked or too loud, check for stuck sounds after pausing, dying and leaving, and measure performance against the version before the revamp.
 
 ## Performance ideas
 
