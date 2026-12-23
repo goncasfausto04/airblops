@@ -31,8 +31,8 @@ function materials(M) {
   const glow = (map, k = 1) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: k, roughness: 0.35 });
   const lit = (map) => new THREE.MeshStandardMaterial({ map, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.35, roughness: 0.6 });
   mats = {
-    wall: std({ color: 0xffffff, emissive: 0x2b2e33, side: THREE.BackSide }),
-    panel: std({ color: 0xffffff, emissive: 0x111214, roughness: 0.6 }),
+    wall: std({ color: 0xffffff, side: THREE.BackSide }),
+    panel: std({ color: 0xffffff, roughness: 0.6 }),
     pfd: glow(pfdTex()), nd: glow(ndTex()), ewd: glow(ewdTex()), sd: glow(sdTex()),
     fcu: lit(fcuTex()), overhead: lit(overheadTex()), pedestal: lit(pedestalTex()),
     lamp: new THREE.MeshStandardMaterial({ color: 0x000000, emissive: 0xff2a1a, emissiveIntensity: 1.4 }),

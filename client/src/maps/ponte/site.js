@@ -91,7 +91,7 @@ export function perimeter(B, M) {
       }
       B.collider(xm, h / 2, zr, 4, h, 0.2, 0, { surface: 'metal', shot: false, map: false });
     });
-    B.vis(Assets.boxGeo(0.12, RAIL + 0.1, 0.12), M.steel, HALF_X + 0.06, (RAIL + 0.1) / 2, zr, steel);
+    B.vis(Assets.boxGeo(0.12, RAIL + 0.1, 0.12), M.steel, HALF_X - 0.06, (RAIL + 0.1) / 2, zr, steel);
     // Kerb (a collider you step onto)
     B.collider(0, 0.11, sz * (HALF_Z - 1.2), HALF_X * 2, 0.22, 0.35, 0, { shot: false, map: false });
     PLATES.filter(([, s]) => s === sz).forEach(([x]) => {

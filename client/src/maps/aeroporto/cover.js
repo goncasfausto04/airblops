@@ -57,7 +57,7 @@ function stack(B, x, z, ry) {
     const y = i * 1.0, w = 2.8 - i * 0.16, d = 2.2 - i * 0.16;
     f.box(0, y + 0.06, 0, w + 0.2, 0.12, d + 0.2, alu, { surface: 'metal', noCol: true });
     f.box(0, y + 0.56, 0, w, 0.88, d, fabric, { tint: i ? 0x7d7a62 : 0x8d7b5e, surface: 'fabric', bevel: 0.08, noCol: true });
-    f.vis(Assets.boxGeo(w + 0.06, 0.9, d + 0.06), net, 0, y + 0.57, 0, { cast: false, uv: 0.6 });
+    f.vis(Assets.boxGeo(w + 0.06, 0.895, d + 0.06), net, 0, y + 0.5725, 0, { cast: false, uv: 0.6 });   // (5 mm over the pallet)
   });
   f.col(0, 1.0, 0, 2.9, 2.0, 2.3, { surface: 'fabric' });
 }

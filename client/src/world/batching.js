@@ -8,14 +8,48 @@
  * triangle that faces away from all of it (the far sides and undersides of the scenery), except on what casts a
  * shadow (the shadow pass draws the back faces) or shows both faces. Parts queued with o.deck, a height, are split
  * there: the triangles below it go to meshes of their own, hidden while the camera is low (a map's DECK).
+ *
+ * A part queued with o.lamp is a lamp that lights the map (its soft light, light-volume.js). The number is its light: how
+ * bright it makes a white surface facing it a metre away (1: as bright as white can look). Its colour is its material's
+ * glow, or o.lampColor. A flat part facing up or down shines down, one with o.lampTo that way (in the part's own axes),
+ * any other (or lampTo: null) all round; a long one is several lamps in a row, o.lampGap (1.5) metres apart. One hung
+ * close under a ceiling needs o.lampDrop, how far below the part its light starts (nearer than the volume's points are to
+ * each other it leaves a blot), and o.lampSize, how wide it spreads there in metres. Its material has userData.lamp, so it
+ * doesn't shade itself. addLight() is a light with no part (a fire).
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 
 const batches = new Map();
+/** Dev builds opened by a harness: every part remembers the lines that queued it (mesh.userData.items, tools/lib/flicker.mjs). */
+const TRACE = import.meta.env.DEV && !!globalThis.__traceGeometry;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 
+const lamps = [], _c = new THREE.Vector3(), _col = new THREE.Color();
+/** A light of `strength` and a hex colour, `size` metres across, that no part shows. */
+export function addLight(x, y, z, strength, color, size = 0.3) {
+  const c = _col.setHex(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  lamps.push({ at: new THREE.Vector3(x, y, z), to: null, light: [c.r, c.g, c.b].map((v) => (v / lum) * strength), size: size / 2 });
+}
+/** Note a part's lamps down: { at, to (null: all round), light: [r, g, b], size }. */
+function addLamp(geo, mat, matrix, o) {
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const { boundingBox: box } = geo, centre = box.getCenter(new THREE.Vector3()).applyMatrix4(matrix), size = box.getSize(_c).toArray();
+  const axes = [0, 1, 2].map((i) => new THREE.Vector3().setFromMatrixColumn(matrix, i).multiplyScalar(size[i])).sort((a, b) => a.length() - b.length());
+  const [thin, wide, long] = axes, flat = thin.length() < 0.4 * wide.length() && Math.abs(thin.y) > 0.8 * thin.length();
+  const to = o.lampTo ? new THREE.Vector3(...o.lampTo).transformDirection(matrix) : flat && o.lampTo !== null ? new THREE.Vector3(0, -1, 0) : null;
+  const c = o.lampColor ? _col.setHex(o.lampColor) : _col.copy(mat.emissive), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  const n = Math.max(1, Math.round((long.length() - wide.length()) / (o.lampGap ?? 1.5))), light = [c.r, c.g, c.b].map((v) => (v / lum) * (o.lamp / n));
+  for (let i = 0; i < n; i++) {
+    const at = centre.clone().addScaledVector(long, (i + 0.5) / n - 0.5);
+    if (to) at.addScaledVector(to, thin.length() / 2 + 0.04);
+    at.y -= o.lampDrop ?? 0;
+    lamps.push({ at, to, light, size: o.lampSize ? o.lampSize / 2 : Math.max(0.3, wide.length() / 2) });
+  }
+}
+
 export function addGeo(geo, mat, matrix, o = {}) {
+  if (o.lamp && !o.part) addLamp(geo, mat, matrix, o);
   const cast = o.cast !== false && !mat.transparent;
   if (o.deck !== undefined && !o.part) { addGeo(geo, mat, matrix, { ...o, part: 'low' }); o = { ...o, part: 'high' }; }
   const low = o.part === 'low', key = mat.uuid + (cast ? '|c' : '|n') + (low ? '|low' : '');
@@ -26,7 +60,8 @@ export function addGeo(geo, mat, matrix, o = {}) {
     geo, matrix: matrix.clone(),
     uvScale: o.keepUV ? 0 : (o.uv ?? mat.userData.uv ?? 0),
     color: o.tint ? (o.tint.isColor ? o.tint : new THREE.Color(o.tint)) : null,
-    ao: o.ao !== false && !!mat.vertexColors, groundY: o.groundY ?? 0
+    ao: o.ao !== false && !!mat.vertexColors, groundY: o.groundY ?? 0,
+    from: TRACE ? new Error().stack : null
   });
 }
 export function compose(x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1, order = 'XYZ') {
@@ -70,7 +105,8 @@ function pieces(items) {
 
 /**
  * Merge every batch into meshes and add them (and the loose meshes) to `parent` (the map's group). view: the box the
- * camera stays in, or nothing to keep every triangle. Track deck visibility and static non-casters separately.
+ * camera stays in, or nothing to keep every triangle. Track deck visibility and static non-casters separately, and hand
+ * over the lamps.
  */
 export function flush(parent, view = null) {
   const lows = [], nonCasters = [];
@@ -87,8 +123,10 @@ export function flush(parent, view = null) {
       const geo = Assets.mergeGeometries(items, !!b.mat.vertexColors);
       if (!geo.index.count) return;
       const mesh = new THREE.Mesh(geo, b.mat);
-      mesh.castShadow = b.cast; mesh.receiveShadow = !b.mat.transparent && !b.mat.userData.noShadow;
+      mesh.castShadow = mesh.userData.still = b.cast;   // (still: its shadow is drawn once, sun-shadows.js)
+      mesh.receiveShadow = !b.mat.transparent && !b.mat.userData.noShadow;
       mesh.matrixAutoUpdate = false; mesh.updateMatrix();
+      if (TRACE) mesh.userData.items = items.map((it) => ({ from: it.from, end: it.end }));
       parent.add(mesh);
       if (b.low) lows.push(mesh);
       if (!b.cast) {
@@ -100,5 +138,5 @@ export function flush(parent, view = null) {
     });
   });
   batches.clear();
-  return { lows, nonCasters };
+  return { lows, nonCasters, lamps: lamps.splice(0) };
 }

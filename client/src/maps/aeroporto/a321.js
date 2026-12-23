@@ -208,7 +208,7 @@ let moving = [], clock = 0;
 
 export function movingA321s(B) {
   moving = ['iberia', 'tap'].map((livery) => Assets.bakeGroup(a321(livery, true), false));
-  moving.forEach((g) => { g.matrixAutoUpdate = true; B.mesh(g); });
+  moving.forEach((g) => { g.matrixAutoUpdate = true; g.userData.noLight = true; B.mesh(g); });
   clock = 100;   // (one taxiing into view, the other about to turn onto the runway)
   updateA321s(0);
 }

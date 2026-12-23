@@ -31,7 +31,8 @@
  *   showRoom()         Net's onRoomChange: the server, its players or the connection changed
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
- *   paintNextTile()    builds the next map and takes its mode tile's picture (Main, after the menu shows); false when none are left
+ *   paintNextTile()    takes the next mode tile's picture on its map (Main, after the menu shows); false when none are left
+ *   nextTileMap()      that map, for Main to build first
  *   (the level, its class locks and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
@@ -268,10 +269,11 @@ export function showRoom() {
 }
 
 /**
- * Build the next map and take its mode tile's picture there. Main calls it a moment after the menu shows, once per
- * map with a pause between (a map takes up to half a second), until it returns false: none left.
+ * Take the next mode tile's picture on its map. Main calls it a moment after the menu shows, once per map with a pause
+ * between, each time the map is ready (World.prepare), until it returns false: none left.
  */
 const artLeft = [...MODE_ART];
+export const nextTileMap = () => artLeft[0]?.map;
 export function paintNextTile() {
   const next = artLeft.shift();
   if (!next) return false;

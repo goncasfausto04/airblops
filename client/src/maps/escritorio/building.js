@@ -42,10 +42,10 @@ function floors(B, O) {
   });
 }
 
-/** A long light: a slim dark housing, lit underneath. len along z, or along x. */
-function lamp(B, M, O, x, y, z, len = 2.4, along = 'x') {
+/** A long light: a slim dark housing, lit underneath. len along z, or along x. hung: under a high ceiling, which it lights too. */
+function lamp(B, M, O, x, y, z, len = 2.4, along = 'x', hung = false) {
   const size = (a, h, b) => (along === 'x' ? Assets.boxGeo(a, h, b) : Assets.boxGeo(b, h, a));
-  B.vis(size(len, 0.03, 0.09), M.lightPanel, x, y - 0.045, z, { ...c, tint: 0xfff4e4, ao: false });
+  B.vis(size(len, 0.03, 0.09), M.lightPanel, x, y - 0.045, z, { ...c, tint: 0xfff4e4, ao: false, lampColor: 0xe4ecff, lamp: (hung ? 1.3 : 0.85) * len, ...(hung ? { lampTo: null, lampDrop: 0.35, lampSize: 2 } : {}) });
   B.vis(size(len + 0.04, 0.05, 0.13), O.plain, x, y - 0.014, z, { ...c, tint: C.white, ao: false });
 }
 
@@ -57,7 +57,7 @@ function ceiling(B, M, O) {
   }
   for (let x = -21; x <= 21; x += 7) [-12, 0, 12].forEach((z) => {
     if (z < 0 && Math.abs(x) <= CORE.x + 1.1) return;
-    lamp(B, M, O, x, CEILING - 0.5, z, 8.4, 'z');
+    lamp(B, M, O, x, CEILING - 0.5, z, 8.4, 'z', true);
     [-3.6, 3.6].forEach((d) => B.vis(Assets.boxGeo(0.012, 0.5, 0.012), O.plain, x, CEILING - 0.25, z + d, { ...c, tint: C.dark, ao: false }));
   });
 }
@@ -72,7 +72,7 @@ function wall(B, O, x, z, width, angle) {
     const end = Math.abs(a) > width * 0.4, edge = Math.abs(b) > CEILING * 0.4;
     if (!end) p.setX(i, Math.sign(a) * (width / 2 - 0.65));
     if (!edge) p.setY(i, Math.sign(b) * (CEILING / 2 - 0.65));
-    shade.setX(i, (end ? 0.68 : 1) * (edge ? 0.63 : 1));
+    shade.setX(i, (end ? 0.9 : 1) * (edge ? 0.88 : 1));
   }
   geo.setAttribute('bakedShade', shade);
   B.vis(geo, O.plain, x, CEILING / 2, z, { tint: C.white, ry: angle, ao: false });
@@ -185,7 +185,8 @@ function meetingRoom(B, M, O) {
   [-1, 1].forEach((s) => {
     // long side: the solid panel at one end, slatted outside, and three panes
     const z = s * Z, edge = s * X, inner = s * 1.7, w = X - 1.7 - 0.06;
-    B.boxMM(Math.min(edge, inner), 0, z - t / 2, Math.max(edge, inner), H, z + t / 2, O.plain, { tint: C.felt });
+    B.collider((edge + inner) / 2, H / 2, z, Math.abs(edge - inner), H, t - 1e-6);   // (a hair under 10 cm: nobody stands on it)
+    B.vis(Assets.boxGeo(Math.abs(edge - inner), H, t - 0.008), O.plain, (edge + inner) / 2, H / 2, z, { tint: C.felt });   // (4 mm inside its posts and rails)
     B.vis(face(w, H, 0, 0, w / 0.8, 1), O.slats, (edge + inner) / 2, H / 2, z + s * (t / 2 + 0.008), { ...c, keepUV: true, ry: s > 0 ? 0 : Math.PI, tint: 0xffffff });
     const a = -s * X, n = 3, len = (X + 1.7) / n;
     for (let i = 0; i < n; i++) pane(a + s * len * (i + 0.5), z, len - t, 'x');

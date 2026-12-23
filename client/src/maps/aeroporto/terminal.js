@@ -56,7 +56,7 @@ function facade(B, M, x0, x1, z, { near = false }) {
   let door = 0;
   for (let i = 0; i < n; i++) {
     const x = x0 + (i + 0.5) * bay, kind = [0, 1, 0, 2][i % 4];
-    B.vis(Assets.boxGeo(1.5, 0.1, 0.3), m.lamp, x, 4.33, z + 0.65, { ...c, tint: 0xffffff });   // under the canopy
+    B.vis(Assets.boxGeo(1.5, 0.1, 0.3), m.lamp, x, 4.33, z + 0.65, { ...c, tint: 0xffffff, lamp: 3 });   // under the canopy
     if (near && Math.abs(x - JET.x) < 3.6) continue;                                            // the jet bridge's link
     if (kind === 2) offices(B, m, x, z); else baggageDoor(B, M, m, x, z, kind === 1, near ? `B${++door}` : null);
   }
@@ -217,7 +217,7 @@ function loungeMat() {
     ctx.fillStyle = 'rgba(255,255,255,0.07)';
     [[120, 90], [640, 150]].forEach(([x, b]) => { ctx.beginPath(); ctx.moveTo(x, h); ctx.lineTo(x + 260, 0); ctx.lineTo(x + 260 + b, 0); ctx.lineTo(x + b, h); ctx.fill(); });
   }, { height: 512, clamp: true });
-  lounge = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.15, metalness: 0.35, emissive: 0x0d1418 });
+  lounge = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.15, metalness: 0.35 });
   lounge.envMapIntensity = 0.9;
   return lounge;
 }

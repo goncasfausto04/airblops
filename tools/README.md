@@ -15,6 +15,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | Tool | What it does |
 |---|---|
 | `match/botmatch.mjs [map] [s] [players] [restarts]` | plays bot matches; kills, fps, draw calls, page errors, geometry and texture counts (must stay flat over restarts). `MODE=ZM` for zombies |
+| `match/gpu.mjs [map] [quality] [json]` | the graphics card's time per frame from set places (`MOOD`, `SIZE`, `FRAMES`, `BURST`); run it alone, and compare two versions in turns |
 | `match/profile.mjs [map] [s] [players] [quality]` | times a match: the update, the world and each render pass (average, p95, max), frame gaps and hitches over 25 ms, draw calls and triangles per frame including shadows and the first-person view. `MODE=ZM` for zombies |
 | `match/movement.mjs` | checks distance-driven steps and bob at three frame rates, wall stops, stance clearance, jumps, landings and shot acoustics |
 | `match/melee.mjs [map]` | the knife hits a bot in the open and misses one behind a wall, breaks a glass pane in reach (skipped on a map where it finds none: the airport), and zombies still hit a player in the open; exits 1 on a failure |
@@ -40,6 +41,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `OLD_URL=... characters/hitboxes.mjs [gun]` | compares the soldiers' hit areas with another version of the game (exit 1 if the head or body moved) |
 | `match/cost.mjs [map]` | triangles and draw calls including shadows and the first-person view, looking eight ways from six places: compare before and after a change to scenery or batching |
 | `world/views.mjs spec.json [outdir]` | the map from set camera positions, HUD and gun hidden, for before/after comparisons of scenery and models (spec in the file's header) |
+| `world/flicker.mjs <map\|guns\|attachments\|soldiers\|zombies> [json]` | finds surfaces that flicker: two faces too close for the depth buffer to tell apart, and whether they are seen to (`lib/flicker.mjs`) |
 | `world/light.mjs [outdir]` | office window sunlight, bullet blocking and first-person lighting transition on LOW |
 | `world/slice.mjs [map]` | compares what you see with what blocks you over the play area: things you walk into, invisible walls, floating objects (what a map hides while the camera is low counts too; exit 1 on any not in its `ALLOW` list; `SELFTEST=1` plants one of each and checks they are found) |
 | `world/colliders.mjs <map> save\|compare <file>` | proves a visual change left the play area alone: lists every collider that came, went or moved since the save (exit 1 if any) |

@@ -31,7 +31,7 @@ import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 
-let scene = null, camera = null, root = null, key = null, hemi = null, rim = null;
+let scene = null, camera = null, root = null, key = null, rim = null;
 let model = null, parts = {};
 // Scale each response to the old 60 Hz peak. An impulse of 1 now peaks at 1 / (k * e).
 const spring = (k, gain) => ({ k, gain, x: 0, v: 0 });
@@ -51,9 +51,11 @@ let flashT = 0, sunT = 0, sunVis = 1, sunSmooth = null;
 function init(vmScene, vmCamera) {
   scene = vmScene; camera = vmCamera;
   scene.environment = World.getEnv();
-  hemi = new THREE.HemisphereLight(0xdfeaff, 0x3a3630, 0.3); scene.add(hemi);
-  key = new THREE.DirectionalLight(0xfff1dc, 1.2); scene.add(key);
-  rim = new THREE.DirectionalLight(0xbcd8ff, 0.35); rim.position.set(-1, 0.6, 1); scene.add(rim);
+  // Lit by the air round the player's eyes, as the world is (its camera stands in this scene's origin)
+  scene.onBeforeRender = () => World.lightFrom(S.three.camera, 0.25);
+  if (!S.three.renderer.capabilities.isWebGL2) scene.add(new THREE.HemisphereLight(0xdfeaff, 0x3a3630, 0.35));
+  key = new THREE.DirectionalLight(0xffffff, 1); scene.add(key);
+  rim = new THREE.DirectionalLight(0xbcd8ff, 0.12); rim.position.set(-1, 0.6, 1); scene.add(rim);
   root = new THREE.Group(); scene.add(root);
   Effects.initFirstPerson(scene);
 }
@@ -137,12 +139,11 @@ function updateLighting(dt, cam) {
   }
   sunSmooth = U.lerp(sunSmooth, sunVis, 1 - Math.exp(-5 * dt));
   key.position.copy(World.SUN_DIR).applyQuaternion(_q.copy(cam.quaternion).invert());
-  // (at night, zombies: moonlight, and the night sky's image-based lighting)
-  const night = World.mood() === 'night';
+  // (the world's own sun, or moon in zombies, and a touch of light from behind so a dark gun keeps its shape)
+  const sun = World.sun();
   if (scene.environment !== World.getEnv()) scene.environment = World.getEnv();
-  key.intensity = (0.34 + 0.88 * sunSmooth) * (night ? 0.22 : 1);
-  hemi.intensity = (0.27 + 0.10 * sunSmooth) * (night ? 0.5 : 1);
-  rim.intensity = night ? 0.21 : 0.26 + 0.09 * sunSmooth;
+  key.color.copy(sun.color); key.intensity = sun.intensity * sunSmooth;
+  rim.intensity = World.mood() === 'night' ? 0.06 : 0.12;
 }
 
 // Aiming through iron sights narrows the viewmodel's view (and ironZ brings the eye to a cheek weld), so the

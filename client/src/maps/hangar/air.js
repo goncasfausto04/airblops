@@ -1,6 +1,7 @@
 /**
  * The hangar's air: shafts of light under the holes in the roof, small fires with their glow on the floor, smoke
- * and embers. No real lights (a change in their number recompiles every material); left out on the LOW preset.
+ * and embers. The fires' light on the room is part of its soft light (B.light): no real lights, whose number may not
+ * change. The LOW preset has the flames only.
  *
  * API: air(B), updateAir(dt), setAir(on)
  */
@@ -15,20 +16,22 @@ const FIRES = [[-3.9, 0.1, -9.6, 1.5, 1.9], [4.9, 0.1, -10.2, 1.3, 1.6], [-11.5,
 const SMOKE = [[-3.6, 1.2, -10.4, 4.5, 9], [5.4, 1, -11.6, 4, 9], [-3, 3, -46, 14, 30]];
 const EMBERS = 70;
 
-let group = null, time = null, glowMat = null, embers = null, clock = 0;
+let group = null, flames = null, time = null, glowMat = null, embers = null, clock = 0;
 
 export function air(B) {
   group = new THREE.Group();
   time = { value: 0 };
   shafts(); fires(); sparks();
-  B.mesh(group);
+  B.mesh(group); B.mesh(flames);
+  FIRES.forEach(([x, y, z, w, h]) => B.light(x, y + h * 0.35, z, w * 2.2, 0xff7a2a, w));
 }
 
 export function setAir(on) { if (group) group.visible = on; }
 
 export function updateAir(dt) {
-  if (!group || !group.visible) return;
+  if (!group) return;
   clock += dt; time.value = clock;
+  if (!group.visible) return;
   glowMat.opacity = 0.5 + 0.1 * Math.sin(clock * 9.1) + 0.08 * Math.sin(clock * 15.7 + 1);
   const p = embers.geometry.attributes.position, a = p.array;
   for (let i = 0; i < EMBERS; i++) {
@@ -112,7 +115,8 @@ const glowTex = () => Assets.canvasTex(128, (ctx, w) => {
 }, { clamp: true });
 
 function fires() {
-  group.add(card(SMOKE, true), card(FIRES, false));
+  group.add(card(SMOKE, true));
+  flames = card(FIRES, false);
   glowMat = new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
   FIRES.forEach(([x, , z, w]) => {
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(w * 4, w * 4).rotateX(-Math.PI / 2), glowMat);

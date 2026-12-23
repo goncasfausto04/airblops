@@ -19,8 +19,8 @@ export function cristoRei(B, M) {
   const [x, z, nx, nz] = GEO.marks.cristoRei;
   const y0 = groundAt(x, z);
   const root = new THREE.Group();
-  // Pale stone, faintly self-lit so it reads bright against the hills
-  const stone = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.85, emissive: 0x1e1d1a });
+  // Pale stone
+  const stone = new THREE.MeshStandardMaterial({ color: 0xe8e4da, roughness: 0.85 });
   stone.userData.uv = 6;
   const add = (geo, px, py, pz, o = {}) => {
     const m = new THREE.Mesh(geo, stone);

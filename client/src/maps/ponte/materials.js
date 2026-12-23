@@ -14,30 +14,33 @@ import { Assets } from '../../assets/index.js';
 
 let shared = null;
 
+/** A picture and its relief. */
+const raised = (map, deep, o) => ({ map, ...Assets.relief(map, deep, o) });
+
 export function ponteMats() {
   if (shared) return shared;
   const mk = (o, uv = 0, env = 0.5) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); m.userData.uv = uv; m.envMapIntensity = env; return m; };
   shared = {
     road: Object.assign(roadMat(), { userData: { uv: 6 }, envMapIntensity: 0.5 }),
     line: mk({ map: paintTex(), transparent: true, depthWrite: false, roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }, 2.2),
-    steel: mk({ map: steelTex(), roughness: 0.6, metalness: 0.15 }, 5),
-    rope: mk({ map: ropeTex(), roughness: 0.5, metalness: 0.1 }),
-    burnt: mk({ map: burntTex(), roughness: 0.85, metalness: 0.2 }, 2.6, 0.35),
-    conc: mk({ map: concTex(), roughness: 0.93 }, 3),
-    broken: mk({ map: brokenTex(), roughness: 0.97 }, 1.1),
+    steel: mk({ ...raised(steelTex(), 1.4, { rough: 1 }), roughness: 0.6, metalness: 0.15 }, 5),
+    rope: mk({ ...raised(ropeTex(), 3), roughness: 0.5, metalness: 0.1 }),
+    burnt: mk({ ...raised(burntTex(), 1.6, { rough: 0.2 }), roughness: 0.85, metalness: 0.2 }, 2.6, 0.35),
+    conc: mk({ ...raised(concTex(), 2.4), roughness: 0.93 }, 3),
+    broken: mk({ ...raised(brokenTex(), 3.5), roughness: 0.97 }, 1.1),
     crack: new THREE.MeshStandardMaterial({ map: crackTex(), transparent: true, depthWrite: false, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }),
-    grate: mk({ map: grateTex(), roughness: 0.6, metalness: 0.35 }, 1.2),
-    boards: mk({ map: boardsTex(), roughness: 0.75 }, 1.6),
-    tiles: mk({ map: tilesTex(), roughness: 0.85 }, 0, 0.4),   // (the roof brings its own UVs)
+    grate: mk({ ...raised(grateTex(), 3), roughness: 0.6, metalness: 0.35 }, 1.2),
+    boards: mk({ ...raised(boardsTex(), 1.2), roughness: 0.75 }, 1.6),
+    tiles: mk({ ...raised(tilesTex(), 2.2, { soft: true }), roughness: 0.85 }, 0, 0.4),   // (the roof brings its own UVs)
     azulejo: mk({ map: azulejoTex(), roughness: 0.28 }, 0.6, 0.8),
-    paper: mk({ map: paperTex(), roughness: 0.95, emissive: 0x24211c }, 0.8),
-    checker: mk({ map: checkerTex(), roughness: 0.45, emissive: 0x0c0b0a }, 1.6, 0.7),
-    plaster: mk({ color: 0xf4f0e6, roughness: 0.95, emissive: 0x565c68 }),
+    paper: mk({ map: paperTex(), roughness: 0.95 }, 0.8),
+    checker: mk({ map: checkerTex(), roughness: 0.45 }, 1.6, 0.7),
+    plaster: mk({ color: 0xf4f0e6, roughness: 0.95 }),
     trim: mk({ roughness: 0.6 }),
-    supply: mk({ map: crateTex(256, 192, 'MUNIÇÕES', 'LOTE 25-04'), roughness: 0.85 }),
-    ammo: mk({ map: crateTex(256, 64, '7,62 mm · 400', ''), roughness: 0.85 }),
+    supply: mk({ ...raised(crateTex(256, 192, 'MUNIÇÕES', 'LOTE 25-04'), 1.6), roughness: 0.85 }),
+    ammo: mk({ ...raised(crateTex(256, 64, '7,62 mm · 400', ''), 1.6), roughness: 0.85 }),
     cartons: mk({ map: cartonsTex(), roughness: 0.7 }),
-    cloth: mk({ roughness: 0.95, side: THREE.DoubleSide, emissive: 0x1a1a1a }, 0, 0.4)
+    cloth: mk({ roughness: 0.95, side: THREE.DoubleSide }, 0, 0.4)
   };
   return shared;
 }
@@ -111,7 +114,7 @@ function wearTex() {
 
 /** The asphalt with the wear map multiplied in (the road is batched in world space, so a vertex's x and z place it). */
 function roadMat() {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, map: roadTex(), roughness: 0.95 }), wear = { value: wearTex() };
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...raised(roadTex(), 2.2, { rough: 0.3 }), roughness: 0.95 }), wear = { value: wearTex() };
   m.onBeforeCompile = (sh) => {
     sh.uniforms.wearMap = wear;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;')

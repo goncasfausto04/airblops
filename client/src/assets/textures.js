@@ -6,6 +6,10 @@
  *                        aniso, res (a factor, or [x, y], for a smaller canvas: draw keeps its own
  *                        coordinates and is scaled down, for art that is only ever seen from far away)
  * pixelTex(size, fn)    texture computed per pixel: fn(u, v, x, y) -> [r, g, b(, a)]
+ *                        (a fifth value is the surface's height there, 0 to 1: what relief() goes by)
+ * relief(tex, deep, o)  { normalMap } for a material with that texture: its surface in relief, for the game's own shader
+ *                        (world/light-shaders.js). Light spots stand out by `deep`; o.rough: how much duller the low, dark
+ *                        spots are (0.5), o.soft: smooth the heights first (true for a grainy picture)
  * applyAnisotropy(r)    raise anisotropic filtering on textures flagged `aniso`
  */
 import * as THREE from 'three';
@@ -52,7 +56,8 @@ export function canvasTex(size, draw, opts = {}) {
 
 /** Texture generated per pixel: fn(u, v, x, y) -> [r, g, b] in 0..255. */
 export function pixelTex(size, fn, opts = {}) {
-  return canvasTex(size, (ctx, w, h) => {
+  let high = null;
+  const t = canvasTex(size, (ctx, w, h) => {
     const img = ctx.createImageData(w, h);
     const d = img.data;
     for (let y = 0; y < h; y++) {
@@ -60,11 +65,55 @@ export function pixelTex(size, fn, opts = {}) {
         const rgb = fn(x / w, y / h, x, y);
         const i = (y * w + x) * 4;
         d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; d[i + 3] = 255;
+        if (rgb.length > 4) (high ||= new Float32Array(w * h))[y * w + x] = rgb[4];
       }
     }
     ctx.putImageData(img, 0, 0);
     if (opts.post) opts.post(ctx, w, h);
   }, opts);
+  t.userData.high = high;
+  return t;
+}
+
+/**
+ * A texture's relief: x and y are the slopes (0.5 is level), z how rough it is against the material's own roughness
+ * (0.5: the same). Worked out from its heights, or from how light each spot is: joints, gaps and pits are dark in all of them.
+ */
+export function relief(tex, deep = 2, { rough = 0.5, soft = false } = {}) {
+  const c = tex.image, w = c.width, h = c.height, out = new Uint8Array(w * h * 4), clamp = tex.wrapS === THREE.ClampToEdgeWrapping;
+  let high = tex.userData.high;
+  if (!high) {
+    const d = c.getContext('2d').getImageData(0, 0, w, h).data;
+    high = new Float32Array(w * h);
+    for (let i = 0; i < high.length; i++) high[i] = (d[i * 4] * 0.3 + d[i * 4 + 1] * 0.6 + d[i * 4 + 2] * 0.1) / 255;
+  }
+  const at = clamp ? (v, n) => Math.min(n - 1, Math.max(0, v)) : (v, n) => (v + n) % n;
+  if (soft) {
+    const from = high; high = new Float32Array(from.length);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const up = at(y - 1, h) * w, on = y * w, down = at(y + 1, h) * w, l = at(x - 1, w), r = at(x + 1, w);
+      high[on + x] = (4 * from[on + x] + 2 * (from[on + l] + from[on + r] + from[up + x] + from[down + x]) + from[up + l] + from[up + r] + from[down + l] + from[down + r]) / 16;
+    }
+  }
+  let mean = 0; for (let i = 0; i < high.length; i++) mean += high[i] / high.length;
+  const byte = (v) => Math.max(0, Math.min(255, Math.round(128 + v * 127)));
+  for (let y = 0; y < h; y++) {
+    const up = at(y - 1, h) * w, on = y * w, down = at(y + 1, h) * w;
+    for (let x = 0; x < w; x++) {
+      const i = (on + x) * 4;
+      out[i] = byte((high[on + at(x - 1, w)] - high[on + at(x + 1, w)]) * deep);
+      out[i + 1] = byte((high[down + x] - high[up + x]) * deep);   // (the picture's rows go down, v goes up)
+      out[i + 2] = byte((mean - high[on + x]) * rough * 2);
+      out[i + 3] = 255;
+    }
+  }
+  const t = new THREE.DataTexture(out, w, h, THREE.RGBAFormat);
+  t.flipY = true; t.generateMipmaps = true; t.unpackAlignment = 4;
+  t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = tex.wrapS;
+  t.userData = { aniso: true };
+  textures.push(t);
+  return { normalMap: t };
 }
 
 export function applyAnisotropy(renderer) {

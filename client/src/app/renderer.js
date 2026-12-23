@@ -15,18 +15,23 @@ import * as THREE from 'three';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { World } from '../world/index.js';
+import { installLighting } from '../world/light-shaders.js';
 
 /**
  * ratio: the most device pixels drawn per CSS pixel (below 1, the browser scales the picture up);
- * shadows: shadow map size (0 = none), soft: soft filtering, every: shadow map redrawn every n frames;
+ * shadows: the sun's shadow map size (0 = none), soft: how its edges are blended (0 to 2, see SOFT), people: they cast
+ * shadows too, not only what stands still (that is drawn once: world/sun-shadows.js); air: the points a map's soft light
+ * is worked out for, once (world/light-volume.js; it costs memory and a second after a map is built, not frame time);
  * sky: 'full' or 'lite' (no clouds or plumes); ash: falling dust; aa: multisampling (at boot);
  * flashlight: the spot light zombies' nights give the player (a light more in every lit material).
  */
 export const PRESETS = {
-  HIGH:   { ratio: 1.5,  shadows: 2048, soft: true,  every: 1, sky: 'full', ash: true,  aa: true,  flashlight: true },
-  MEDIUM: { ratio: 1,    shadows: 1024, soft: true,  every: 2, sky: 'full', ash: true,  aa: false, flashlight: true },
-  LOW:    { ratio: 0.75, shadows: 0,    soft: false, every: 1, sky: 'lite', ash: false, aa: false, flashlight: false }
+  HIGH:   { ratio: 1.5,  shadows: 4096, soft: 2, people: true,  air: 2.4e6, sky: 'full', ash: true,  aa: true,  flashlight: true },
+  MEDIUM: { ratio: 1,    shadows: 2048, soft: 1, people: true,  air: 1.2e6, sky: 'full', ash: true,  aa: false, flashlight: true },
+  LOW:    { ratio: 0.75, shadows: 2048, soft: 0, people: false, air: 7e5,   sky: 'lite', ash: false, aa: false, flashlight: false }
 };
+/** The shadow filters (compiled into every lit material by three.js's names: world/light-shaders.js). */
+const SOFT = [THREE.BasicShadowMap, THREE.PCFShadowMap, THREE.PCFSoftShadowMap];
 
 let detected = 'HIGH';
 /** The preset in use: the setting, or what AUTO detected. */
@@ -60,10 +65,12 @@ export function createRenderer(canvas) {
   detected = detectQuality();
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: PRESETS[activeQuality()].aa, powerPreference: 'high-performance' });
   renderer.outputEncoding = THREE.sRGBEncoding;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMapping = THREE.CustomToneMapping;   // (the game's own curve: world/light-shaders.js)
   renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
-  renderer.shadowMap.type = PRESETS[activeQuality()].soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  renderer.shadowMap.autoUpdate = false;   // (three's own shadow pass never runs: world/sun-shadows.js draws them)
+  renderer.shadowMap.type = SOFT[PRESETS[activeQuality()].soft];
+  installLighting(renderer);
   renderer.autoClear = false;
   const scene = new THREE.Scene();
   // (near 0.1, not 0.05: twice the depth precision, so far surfaces close together don't flicker;
@@ -76,7 +83,6 @@ export function createRenderer(canvas) {
   return S.three;
 }
 
-let shadowEvery = 1, frameNo = 0;
 /** Dynamic resolution (AUTO only): a factor on the preset's pixel ratio, lowered while a match runs slow. */
 const dyn = { scale: 1, ceiling: 1, time: 0, frames: 0, good: 0, raisedAt: -1e9 };
 const MIN_SCALE = 0.6;
@@ -87,15 +93,12 @@ export function applyQuality() {
   if (Config.settings.quality !== 'AUTO') Object.assign(dyn, { scale: 1, ceiling: 1, good: 0 });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, q.ratio) * dyn.scale);
   renderer.setSize(innerWidth, innerHeight);
-  const type = q.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+  const type = SOFT[q.soft];
   if (renderer.shadowMap.type !== type) {
     // (the shadow filter is compiled into every lit material)
     renderer.shadowMap.type = type;
     [scene, vmScene].forEach((s) => s.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); }));
   }
-  shadowEvery = q.every;
-  renderer.shadowMap.autoUpdate = shadowEvery === 1;
-  renderer.shadowMap.needsUpdate = true;
   World.setGraphics(q);
 }
 
@@ -146,8 +149,6 @@ export function render(withViewmodel) {
   const info = renderer.info, autoReset = info.autoReset;
   info.autoReset = false;
   info.reset();
-  // (MEDIUM redraws the shadow map every other frame: the sun and the map stand still, only people move)
-  if (shadowEvery > 1 && frameNo++ % shadowEvery === 0) renderer.shadowMap.needsUpdate = true;
   renderer.clear();
   renderer.render(scene, camera);
   if (withViewmodel) {

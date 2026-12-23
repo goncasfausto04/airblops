@@ -3,7 +3,7 @@
  * after batching. Each storey uses half. UVs for the stone and pile still repeat.
  */
 import * as THREE from 'three';
-import { GLASS_FROM, HX, HZ, LOFT } from './layout.js';
+import { LOFT } from './layout.js';
 import { officeMats } from './materials.js';
 
 const SIZE = 1024, X = 16, Z = 13;  // pixels per metre, with a gutter around each floor
@@ -11,10 +11,11 @@ const u = (x) => SIZE / 2 + x * X;
 const v = (z, floor) => (floor ? 0.75 : 0.25) * SIZE + z * Z;
 
 // A desk top casts a wider, paler patch than a cabinet resting on the floor.
-// Keep the deepest shade where several parts of one piece overlap.
+// Keep the deepest shade where several parts of one piece overlap. (The soft light, world/light-volume.js, knows no
+// detail finer than its points, a hand or two apart: this is the last of it, right at the foot of things.)
 function contact(pixels, c, floor) {
   const gap = Math.max(0, c.minY - floor), radius = 0.48 + gap * 0.5;
-  const strength = 0.62 - gap * 0.58;
+  const strength = 0.4 - gap * 0.38;
   const left = Math.floor(u(c.aabbMinX - radius)), right = u(c.aabbMaxX + radius);
   const top = Math.floor(v(c.aabbMinZ - radius, floor)), bottom = v(c.aabbMaxZ + radius, floor);
   for (let j = top; j <= bottom; j++) for (let i = left; i <= right; i++) {
@@ -33,16 +34,6 @@ export function bake(parent, colliders) {
   for (const floor of [0, LOFT]) {
     for (const c of colliders) {
       if (c.move && c.maxY >= floor + 0.04 && c.minY <= floor + 0.8 && c.surface !== 'glass') contact(pixels, c, floor);
-    }
-    // Indirect daylight falls away from the three window walls.
-    for (let j = -HZ * Z; j < HZ * Z; j++) {
-      const row = (v(0, floor) + j) * SIZE + SIZE / 2, z = (j + 0.5) / Z;
-      const end = Math.max(0, GLASS_FROM - z);
-      for (let i = -HX * X; i < HX * X; i++) {
-        const side = HX - Math.abs((i + 0.5) / X);
-        const distance = Math.min(HZ - z, Math.sqrt(side * side + end * end));
-        pixels[row + i] *= 1 - 0.17 * Math.min(1, distance / 6);
-      }
     }
   }
   const atlas = new THREE.DataTexture(pixels, SIZE, SIZE, THREE.LuminanceFormat);

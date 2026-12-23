@@ -10,7 +10,8 @@
  * server, for accounts). The dev server makes everyone an admin; `admin: false` opens it with ?admin=0
  * (only an admin account is one). `storage` ({ key: value }) is put in local storage before the game
  * loads (e.g. attachments: { 'airblops.attachments': { '': { awp: { sight: 'iron' } } } }, '' the offline
- * player). FIREFOX overrides the browser path.
+ * player). `trace` makes every static part remember the lines of code that built it
+ * (mesh.userData.items, for lib/flicker.mjs). FIREFOX overrides the browser path.
  * threeUrl is the dev server's own three.js module: import it inside page.evaluate to get the
  * game's THREE instance (importing game modules by path may give a second instance).
  */
@@ -19,19 +20,24 @@ import puppeteer from 'puppeteer-core';
 export const GAME_URL = process.env.AIRBLOPS_URL || 'http://localhost:5173';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-export async function openGame({ width = 1280, height = 720, map = 'ponte', mode = 'FFA', players = 1, quality = 'HIGH', start = true, server = '', admin = true, storage = null } = {}) {
+export async function openGame({ width = 1280, height = 720, map = 'ponte', mode = 'FFA', players = 1, quality = 'HIGH', start = true, server = '', admin = true, storage = null, trace = false } = {}) {
   const browser = await puppeteer.launch({ browser: 'firefox', executablePath: process.env.FIREFOX || '/usr/bin/firefox', headless: true });
   const page = await browser.newPage();
   await page.setViewport({ width, height });
+  if (trace) await page.evaluateOnNewDocument(() => { window.__traceGeometry = true; });
   const errors = [];
-  page.on('pageerror', (e) => errors.push(String(e)));
+  let broken = '';
+  page.on('pageerror', (e) => { errors.push(String(e)); broken = broken || String(e); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   await page.goto(`${GAME_URL}/?debug&server=${encodeURIComponent(server)}${admin ? '' : '&admin=0'}`, { waitUntil: 'load' });   // '' = offline
   if (storage) {   // local storage the game reads once, at load: set it, then load again
     await page.evaluate((st) => { for (const [k, v] of Object.entries(st)) localStorage.setItem(k, JSON.stringify(v)); }, storage);
     await page.reload({ waitUntil: 'load' });
   }
-  await page.waitForFunction(() => window.airblops && window.airblops.World, { timeout: 30000 });
+  // (a module that fails to load says so at once: no point in waiting the whole time out)
+  for (const t0 = Date.now(); !(await page.evaluate(() => !!(window.airblops && window.airblops.World))); await sleep(100)) {
+    if (broken || Date.now() - t0 > 30000) { await browser.close(); throw new Error(`the game did not load: ${broken || 'nothing after 30 s'}`); }
+  }
   const threeUrl = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/deps/three.js')));
   await sleep(2000);
   if (start) {

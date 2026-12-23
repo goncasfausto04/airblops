@@ -30,7 +30,8 @@ export const MapEscritorio = {
   update: (dt) => outside.forEach((f) => f(dt)),
   DESC: 'An open-plan office five floors over Lisbon: two galleries and a bridge over the hall, plenty of cover, and the old town and the river outside.',
   VIEW: [-HX, HX, 0, CEILING, -HZ, HZ],
-  LIGHT: { ownSky: true, fog: 0xc3d9ec, fogD: 0.0007, hemi: 1.08, hemiSky: 0xf2f6ff, hemiGround: 0xb9b4aa, sunI: 1.65, unshadowed: { sunI: 0.55, hemi: 1.25 } },
+  AIR: [-HX - 3, HX + 3, -1, CEILING + 3, -HZ - 3, HZ + 3],
+  LIGHT: { ownSky: true, fog: 0xc3d9ec, fogD: 0.0007, sky: [1.5, 1.75, 2.1], ground: [0.7, 0.67, 0.62], sunI: 2.6, unshadowed: { sunI: 0.55 } },
   SHADOW: [37, 29], MINIMAP: 2.8, ORBIT: { rx: 14.4, rz: 10.2, h: 5.9, sway: 0.3 },
   MENU_SPOT: { x: 2.8, z: -10.4, yaw: Math.PI - 0.62 }
 };

@@ -9,7 +9,7 @@
  * (landmarks.js keepOut). Everything is far outside the shadow camera, so
  * nothing casts shadows; all buildings share four materials.
  *
- * API: city(B, M), townMaterials() -> { facade, modern, roof, flat }, houseRoof()
+ * API: city(B, M), townMaterials() -> { facade, modern, roof, flat }, houseRoof(), storeyHeight(n), wallsMeet(a, b)
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -63,8 +63,28 @@ export const houseRoof = () => Assets.getGeo('hipRoof', () => { const g = new TH
 /** Storeys to game height (exaggerated a little, like the footprints, so the city reads from the map). */
 export const storeyHeight = (n) => 2 + n * 2.1;
 
+/**
+ * Whether two buildings run into each other with walls that face the same way almost in one plane. Squeezed together,
+ * many do, and that far away the depth buffer can't tell two walls half a metre apart. A building: { x, z, w, d, turn }.
+ */
+export function wallsMeet(a, b) {
+  const quarter = Math.round((b.turn - a.turn) / (Math.PI / 2)), skew = Math.abs(b.turn - a.turn - quarter * Math.PI / 2);
+  if (skew > 0.22) return false;   // (walls that cross at more of an angle than this do it along a thin line)
+  // b's middle and half sizes along a's two axes, and three steps of the depth buffer at that distance
+  const cos = Math.cos(a.turn), sin = Math.sin(a.turn), dx = b.x - a.x, dz = b.z - a.z, near = Math.max(0.8, Math.hypot(b.x, b.z) ** 2 / 5.5e5);
+  const at = [dx * cos - dz * sin, dx * sin + dz * cos], half = quarter % 2 ? [b.d / 2, b.w / 2] : [b.w / 2, b.d / 2], A = [a.w / 2, a.d / 2];
+  return [0, 1].some((m) => Math.abs(at[1 - m]) < A[1 - m] + half[1 - m] && [-1, 1].some((side) => Math.abs(side * at[m] + half[m] - A[m]) < near + skew * half[1 - m]));
+}
+
 export function city(B, M) {
-  const mats = townMaterials();
+  const mats = townMaterials(), built = new Map(), square = (v) => Math.round(v / 40);
+  // Keeps a building and returns true, or false when a wall of it would meet a neighbour's in one plane
+  const fits = (b) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) if ((built.get(`${square(b.x) + i},${square(b.z) + j}`) || []).some((a) => wallsMeet(a, b))) return false;
+    const k = `${square(b.x)},${square(b.z)}`;
+    if (built.has(k)) built.get(k).push(b); else built.set(k, [b]);
+    return true;
+  };
   const { coords, n, c: cls, l } = grid();
   const isTown = (v) => v === CLS.urban || v === CLS.industrial;
   for (let iz = 0; iz < n - 1; iz++) for (let ix = 0; ix < n - 1; ix++) {
@@ -94,8 +114,8 @@ export function city(B, M) {
         if (keepOut(x, z) || !isTown(cellAt(x, z).cls)) continue;
         const g = groundAt(x, z);
         if (g < 0.5 - DROP) continue;
-        if (industrial) shed(B, mats, x, z, g, size, ry, r);
-        else building(B, mats, x, z, g, size, ry + (r(4) - 0.5) * 0.15, levels, !lisbonSide(x, z), r);
+        if (industrial) shed(B, mats, x, z, g, size, ry, r, fits);
+        else building(B, mats, x, z, g, size, ry + (r(4) - 0.5) * 0.15, levels, !lisbonSide(x, z), r, fits);
       }
     }
     // Woods and parks: clumps of trees
@@ -109,32 +129,32 @@ export function city(B, M) {
         if ((kind !== CLS.forest && kind !== CLS.park) || keepOut(x, z)) continue;
         const g = groundAt(x, z), s = tr * (0.7 + h(10 + t, 3) * 0.6);
         if (g < 0.5 - DROP) continue;
-        B.vis(Assets.sphGeo(1, 6, 4), M.grass, x, g + s * 0.55, z, { sx: s * 1.25, sy: s, sz: s * 1.25, tint: kind === CLS.forest ? 0x3d6334 : 0x4f7a3e, ...c });
+        B.vis(Assets.sphGeo(1, 6, 4), M.grass, x, g + s * 0.55, z, { sx: s * 1.25, sy: s, sz: s * 1.25, ry: h(10 + t, 4) * 6, tint: kind === CLS.forest ? 0x3d6334 : 0x4f7a3e, ...c });
       }
     }
   }
 }
 
 /** A house or apartment block: old (pastel, hip roof) or modern (flat roof, ribbon windows). */
-function building(B, mats, x, z, g, size, ry, levels, almada, r) {
+function building(B, mats, x, z, g, size, ry, levels, almada, r, fits) {
   const storeys = levels > 0 ? Math.max(2, Math.round(levels * (0.75 + r(5) * 0.5))) : (almada ? 5 + Math.floor(r(5) * 6) : 3 + Math.floor(r(5) * 3));
   const modern = storeys >= 8 || (almada && r(6) < 0.75);
   const H = storeyHeight(storeys), base = g - 2.5;
-  const f = B.frame(x, z, ry);
+  const f = B.frame(x, z, ry), w = size * (modern ? 0.9 + r(7) * 0.6 : 0.75 + r(7) * 0.5), d = size * (modern ? 0.6 + r(8) * 0.3 : 0.7 + r(8) * 0.4);
+  if (!fits({ x, z, w, d, turn: ry })) return;
   if (modern) {
-    const w = size * (0.9 + r(7) * 0.6), d = size * (0.6 + r(8) * 0.3);
     f.vis(Assets.boxGeo(w, H + 2.5, d), mats.modern, 0, base + (H + 2.5) / 2, 0, { tint: MODERN[Math.floor(r(9) * MODERN.length)], groundY: g, ...c });
     f.vis(Assets.boxGeo(w + 0.4, 0.5, d + 0.4), mats.flat, 0, g + H + 0.25, 0, { tint: 0x8d8a84, ...c });
   } else {
-    const w = size * (0.75 + r(7) * 0.5), d = size * (0.7 + r(8) * 0.4);
     f.vis(Assets.boxGeo(w, H + 2.5, d), mats.facade, 0, base + (H + 2.5) / 2, 0, { tint: PASTELS[Math.floor(r(9) * PASTELS.length)], groundY: g, ...c });
     f.vis(houseRoof(), mats.roof, 0, g + H, 0, { sx: w + 0.5, sy: Math.min(w, d) * 0.3, sz: d + 0.5, tint: ROOFS[Math.floor(r(10) * ROOFS.length)], ...c });
   }
 }
 
 /** Warehouse or workshop: long, low, flat-roofed. */
-function shed(B, mats, x, z, g, size, ry, r) {
+function shed(B, mats, x, z, g, size, ry, r, fits) {
   const w = size * (1.5 + r(7) * 0.8), d = size * (0.9 + r(8) * 0.5), H = 4 + r(9) * 3;
+  if (!fits({ x, z, w, d, turn: ry })) return;
   const f = B.frame(x, z, ry);
   f.vis(Assets.boxGeo(w, H + 2.5, d), mats.flat, 0, g - 2.5 + (H + 2.5) / 2, 0, { tint: SHEDS[Math.floor(r(10) * SHEDS.length)], groundY: g, ...c });
   f.vis(Assets.boxGeo(w + 0.3, 0.4, d + 0.3), mats.flat, 0, g + H + 0.2, 0, { tint: 0x77746f, ...c });

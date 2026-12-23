@@ -29,7 +29,8 @@ export const MapHangar = {
   },
   update: updateAir,
   setGraphics: (q) => setAir(q.sky !== 'lite'),
-  LIGHT: { night: 0.94, dusk: 0.8, fog: 0x4a2a18, fogD: 0.011, hemi: 0.6, hemiSky: 0x9db0d0, hemiGround: 0x4a3a2e, sun: 0xffd9a8, sunI: 3.1, unshadowed: { sunI: 0.9, hemi: 0.75 } },
+  AIR: [-24, 24, -1, 15, -32, 18],   // (3 m past the walls and the roof, 6 out of the doorway)
+  LIGHT: { night: 0.94, dusk: 0.8, fog: 0x4a2a18, fogD: 0.011, sky: [0.6, 0.55, 0.68], ground: [0.16, 0.12, 0.09], sun: 0xffd9a8, sunI: 2.6, unshadowed: { sunI: 0.9 } },
   SHADOW: [30, 30],
   HOME: {
     cam: [0.3, 1.35, 6.6], look: [-0.9, 1.95, 0], fov: 42,

@@ -209,8 +209,8 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
           let f = 1;
           if (it.ao) {
             const h = _v.y - groundY;
-            if (_n.y < -0.6) f = 0.55;
-            else if (_n.y < 0.6) { const s = Math.min(1, Math.max(0, h / 1.3)); f = 0.52 + 0.48 * (s * s * (3 - 2 * s)); }
+            if (_n.y < -0.6) f = 0.8;
+            else if (_n.y < 0.6) { const s = Math.min(1, Math.max(0, h / 0.5)); f = 0.75 + 0.25 * (s * s * (3 - 2 * s)); }
           }
           if (shade) f *= shade.getX(i);
           col[o * 3] = cr * f; col[o * 3 + 1] = cg * f; col[o * 3 + 2] = cb * f;
@@ -219,6 +219,7 @@ export function mergeGeometries(items, withColor = false, indexed = true) {
         o++;
       }
     }
+    it.end = o;   // (its vertices end here: a tool can tell whose a vertex is)
   }
   const out = new THREE.BufferGeometry();
   // copy out only what was used (shared vertices leave the tail of the buffers empty)

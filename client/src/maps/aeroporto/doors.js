@@ -10,7 +10,6 @@
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { fuselageLoft, holeReveals, resampleStations } from '../../world/aircraft.js';
-import { dimAtNight } from './cabin-materials.js';
 import { F, HULL, INSET, TS, doorRect, halfAt, liningHalf } from './hull.js';
 import { AC, OPEN_DOORS } from './layout.js';
 import { airframeMaterials } from './livery.js';
@@ -22,8 +21,7 @@ const SWING = [2.62, 2.1, 1.6, 1.6];
 let lining = null;
 export function doors(B, M) {
   const m = airframeMaterials();
-  // (lit by its own glow, as the cabin is)
-  if (!lining) lining = dimAtNight(new THREE.MeshStandardMaterial({ color: 0xb4b3ae, emissive: 0x55544f, roughness: 0.6, side: THREE.BackSide }));
+  if (!lining) lining = new THREE.MeshStandardMaterial({ color: 0xd2d1cc, roughness: 0.6, side: THREE.BackSide });
   AC.doors.forEach((xd, i) => [-1, 1].forEach((side) => {
     const open = OPEN_DOORS.some(([k, s]) => k === i && s === side);
     if (open) {

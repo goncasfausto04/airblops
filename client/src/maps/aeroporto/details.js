@@ -165,7 +165,7 @@ function hangarWall(B) {
     [-0.3, 0, 0.3].forEach((d) => box(0.82, 13.2, z + d, 0.03, 16.6, 0.04, 0xd9a520));
     box(0.08, 11, s * 25.6, 0.12, 21.8, 0.14, 0x7d8a94);
     onWall(B, 'smoke', x + 0.032, 2.2, s * 22.3, 0.8, Math.PI / 2); onWall(B, 'helmet', x + 0.032, 2.2, s * 21.3, 0.8, Math.PI / 2);
-    [20.8, 25].forEach((lz) => { box(0.3, 8.2, s * lz, 0.5, 0.1, 0.1, DARK); box(0.5, 8.1, s * lz, 0.34, 0.14, 0.6, DARK); box(0.5, 8.025, s * lz, 0.26, 0.02, 0.5, 0xffffff, m.lamp); });
+    [20.8, 25].forEach((lz) => { box(0.3, 8.2, s * lz, 0.5, 0.1, 0.1, DARK); box(0.5, 8.1, s * lz, 0.34, 0.14, 0.6, DARK); B.vis(Assets.boxGeo(0.26, 0.02, 0.5), m.lamp, x + 0.5, 8.025, s * lz, { ...c, tint: 0xffffff, lamp: 5 }); });
   });
 }
 

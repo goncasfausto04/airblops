@@ -225,7 +225,7 @@ function tractor(B, M, x, z, ry) {
   beacon(f, M, 0, 2.16, -0.6);
   // The deck: battery hatches, the tow hook and the buffers
   [-0.02, 0.62].forEach((lz) => f.vis(Assets.chamferBox(1.1, 0.05, 0.56, 0.02), P, 0, 1.0, lz + 0.25, { tint: 0x34393f }));
-  f.vis(Assets.boxGeo(1.36, 0.14, 0.1), M.rubber, 0, 0.42, -1.4); f.vis(Assets.boxGeo(1.36, 0.14, 0.1), M.rubber, 0, 0.42, 1.38);
+  f.vis(Assets.boxGeo(1.38, 0.14, 0.1), M.rubber, 0, 0.42, -1.4); f.vis(Assets.boxGeo(1.38, 0.14, 0.1), M.rubber, 0, 0.42, 1.38);
   f.vis(Assets.cylGeo(0.035, 0.035, 0.26, 8), M.steel, 0, 0.55, 1.46);
   f.vis(Assets.boxGeo(0.24, 0.05, 0.2), M.steel, 0, 0.46, 1.46, { tint: 0x6b7178 });
 }

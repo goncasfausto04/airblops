@@ -40,14 +40,15 @@ export function buildingMats() {
   });
   const mk = (o, uv, env = 0.5) => { const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...o }); m.userData.uv = uv; m.envMapIntensity = env; return m; };
   shared = {
-    clad: mk({ map: ribs, roughness: 0.6, metalness: 0.15 }, 3.2),
-    cast: mk({ map: cast, roughness: 0.9 }, 3),
-    plain: mk({ map: plain, roughness: 0.95 }, 2.6, 0.35),
+    clad: mk({ map: ribs, ...Assets.relief(ribs, 1.2), roughness: 0.6, metalness: 0.15 }, 3.2),
+    cast: mk({ map: cast, ...Assets.relief(cast, 1.6), roughness: 0.9 }, 3),
+    plain: mk({ map: plain, ...Assets.relief(plain, 2), roughness: 0.95 }, 2.6, 0.35),
     smooth: mk({ roughness: 0.5, metalness: 0.05 }, 2),
-    glass: mk({ roughness: 0.12, metalness: 0.6, emissive: 0x080d12 }, 2, 1),
-    lamp: mk({ emissive: 0xffdcae, emissiveIntensity: 0.9 }, 1),
+    glass: mk({ roughness: 0.12, metalness: 0.6 }, 2, 1),
+    lamp: mk({ emissive: 0xfff2e2, emissiveIntensity: 0.9 }, 1),
     red: mk({ emissive: 0xff2a1a, emissiveIntensity: 1.6 }, 1)
   };
+  shared.lamp.userData.lamp = true; shared.red.userData.glow = 0;   // (light-volume.js)
   return shared;
 }
 

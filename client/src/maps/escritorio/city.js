@@ -130,7 +130,9 @@ function flats(S, x0, z0, x1, z1, g, f, d, seed) {
   }
   S.quad([x1, g - 4, z0], [x0, g - 4, z0], [x0, y, z0], [x1, y, z0], R, WHITE, o); S.quad([x0, g - 4, z1], [x1, g - 4, z1], [x1, y, z1], [x0, y, z1], R, WHITE, o);
   S.quad([x0, y - 0.7, z1], [x1, y - 0.7, z1], [x1, y - 0.7, z0], [x0, y - 0.7, z0], FLAT, [0.86, 0.84, 0.82]);
-  [[x0, x0 + 0.3, z0, z1], [x1 - 0.3, x1, z0, z1], [x0, x1, z0, z0 + 0.3], [x0, x1, z1 - 0.3, z1]].forEach(([a, b, p, q]) => S.box(a, y - 0.7, p, b, y + 0.35, q, PLAIN, [0.92, 0.9, 0.86]));
+  // the parapet: a little out over the walls, which end behind it (in one plane they flicker)
+  const X0 = x0 - 0.12, X1 = x1 + 0.12, Z0 = z0 - 0.12, Z1 = z1 + 0.12;
+  [[X0, x0 + 0.3, Z0, Z1], [x1 - 0.3, X1, Z0, Z1], [X0, X1, Z0, z0 + 0.3], [X0, X1, z1 - 0.3, Z1]].forEach(([a, b, p, q]) => S.box(a, y - 0.7, p, b, y + 0.35, q, PLAIN, [0.92, 0.9, 0.86]));
   if (d > 200) return;
   S.box(x0 + 5, y - 0.7, z0 + 12, x0 + 11, y + 2.4, z0 + 19, PLAIN, [0.88, 0.86, 0.82], { topRect: FLAT });
   for (let k = 0; k < 4; k++) S.box(x0 + 3 + k * 2.8, y - 0.7, z0 + 4, x0 + 5 + k * 2.8, y + 0.5, z0 + 6, PLAIN, [0.72, 0.75, 0.78], { topRect: DARK });

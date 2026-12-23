@@ -1,11 +1,11 @@
 /**
- * The A350 cabin's materials, the canvases drawn for them, and its lights. The cabin is lit by its own
- * glow (low diffuse, little of the sky's environment, whose brown ground colour would tint the ceilings):
- * the mood lighting (cool light out of the ceiling's coves, warm light down the side walls) is painted
- * into the emissive maps, so it costs no lights. At night they drop to a quarter and flicker now and then;
- * the screens, the EXIT signs and the floor's path lights stay on.
+ * The A350 cabin's materials, the canvases drawn for them, and its lights. The mood lighting (cool light out
+ * of the ceiling's coves, warm light down the side walls) is painted into the emissive maps of the walls, the
+ * ceiling and the bins, and the map's soft light (world/light-volume.js) carries it on to the seats, the floor
+ * and the people: no real lights. At night they drop to a quarter and flicker now and then; the screens, the
+ * EXIT signs and the floor's path lights stay on.
  *
- * API: cabinMaterials(M), cabinNight(on), updateCabin(dt), dimAtNight(material), BIN_DOOR, PSU, PANEL (metres of one texture repeat)
+ * API: cabinMaterials(M), cabinNight(on), updateCabin(dt), BIN_DOOR, PSU, PANEL (metres of one texture repeat)
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -23,7 +23,7 @@ export function cabinMaterials(M) {
   const light = (color, k) => new THREE.MeshStandardMaterial({ color: 0x000000, emissive: color, emissiveIntensity: k, roughness: 1 });
   // (the maps' own seat cloth is already dark blue: here the tint is the colour)
   const cloth = M.seat.clone(); cloth.onBeforeCompile = M.seat.onBeforeCompile; cloth.customProgramCacheKey = M.seat.customProgramCacheKey;
-  cloth.color.setHex(0xffffff); cloth.emissive.setHex(0x0b0f18); cloth.vertexColors = true;
+  cloth.color.setHex(0xffffff); cloth.vertexColors = true;
   mats = {
     wall: glow(wallTex(), 0.46, { side: THREE.BackSide, roughness: 0.85 }),
     ceiling: glow(ceilingTex(), 0.62, { roughness: 0.9 }),
@@ -35,11 +35,16 @@ export function cabinMaterials(M) {
     bezel: std({ color: 0xb4b4b2, emissive: 0x83817c, roughness: 0.5 }),
     cool: light(0xbfd6ff, 1.5), warm: light(0xffe9cf, 1.35), path: light(0x3f7dff, 0.9),
     screen: sign(screenTex(), 0.95), exit: sign(exitTex(), 1.1),
-    cover: std({ map: coverTex(), color: 0xc4c4c4, emissive: 0x2c2c2b }),
+    cover: std({ map: coverTex() }),
     galley: glow(galleyTex(), 0.22, { roughness: 0.45 }), lav: glow(lavTex(), 0.25, { roughness: 0.6 }),
     seat: cloth, fabric: M.fabric, dark: M.dark, alu: M.alu
   };
-  ['wall', 'ceiling', 'bin', 'psu', 'plain', 'plastic', 'cap', 'bezel', 'cool', 'warm', 'cover', 'galley', 'lav'].forEach((k) => lights.set(mats[k], mats[k].emissiveIntensity));
+  ['wall', 'ceiling', 'bin', 'psu', 'plain', 'plastic', 'cap', 'bezel', 'cool', 'warm', 'galley', 'lav'].forEach((k) => {
+    const m = mats[k], day = m.emissiveIntensity;
+    lights.set(m, day); m.userData.shine = { day, night: day * NIGHT };
+  });
+  // (strips and signs a few centimetres wide: what is painted on the walls stands for their light)
+  ['cool', 'warm', 'path', 'screen', 'exit'].forEach((k) => { mats[k].userData.glow = 0; });
   return mats;
 }
 
@@ -48,9 +53,6 @@ const NIGHT = 0.26;
 const lights = new Map();       // material -> its daytime emissive intensity
 let night = false, flick = 0, nextFlick = 3;
 const dimTo = (k) => lights.forEach((ei, m) => { m.emissiveIntensity = ei * k; });
-
-/** Another of the cabin's glowing materials (the door linings, doors.js), dimmed along with the rest. */
-export function dimAtNight(m) { lights.set(m, m.emissiveIntensity); return m; }
 
 export function cabinNight(on) {
   night = on; flick = 0; nextFlick = 2 + Math.random() * 4;

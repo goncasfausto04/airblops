@@ -48,7 +48,7 @@ export function convoyLane(B, M) {
     car(B, M, s * 21.8, -22.6, Math.PI / 2 - s * 0.1, s < 0 ? 0x3a3f46 : 0x8c2f28, { len: 3.8, burnt: true });
     supplies(B, M, s * 29.5, -19.2, 1);
     cargo(B, M, s * 7.6, -14.8, 0, 1.3);
-    crate(B, s * 24.5, -13.2, 1.2); crate(B, s * 25.6, -13.4);
+    crate(B, s * 24.5, -13.2, 1.2); crate(B, s * 25.7, -13.4);
   });
 }
 

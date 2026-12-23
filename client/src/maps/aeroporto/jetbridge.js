@@ -40,7 +40,9 @@ export function jetBridge(B, mats) {
   });
   B.box(x, F + 2.05 + (H - 2.05) / 2, cabFront + 0.07, dw * 2, H - 2.05, 0.14, M.paint, paint);
   B.vis(doorSeal('jetCanopy', x, -1, -cabFront + 0.05, F + H - 0.13, F + H + 0.22), M.rubber, x, 0, 0, { sx: dw * 2 + 0.7, tint: 0x26282b });
-  B.box(x, F - 0.03, cabFront + 0.28, dw * 2, 0.06, 0.8, M.grating, { tint: 0x9aa0a6, surface: 'metal', map: false });   // sill plate
+  // The sill plate over the gap: its top a little over both floors, so neither shows through it
+  B.collider(x, F - 0.03, cabFront + 0.28, dw * 2, 0.06, 0.8, 0, { surface: 'metal', map: false });
+  B.vis(Assets.boxGeo(dw * 2, 0.06, 0.8), M.grating, x, F - 0.008, cabFront + 0.28, { tint: 0x9aa0a6 });
   B.vis(Assets.boxGeo(cw * 2 - 0.1, 0.02, Math.abs(cl) - 0.1), M.fabric, x, F + 0.005, cz, { tint: 0x40454d, groundY: F, cast: false });
   B.vis(Assets.boxGeo(1.1, 0.42, 0.04), gateSign(B), x, F + H - 0.45, cabBack + 0.12, { keepUV: true, cast: false });
   [-0.45, 0.45].forEach((dx) => B.vis(Assets.boxGeo(0.03, 0.26, 0.03), M.steel, x + dx, F + H - 0.12, cabBack + 0.12, { tint: 0x55595e, cast: false }));   // (hung from the ceiling)
@@ -63,7 +65,7 @@ export function jetBridge(B, mats) {
   const r = ROT.half, rz = JET.rotunda;
   B.box(x, F - 0.15, rz, r * 2, 0.3, r * 2, M.steel, paint);
   B.box(x, F + H + 0.15, rz, r * 2 + 0.2, 0.3, r * 2 + 0.2, M.paint, { ...paint, bevel: 0.08, ao: false });
-  B.vis(Assets.boxGeo(1.2, 0.02, 1.2), M.lightPanel, x, F + H - 0.01, rz, { cast: false });
+  B.vis(Assets.boxGeo(1.2, 0.02, 1.2), M.lightPanel, x, F + H - 0.01, rz, { cast: false, lamp: 1.6 });
   B.vis(Assets.boxGeo(r * 2 - 0.1, 0.02, r * 2 - 0.1), M.fabric, x, F + 0.005, rz, { tint: 0x40454d, groundY: F, cast: false });
   B.box(x, (F - 0.3) / 2, rz, 1.1, F - 0.3, 1.1, M.concPlain, { tint: 0xb6b3ac, surface: 'concrete' });
   const sideWall = (sz) => [-1, 1].forEach((s) => B.box(x + s * (r + w) / 2, F + H / 2, rz + sz * r, r - w, H, 0.16, M.paint, paint));
@@ -90,7 +92,7 @@ function corridor(B, M, x, w, z0, z1, o) {
   B.box(x, F - 0.15, cz, w * 2 + 0.3, 0.3, len, M.steel, shell);
   B.box(x, F + H + 0.14, cz, w * 2 + 0.36, 0.28, len, M.paint, { ...shell, ao: false });
   B.vis(Assets.boxGeo(w * 2 - 0.05, 0.02, len), M.fabric, x, F + 0.005, cz, { tint: 0x40454d, groundY: F, cast: false });
-  B.vis(Assets.boxGeo(0.5, 0.02, len - 0.4), M.lightPanel, x, F + H - 0.01, cz, { cast: false });
+  B.vis(Assets.boxGeo(0.5, 0.02, len - 0.4), M.lightPanel, x, F + H - 0.01, cz, { cast: false, lamp: 0.9 * len });
   [-1, 1].forEach((s) => {
     const wx = x + s * (w + 0.08);
     B.box(wx, F + 0.45, cz, 0.16, 0.9, len, M.paint, shell);

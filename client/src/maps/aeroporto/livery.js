@@ -33,9 +33,10 @@ export function airframeMaterials() {
     windowRing: std({ color: 0xbfc3c8, roughness: 0.4, metalness: 0.15, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     windowRingBlue: std({ color: 0x0c2a7a, roughness: 0.4, metalness: 0.15, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
     frame: std({ color: 0x3a3e44, roughness: 0.35, metalness: 0.6, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 }),
-    deckReveal: std({ color: 0x3b3f45, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x0e0f11 }),
+    deckReveal: std({ color: 0x3b3f45, roughness: 0.7, side: THREE.DoubleSide }),
     mask: std({ color: 0x0b0d10, roughness: 0.25, metalness: 0.3, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 }),
-    reveal: std({ color: 0xd9d8d3, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x2c2b29 }),
+    // (a glow of its own: a hand's breadth deep in the wall, the soft light can't tell it from the wall's inside)
+    reveal: std({ color: 0xd9d8d3, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x4a4945 }),
     cowl: std({ map: cowlTex(), roughness: 0.32, metalness: 0.12 }),
     lip: std({ color: 0xc3c8ce, roughness: 0.2, metalness: 0.85 }),
     inlet: std({ color: 0x8f959c, roughness: 0.5, metalness: 0.35 }),
@@ -47,6 +48,7 @@ export function airframeMaterials() {
     grey: std({ color: 0x959ca4, roughness: 0.45, metalness: 0.2, side: THREE.DoubleSide }),
     fin: std({ map: finTex(), roughness: 0.36, metalness: 0.12 })
   };
+  mats.reveal.userData.glow = 0;   // it lights nothing round it
   return mats;
 }
 

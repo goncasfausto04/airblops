@@ -149,7 +149,7 @@ function stool(P, O, x, z) {
 /** A shade on a cord from `top` down to y. */
 function pendant(P, M, O, x, z, y, top, tint) {
   P.vis(Assets.boxGeo(0.014, top - y - 0.1, 0.014), O.plain, x, (top + y + 0.1) / 2, z, { ...c, tint: C.dark, ao: false });
-  P.vis(Assets.cylGeo(0.05, 0.2, 0.2, 18), O.plain, x, y + 0.1, z, { ...c, tint, ao: false }); P.vis(Assets.cylGeo(0.15, 0.15, 0.02, 16), M.lightPanel, x, y - 0.002, z, { ...c, tint: 0xffe9c8, ao: false });
+  P.vis(Assets.cylGeo(0.05, 0.2, 0.2, 18), O.plain, x, y + 0.1, z, { ...c, tint, ao: false }); P.vis(Assets.cylGeo(0.15, 0.15, 0.02, 16), M.lightPanel, x, y - 0.002, z, { ...c, tint: 0xffe9c8, ao: false, lamp: 1.4 });
 }
 
 /** Two high-backed settles face to face across a table: walls of felt 1.55 m tall, open at both ends. */
@@ -260,7 +260,7 @@ function booth(B, M, O, x, z, dir) {
   f.box(-0.4, 0.45, 0, 0.42, 0.1, W - 0.16, O.plain, { tint: C.clay, ...cloth });
   f.box(-0.4, 0.2, 0, 0.36, 0.4, W - 0.16, O.plain, { tint: C.dark, ...wood });
   f.vis(face(W - 0.16, H, 0, 0, (W - 0.16) / 0.8, 1), O.slats, -D / 2 + 0.088, H / 2, 0, { ...c, keepUV: true, ry: Math.PI / 2, tint: 0xffffff });
-  f.vis(Assets.boxGeo(0.5, 0.02, 0.9), M.lightPanel, 0, H - 0.01, 0, { ...c, tint: 0xfff0d8 });
+  f.vis(Assets.boxGeo(0.5, 0.02, 0.9), M.lightPanel, 0, H - 0.01, 0, { ...c, tint: 0xfff0d8, lamp: 0.9 });
 }
 
 function meeting(B, M, O) {

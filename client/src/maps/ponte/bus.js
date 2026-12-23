@@ -24,6 +24,14 @@ const BANDS = { skirt: 1.25, lowWin: 2.32, upWin: 2.95, roofBand: 3.95 };
 /** Front and rear axles (z). */
 const ARCHES = [-3.4, 2.9];
 const CREAM = 0xd9d3c3, STRIPE = 0xc4532c, TEAL = 0x1f5c66, SOOT = 0x3a3632;
+/**
+ * How far out each layer of the body reaches past W on the sides and past L on the ends. Every layer has a plane
+ * of its own, 4 mm from the next: two of them in one plane flicker (round 107). The end walls wrap the sides'
+ * ends, and posts, seals and door frames stand further out in that order, on the inside too.
+ */
+const OUT = { stripe: 0.004, end: 0.008, endStripe: 0.012, post: 0.016, seal: 0.02, frame: 0.024 };
+/** A layer of a side wall: [thickness, x of its middle], from `inn` inside the panel's inner face to `out` past W. */
+const layer = (s, out, inn = out) => [0.08 + out + inn, s * (W - 0.04 + (out - inn) / 2)];
 
 export function bus(B, M) {
   const ST = BUS.stair, len = ST.steps * ST.run;
@@ -134,41 +142,48 @@ function sideWall(B, M, s, doors, body) {
       if (k >= 0) { const [p, q] = segs[k]; segs.splice(k, 1, [p, a - 0.62], [a + 0.62, q]); }
     });
     segs.forEach(([p, q], k) => B.vis(Assets.boxGeo(t, 0.75, q - p), M.paint, x, 0.675, (p + q) / 2, body(CREAM, i * 5 + k + (s > 0 ? 0 : 50))));
-    ARCHES.filter((a) => a > z0 && a < z1).forEach((a) => B.vis(Assets.boxGeo(t, 0.2, 1.24), M.paint, x, 1.15, a, body(CREAM, i + 9)));
-    B.vis(Assets.boxGeo(t + 0.01, 0.12, len), M.paint, x, 1.12, zm, { tint: STRIPE });
+    // Above it, over the arches too: the strip under the windows, with the stripe on its outside
+    B.vis(Assets.boxGeo(t, 0.2, len), M.paint, x, 1.15, zm, body(CREAM, i + 9));
+    B.vis(Assets.boxGeo(0.03, 0.12, len), M.paint, s * (W + OUT.stripe - 0.015), 1.12, zm, { tint: STRIPE });
     B.collider(x, BANDS.skirt / 2, zm, t, BANDS.skirt, len, 0, { surface: 'metal' });
-    windowBand(B, M, x, z0, z1, BANDS.skirt, BANDS.lowWin);
+    windowBand(B, M, s, z0, z1, BANDS.skirt, BANDS.lowWin);
   }
   // Doors and holes: a frame at each edge
-  doors.forEach(([a, b]) => [a, b].forEach((z) => B.vis(Assets.boxGeo(t + 0.02, BANDS.lowWin, 0.07), M.rubber, x, BANDS.lowWin / 2, z, {})));
+  const [ft, fx] = layer(s, OUT.frame);
+  doors.forEach(([a, b]) => [a, b].forEach((z) => B.vis(Assets.boxGeo(ft, BANDS.lowWin, 0.07), M.rubber, fx, BANDS.lowWin / 2, z, {})));
   // Above: the band between the decks (route board and livery), the upper windows, the roof band
   B.box(x, (BANDS.lowWin + BANDS.upWin) / 2, 0, t, BANDS.upWin - BANDS.lowWin, L * 2, M.paint, { tint: TEAL, surface: 'metal' });
   const ad = new THREE.MeshStandardMaterial({ map: B.signTex([{ text: 'CRUZE O TEJO', y: 0.55, size: 0.5 }], { w: 1024, h: 150, bg: '#1f5c66', fg: '#efe9dc' }), roughness: 0.6 });
   B.vis(Assets.boxGeo(0.02, 0.5, 4.8), ad, x + s * 0.045, 2.55, s * 1.2, { keepUV: true, cast: false, ry: s > 0 ? 0 : Math.PI });
-  windowBand(B, M, x, -L, L, BANDS.upWin, BANDS.roofBand);
+  windowBand(B, M, s, -L, L, BANDS.upWin, BANDS.roofBand);
   B.box(x, (BANDS.roofBand + BUS.roof) / 2, 0, t, BUS.roof - BANDS.roofBand, L * 2, M.paint, { tint: CREAM, surface: 'metal' });
 }
 
-/** Empty window frames between y0 and y1 along z0..z1: pillars, rubber seals, a movement-only collider. */
-function windowBand(B, M, x, z0, z1, y0, y1) {
+/** Empty window frames on side s, between y0 and y1 along z0..z1: posts, rubber seals, a movement-only collider. */
+function windowBand(B, M, s, z0, z1, y0, y1) {
   const len = z1 - z0, n = Math.max(1, Math.round(len / 1.15)), h = y1 - y0;
-  for (let k = 0; k <= n; k++) B.vis(Assets.boxGeo(0.1, h, 0.1), M.paint, x, (y0 + y1) / 2, z0 + (len * k) / n, { tint: 0x2a2d31 });
-  [y0, y1].forEach((y) => B.vis(Assets.boxGeo(0.1, 0.05, len), M.rubber, x, y, (z0 + z1) / 2, {}));
-  B.collider(x, (y0 + y1) / 2, (z0 + z1) / 2, 0.08, h, len, 0, { shot: false, surface: 'metal', map: false });
+  const [pt, px] = layer(s, OUT.post), [st, sx] = layer(s, OUT.seal, OUT.seal + 0.004);   // (+4 mm: clear of the lining inside)
+  // (the first and last post stand inside the band's ends: at the bus's corners they would stick out past the end walls)
+  for (let k = 0; k <= n; k++) B.vis(Assets.boxGeo(pt, h, 0.1), M.paint, px, (y0 + y1) / 2, z0 + (len * k) / n + (k ? k === n ? -0.046 : 0 : 0.046), { tint: 0x2a2d31 });
+  [y0, y1].forEach((y) => B.vis(Assets.boxGeo(st, 0.05, len), M.rubber, sx, y, (z0 + z1) / 2, {}));
+  B.collider(s * (W - 0.04), (y0 + y1) / 2, (z0 + z1) / 2, 0.08, h, len, 0, { shot: false, surface: 'metal', map: false });
 }
 
 /** Front (e = -1) or rear (e = +1) wall: bands [y0, y1, solid]. The open ones are broken-out windows. */
 function endWall(B, M, e, bands) {
   const z = e * (L - 0.04);
+  /** A layer of this wall: W + out to either side, L + out outward and `inn` past its inner face. */
+  const part = (sy, y, out, inn, mat, o) => B.vis(Assets.boxGeo((W + out) * 2, sy, 0.08 + out + inn), mat, 0, y, z + e * (out - inn) / 2, o);
   bands.forEach(([y0, y1, solid], k) => {
-    if (solid) B.box(0, (y0 + y1) / 2, z, W * 2, y1 - y0, 0.08, M.paint, { tint: k === 0 && e > 0 ? 0xbfb8a8 : CREAM, surface: 'metal' });
+    const y = (y0 + y1) / 2, h = y1 - y0;
+    B.collider(0, y, z, W * 2, h, 0.08, 0, solid ? { surface: 'metal' } : { shot: false, surface: 'metal', map: false });
+    if (solid) part(h, y, OUT.end, 0, M.paint, { tint: k === 0 && e > 0 ? 0xbfb8a8 : CREAM });
     else {
-      B.collider(0, (y0 + y1) / 2, z, W * 2, y1 - y0, 0.08, 0, { shot: false, surface: 'metal', map: false });
-      [-W + 0.05, W - 0.05, 0].forEach((x, i) => { if (i < 2 || y1 - y0 > 1.1) B.vis(Assets.boxGeo(0.1, y1 - y0, 0.1), M.paint, x, (y0 + y1) / 2, z, { tint: 0x2a2d31 }); });
-      [y0, y1].forEach((y) => B.vis(Assets.boxGeo(W * 2, 0.05, 0.1), M.rubber, 0, y, z, {}));
+      [-1, 1, 0].forEach((sx) => { if (sx || h > 1.1) B.vis(Assets.boxGeo(0.112, h, 0.08 + 2 * OUT.post), M.paint, sx * (W + OUT.post - 0.056), y, z, { tint: 0x2a2d31 }); });
+      [y0, y1].forEach((yy) => part(0.05, yy, OUT.seal, OUT.seal, M.rubber, {}));
     }
   });
-  B.vis(Assets.boxGeo(W * 2 + 0.02, 0.12, 0.1), M.paint, 0, 1.12, z, { tint: STRIPE });
+  part(0.12, 1.12, OUT.endStripe, -0.04, M.paint, { tint: STRIPE });
 }
 
 /**
@@ -181,9 +196,10 @@ function busStairs(B, M, x, zFoot, dir) {
   for (let i = 0; i < ST.steps; i++) {
     const top = h * (i + 1), z = zFoot + dir * (i + 0.5) * ST.run;
     B.collider(x, top - h / 2, z, ST.width, h, ST.run, 0, { surface: 'metal', map: false });
+    // (the nosing wraps the tread's front and ends, the riser ends inside the tread: no two in one plane)
     B.vis(Assets.boxGeo(ST.width, 0.04, ST.run + 0.01), M.rubber, x, top - 0.02, z, { tint: 0x3c4046 });
-    B.vis(Assets.boxGeo(ST.width, 0.03, 0.04), M.paint, x, top - 0.01, z - dir * (ST.run / 2 - 0.02), { tint: 0xe2b52c, cast: false });
-    B.vis(Assets.boxGeo(ST.width, h, 0.02), M.paint, x, top - h / 2, z - dir * ST.run / 2, { tint: 0x8f8a80 });
+    B.vis(Assets.boxGeo(ST.width + 0.012, 0.03, 0.04), M.paint, x, top - 0.01, z - dir * (ST.run / 2 - 0.011), { tint: 0xe2b52c, cast: false });
+    B.vis(Assets.boxGeo(ST.width - 0.01, h - 0.03, 0.02), M.paint, x, top - 0.03 - (h - 0.03) / 2, z - dir * (ST.run / 2 - 0.006), { tint: 0x8f8a80 });
     B.collider(x + side * (ST.width / 2 + 0.03), top - h + (h + 1.2) / 2, z, 0.06, h + 1.2, ST.run, 0, { shot: false, surface: 'metal', map: false });
   }
   const run = ST.steps * ST.run, slope = Math.hypot(run, BUS.upper), pitch = Math.atan2(BUS.upper, run);

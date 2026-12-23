@@ -38,7 +38,7 @@ export function grassAround(B, M, field, rects) {
 
 export function apron(B, M) {
   // Concrete slabs: every apron of the site plan (the grass round them: scenery.js, grassAround)
-  const slab = new THREE.MeshStandardMaterial({ map: slabTex(), vertexColors: true, roughness: 0.93 });
+  const paving = slabTex(), slab = new THREE.MeshStandardMaterial({ map: paving, ...Assets.relief(paving, 1.8, { rough: 0.3 }), vertexColors: true, roughness: 0.93 });
   slab.userData.uv = 10; slab.envMapIntensity = 0.4;
   APRONS.forEach(([x0, x1, z0, z1]) => B.vis(Assets.boxGeo(x1 - x0, 0.3, z1 - z0), slab, (x0 + x1) / 2, -0.15, (z0 + z1) / 2, c));
 
@@ -156,14 +156,16 @@ function floodlights(B, M) {
 // ---------------------------------------------------------------------------
 /** Two by two concrete slabs (5 m each) with sealed joints, tyre marks and weathering. */
 function slabTex() {
-  return Assets.pixelTex(256, (u, v, x, y) => {
-    const n = Assets.fbm(u * 8, v * 8, 8, 11, 4), fine = Assets.vnoise(u * 64, v * 64, 64, 3);
-    const slabId = Assets.hash(Math.floor(u * 2), Math.floor(v * 2), 4);
-    let g = 100 + slabId * 14 + (n - 0.5) * 30 + (fine - 0.5) * 12;
-    const jx = Math.min(x % 128, 128 - (x % 128)), jy = Math.min(y % 128, 128 - (y % 128));
-    if (jx < 1.5 || jy < 1.5) g = 58;
-    else if (jx < 3 || jy < 3) g -= 22;
-    return [g, g - 2, g - 6];
+  const { fbm, hash, vnoise } = Assets;
+  return Assets.pixelTex(1024, (u, v, x, y) => {
+    const n = fbm(u * 8, v * 8, 8, 11, 5), big = fbm(u * 2, v * 2, 2, 12, 3), fine = vnoise(u * 256, v * 256, 256, 3), grit = hash(x, y, 14);
+    const slabId = hash(Math.floor(u * 2), Math.floor(v * 2), 4), broom = vnoise(u * 6, v * 340, 340, 15);
+    let g = 121 + slabId * 15 + (n - 0.5) * 34 + (big - 0.5) * 26 + (fine - 0.5) * 12 + (grit - 0.5) * 17 + (broom - 0.5) * 7;
+    if (fine > 0.94) g -= 24;
+    // (the joints: sealed with tar, their edges chipped and dirty)
+    const j = Math.min(x % 512, 512 - (x % 512), y % 512, 512 - (y % 512)) + (vnoise(u * 90, v * 90, 90, 16) - 0.5) * 1.4;
+    if (j < 2.6) g = 58; else if (j < 5) g += 7; else g -= 13 * Math.exp(-(j - 5) / 26);
+    return [g * 1.01, g * 0.985, g * 0.94];
   });
 }
 

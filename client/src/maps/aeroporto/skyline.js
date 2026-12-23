@@ -11,7 +11,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { townMaterials } from '../ponte/city.js';
+import { townMaterials, wallsMeet } from '../ponte/city.js';
 import { buildingMats } from './building-parts.js';
 import { BLOCKS } from './skyline-data.js';
 
@@ -30,18 +30,23 @@ export function skyline(B, M, groundAt) {
 }
 
 /** A block of flats: its walls down into the land, a flat roof, the lift housing on it. */
-function flats(B, x, z, w, d, ry, g, storeys, tint, r) {
+function flats(B, x, z, w, d, ry, g, storeys, { tint, modern }, r) {
   const m = townMaterials(), f = B.frame(x, z, ry), H = storeys * STOREY;
-  f.vis(Assets.boxGeo(w, H + 4, d), storeys > 9 || r > 0.8 ? m.modern : m.facade, 0, g + H / 2 - 2, 0, { ...c, tint, groundY: g, uv: STOREY * 4 });
+  f.vis(Assets.boxGeo(w, H + 4, d), modern ? m.modern : m.facade, 0, g + H / 2 - 2, 0, { ...c, tint, groundY: g, uv: STOREY * 4 });
   f.vis(Assets.boxGeo(w + 0.5, 0.6, d + 0.5), m.flat, 0, g + H + 0.3, 0, { ...c, tint: 0xa9a196 });
   f.vis(Assets.boxGeo(Math.min(5, w * 0.3), 2.4, Math.min(4, d * 0.5)), m.flat, (r - 0.5) * w * 0.5, g + H + 1.8, 0, { ...c, tint });
 }
 
+/** The real blocks. Those whose walls meet almost in one plane share one paint, so nothing shows where they swap places. */
 function blocks(B, groundAt) {
+  const all = [];
   for (let i = 0; i < BLOCKS.length; i += 6) {
-    const [x, z, w, d, turn, storeys] = BLOCKS.slice(i, i + 6), r = (k) => Assets.hash(x, z, 120 + k);
-    flats(B, x, z, w, d, turn / 100, groundAt(x, z), storeys, WALLS[Math.floor(r(1) * WALLS.length)], r(2));
+    const [x, z, w, d, turn, storeys] = BLOCKS.slice(i, i + 6), r = (k) => Assets.hash(x, z, 120 + k), b = { x, z, w, d, turn: turn / 100 };
+    b.look = { tint: WALLS[Math.floor(r(1) * WALLS.length)], modern: storeys > 9 || r(2) > 0.8 };
+    all.forEach((a) => { if (a.look !== b.look && wallsMeet(a, b)) { const old = b.look; [...all, b].forEach((o) => { if (o.look === old) o.look = a.look; }); } });
+    all.push(Object.assign(b, { storeys, r: r(2) }));
   }
+  all.forEach((b) => flats(B, b.x, b.z, b.w, b.d, b.turn, groundAt(b.x, b.z), b.storeys, b.look, b.r));
 }
 
 // ---------------------------------------------------------------------------
@@ -118,6 +123,6 @@ function behind(B, M) {
   B.vis(B.plane(1900, 1300), M.grass, -620, -0.4, -770, { ...c, tint: 0x7b7a66, uv: 60 });
   for (let i = 0; i < 46; i++) {
     const r = (k) => Assets.hash(i, k, 141), d = 190 + r(1) * 520;
-    flats(B, -700 + i * 22 + r(2) * 14, -d, 18 + r(3) * 22, 11, (r(4) - 0.5) * 0.7, -0.4, 3 + Math.floor(r(5) * 5), WALLS[Math.floor(r(6) * WALLS.length)], r(7));
+    flats(B, -700 + i * 22 + r(2) * 14, -d, 18 + r(3) * 22, 11, (r(4) - 0.5) * 0.7, -0.4, 3 + Math.floor(r(5) * 5), { tint: WALLS[Math.floor(r(6) * WALLS.length)], modern: r(7) > 0.8 }, r(7));
   }
 }

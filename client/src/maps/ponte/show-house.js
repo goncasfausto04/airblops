@@ -180,7 +180,7 @@ export function showHouse(B, M, s) {
   });
   [2.5, 6.5, 9.5].forEach((d) => [F - 0.21, H - 0.01].forEach((y) => {
     B.vis(Assets.cylGeo(0.012, 0.012, 0.16, 5), M.dark, X(d), y - 0.08, 1.5, { cast: false });
-    B.vis(Assets.sphGeo(0.17, 12, 8), M.lightPanel, X(d), y - 0.3, 1.5, { cast: false, ao: false });
+    B.vis(Assets.sphGeo(0.17, 12, 8), M.lightPanel, X(d), y - 0.3, 1.5, { cast: false, ao: false, lamp: 5, lampColor: 0xf4f3ff, lampDrop: 0.45, lampSize: 1.8 });
   }));
 }
 

@@ -202,7 +202,7 @@ function lightTower(B, M, x, z, ry) {
   f.vis(Assets.boxGeo(1.7, 0.08, 0.08), P, 0, 7.6, -0.9, dark);
   [-0.6, 0.6].forEach((lx) => [7.38, 7.84].forEach((y) => {
     f.vis(Assets.chamferBox(0.6, 0.4, 0.18, 0.04), M.dark, lx, y, -0.84);
-    f.vis(Assets.boxGeo(0.52, 0.32, 0.02), M.lightPanel, lx, y, -0.745, c0);
+    f.vis(Assets.boxGeo(0.52, 0.32, 0.02), M.lightPanel, lx, y, -0.745, { ...c0, lamp: 10, lampTo: [0, -0.5, 0.87] });
   }));
   f.col(0, 4.4, -0.9, 0.2, 6.5, 0.2, { surface: 'metal', map: false });
 }

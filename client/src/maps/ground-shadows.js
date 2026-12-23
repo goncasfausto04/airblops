@@ -1,5 +1,6 @@
 /**
- * Static contact shadows for Ponte and the airport. Four masks share one transparent batch.
+ * Static contact shadows for Ponte and the airport: the last of the shade, right at the foot of things (the rest is the
+ * map's soft light, world/light-volume.js). Four masks share one transparent batch.
  * Use baseShade under vehicles, solidShade under cover, patch for distant props,
  * gearShade and tyreContact for wheels, seatShade on cabin floors.
  * axle and wheel pair the vehicle kit with its tyre shadows.
@@ -20,8 +21,8 @@ function masks() {
 
     const d2 = a * a + b * b;
     let alpha;
-    if (tile === FAR) alpha = 215 * smooth(edge(a) * edge(b));
-    else if (tile === BODY) alpha = 159 * smooth(Math.max(0, 1 - a ** 4)) * smooth(Math.max(0, 1 - b ** 3));
+    if (tile === FAR) alpha = 85 * smooth(edge(a) * edge(b));
+    else if (tile === BODY) alpha = 65 * smooth(Math.max(0, 1 - a ** 4)) * smooth(Math.max(0, 1 - b ** 3));
     else if (tile === GEAR) alpha = 103 * Math.max(0, 1 - d2) ** 2;
     else alpha = 151 * Math.exp(-13 * d2) + 77 * Math.max(0, 1 - d2) ** 3;
     return [alpha, alpha, alpha];

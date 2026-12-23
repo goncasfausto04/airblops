@@ -107,7 +107,7 @@ function buildMachine(scene, set, spot) {
     { text: p.desc.split(' · ')[0], y: 0.42, size: 0.052, weight: 500 },
     { text: String(p.price), y: 0.78, size: 0.17, color: '#ffe9a0' }
   ], { w: 512, h: 740, bg: '#0d1014', fg: p.color, border: p.color }), 0, 1.25, -0.386, { cast: false });
-  add(g, Assets.boxGeo(0.95, 0.1, 0.77), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.6), toneMapped: false }), 0, 2.0, 0, { cast: false });
+  add(g, Assets.boxGeo(0.97, 0.1, 0.77), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.6), toneMapped: false }), 0, 2.0, 0, { cast: false });
   add(g, Assets.boxGeo(0.3, 0.2, 0.06), std({ color: 0x111317 }), 0, 0.42, -0.39);
   scene.add(g);
   g.visible = false;

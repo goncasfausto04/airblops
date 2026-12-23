@@ -1,8 +1,9 @@
 /**
- * Lighting and atmosphere: a bright Lisbon sun with shadows, a sky-blue
- * hemisphere fill, a procedural sky dome (blue sky, drifting clouds, a few
- * smoke plumes on the horizon and a distant mushroom cloud), image-based
- * lighting (PMREM) built from that sky, light haze and a little drifting dust.
+ * Lighting and atmosphere: a bright Lisbon sun with shadows, the light of the
+ * sky and the ground (how much of it reaches a spot is worked out per map:
+ * light-volume.js), a procedural sky dome (blue sky, drifting clouds, a few
+ * smoke plumes on the horizon and a distant mushroom cloud), its picture for
+ * reflections (PMREM), light haze and a little drifting dust.
  *
  * Zombies plays at night (setMood('night')): the same sky darkened under a
  * dim moon and stars, the mushroom cloud's core still glowing, a night PMREM
@@ -11,28 +12,54 @@
  * night is a little lighter instead; adding or removing a light recompiles
  * every material, so it only changes with the preset).
  *
- * An indoor map has its own daylight (setLight, a map's LIGHT): more fill, as no lamp is a real light, and no dust.
+ * An indoor map has its own daylight (setLight, a map's LIGHT), and no dust.
  */
 import * as THREE from 'three';
+import { Assets } from '../assets/index.js';
 import { createAsh, setAsh, updateAsh } from './ash.js';
+import { fadeVolume, setOpenAir } from './light-volume.js';
 import { SUN_DIR } from './state.js';
+import { setShadowMap, staleShadows } from './sun-shadows.js';
 
 let sunLight = null, hemiLight = null, skyMesh = null, skyMat = null, envTex = null, rendererRef = null, sceneRef = null;
 let nightEnv = null, mood = 'day', flash = null, flashOn = false;
 const _size = new THREE.Vector2(), _fwd = new THREE.Vector3(), _right = new THREE.Vector3();
 
-/** Light, fog and sky for each mood (night: lowLit is the low preset's, with no flashlight). */
+/**
+ * Light, fog and sky for each mood (night: lowLit is the low preset's, with no flashlight). sky: the light the open sky
+ * throws on a white surface facing up; ground: the light the ground round the map throws on one facing down (both linear,
+ * a neutral grey: a brown one tinted every underside olive, the wings' above all). lamps: how much of the lamps' light (1).
+ */
 const MOODS = {
-  day: { hemiSky: 0xd4e4ff, hemiGround: 0x6b6964, hemi: 0.69, sun: 0xfff0dc, sunI: 2.12, fog: 0xc2cbd1, fogD: 0.00108, night: 0 },
-  night: { hemiSky: 0x5a6a92, hemiGround: 0x23242a, hemi: 0.245, sun: 0xa7b8dc, sunI: 0.34, fog: 0x0b0c11, fogD: 0.0175, night: 1, lowLit: { hemi: 0.42, sunI: 0.5 } }
+  day: { sky: [0.5, 0.63, 0.87], ground: [0.4, 0.385, 0.365], sun: 0xffefdb, sunI: 3.15, fog: 0xc3d1dc, fogD: 0.0009, night: 0 },
+  night: { sky: [0.022, 0.029, 0.056], ground: [0.005, 0.005, 0.007], sun: 0xa7b8dc, sunI: 0.32, fog: 0x06070a, fogD: 0.0175, night: 1, lamps: 0.32, lowLit: { sky: [0.04, 0.052, 0.098], sunI: 0.48 } }
 };
 
 /** Horizontal direction of the mushroom cloud (south-west, beyond the river and the bridge). */
 const BOMB_DIR = new THREE.Vector2(0.24, -0.97).normalize();   // far up the estuary, beyond Cacilhas (game north-north-east)
 
+let puffTex = null;
+/** The sky's one noise picture (clouds, smoke): looked up a few times a pixel in place of working noise out there. */
+function puffs() {
+  if (puffTex) return puffTex;
+  const { fbm, vnoise } = Assets, N = 256, d = new Uint8Array(N * N * 4), stretch = (v, k) => Math.max(0, Math.min(255, 255 * (0.5 + (v - 0.5) * k)));
+  // (heaps: noise folded over itself, so its tops are round and the gaps between them sharp)
+  const heap = (u, v, f, seed) => { let s = 0, a = 0.5, n = 0; for (let o = 0; o < 5; o++) { s += a * (1 - Math.abs(vnoise(u * f, v * f, f, seed + o) * 2 - 1)); n += a; a *= 0.5; f *= 2; } return s / n; };
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+    const u = x / N, v = y / N, i = (y * N + x) * 4;
+    d[i] = stretch(fbm(u * 5, v * 5, 5, 201, 5) * 0.7 + heap(u, v, 8, 211) * 0.3, 1.9);
+    d[i + 1] = stretch(heap(u, v, 6, 221), 1.7);
+    d[i + 2] = stretch(fbm(u * 4, v * 24, 24, 231, 5), 2);
+    d[i + 3] = stretch(fbm(u * 6, v * 6, 6, 241, 4), 2);
+  }
+  puffTex = new THREE.DataTexture(d, N, N, THREE.RGBAFormat);
+  puffTex.wrapS = puffTex.wrapT = THREE.RepeatWrapping; puffTex.magFilter = THREE.LinearFilter; puffTex.minFilter = THREE.LinearMipmapLinearFilter; puffTex.generateMipmaps = true;
+  return puffTex;
+}
+
 function makeSky() {
   skyMat = new THREE.ShaderMaterial({
-    uniforms: { sunDir: { value: SUN_DIR.clone() }, time: { value: 0 }, sunBoost: { value: 1 }, bombDir: { value: BOMB_DIR.clone() }, night: { value: 0 }, dusk: { value: 0 } },
+    uniforms: { sunDir: { value: SUN_DIR.clone() }, time: { value: 0 }, sunBoost: { value: 1 }, bombDir: { value: BOMB_DIR.clone() }, night: { value: 0 }, dusk: { value: 0 }, puffs: { value: puffs() } },
     vertexShader: `
       varying vec3 vDir;
       void main() {
@@ -44,19 +71,18 @@ function makeSky() {
       uniform vec3 sunDir; uniform float time; uniform float sunBoost; uniform vec2 bombDir; uniform float night; uniform float dusk;
       varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
-      float noise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
-        return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x), f.y); }
-      float fbm(vec2 p) { float s = 0.0, a = 0.5; for (int i = 0; i < 5; i++) { s += a * noise(p); p = p * 2.03 + 1.7; a *= 0.5; } return s; }
+      uniform sampler2D puffs;   // (r: billows, g: finer ones, b: streaks, a: wisps; seamless)
+      float dense(vec2 p) { return texture2D(puffs, p * 0.11).r * 0.62 + texture2D(puffs, p * 0.37 + 0.3).g * 0.38; }
       /** Signed angle from direction a to b in the horizontal plane. */
       float angleTo(vec2 a, vec2 b) { return atan(a.x * b.y - a.y * b.x, dot(a, b)); }
       void main() {
         vec3 d = normalize(vDir);
         float h = max(d.y, 0.0);
-        vec3 zenith = vec3(0.20, 0.42, 0.78), horizon = vec3(0.78, 0.80, 0.80), ground = vec3(0.40, 0.39, 0.36);
-        vec3 col = mix(horizon, zenith, pow(h, 0.42));
+        vec3 zenith = vec3(0.085, 0.235, 0.62), horizon = vec3(0.66, 0.76, 0.86), ground = vec3(0.40, 0.39, 0.36);
+        vec3 col = mix(horizon, zenith, 1.0 - exp(-h * 3.4));
         if (d.y < 0.0) col = mix(horizon * 0.92, ground, clamp(-d.y * 5.0, 0.0, 1.0));
         float sd = max(dot(d, sunDir), 0.0);
-        col += vec3(1.0, 0.85, 0.6) * pow(sd, 5.0) * 0.16;
+        col += vec3(1.0, 0.85, 0.6) * pow(sd, 6.0) * 0.17;
         col += vec3(1.0, 0.92, 0.75) * pow(sd, 48.0) * 0.4 * sunBoost;
         col += vec3(1.0, 0.97, 0.9) * smoothstep(0.9991, 0.9995, sd) * 3.5 * sunBoost;
         float el = asin(clamp(d.y, -1.0, 1.0));
@@ -72,36 +98,37 @@ function makeSky() {
           float dx = angleTo(vec2(sin(a), cos(a)), flat2) - el * 0.9;
           float w = 0.005 + el * 0.22;
           if (abs(dx) > 3.5 * w || el > top) continue;   // exp(-12) and beyond: invisible
-          float n = fbm(vec2(dx * 60.0, el * 30.0 - time * 0.15 + fi * 5.0));
+          float n = texture2D(puffs, vec2(dx * 7.0, el * 3.6 - time * 0.018 + fi * 0.6)).r;
           float m = exp(-(dx / w) * (dx / w)) * smoothstep(top, top * 0.3, el) * smoothstep(-0.004, 0.006, el) * (0.45 + 0.75 * n);
           col = mix(col, mix(vec3(0.34, 0.33, 0.33), horizon, 0.3 + el), clamp(m, 0.0, 0.7));
         }
         #endif
-        // Clouds (the lite sky, for the low graphics setting, has none: they are its costliest part)
+        // Clouds on a level sheet: heaps lit from the sun's side, dark where the cloud towards the sun is thick, a bright rim
+        // against the sun, and high streaks of ice above them (the lite sky, for the low graphics setting: heaps only)
         float cloudAmt = 0.0;
+        vec2 uv = d.xz / (h + 0.11) + vec2(time * 0.012, time * 0.005);
+        float thick = dense(uv), high = smoothstep(0.015, 0.2, d.y);
         #ifndef LITE
-        if (d.y > 0.0) {
-          vec2 uv = d.xz / (d.y + 0.12) * 1.1 + vec2(time * 0.01, time * 0.004);
-          float c = fbm(uv);
-          c = smoothstep(0.46, 0.82, c) * smoothstep(0.0, 0.25, d.y);
-          if (c > 0.0) {   // the shading noise only where there is a cloud
-            vec3 cloud = mix(vec3(0.62, 0.66, 0.72), vec3(1.0, 0.99, 0.96), clamp(fbm(uv + sunDir.xz * 0.35) * 1.3, 0.0, 1.0));
-            cloud += vec3(1.0, 0.8, 0.5) * pow(sd, 10.0) * 0.25;
-            col = mix(col, cloud, c * 0.85);
-            cloudAmt = c;
-          }
-        }
+        float ice = texture2D(puffs, uv * vec2(0.05, 0.13) + 0.6).b * texture2D(puffs, uv * 0.6).a;
+        col = mix(col, vec3(0.93, 0.96, 1.0), smoothstep(0.16, 0.62, ice) * high * 0.55);
+        thick += (texture2D(puffs, uv * 1.7).g - 0.5) * 0.1;
+        float before = dense(uv + sunDir.xz * 0.42);
+        #else
+        float before = thick;
         #endif
+        float c = smoothstep(0.555, 0.69, thick);
+        if (c > 0.0) {
+          float lit = exp(-max(before - 0.48, 0.0) * 4.6) * (1.0 - 0.25 * smoothstep(0.6, 0.8, thick));
+          vec3 cloud = mix(vec3(0.42, 0.49, 0.6), vec3(1.12, 1.08, 1.02), lit);
+          cloud += vec3(1.0, 0.86, 0.62) * pow(sd, 10.0) * (0.25 + 0.7 * (1.0 - c));
+          cloudAmt = c * high * 0.94;
+          col = mix(col, mix(horizon, cloud, 0.35 + 0.65 * high), cloudAmt);
+        }
         // Mushroom cloud: dark billowing stem and cap with a fiery core, lit on top
         float az = angleTo(bombDir, flat2);
         vec3 fire = vec3(0.0);
         if (abs(az) < 0.45 && el > -0.02 && el < 0.45) {
-          #ifdef LITE
-          float n = 0.5 + 0.25 * sin(az * 60.0 + el * 40.0), n2 = 0.5;
-          #else
-          float n = fbm(vec2(az * 34.0, el * 34.0 - time * 0.03));
-          float n2 = fbm(vec2(az * 85.0 + 4.0, el * 85.0 + time * 0.05));
-          #endif
+          float n = texture2D(puffs, vec2(az * 4.2, el * 4.2 - time * 0.004)).r, n2 = texture2D(puffs, vec2(az * 9.0 + 0.4, el * 9.0 + time * 0.005)).g;
           const float capY = 0.28, capW = 0.15, capH = 0.075;
           float dCap = length(vec2(az / capW, (el - capY) / (el < capY ? capH * 0.7 : capH)));
           float cap = smoothstep(1.05, 0.8, dCap + (n - 0.5) * 0.55 + (n2 - 0.5) * 0.2);
@@ -121,7 +148,7 @@ function makeSky() {
         // Night: the same sky, dark (clouds show as dim shapes), a reddish glow low on the horizon
         // from the fires, the moon where the sun was, stars between the clouds
         if (night > 0.0) {
-          vec3 dark = col * vec3(0.045, 0.05, 0.085) + mix(vec3(0.055, 0.03, 0.026), vec3(0.004, 0.006, 0.014), pow(h, 0.3));
+          vec3 dark = col * vec3(0.022, 0.032, 0.075) + mix(vec3(0.045, 0.022, 0.018), vec3(0.002, 0.004, 0.012), pow(h, 0.3));
           if (d.y < 0.0) dark = vec3(0.012, 0.012, 0.016);
           dark += fire * 0.55;
           if (dusk > 0.0) dark += (vec3(0.85, 0.26, 0.05) * exp(-max(el, 0.0) * 9.0) + vec3(0.16, 0.07, 0.09) * exp(-max(el, 0.0) * 2.2)) * dusk * (1.0 - cloudAmt * 0.5);
@@ -129,7 +156,7 @@ function makeSky() {
           dark += vec3(0.2, 0.24, 0.32) * pow(sd, 400.0) * 0.6;
           #ifndef LITE
           vec2 sp = d.xz / (d.y + 0.35) * 220.0;
-          float star = step(0.9965, hash(floor(sp))) * smoothstep(0.05, 0.35, d.y) * (1.0 - cloudAmt);
+          float star = d.y > 0.0 ? 1.0 : 0.0; star *= step(0.9965, hash(floor(sp))) * smoothstep(0.05, 0.35, d.y) * (1.0 - cloudAmt);
           dark += vec3(0.55, 0.58, 0.65) * star * (1.0 - dusk * 0.75) * (0.5 + 0.5 * hash(floor(sp) + 7.0));
           #endif
           col = mix(col, dark, night);
@@ -154,6 +181,7 @@ function makeEnvironment(renderer, night = false) {
     const envScene = new THREE.Scene();
     const s = new THREE.Mesh(new THREE.SphereGeometry(50, 32, 16), skyMat.clone());
     s.material.uniforms.sunBoost.value = 0.25;
+    s.material.uniforms.puffs.value = puffs();   // (the copy would upload its own)
     s.material.uniforms.night.value = night ? 1 : 0;
     envScene.add(s);
     // ground bounce
@@ -169,10 +197,8 @@ function makeEnvironment(renderer, night = false) {
 /** Add lights, sky, environment map and fog to the scene. */
 export function initEnvironment(scene, renderer) {
   rendererRef = renderer; sceneRef = scene;
-  // (the ground colours are a neutral grey: both maps stand on concrete or asphalt, and the old brown
-  // tinted every underside olive, the wings' above all)
-  hemiLight = new THREE.HemisphereLight(0xd4e4ff, 0x6b6964, 0.55);
-  scene.add(hemiLight);
+  // (WebGL 1 has no soft light: the same everywhere)
+  if (!renderer.capabilities.isWebGL2) { hemiLight = new THREE.HemisphereLight(0xffffff, 0xffffff, 1); scene.add(hemiLight); }
   sunLight = new THREE.DirectionalLight(0xfff0dc, 2.3);
   sunLight.position.copy(SUN_DIR).multiplyScalar(90);
   sunLight.castShadow = false;   // (the graphics preset switches them on: setGraphics)
@@ -192,8 +218,8 @@ export function initEnvironment(scene, renderer) {
 
 let indoor = null, ashOn = true;
 /**
- * The active map's own daylight, or null: { hemi, hemiSky, hemiGround, sunI, unshadowed: { ... } } over the day's
- * (unshadowed: without sun shadows, where the sun comes through the ceiling). A haze of its own: fog, fogD.
+ * The active map's own daylight, or null: { sky, ground, sun, sunI, unshadowed: { ... } } over the day's (unshadowed:
+ * without sun shadows, on WebGL 1, where the sun comes through the ceiling). A haze of its own: fog, fogD.
  * ownSky: the map brings its own sky, and the war's isn't drawn. night (0..1): the war's sky that dark; dusk (0..1): its
  * horizon still burning orange.
  */
@@ -205,14 +231,26 @@ export function setLight(light) {
   setMood(mood);
 }
 
+const sunColor = new THREE.Color();
+/** The light at a time of day: by day a map's own, if it has one (`own`). */
+function moodOn(own, name) {
+  if (own && name === 'day') return { ...MOODS.day, ...own, ...(rendererRef.capabilities.isWebGL2 ? {} : own.unshadowed) };
+  return { ...MOODS[name], ...(flashOn ? {} : MOODS[name].lowLit) };
+}
+/** What a map's soft light is worked out from (light-volume.js) at a time of day. */
+export function lightOf(map, name = 'day') {
+  const m = moodOn(map.LIGHT, name);
+  return { name, sun: sunColor.setHex(m.sun).multiplyScalar(m.sunI).toArray(), sky: m.sky, ground: m.ground, lamps: m.lamps ?? 1 };
+}
+
 /** Day or night ('day' | 'night'): sky, lights, fog, image-based lighting and the flashlight. */
 export function setMood(name) {
   mood = MOODS[name] ? name : 'day';
-  if (!hemiLight) return;
-  const m = indoor && mood === 'day' ? { ...MOODS.day, ...indoor, ...(sunLight.castShadow ? {} : indoor.unshadowed) } : MOODS[mood];
-  const lit = m.lowLit && !flashOn ? m.lowLit : {};
-  hemiLight.color.setHex(m.hemiSky); hemiLight.groundColor.setHex(m.hemiGround); hemiLight.intensity = lit.hemi ?? m.hemi;
-  sunLight.color.setHex(m.sun); sunLight.intensity = lit.sunI ?? m.sunI;
+  if (!sunLight) return;
+  const m = moodOn(indoor, mood);
+  setOpenAir(m.sky, m.ground);
+  if (hemiLight) { hemiLight.color.fromArray(m.sky); hemiLight.groundColor.fromArray(m.ground); }
+  sunLight.color.setHex(m.sun); sunLight.intensity = m.sunI;
   sceneRef.fog.color.setHex(m.fog); sceneRef.fog.density = m.fogD;
   skyMat.uniforms.night.value = m.night; skyMat.uniforms.dusk.value = m.dusk || 0;
   if (m.night && !nightEnv && rendererRef) nightEnv = makeEnvironment(rendererRef, true);
@@ -222,17 +260,16 @@ export function setMood(name) {
 export const getMood = () => mood;
 
 /**
- * Apply a graphics preset's world side: shadows (map size, 0 = off), the sky (lite: no clouds or
- * smoke plumes, a smooth mushroom cloud) and the falling dust.
+ * Apply a graphics preset's world side: the sun's shadows (map size, 0 = off, and whether people cast them too; none on
+ * WebGL 1, see sun-shadows.js), the sky (lite: no clouds or smoke plumes, a smooth mushroom cloud) and the falling dust.
  */
-export function setGraphics({ shadows, sky, ash, flashlight = true }) {
+export function setGraphics({ shadows, people = true, sky, ash, flashlight = true }) {
   if (sunLight) {
-    sunLight.castShadow = shadows > 0;
-    if (shadows > 0 && sunLight.shadow.mapSize.x !== shadows) {
-      sunLight.shadow.mapSize.set(shadows, shadows);
-      sunLight.shadow.normalBias = 0.03 * (2048 / shadows);   // (bigger texels need more: acne otherwise)
-      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
-    }
+    const size = rendererRef.capabilities.isWebGL2 ? shadows : 0;
+    sunLight.castShadow = size > 0;
+    if (size > 0) sunLight.shadow.mapSize.set(size, size);
+    setShadowMap({ size, moving: people });
+    fitShadow();
   }
   if (skyMat && ('LITE' in skyMat.defines) !== (sky === 'lite')) {
     if (sky === 'lite') skyMat.defines.LITE = ''; else delete skyMat.defines.LITE;
@@ -240,7 +277,6 @@ export function setGraphics({ shadows, sky, ash, flashlight = true }) {
   }
   ashOn = ash;
   setAsh(ashOn && !indoor);
-  if (indoor) setMood(mood);   // (its light depends on the shadows)
   if (flash && sceneRef && flashlight !== flashOn) {
     flashOn = flashlight;
     if (flashOn) sceneRef.add(flash, flash.target); else sceneRef.remove(flash, flash.target);
@@ -253,9 +289,20 @@ export function setShadowBox(halfW = 48, halfH = 44) {
   if (!sunLight) return;
   Object.assign(sunLight.shadow.camera, { left: -halfW, right: halfW, top: halfH, bottom: -halfH, far: 150 + Math.max(halfW, halfH) });
   sunLight.shadow.camera.updateProjectionMatrix();
+  fitShadow();
 }
+/** The offsets that keep a lit surface out of its own shadow: 3 cm towards the sun, two thirds of a pixel off the surface. */
+function fitShadow() {
+  const { shadow } = sunLight, { near, far, right } = shadow.camera;
+  shadow.bias = -0.03 / (far - near);
+  shadow.normalBias = (0.65 * 2 * right) / shadow.mapSize.x;
+  staleShadows();
+}
+/** The sun (or moon), for drawSunShadows. */
+export const getSun = () => sunLight;
 /** Per frame: animate the sky and the ash, keep both centred on the camera. */
 export function update(dt, camera) {
+  if (rendererRef?.capabilities.isWebGL2) fadeVolume(rendererRef, dt);
   if (skyMat) skyMat.uniforms.time.value += dt;
   if (skyMesh && camera) skyMesh.position.copy(camera.position);
   if (flashOn && camera && flash.intensity > 0) {

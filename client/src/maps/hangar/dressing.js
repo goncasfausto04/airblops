@@ -134,7 +134,7 @@ function overhead(B, M) {
     rod(B, M.rubber, [x, y, z], [x + Math.sin(lean) * l, y - Math.cos(lean) * l, z], 0.012);
     const px = x + Math.sin(lean) * l, py = y - Math.cos(lean) * l;
     B.vis(shade, bell, px, py - 0.1, z, { rz: lean, keepUV: true, ao: false, cast: false });
-    if (lit) B.vis(Assets.sphGeo(0.1, 8, 6), bulb, px, py - 0.2, z, { cast: false, ao: false });
+    if (lit) B.vis(Assets.sphGeo(0.1, 8, 6), bulb, px, py - 0.2, z, { cast: false, ao: false, lamp: 2, lampColor: 0xffc873 });
   });
   // The crane's beam, its trolley and the chains, one still with its hook
   B.vis(Assets.boxGeo(41, 0.5, 0.3), M.paint, 0, 10.4, -8.9, { tint: 0xa8842a, ao: false });

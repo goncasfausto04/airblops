@@ -13,10 +13,9 @@
  *                                 colliders, spawns, POIs, routes), merge its batches into its
  *                                 own group, build its nav grid & minimap footprints; it
  *                                 becomes the active map
- *   World.register(id, map, scene)   a map to build later: in the background (buildPending), or
+ *   World.register(id, map, scene)   a map to build later: in the background (prepare), or
  *                                 at once when useMap or mapInfo first needs it (the active map
  *                                 stays active)
- *   World.buildPending()          build every registered map that isn't built yet
  *   World.useMap(id)              switch the active map: its group shows, the others hide, and
  *                                 the shared data (colliders, spawns, nav grid, glass) is swapped
  *   World.mapId(), World.map()    the active map's id and module
@@ -24,12 +23,17 @@
  * A map module: { ID, NAME, build(B), LABELS, DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
  *                 VIEW?: [x0, x1, y0, y1, z0, z1] (the space its cameras stay in: faces turned away from all of it
  *                 are left out), DECK?: the camera height under which what was queued below o.deck is hidden,
- *                 LIGHT?: an indoor map's light, update?(dt) } (see maps/index.js).
+ *                 LIGHT?: an indoor map's light, AIR?: [x0, x1, y0, y1, z0, z1], the space its soft light is worked
+ *                 out for (VIEW up to 12 m; an indoor map's reaches 3 m past its walls and ceiling), update?(dt) }
+ *                 (see maps/index.js).
  *
  * Builder (World.B)
  *   mats                          shared world materials (most are vertex-coloured)
  *   vis(geo, mat, x,y,z, o)       visual only. o: rx,ry,rz, sx,sy,sz, tint, uv (world-UV scale),
- *                                 keepUV, cast, ao, order, deck (a height: what lies below it can be hidden, see DECK)
+ *                                 keepUV, cast, ao, order, deck (a height: what lies below it can be hidden, see DECK),
+ *                                 lamp, lampTo, lampColor, lampGap, lampDrop, lampSize (a lamp that lights the map, see
+ *                                 batching.js)
+ *   light(x, y, z, strength, hex, size)   a light with no part of its own (a fire)
  *   group(object3D, o)            batch every mesh of a posed three.js group (options per mesh
  *                                 in mesh.userData) — for large scenery pieces
  *   mesh(object3D)                add a ready-made mesh (own vertex colours, e.g. terrain) or a
@@ -49,8 +53,19 @@
  *   update(dt, camera)            animate the sky and the falling ash around the camera, and the
  *                                 active map's moving scenery (map.update)
  *
+ * Soft light (world/light-volume.js): worked out on the graphics card, a little per frame, once a map is built;
+ * the day's and the night's each on their own, the night's when it is first asked for
+ *   prepare(id, mood = 'day')     build a map if it isn't yet and work on its light; true once both are done
+ *   finishLight()                 all that is left of the active map's in the current mood, at once (before a match)
+ *   lightFrom(camera, near, open) in the onBeforeRender of any other scene that is drawn: the world's camera it is
+ *                                 seen from, or a light of its own
+ *
  * Graphics
- *   setGraphics({ shadows, sky, ash, flashlight })   sun shadows (map size, 0 = off), 'full' or 'lite' sky, dust,
+ *   staleShadows()                    something that stands still with `userData.still` came, went or moved: its
+ *                                     shadow is drawn once and kept (sun-shadows.js)
+ *   sun()                             the sun (or moon): colour, intensity
+ *   setGraphics({ shadows, people, air, sky, ash, flashlight })   sun shadows (map size, 0 = off; people's too), how many
+ *                                     points a map's soft light may have, 'full' or 'lite' sky, dust,
  *                                     the flashlight (zombies' nights; off on the low preset); each built
  *                                     map's own setGraphics(preset) is called too
  *   setMood('day' | 'night'), mood()     zombies plays at night: sky, lights, fog, image-based lighting
@@ -78,22 +93,25 @@
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { airfoilLoft, latheX } from './aircraft.js';
-import { addMesh, flush, vis } from './batching.js';
+import { addLight, addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
-import { getEnv, getMood, initEnvironment, setGraphics, setLight, setMood as setEnvMood, setShadowBox, update as updateEnvironment } from './environment.js';
+import { getEnv, getMood, getSun, initEnvironment, lightOf, setGraphics, setLight, setMood as setEnvMood, setShadowBox, update as updateEnvironment } from './environment.js';
 import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
+import { lightDone, lightFrom, lightJob, readVolume, stepLight } from './light-volume.js';
 import { initMaterials, mats } from './materials.js';
 import { buildNav, findPath, flowField, flowStep, navFree, navState, nearestFreePoint, randomFreePoint, setBlocked, setNavState } from './navigation.js';
 import { canRise, collideSphere, floorSurface, lineClear, raycast, resolveMovement, shotSpace, sunVisible } from './physics.js';
 import { props } from './props.js';
 import { SUN_DIR, bounds, colliders, footprints, pois, restoreState, routes, setBounds, snapshotState, spawns } from './state.js';
+import { drawSunShadows, staleShadows } from './sun-shadows.js';
 import { decalTex, signTex } from './textures.js';
 
 let renderer = null;
 /** Lights, sky, environment, fog and materials. Call before building a map. */
 function init(scene, r) {
   renderer = r;
-  scene.onBeforeRender = cullBatches;
+  // (on the scene, not in the frame loop: the menu's pictures are drawn on their own)
+  scene.onBeforeRender = (r128, _, camera) => { lightFrom(camera); drawSunShadows(r128, scene, camera, getSun()); cullBatches(r128, scene, camera); };
   scene.onAfterRender = restoreBatches;
   initMaterials();
   initEnvironment(scene, r);
@@ -114,7 +132,7 @@ function finish(parent, map) {
 }
 
 // ---- Maps: each built map keeps its group and a snapshot of its data ----
-const slots = new Map();   // id -> { map, group, state, nav, glass }
+const slots = new Map();   // id -> { map, group, state, nav, glass, lamps, lights: { day, night } }
 let active = null;
 
 // Long, thin batches often pass three's sphere test even when the entire box is off screen.
@@ -141,11 +159,25 @@ function stash() {
   if (s) Object.assign(s, { state: snapshotState(), nav: navState(), glass: glassState() });
 }
 
-/** Make the slot's look current: shadow box size, an indoor map's light. */
-function applyLook(map) {
-  const [w, h] = map.SHADOW || [48, 44];
+/** A map's soft light at a time of day, begun when it is first asked for (a map with a light of its own has just that one). */
+function lightIn(s, name = getMood()) {
+  if (!renderer.capabilities.isWebGL2) return null;
+  const key = s.map.LIGHT ? 'day' : name;
+  return (s.lights[key] ||= lightJob(s.group, s.map, lightOf(s.map, key), s.lamps));
+}
+/** Have the shaders read the active map's soft light: this mood's, or the day's in the colours of the moon until it is ready (they stand in the same place). */
+function readLight(fade = false) {
+  const s = slots.get(active), own = s && lightIn(s);
+  if (!own) return;
+  const job = lightDone(renderer, own) && !own.failed ? own : lightIn(s, 'day'), { sun } = lightOf(s.map, getMood());
+  readVolume(renderer, job, sun.map((v, i) => v / job.light.sun[i]), fade);
+}
+/** Make the active slot's look current: shadow box size, an indoor map's light, its soft light. */
+function applyLook() {
+  const { map } = slots.get(active), [w, h] = map.SHADOW || [48, 44];
   setShadowBox(w, h);
   setLight(map.LIGHT || null);
+  readLight();
 }
 
 /** Build `map` into its own group; it becomes the active map. */
@@ -154,28 +186,31 @@ function buildMap(id, map, scene) {
   restoreState(null); setNavState(null); setGlassState(null);
   const group = new THREE.Group();
   group.name = `map-${id}`;
+  group.userData.stillGroup = true;   // (nothing in it moves and casts a shadow: sun-shadows.js)
   scene.add(group);
   map.build(B);
   const batches = finish(group, map);
-  slots.set(id, { map, group, ...batches, state: null, nav: null, glass: null });
+  slots.set(id, { map, group, ...batches, state: null, nav: null, glass: null, lights: {} });
   active = id;
-  applyLook(map);
+  applyLook();
   map.setMood?.(getMood());
   map.setGraphics?.(graphics);
 }
 
-let graphics = {};
+let graphics = { air: 2e6 };
 /** Apply a preset's world side (environment.js), and tell every built map (its own effects). */
 function setWorldGraphics(q) {
   graphics = q;
   setGraphics(q);
   slots.forEach((s) => s.map.setGraphics?.(q));
+  readLight();   // (a night without the flashlight is lighter)
 }
 
 /** Day or night, for the sky and lights and for every built map (its own lights). */
 function setMood(name) {
   setEnvMood(name);
   slots.forEach((s) => s.map.setMood?.(name));
+  readLight();
 }
 
 // ---- Maps built later (boot builds only the menu's map) ----
@@ -194,8 +229,6 @@ function ensure(id) {
   if (was) useMap(was);
 }
 
-function buildPending() { [...pending.keys()].forEach(ensure); }
-
 /** Switch to a map (built first if it was only registered; unknown ids are ignored). */
 function useMap(id) {
   ensure(id);
@@ -206,7 +239,29 @@ function useMap(id) {
   restoreState(s.state); setNavState(s.nav); setGlassState(s.glass);
   s.group.visible = true;
   active = id;
-  applyLook(s.map);
+  applyLook();
+}
+
+/** Work on a map's soft light: a few directions (more on a preset that draws more anyway); true once it is done. */
+const moreLight = (light, n) => { const points = graphics.air || 2e6; return stepLight(renderer, light, n ?? Math.max(1, Math.round(points / 6e5)), points); };
+let pace = 2, turn = 0;   // directions a turn of prepare(), and when the last one began
+/** Build a map if it isn't yet, and work a little on its soft light in one mood; true once there is nothing left to do. */
+function prepare(id, name = 'day') {
+  if (pending.has(id)) { ensure(id); return false; }
+  const s = slots.get(id), light = s && lightIn(s, name);
+  if (!light) return true;
+  // (the turns come 15 ms apart: while they do, take more on; a late one means the card or the scripts are busy)
+  const now = performance.now();
+  pace = now - turn < 24 ? Math.min(24, pace * 1.5) : Math.max(1, pace / 2);
+  turn = now;
+  return moreLight(light, Math.round(pace));
+}
+/** All that is left of the active map's soft light. */
+function finishLight() {
+  const light = lightIn(slots.get(active));
+  if (!light || lightDone(renderer, light)) return;
+  moreLight(light, Infinity);
+  readLight();
 }
 
 /** A built map's preview data (the active one's live data). */
@@ -223,6 +278,8 @@ function update(dt, camera) {
   updateEnvironment(dt, camera);
   const s = slots.get(active);
   if (!s) return;
+  const light = lightIn(s);
+  if (light && !lightDone(renderer, light) && moreLight(light)) readLight(true);
   if (s.map.update) s.map.update(dt);
   s.lows.forEach((m) => { m.visible = camera.position.y > s.map.DECK; });
 }
@@ -230,16 +287,16 @@ function update(dt, camera) {
 /** Builder API handed to map modules. */
 const B = {
   get mats() { return mats; },
-  vis, group, mesh: addMesh, pane: addPane, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
+  vis, group, mesh: addMesh, light: addLight, pane: addPane, box, boxMM, collider, frame, wall, stairs, line, plane, signTex, decalTex, decalMat, markMat, props, setBounds,
   aircraft: { airfoilLoft, latheX },
   spawns, pois, routes
 };
 
 export const World = {
-  init, buildMap, register, buildPending, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
+  init, buildMap, register, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
   resolveMovement, canRise, floorSurface, shotSpace, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
-  glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes,
+  glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes, staleShadows, prepare, finishLight, lightFrom, sun: getSun,
   colliders, spawns, pois, routes, footprints, bounds, SUN_DIR,
   getEnv
 };

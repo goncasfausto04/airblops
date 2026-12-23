@@ -120,6 +120,6 @@ function kit(B, M) {
   B.vis(Assets.cylGeo(0.03, 0.03, 1.5, 6), M.steel, x, 1.45, z, { tint: 0xc9a227 });
   [-0.28, 0.28].forEach((dx) => {
     B.vis(Assets.chamferBox(0.46, 0.34, 0.14, 0.02), M.paint, x + dx, 2.3, z, { tint: 0xc9a227 });
-    B.vis(Assets.boxGeo(0.38, 0.26, 0.01), M.lightPanel, x + dx, 2.3, z + 0.08, { cast: false });
+    B.vis(Assets.boxGeo(0.38, 0.26, 0.01), M.lightPanel, x + dx, 2.3, z + 0.08, { cast: false, lamp: 4, lampTo: [0, 0, 1] });
   });
 }

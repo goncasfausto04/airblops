@@ -14,6 +14,7 @@
  *   mergeGeometries(items)    bake transforms and merge into one geometry
  *   bakeGroup(group)          merge every mesh under a group per material
  * API (textures)
+ *   relief(tex, deep, o)      { normalMap } that raises a texture's light spots, for a material's options
  *   canvasTex / pixelTex      canvas-backed textures; fbm / vnoise / hash for noise
  *   fx.{flash, flashSide, soft, smoke, hole, scorch}   effect sprites
  * API (materials)
@@ -24,10 +25,10 @@
 import { fx } from './effect-sprites.js';
 import { bakeGroup, boxGeo, chamferBox, creaseNormals, cylGeo, getGeo, latheGeo, mergeGeometries, placeLimb, profileGeo, sphGeo } from './geometry.js';
 import { gunMats } from './gun-materials.js';
-import { applyAnisotropy, canvasTex, fbm, hash, pixelTex, vnoise } from './textures.js';
+import { applyAnisotropy, canvasTex, fbm, hash, pixelTex, relief, vnoise } from './textures.js';
 
 export const Assets = {
   getGeo, boxGeo, cylGeo, sphGeo, chamferBox, profileGeo, latheGeo, placeLimb, creaseNormals,
-  mergeGeometries, bakeGroup, canvasTex, pixelTex, fbm, vnoise, hash, applyAnisotropy,
+  mergeGeometries, bakeGroup, canvasTex, pixelTex, relief, fbm, vnoise, hash, applyAnisotropy,
   gun: gunMats, fx
 };

@@ -36,7 +36,7 @@ export function hangar(B, M) {
   // The blue beam the doors hang from, the roof's edge, lamps under the beam
   B.vis(Assets.boxGeo(1.3, 1.5, end * 2 - 1), m.smooth, x + 0.68, doorH + 1.05, 0, { tint: 0x3f6f96 });
   B.vis(Assets.boxGeo(0.9, 0.7, end * 2 + 0.4), m.smooth, x + 0.1, h + 0.05, 0, { tint: 0x6b7983 });
-  for (let z = -10.5; z <= 10.5; z += 7) B.vis(Assets.boxGeo(0.35, 0.12, 1.4), m.lamp, x + 0.8, doorH + 0.25, z, { ...c, tint: 0xffffff });
+  for (let z = -10.5; z <= 10.5; z += 7) B.vis(Assets.boxGeo(0.35, 0.12, 1.4), m.lamp, x + 0.8, doorH + 0.25, z, { ...c, tint: 0xffffff, lamp: 10 });
   B.vis(Assets.boxGeo(0.06, 2.6, 30), hangarSign(B), x + 0.04, doorH + 4.4, 0, { ...c, keepUV: true });
   B.vis(Assets.boxGeo(0.3, 0.52, door * 2 + 0.4), M.steel, x - 0.2, doorH + 0.24, 0, { tint: 0x5f656c });   // (2 cm below the header's underside)
   B.vis(Assets.boxGeo(0.3, 0.03, door * 2), M.hazard, x + 0.02, 0.015, 0, { uv: 0.8, ...c });   // door track (flush: nothing to trip over)
@@ -50,7 +50,7 @@ export function hangar(B, M) {
   // Lattice trusses under the roof, strip lamps hung between them
   for (let z = -end + 2; z < end; z += 4) {
     truss(B, back + 0.05, inner - 0.05, doorH - 0.02, z);
-    B.vis(Assets.boxGeo(1.6, 0.06, 0.5), M.lightPanel, (x + back) / 2, doorH - 0.95, z + 2, c);
+    B.vis(Assets.boxGeo(1.6, 0.06, 0.5), M.lightPanel, (x + back) / 2, doorH - 0.95, z + 2, { ...c, lamp: 14 });
     B.vis(Assets.boxGeo(1.7, 0.08, 0.6), m.smooth, (x + back) / 2, doorH - 0.87, z + 2, { ...c, tint: 0x4a4e54 });
     [-0.6, 0.6].forEach((dx) => B.vis(Assets.boxGeo(0.03, 0.86, 0.03), M.steel, (x + back) / 2 + dx, doorH - 0.42, z + 2, { ...c, tint: 0x4a4e54 }));   // (hung from the roof)
   }
@@ -116,7 +116,7 @@ function facadeSide(B, M, s) {
   B.vis(Assets.cylGeo(0.05, 0.05, h - 1, 8), m.smooth, x + 0.06, h / 2, s * (end - 0.4), { tint: 0x66727b, ...c });
   B.vis(Assets.boxGeo(0.08, 1.8, 2.6), m.smooth, x + 0.04, 9.5, z, { tint: 0x5d6a74, ...c });
   for (let k = 0; k < 7; k++) B.vis(Assets.boxGeo(0.1, 0.05, 2.4), m.smooth, x + 0.07, 8.8 + k * 0.23, z, { tint: 0x8a97a1, ...c });
-  B.vis(Assets.boxGeo(0.3, 0.18, 0.5), m.lamp, x + 0.15, 6.2, z, { tint: 0xffffff, ...c });
+  B.vis(Assets.boxGeo(0.3, 0.18, 0.5), m.lamp, x + 0.15, 6.2, z, { tint: 0xffffff, ...c, lamp: 4, lampTo: [0, -1, 0] });
 }
 
 /** A lattice truss along X under the roof: two chords and zigzag braces between them. */
@@ -162,7 +162,7 @@ function workStand(B, M, x, z) {
   B.box(x, h - 0.08, z, w, 0.16, d, M.grating, { tint: 0x9aa0a6, surface: 'metal', uv: 0.5 });
   [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sz]) => {
     baseShade(B, x + sx * (w / 2 - 0.05), z + sz * (d / 2 - 0.05), 0.36, 0.36);
-    B.vis(Assets.boxGeo(0.1, h + 1.0, 0.1), M.paint, x + sx * (w / 2 - 0.05), (h + 1.0) / 2, z + sz * (d / 2 - 0.05), yel);
+    B.vis(Assets.boxGeo(0.1, h + 1.0, 0.1), M.paint, x + sx * (w / 2 - 0.044), (h + 1.0) / 2, z + sz * (d / 2 - 0.044), yel);   // (6 mm proud of the deck and rails)
     B.collider(x + sx * (w / 2 - 0.05), h / 2, z + sz * (d / 2 - 0.05), 0.12, h, 0.12, 0, { surface: 'metal', map: false });
   });
   [-1, 1].forEach((sx) => B.vis(Assets.boxGeo(0.06, 0.06, d), M.paint, x + sx * (w / 2 - 0.05), h + 1.0, z, yel));

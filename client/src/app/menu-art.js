@@ -159,7 +159,8 @@ export function skinSwatches() {
   scene.environment = S.three.scene.environment;
   const sun = new THREE.DirectionalLight(0xfff1dc, 2.2);
   sun.position.set(-1, 1.4, 1.6);
-  scene.add(sun, new THREE.AmbientLight(0xffffff, 0.35));
+  scene.add(sun);
+  scene.onBeforeRender = () => World.lightFrom(camera, 1, { sky: [0.35, 0.35, 0.35], ground: [0.35, 0.35, 0.35] });
   camera.position.z = 2;
   const exposure = S.three.renderer.toneMappingExposure;
   S.three.renderer.toneMappingExposure = 1;

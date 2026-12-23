@@ -5,6 +5,21 @@
  */
 import { Assets } from '../assets/index.js';
 
+/** Sawn pine at u along a board and c (0..1) across it: [r, g, b, height]. `id` gives each board its own grain, tone and knot. */
+function pine(u, c, id, light) {
+  const { fbm, hash, vnoise } = Assets, tone = hash(id, 3, 90), grey = 0.25 + 0.5 * hash(id, 4, 90);
+  const ku = hash(id, 5, 90) * 1.4, kc = 0.25 + 0.5 * hash(id, 6, 90), far = Math.hypot((u - ku) * 9, c - kc), knot = Math.max(0, 1 - far / 0.24);
+  // (rings: long waves along the board that bend round the knot)
+  const bend = c * 5 + fbm(u * 2.2 + id * 7, c * 1.4 + id, 4096, 87, 3) * 4.5 + 1.1 * Math.exp(-far * far * 7), ring = Math.abs((bend % 1) - 0.5) * 2, fibre = vnoise(u * 26, c * 46 + id * 50, 4096, 88);
+  const g = (0.86 + 0.2 * tone) * light * (1 - 0.2 * ring * ring - 0.12 * fibre - 0.4 * Math.min(1, knot * 1.6));
+  const mix = (a, b) => (a + (b - a) * grey) * g;
+  return [mix(214, 188), mix(170, 164), mix(116, 134), 0.75 - 0.35 * ring * ring - 0.3 * fibre];
+}
+/** The nails of a crate's face. */
+const NAILS = [];
+for (const a of [0.035, 0.08]) for (const b of [0.035, 0.965, 0.3, 0.5, 0.7]) NAILS.push([a, b], [1 - a, b]);
+for (const a of [0.2, 0.35, 0.5, 0.65, 0.8]) NAILS.push([a, 0.058], [a, 0.942], [a, a + 0.012]);
+
 export function makeTextures() {
   const T = {};
   const { fbm, hash, vnoise } = Assets;
@@ -63,12 +78,11 @@ export function makeTextures() {
     const g = a ? 150 : 45;
     return [g, g, g];
   });
-  T.planks = Assets.pixelTex(256, (u, v, x, y) => {
-    const plank = Math.floor(v * 8);
-    const n = Assets.fbm(u * 2 + plank * 1.7, v * 32, 8, 51 + plank, 3);
-    let r = 150 + (n - 0.5) * 60 + (plank % 2) * 10;
-    if (y % 32 < 2) r -= 60;
-    return [r, r * 0.74, r * 0.48];
+  // Boards of sawn pine, eight to the tile, each its own tone, a gap between them
+  T.planks = Assets.pixelTex(512, (u, v, x, y) => {
+    const k = Math.floor(v * 8), at = v * 8 - k, [r, g, b, h] = pine(u * 2 + hash(k, 1, 51), at, k + 3, 1);
+    const gap = Math.min(1, Math.min(at, 1 - at) * 64 / 3), end = Math.abs(((u + hash(k, 2, 51)) % 1) * 512 - 256) < 1.5 ? 0.3 : 1, dark = (0.3 + 0.7 * gap) * end;
+    return [r * dark, g * dark, b * dark, 255, h * 0.25 + 0.75 * Math.min(gap, end)];
   });
   // Canvas: a soft weave (a hard 2-pixel diagonal checker read as moiré on big canvas faces)
   T.fabric = Assets.pixelTex(128, (u, v, x, y) => {
@@ -89,27 +103,35 @@ export function makeTextures() {
     // 45° stripes whose period (32 px) divides the tile, so repeats join without a seam
     for (let i = -w; i < w * 2; i += 32) { ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 16, 0); ctx.lineTo(i + 16 - w, w); ctx.lineTo(i - w, w); ctx.closePath(); ctx.fill(); }
   });
-  // One face of a wooden crate (mapped once per face): vertical boards, a darker frame, a diagonal brace, nails
-  T.crate = Assets.canvasTex(256, (ctx, w) => {
-    for (let k = 0; k < 6; k++) {
-      const x = (k * w) / 6, n = Assets.hash(k, 1, 91);
-      ctx.fillStyle = `rgb(${172 + n * 26},${128 + n * 20},${80 + n * 14})`; ctx.fillRect(x, 0, w / 6, w);
-      for (let g = 0; g < 7; g++) {   // grain
-        const gx = x + 4 + Assets.hash(k, g, 92) * (w / 6 - 8);
-        ctx.strokeStyle = 'rgba(90,58,30,0.18)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx, 0); ctx.bezierCurveTo(gx + 3, w * 0.3, gx - 3, w * 0.7, gx + 1, w); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(60,38,20,0.55)'; ctx.fillRect(x, 0, 2, w);
+  // One face of a wooden crate (mapped once per face): upright boards, a thicker frame and brace nailed over them,
+  // the shade beside the raised boards, rusty nails, scuffed corners and dirt round the foot
+  T.crate = Assets.pixelTex(512, (u, v, x, y) => {
+    const F = 0.115, near = Math.min(u, v, 1 - u, 1 - v), slope = (u - v) * Math.SQRT1_2, brace = 0.056 - Math.abs(slope);
+    let p, gap, lift = 0, shade = 1;
+    if (near < F) {
+      // (the frame: the upright boards run the whole height, the level ones fit between them)
+      const up = Math.min(u, 1 - u) < F, a = up ? v : u, c = up ? Math.min(u, 1 - u) : Math.min(v, 1 - v), id = 20 + (up ? 0 : 2) + ((up ? u : v) > 0.5 ? 1 : 0);
+      p = pine(a * 1.4 + id * 0.37, c / F, id, 0.9); lift = 1;
+      gap = Math.min(1, Math.min(F - c, up ? 1 : Math.min(u, 1 - u) - F) * 512 / 2.5);
+    } else if (brace > 0) {
+      p = pine((u + v) * Math.SQRT1_2 * 1.4, (slope + 0.056) / 0.112, 31, 0.92); lift = 0.85;
+      gap = Math.min(1, brace * 512 / 2.5);
+    } else {
+      const n = (u - F) / (1 - 2 * F) * 5, k = Math.floor(n), at = n - k;
+      p = pine(v * 1.4 + k * 0.31, at, k, 1.06);
+      gap = Math.min(1, Math.min(at, 1 - at) * 77 / 2.5);
+      shade = 0.55 + 0.45 * Math.min(1, Math.min(near - F, -brace) * 512 / 13);
     }
-    const f = 26, frame = (x, y, fw, fh) => {
-      ctx.fillStyle = '#9a6a3c'; ctx.fillRect(x, y, fw, fh);
-      ctx.strokeStyle = 'rgba(50,30,14,0.6)'; ctx.lineWidth = 2; ctx.strokeRect(x + 1, y + 1, fw - 2, fh - 2);
-    };
-    ctx.save(); ctx.translate(w / 2, w / 2); ctx.rotate(Math.PI / 4); frame(-w * 0.7, -f / 2, w * 1.4, f); ctx.restore();
-    frame(0, 0, w, f); frame(0, w - f, w, f); frame(0, 0, f, w); frame(w - f, 0, f, w);
-    ctx.fillStyle = '#3b3530';
-    [[f / 2, f / 2], [w - f / 2, f / 2], [f / 2, w - f / 2], [w - f / 2, w - f / 2], [w / 2, f / 2], [w / 2, w - f / 2], [f / 2, w / 2], [w - f / 2, w / 2]]
-      .forEach(([x, y]) => { ctx.beginPath(); ctx.arc(x, y, 2.4, 0, Math.PI * 2); ctx.fill(); });
-  });
+    let [r, g, b, h] = p;
+    // (dirt from the ground, hands and rain; pale scuffs along the outer edge)
+    const dirt = Math.max(0, fbm(u * 5, v * 5, 5, 95, 4) - 0.52) * 0.9 + Math.max(0, v - 0.84) * 1.1, worn = Math.max(0, 1 - near * 512 / 7) * vnoise(u * 60, v * 60, 60, 96);
+    const k = shade * (0.25 + 0.75 * gap) * (1 - Math.min(0.55, dirt));
+    r = r * k + 46 * worn; g = g * k + 42 * worn; b = b * k + 36 * worn;
+    let nail = 1;
+    for (const [a, c] of NAILS) nail = Math.min(nail, Math.hypot(u - a, v - c) * 512 / 4.2);
+    if (nail < 1) { r = 66; g = 58; b = 52; }
+    return [r, g, b, 255, lift * 0.5 * gap + h * 0.14 + (nail < 1 ? -0.07 : 0)];
+  }, { clamp: true });
   // Slow swell on the river (bump map)
   T.waves = Assets.pixelTex(256, (u, v) => { const g = 128 + (fbm(u * 8, v * 4, 8, 91, 4) - 0.5) * 220; return [g, g, g]; }, { srgb: false });
   return T;

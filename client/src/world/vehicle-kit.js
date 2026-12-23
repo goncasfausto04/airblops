@@ -5,7 +5,7 @@
  * Every part is placed in a local frame `f` (B.frame, or `groupFrame` for a vehicle posed as a three.js
  * group): the front faces -Z, X is across, heights are from the ground. `s` is the side (-1 or 1).
  *
- * API: kitMats() -> { paint, glass } (plain paint: the world's `paint` texture looks like concrete on big
+ * API: kitMats() -> { paint, glass, gloss (a car's lacquer), lens } (plain paint: the world's `paint` texture looks like concrete on big
  *        panels; dark glass that mirrors the sky),
  *      bodyGeo(key, w, top, yb, arches, o), skirts(f, w, y0, y1, z0, z1, arches, tint),
  *      wheel(f, M, x, z, r, w, o), axle(f, M, z, o) (a pair of wheels and the dark well between them),
@@ -25,7 +25,9 @@ export function kitMats() {
   if (shared) return shared;
   shared = {
     paint: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.08 }),
-    glass: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x1b242c, roughness: 0.1, metalness: 0.65 })
+    glass: new THREE.MeshStandardMaterial({ vertexColors: true, color: 0x1b242c, roughness: 0.1, metalness: 0.65 }),
+    gloss: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.26, metalness: 0.18 }),
+    lens: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.1, metalness: 0.5 })
   };
   shared.paint.envMapIntensity = 0.6;
   shared.glass.envMapIntensity = 1.1;
@@ -122,7 +124,11 @@ export function wheel(f, M, x, z, r, w, o = {}) {
   const s = o.s || (x < 0 ? -1 : 1), seg = r < 0.28 ? 10 : r < 0.4 ? 14 : 18, k = `${r}_${w}`, h = w / 2, turn = { rz: -s * Math.PI / 2 }, y = o.y ?? r;
   f.vis(spun(`vt_${k}`, [[r * 0.55, -h], [r, -h * 0.75], [r, h * 0.75], [r * 0.92, h], [r * 0.6, h * 0.95]], seg), M.rubber, x, y, z, turn);
   if (o.bare) { f.vis(Assets.cylGeo(r * 0.55, r * 0.55, w * 0.7, 10), M.steel, x, y, z, { ...turn, tint: 0x3a332d }); return; }
-  f.vis(spun(`vr_${k}`, [[r * 0.61, h * 0.88], [r * 0.5, h * 0.3], [r * 0.24, h * 0.42], [r * 0.2, h * 0.85], [0.001, h * 0.9]], seg), kitMats().paint, x, y, z, { ...turn, ...c0, tint: o.rim ?? 0xaeb4ba });
+  f.vis(spun(`vr_${k}`, [[r * 0.61, h * 0.88], [r * 0.5, h * 0.3], [r * 0.24, h * 0.42], [r * 0.2, h * 0.85], [0.001, h * 0.9]], seg), kitMats().paint, x, y, z, { ...turn, ...c0, tint: o.spokes ? 0x33373b : o.rim ?? 0xaeb4ba });
+  for (let i = 0; i < (o.spokes || 0); i++) {   // (dark between them)
+    const a = i * Math.PI * 2 / o.spokes + 0.3;
+    f.vis(Assets.chamferBox(0.03, r * 0.34, r * 0.17, 0.008), kitMats().paint, x + s * h * 0.6, y + Math.cos(a) * r * 0.36, z + Math.sin(a) * r * 0.36, { ...c0, rx: a, tint: o.rim ?? 0xaeb4ba });
+  }
   if (r >= 0.4) for (let i = 0; i < 6; i++) {
     const a = i * Math.PI / 3 + 0.3;
     f.vis(Assets.boxGeo(0.03, r * 0.07, r * 0.07), kitMats().paint, x + s * h * 0.42, y + Math.sin(a) * r * 0.34, z + Math.cos(a) * r * 0.34, { ...c0, tint: 0x4b5056 });
@@ -203,9 +209,10 @@ export function cab(f, M, o) {
   const { key, z0, z1, y0, y1, w, tint } = o, rake = o.rake ?? 0.2, belt = o.belt ?? y0 + (y1 - y0) * 0.54, P = kitMats().paint;
   const trim = o.trim ?? 0x34393f, face = z0 - 0.03, zr = z1 - 0.2;
   f.vis(bodyGeo(`cab_${key}`, w, [[z0 + 0.04, y0], [z0, y0 + 0.2], [z0, belt], [z0 + rake, y1 - 0.1], [z0 + rake + 0.14, y1], [z1 - 0.05, y1], [z1, y1 - 0.05], [z1, y0]], y0, o.arches), P, 0, 0, 0, { tint });
-  screen(f, M, [z0 + 0.01, belt + 0.02], [z0 + rake - 0.01, y1 - 0.12], w - 0.16, { split: o.flat, wipers: true });
+  const at = (y, d) => z0 + rake * (y - belt) / (y1 - 0.1 - belt) + d;   // (the slope of the front at height y)
+  screen(f, M, [at(belt + 0.02, 0), belt + 0.02], [at(y1 - 0.12, 0), y1 - 0.12], w - 0.16, { split: o.flat, wipers: true });
   // Side windows in their frames, the door's seams, handle and step
-  const wy = y1 - 0.16, at = (y, d) => z0 + rake * (y - belt) / (y1 - 0.1 - belt) + d;
+  const wy = y1 - 0.16;
   const win = (d) => [[at(belt, 0.16 - d), belt + 0.05 - d], [at(wy, 0.16 - d), wy + d], [zr + d, wy + d], [zr + d, belt + 0.05 - d]];
   slab(f, `cabf_${key}`, win(0.035), w + 0.012, P, { tint: BLACK });
   slab(f, `cabg_${key}`, win(0), w + 0.024, kitMats().glass);

@@ -21,7 +21,7 @@ await page.evaluate((mood) => {
   const A = window.airblops;
   A.Bots.clear?.();
   A.S.player.god = true; A.S.player.noclip = true;
-  if (mood) A.World.setMood(mood);
+  if (mood) { A.World.setMood(mood); A.World.finishLight(); }
   document.getElementById('hud').hidden = true;
   A.S.three.vmScene.visible = false;
 }, spec.mood || null);

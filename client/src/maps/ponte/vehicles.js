@@ -12,7 +12,8 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { bar, bodyGeo, cab, groupFrame, kitMats, lamp, louvres, mirror, plate, screen, seam, slab, wheel } from '../../world/vehicle-kit.js';
+import { bar, bodyGeo, cab, groupFrame, kitMats, lamp, louvres, plate, wheel } from '../../world/vehicle-kit.js';
+import { carShell } from '../../world/car-shell.js';
 import { axle, baseShade, solidShade, tyreContact } from '../ground-shadows.js';
 import { ponteMats } from './materials.js';
 import { scorch } from './wreckage.js';
@@ -55,58 +56,42 @@ export function car(B, M, x, z, ry, tint, o = {}) {
 }
 
 /**
- * The car itself: one shell from bonnet to boot, leaning in toward the roof and closing in at the ends, with its
- * windows, seams and lamps laid on it. c0 and c1: where the cabin starts and ends. Burnt: soot, empty windows, bare rims.
+ * The car itself: its skin (world/car-shell.js) with what stands off it: floor, axles, mirrors, handles, wipers,
+ * plates. c0 and c1: where the cabin starts and ends. Burnt: soot, empty windows, bare rims.
  */
 function carBody(f, M, { ground, len, wid, paint, burnt, c0, c1, saloon }) {
-  const h = len / 2, r = 0.31, R = 0.37, yb = 0.26, az = h - 0.72, key = `car_${len}_${wid}_${saloon ? 's' : 'h'}`, P = kitMats().paint;
-  const taper = [0.9, 1.45, 0.17], ends = [h * 0.55, 0.05], skin = burnt ? ponteMats().burnt : P, no = { cast: false }, BLACK = 0x17191c;
-  const tail = saloon ? [[c1 - 0.42, 1.43], [c1 + 0.04, 0.99], [h - 0.08, 0.95], [h, 0.84]] : [[c1 - 0.24, 1.43], [c1 + 0.1, 1.0], [h - 0.14, 0.92], [h - 0.02, 0.8]];
-  f.vis(bodyGeo(key, wid, [[-h + 0.08, yb], [-h, 0.38], [-h + 0.02, 0.64], [-h + 0.14, 0.77], [c0 - 0.16, 0.93], [c0 + 0.42, 1.38], [c0 + 0.66, 1.45], ...tail, [h, 0.4], [h - 0.06, yb]], yb, [[-az, R, r], [az, R, r]], { bevel: 0.06, taper, ends }), skin, 0, 0, 0, { tint: paint });
-  // Underneath (seen when the car lies on its side): the floor, the exhaust, the wheels on their axles
+  const h = len / 2, r = 0.31, R = 0.37, yb = 0.26, az = h - 0.72, key = `${len}_${wid}_${saloon ? 's' : 'h'}`, P = kitMats().paint, BLACK = 0x17191c;
+  const skin = burnt ? ponteMats().burnt : kitMats().gloss, no = { cast: false };
+  const { geos, side, doors } = carShell(key, { len, wid, c0, c1, saloon, az, R, r });
+  const LOOK = {
+    paint: [skin, { tint: paint }], trim: [P, { tint: burnt ? 0x1d1c1b : 0x24272b }], line: [P, { tint: burnt ? 0x141312 : 0x15171a, ...no }], under: [M.dark, {}],
+    glass: [burnt ? M.dark : kitMats().glass, {}], grille: [M.dark, no], head: [burnt ? M.deadLamp : kitMats().lens, { tint: burnt ? undefined : 0xc9d1d8, ...no }],
+    amber: [burnt ? M.deadLamp : kitMats().lens, { tint: burnt ? undefined : 0xe07a14, ...no }], red: [burnt ? M.deadLamp : kitMats().lens, { tint: burnt ? undefined : 0xa81410, ...no }]
+  };
+  Object.entries(geos).forEach(([name, geo]) => f.vis(geo, LOOK[name][0], 0, 0, 0, LOOK[name][1]));
+  // Underneath (seen when the car lies on its side): the exhaust, the wheels on their axles
   const iron = { tint: 0x4a4542, ...no };
-  f.vis(Assets.boxGeo(wid - 0.3, 0.1, len - 0.4), M.rubber, 0, 0.27, 0);
   f.vis(Assets.chamferBox(0.62, 0.16, 0.6, 0.04), M.steel, 0.05, 0.22, -az, { tint: 0x57524c, ...no });              // engine and gearbox
-  f.vis(Assets.chamferBox(0.9, 0.12, 0.5, 0.04), M.dark, -0.1, 0.2, az - 0.66, no);                                  // fuel tank
-  [-1, 1].forEach((s) => { f.vis(Assets.boxGeo(0.1, 0.05, len * 0.42), P, s * (wid / 2 - 0.3), 0.205, 0, { tint: 0x2c2d2f, ...no }); bar(f, [s * 0.3, 0.2, -az + 0.42], [s * (wid / 2 - 0.2), 0.26, -az], 0.055, M.steel, iron); });
+  f.vis(Assets.chamferBox(0.9, 0.12, 0.5, 0.04), M.dark, -0.1, 0.22, az - 0.66, no);                                  // fuel tank
+  [-1, 1].forEach((s) => { f.vis(Assets.boxGeo(0.1, 0.05, len * 0.42), P, s * (wid / 2 - 0.3), 0.25, 0, { tint: 0x2c2d2f, ...no }); bar(f, [s * 0.3, 0.2, -az + 0.42], [s * (wid / 2 - 0.2), 0.26, -az], 0.055, M.steel, iron); });
   bar(f, [-wid / 2 + 0.2, 0.25, az], [wid / 2 - 0.2, 0.25, az], 0.08, M.steel, iron);
-  bar(f, [0.3, 0.21, -0.6], [0.4, 0.21, h - 0.1], 0.07, M.steel, { tint: 0x4a4542 });
-  f.vis(Assets.boxGeo(0.34, 0.1, 0.7), M.steel, 0.36, 0.2, h - 1.35, { tint: 0x4a4542 });
-  const tyre = { x: wid / 2 - 0.015, r: burnt ? 0.25 : r, w: 0.2, arch: burnt ? R + 0.06 : R, yb, bare: burnt };
+  bar(f, [0.3, 0.22, -0.6], [0.4, 0.22, h - 0.06], 0.06, M.steel, { tint: 0x4a4542 });
+  f.vis(Assets.boxGeo(0.34, 0.1, 0.7), M.steel, 0.36, 0.23, h - 1.35, { tint: 0x4a4542 });
+  const tyre = { x: wid / 2 - 0.012, r: burnt ? 0.25 : r, w: 0.2, arch: burnt ? R + 0.06 : R, yb, bare: burnt, spokes: 5 };
   for (const z of [-az, az]) axle(f, M, z, tyre, ground);
-  // Windscreen, rear window, two windows a side in one dark band
-  const gw = wid * 0.74;
-  screen(f, M, [c0 - 0.1, 0.97], [c0 + 0.4, 1.365], gw, { out: 0.045, burnt, wipers: !burnt });
-  const [ra, rb] = saloon ? [[c1 - 0.02, 1.04], [c1 - 0.4, 1.395]] : [[c1 + 0.06, 1.05], [c1 - 0.2, 1.39]];
-  screen(f, M, ra, rb, gw, { dir: 1, out: 0.045, burnt });
-  const m = (c0 + c1) / 2 + 0.06, top = 1.365, foot = 0.985, back = saloon ? [c1 - 0.5, c1 - 0.2] : [c1 - 0.34, c1 - 0.1];
-  const band = (d, a) => [[a === 0 ? c0 + 0.1 - d : m + 0.03 - d, foot - d], [a === 0 ? c0 + 0.5 - d : m + 0.03 - d, top + d], [a === 0 ? m - 0.03 + d : back[0] + d, top + d], [a === 0 ? m - 0.03 + d : back[1] + d, foot - d]];
-  [0, 1].forEach((a) => {
-    slab(f, `${key}_f${a}`, band(0.025, a), wid + 0.012, P, { taper, tint: BLACK });
-    slab(f, `${key}_g${a}`, band(0, a), wid + 0.024, burnt ? M.dark : kitMats().glass, { taper });
-  });
-  // Door seams, handles, sill and the rubbing strip
-  const line = burnt ? 0x141312 : 0x2a2d31, doorZ = [c0 + 0.04, m, Math.min(back[1] + 0.02, az - R - 0.04)];
+  if (burnt) return;
   [-1, 1].forEach((s) => {
-    const sx = s * (wid / 2 + 0.001);
-    doorZ.forEach((dz) => seam(f, sx, 0.66, dz, 0.01, 0.58, 0.012, line));
-    seam(f, sx, 0.37, (doorZ[0] + doorZ[2]) / 2, 0.01, 0.012, +(doorZ[2] - doorZ[0]).toFixed(3), line);
-    if (burnt) return;
-    [m - 0.16, doorZ[2] - 0.16].forEach((dz) => f.vis(Assets.boxGeo(0.03, 0.03, 0.15), P, sx + s * 0.008, 0.86, dz, { ...no, tint: BLACK }));
-    f.vis(Assets.boxGeo(0.016, 0.06, +(2 * (az - R) - 0.06).toFixed(3)), P, sx, 0.52, 0, { ...no, tint: BLACK });
-    mirror(f, M, s * (wid / 2 - 0.06), 1.0, c0 + 0.22, s, 0.14);
+    doors.slice(1).forEach((d) => f.vis(Assets.chamferBox(0.035, 0.028, 0.17, 0.01), P, s * (side(d, 0.86) + 0.006), 0.83, d - 0.16, { ...no, tint: BLACK }));
+    const mx = s * (wid / 2 - 0.02), mz = c0 + 0.16;
+    bar(f, [mx - s * 0.08, 0.97, mz], [mx + s * 0.06, 1.01, mz - 0.01], 0.035, M.dark, no);
+    f.vis(Assets.chamferBox(0.17, 0.12, 0.1, 0.035), kitMats().gloss, mx + s * 0.11, 1.05, mz - 0.02, { ...no, tint: paint });
+    f.vis(Assets.boxGeo(0.14, 0.09, 0.008), M.chrome, mx + s * 0.11, 1.05, mz + 0.032, no);
+    // (each wiper lies along the foot of the windscreen, just off it)
+    bar(f, [s * 0.36 - 0.3, 1.0, c0 - 0.06], [s * 0.36 + 0.22, 1.035, c0 - 0.02], 0.014, M.dark, no);
   });
-  // Bumpers, lamps, grille and plates
-  const ew = wid * 0.95;
-  [-1, 1].forEach((e) => {
-    f.vis(Assets.chamferBox(+(ew + 0.02).toFixed(3), 0.17, 0.16, 0.04), P, 0, 0.42, e * (h - 0.01), { tint: burnt ? 0x1d1c1b : 0x24272b });
-    [-1, 1].forEach((s) => {
-      if (e < 0) lamp(f, M, s * (ew / 2 - 0.22), 0.64, -h - 0.02, 0.34, 0.13, 'head', { dead: burnt });
-      else lamp(f, M, s * (ew / 2 - 0.16), 0.72, h + 0.04, 0.24, 0.14, 'red', { dir: 1, dead: burnt });
-    });
-    if (!burnt) plate(f, M, e < 0 ? 0.42 : 0.56, e * (h + (e < 0 ? 0.075 : 0.055)), e);
-  });
-  louvres(f, M, 0, 0.64, -h - 0.02, wid * 0.38, 0.12, 3, { tint: burnt ? 0x22211f : 0x4b5056 });
+  [0, 1, 2].forEach((i) => f.vis(Assets.boxGeo(+(wid * 0.42).toFixed(3), 0.012, 0.02), P, 0, 0.585 + i * 0.036, -h - 0.004, { ...no, tint: 0x8b9197 }));
+  plate(f, M, 0.42, -h - 0.04, -1);
+  plate(f, M, 0.67, h + 0.008, 1);
 }
 
 /** Army truck along local Z: cab at -Z, canvas-covered cargo bed (6.2 x 2.3 m, 3 m high). */

@@ -117,7 +117,7 @@ export function cateringTruck(B, M, x) {
     B.collider(x + s * (hw + 0.05), F + h / 2, (sealIn + z0) / 2, 0.1, h, z0 - sealIn, 0, metal);
   });
   [1, -1].forEach((s) => B.vis(Assets.boxGeo(0.03, 0.46, 3.5), cateringSide(B), x + s * (hw + 0.115), F + 1.45, 7.35, { keepUV: true, cast: false, ry: s > 0 ? 0 : Math.PI }));
-  B.vis(Assets.boxGeo(hw * 2 - 0.2, 0.02, 0.8), M.lightPanel, x, F + h - 0.01, cz, c0);
+  B.vis(Assets.boxGeo(hw * 2 - 0.2, 0.02, 0.8), M.lightPanel, x, F + h - 0.01, cz, { ...c0, lamp: 1.2 });
   // Trolleys and stacked drawers inside (cover)
   [[-0.75, 8.4, 0.32], [0.75, 8.4, 0.32], [-0.75, 7.5, 0.32], [0.62, 5.4, 0.62]].forEach(([dx, z, w]) => {
     B.box(x + dx, F + 0.52, z, w, 1.03, 0.8, M.alu, { tint: 0xd5d8dc, surface: 'metal' });

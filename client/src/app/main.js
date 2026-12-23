@@ -38,13 +38,14 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { menuCamera, placeMenuOperators, syncBackdrop } from './backdrop.js';
-import { paintNextTile, afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
+import { nextTileMap, paintNextTile, afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
 import { adaptResolution, applyQuality, createRenderer, frameInfo, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
   syncBackdrop();
   Object.assign(S.admin, { freeze: false, timeScale: 1, stats: false });
   UI.adminTag([]);   // Player.reset turned the player's admin switches off
+  World.finishLight();
   warmUp();
   requestLock();
 }
@@ -141,14 +142,19 @@ function boot() {
     }
     last = now;
   }, 250);
+  World.finishLight();
   startMenu();
   // The maps to play: built on the menu one at a time, never in the middle of a match (up to half a second's work
-  // each), and each mode tile's picture taken on one (the menu's own view is drawn again at once, so nothing flickers)
+  // each, then its soft light in small turns), and each mode tile's picture taken on one (the menu's own view is drawn
+  // again at once, so nothing flickers). The nights' light comes last.
+  let tiles = true;
   const buildNext = () => {
     if (S.game.phase !== 'menu') { setTimeout(buildNext, 1200); return; }
-    const more = paintNextTile();
+    if (!tiles) { if (!Object.keys(MAPS).every((id) => World.prepare(id, 'night'))) setTimeout(buildNext, 15); return; }
+    if (!World.prepare(nextTileMap())) { setTimeout(buildNext, 15); return; }
+    tiles = paintNextTile();
     render(false);
-    if (more) setTimeout(buildNext, 250); else World.buildPending();
+    setTimeout(buildNext, 250);
   };
   setTimeout(buildNext, 600);
   Weapons.prewarm();          // the first-person gloves, in idle slices
