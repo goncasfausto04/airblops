@@ -1,10 +1,19 @@
 # Airblops to do
 
-Do one checkbox per session, from the top unless told otherwise. Bugs go in [problems.txt](problems.txt). Finished work is in [the round history](docs/history.md).
+One checkbox per session. Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). *(playtest)* means friends asked for it on 2026-12-22.
 
-Items marked *(playtest)* came from friends on 2026-12-22.
+| | Section | What it is |
+|---|---|---|
+| 1 | [Opening the game](#1-opening-the-game) | The first screen freezes. **Next up** |
+| 2 | [Quick balance fixes](#2-quick-balance-fixes) | AWP, shotgun and class speeds |
+| 3 | [Graphics](#3-graphics) | Vehicles, characters, maps and light effects |
+| 4 | [Guns](#4-guns) | Models, the Zephyr, handling and wallbangs |
+| 5 | [Zombies](#5-zombies) | Co-op, new layouts, difficulty and looks |
+| 6 | [Bots and multiplayer](#6-bots-and-multiplayer) | Smarter bots, smoother players |
+| 7 | [Sound](#7-sound) | Every sound redone, one family at a time |
+| 8 | [Performance ideas](#8-performance-ideas) | Only when a measurement shows the need |
 
-## First screen freezes when the game opens
+## 1. Opening the game
 
 Asked for on 2026-12-25. Measured that day in headless Firefox (dev build, a fast PC, 1920x1080), the same on every load. Everything runs on the page's one thread, so nothing moves or clicks meanwhile, and a slower PC waits longer.
 
@@ -21,70 +30,63 @@ Asked for on 2026-12-25. Measured that day in headless Firefox (dev build, a fas
 
 Done when no frame on the menu is over 50 ms on this PC, the menu shows sooner than today, and `ui/home.mjs`, `world/routes.mjs` and a bot match on each map still pass.
 
-## First: zombies gun balance
+## 2. Quick balance fixes
 
-Small changes to the damage numbers. Run `tools/match/zbalance.mjs` after each, and check both guns again once the new zombies layouts can be played.
+Small number changes. For the two guns, run `tools/match/zbalance.mjs` after each, and check them again once the new zombies layouts can be played.
 
 - [ ] **Nerf the AWP.** *(playtest)* It is far too strong in zombies (`ZOMBIE_DAMAGE` in `zombies/rules.js`). This revisits the earlier request for one-shot body kills to round 6.
 - [ ] **Buff the shotgun.** *(playtest)* The M870 is terrible in zombies.
+- [ ] **Class speeds.** *(playtest)* The SMG class (A220 Recon) is too fast: it has the highest class speed (1.12), a faster sprint (1.5x against 1.42x) and a light gun (`moveMult` 1.06). Consider lowering every class's speed and shrinking the SMG's advantage.
 
-## Graphics and gameplay realism
+## 3. Graphics
 
-**Improve the graphics without losing performance. Aim for a speedup wherever possible.** Keep LOW playable and enemies easy to see. Review one or two examples before rolling out a visual change. Compare the same views and workloads with `tools/match/profile.mjs` and `tools/match/cost.mjs`. Check slow frames as well as averages.
+More realistic, no flickering, and as fast as before or faster. Keep LOW playable and enemies easy to see. Show one or two examples before rolling a look out. Compare every step with the version before: `tools/match/gpu.mjs` (time), `tools/match/profile.mjs` and `tools/match/cost.mjs` (slow frames and draw calls), `tools/world/flicker.mjs`.
 
-### Full graphics revamp
+### Models and maps
 
-Asked for on 2026-12-23: more realistic, no flickering, and as fast as before or faster. Compare every step with the version before (`tools/match/gpu.mjs`, `tools/world/flicker.mjs`).
-
-- [x] **1. Light, sky and surfaces**, with the crates and the cars (round 107).
-- [ ] **2. The rest of the vehicles and cover.** The bus, trucks and army truck are still boxy. First fix the A350's dark smudges and the dark crates at night (`problems.txt`).
-- [ ] **3. Soldiers and zombies.** The zombies look blocky.
-- [ ] **4. The remaining guns** (the last pass below), with the pistol grip's fold and the MP5K's charging handle from `problems.txt`.
-- [ ] **5. Airport and office detail pass.**
+- [ ] **1. The rest of the vehicles and cover.** The bus, trucks and army truck are still boxy. First fix the A350's dark smudges and the dark crates at night (`problems.txt`).
+- [ ] **2. Soldiers and zombies.** The zombies look blocky.
+- [ ] **3. Airport and office detail pass.**
 
 ### Light effects
 
-Asked for on 2026-12-25. Each must cost next to nothing: time it with `tools/match/gpu.mjs` against the version before, and show before/after pictures by day and at night.
+Each must cost next to nothing. Show before/after pictures by day and at night.
 
-- [x] **1. Low mist on the bridge** (`world/mist.js`, a map's `MIST`): on the river by day, knee-high along the deck at night (round 108).
-- [ ] **2. Low mist at the airport.** Only a `MIST` in `maps/aeroporto/index.js`: thin over the far runway by day, low on the apron at night. Look inside the terminal, the hangar and the cabin too: the mist doesn't know about walls. Players across the apron must stay easy to see.
-- [ ] **3. Glow on lights.** A soft halo on lit lamps, headlights, fires and zombies' eyes, mostly at night.
+- [ ] **1. Low mist at the airport.** Only a `MIST` in `maps/aeroporto/index.js`: thin over the far runway by day, low on the apron at night. Look inside the terminal, the hangar and the cabin too: the mist doesn't know about walls. Players across the apron must stay easy to see.
+- [ ] **2. Glow on lights.** A soft halo on lit lamps, headlights, fires and zombies' eyes, mostly at night.
   - One mesh per map for all the still halos (one draw call), its places taken from the parts already queued with `lamp`, plus one instanced mesh for the zombies' eyes. No new lights and no full-screen pass.
   - Halos face the camera, hide behind walls, shrink close up so they never fill the screen, and use `fog: false` or fade with distance themselves. Fade them where they cut into a wall, or keep them just in front of the lamp.
   - They must not give away a player or zombie that is out of sight. Decide what LOW gets: fewer or none.
   - Try one street lamp and one car on the bridge first, then show it before the rest.
-- [ ] **4. Light through thin things.** Flags, bunting, awnings, leaves and tent canvas light up when the sun is behind them.
+- [ ] **3. Light through thin things.** Flags, bunting, awnings, leaves and tent canvas light up when the sun is behind them.
   - A flag on the material that adds a share of the sun's light from the far side, in `world/light-shaders.js`, still blocked by the sun's shadow. Only those materials get the extra shader code. Today a surface turned away from the sun skips it completely, shadow lookup included, so these need their own path.
   - Try the bunting and the awnings on the bridge first, then the airport's tent and flags, then the trees.
 
 Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflections, water caustics and rim light. They cost too much or wouldn't show here. The tone curve stays our own, not ACES, to keep shaded places readable.
 
-### Guns and combat
+## 4. Guns
 
-- [ ] **Refine the other guns**, one per session, to the level of round 101. Start from `tools/viewmodel/bench.mjs` pictures, keep every surface a glove touches (or refit with `fit-hand`), and keep the soldiers' copies under about 1,900 triangles with no gaps at the joins.
-  - [ ] **Last pass on the M4A1, M249 and M9.** Compare them with the rebuilt guns and fix only what looks plain beside them.
+### Looks
+
+- [ ] **Last pass on the M4A1, M249 and M9**, one per session, to the level of round 101. Compare them with the rebuilt guns and fix only what looks plain beside them. Start from `tools/viewmodel/bench.mjs` pictures, keep every surface a glove touches (or refit with `fit-hand`), and keep the soldiers' copies under about 1,900 triangles with no gaps at the joins.
+- [ ] **Two gun bugs from `problems.txt`:** the fold in the pistols' grip and the MP5K's charging handle.
 - [ ] **Redo the Zephyr.** Asked for on 2026-12-23: it looks bad. A new design, not a touch-up. One step per session.
   - [ ] **1. Agree the look.** Wait for the user's reference images before designing. Take shapes, materials and mood from them, but keep the design and name our own, unlike Call of Duty's ray gun. Agree whether the red enamel, chrome and green glow stay, then show one rough model on the bench, in hand and aimed.
   - [ ] **2. Build the model** (`weapons/models/zephyr.js`) to the level of the rebuilt guns. Decide first whether it keeps the USP's grip, guard and trigger, so the fitted hands still hold it, or gets its own and a `fit-hand` refit. Include the sights, the power cell and the soldiers' copy (under about 1,900 triangles).
-  - [ ] **3. Bring it to life.** Match the reload, glow, muzzle flash, bolt and burst to the new look. Check it in the crate, on other players, as a Mk II, at night and on LOW. Keep damage and bolt speed unchanged. Its new sound belongs to step 3 of the audio revamp.
-- [ ] **Wallbangs through selected walls.** Explicitly mark penetrable panels. Start with a thin wooden partition and test reduced damage behind it. Keep solid cover bulletproof by default. Check shots from both sides, a second solid wall behind the first, existing glass behaviour and multiplayer hits. Keep movement, vision and melee blocking unchanged.
+  - [ ] **3. Bring it to life.** Match the reload, glow, muzzle flash, bolt and burst to the new look. Check it in the crate, on other players, as a Mk II, at night and on LOW. Keep damage and bolt speed unchanged. Its new sound belongs to step 3 of the sound section.
+
+### How they play
+
 - [ ] **Weapon handling.** Tune weight, breathing, wall clearance and sprint recovery while preserving aim and fire rates.
+- [ ] **Wallbangs through selected walls.** Explicitly mark penetrable panels. Start with a thin wooden partition and test reduced damage behind it. Keep solid cover bulletproof by default. Check shots from both sides, a second solid wall behind the first, existing glass behaviour and multiplayer hits. Keep movement, vision and melee blocking unchanged.
 
-### Movement, bots and multiplayer
+## 5. Zombies
 
-- [ ] **Class speeds.** *(playtest)* The SMG class (A220 Recon) is too fast: it has the highest class speed (1.12), a faster sprint (1.5x against 1.42x) and a light gun (`moveMult` 1.06). Consider lowering every class's speed and shrinking the SMG's advantage.
-- [ ] **Bots.** Use cover during reloads, investigate last known positions, reposition and fire in bursts. Make missed shots visibly miss.
-- [ ] **Multiplayer.** Show recoil on remote players and smooth their movement without shifting hitboxes. Check whether bots react equally to hosts and guests.
-
-## Zombies
-
-### Teamwork and looks
+### Co-op and inventory
 
 - [ ] **Buy back dead teammates.** *(playtest)* Let players pay to bring back a teammate who has died. Today they wait for the next round.
 - [ ] **Drop weapons.** *(playtest)* Let players drop their guns in zombies, and let teammates pick them up. Both sides need a new event, so bump `PROTOCOL_VERSION`.
 - [ ] **Mini inventory.** *(playtest)* Let players change which slot each weapon is in.
-- [ ] **Perk machines.** Give each perk a distinctive cabinet, readable sign and recognizable dispensing mechanism. Show one example up close and from across the room at night before reworking the rest. Check both maps on LOW and keep prices and effects unchanged.
-- [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
 
 ### Start small and win ground
 
@@ -92,7 +94,7 @@ Like the zombies in Call of Duty: start shut in a small place, hold and repair i
 
 Today players start in the open with most of the map free, and the A350, the houses' upper floors and the bus's upper deck are the paid areas. The places are in `zombies/places/`; debris doors already exist in `zombies/stations.js`.
 
-Do the steps in order, and leave the final balance (the next section) until the new layouts can be played.
+Do the steps in order, and leave the final balance ("Difficulty" below) until the new layouts can be played.
 
 - [ ] **1. Agree the zones.** Sketch both maps: start, zones, what opens what, prices, barricades, and where the guns, perks, crate and overhaul bench go. Decide whether this replaces the current zombies mode (suggested, so there is only one to balance) or sits beside it. First idea to discuss:
   - **Aeroporto:** A350 cabin → jet bridge → apron → hangar. The cabin's four open doors (jet bridge, slide, stairs truck, catering truck) become the first barricades. The bench and Armour Plating move out of the cabin, to somewhere players must earn.
@@ -103,12 +105,22 @@ Do the steps in order, and leave the final balance (the next section) until the 
 - [ ] **5. Ponte.** Build the agreed layout, starting in the house. Keep the houses' free-for-all cover and routes unchanged.
 - [ ] **6. Pacing and balance.** Tune prices, repair points, spawn rate and early rounds so the first door opens after a few rounds and the whole map isn't open too soon. Play it solo and with friends. Update the briefing and round 1 texts.
 
-### Balance, once the new layouts can be played
+### Difficulty, once the new layouts can be played
 
 - [ ] **Scale the difficulty with the number of players.** *(playtest)* It doesn't feel harder with more people in the lobby. Today only the number of zombies grows (+50% per extra player, `zombiesInRound`); health, spawn delay and the limit of 24 alive stay the same.
 - [ ] **Spawn zombies in hordes.** *(playtest)* They should mostly arrive in groups instead of one at a time.
 
-## Full audio revamp
+### Looks
+
+- [ ] **Perk machines.** Give each perk a distinctive cabinet, readable sign and recognizable dispensing mechanism. Show one example up close and from across the room at night before reworking the rest. Check both maps on LOW and keep prices and effects unchanged.
+- [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
+
+## 6. Bots and multiplayer
+
+- [ ] **Bots.** Use cover during reloads, investigate last known positions, reposition and fire in bursts. Make missed shots visibly miss.
+- [ ] **Multiplayer.** Show recoil on remote players and smooth their movement without shifting hitboxes. Check whether bots react equally to hosts and guests.
+
+## 7. Sound
 
 Asked for on 2026-12-23: redo all the game's sound, one family per step. The [audio review and plan](docs/audio-plan.md) has the measurements and details; where they differ, this list wins.
 
@@ -125,7 +137,7 @@ Done before the revamp: blast peaks balanced and rapid kill tones grouped (round
 - [ ] **7. Music, prompts and announcer.** Menu theme, round cues, crate, purchases, power-ups, hit and kill feedback and interface clicks. Reduce repetition and leave room for speech. Check transitions and mute.
 - [ ] **8. Final mix.** Play whole matches in every mode and ten minutes of late zombies rounds. Fix anything tiring, masked or too loud, check for stuck sounds after pausing, dying and leaving, and measure performance against the version before the revamp.
 
-## Performance ideas
+## 8. Performance ideas
 
 Test these when profiling shows a bottleneck.
 
