@@ -1,6 +1,6 @@
 # Airblops to do
 
-One checkbox per session. Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). *(playtest)* means friends asked for it on 2026-12-22.
+Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). *(playtest)* means friends asked for it on 2026-12-22.
 
 | | Section | What it is |
 |---|---|---|
