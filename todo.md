@@ -4,6 +4,23 @@ Do one checkbox per session, from the top unless told otherwise. Bugs go in [pro
 
 Items marked *(playtest)* came from friends on 2026-12-22.
 
+## First screen freezes when the game opens
+
+Asked for on 2026-12-25. Measured that day in headless Firefox (dev build, a fast PC, 1920x1080), the same on every load. Everything runs on the page's one thread, so nothing moves or clicks meanwhile, and a slower PC waits longer.
+
+| When | How long | What |
+|---|---|---|
+| Before the menu | about 3 s | `World.init` 0.7 s, `placeMenuOperators` 0.7 to 0.8 s, `Player.loadout` 0.8 to 0.9 s, the hangar and its light 0.4 s, the first frame 0.3 s |
+| Half a second after the menu shows | 2.3 to 2.6 s | **the freeze you notice:** the airport is built in one go (`buildNext` in `app/main.js`, `World.prepare`). `groundEquipment` 0.9 s, `apron` 0.5 to 0.6 s, `a350` 0.4 s, `finish` 0.3 s |
+| The next 7 s | 0.1 to 0.5 s each | the bridge (0.5 s) and the office (0.2 s) being built, and the mode pictures |
+
+- [ ] **1. Measure and find the cause.** Add a harness, `tools/ui/boot.mjs`, that lists every frame over 50 ms from opening the page, with what ran in it, on the dev and production builds. Then profile the slow parts above. Look first at pictures drawn pixel by pixel (canvas textures, noise, `Assets.relief`), a guess not yet checked: `groundEquipment` has too little geometry for 0.9 s.
+- [ ] **2. Build the maps in small turns.** Let a map's `build` pause between its parts and `finish` between its batches, so no turn on the menu takes over about 30 ms. The half-built map stays hidden, and the menu's own map must stay the active one between turns (`buildMap` swaps shared state). Choosing a map or starting a match early finishes the rest at once, behind the loading screen.
+- [ ] **3. Make the slow parts cheaper.** Draw heavy textures smaller, once and shared, or in a worker. This helps a match that starts early as well.
+- [ ] **4. Show the menu sooner.** Put off what the first screen doesn't need, and keep the loading screen moving until the menu is ready to use.
+
+Done when no frame on the menu is over 50 ms on this PC, the menu shows sooner than today, and `ui/home.mjs`, `world/routes.mjs` and a bot match on each map still pass.
+
 ## First: zombies gun balance
 
 Small changes to the damage numbers. Run `tools/match/zbalance.mjs` after each, and check both guns again once the new zombies layouts can be played.
@@ -24,6 +41,23 @@ Asked for on 2026-12-23: more realistic, no flickering, and as fast as before or
 - [ ] **3. Soldiers and zombies.** The zombies look blocky.
 - [ ] **4. The remaining guns** (the last pass below), with the pistol grip's fold and the MP5K's charging handle from `problems.txt`.
 - [ ] **5. Airport and office detail pass.**
+
+### Light effects
+
+Asked for on 2026-12-25. Each must cost next to nothing: time it with `tools/match/gpu.mjs` against the version before, and show before/after pictures by day and at night.
+
+- [x] **1. Low mist on the bridge** (`world/mist.js`, a map's `MIST`): on the river by day, knee-high along the deck at night (round 108).
+- [ ] **2. Low mist at the airport.** Only a `MIST` in `maps/aeroporto/index.js`: thin over the far runway by day, low on the apron at night. Look inside the terminal, the hangar and the cabin too: the mist doesn't know about walls. Players across the apron must stay easy to see.
+- [ ] **3. Glow on lights.** A soft halo on lit lamps, headlights, fires and zombies' eyes, mostly at night.
+  - One mesh per map for all the still halos (one draw call), its places taken from the parts already queued with `lamp`, plus one instanced mesh for the zombies' eyes. No new lights and no full-screen pass.
+  - Halos face the camera, hide behind walls, shrink close up so they never fill the screen, and use `fog: false` or fade with distance themselves. Fade them where they cut into a wall, or keep them just in front of the lamp.
+  - They must not give away a player or zombie that is out of sight. Decide what LOW gets: fewer or none.
+  - Try one street lamp and one car on the bridge first, then show it before the rest.
+- [ ] **4. Light through thin things.** Flags, bunting, awnings, leaves and tent canvas light up when the sun is behind them.
+  - A flag on the material that adds a share of the sun's light from the far side, in `world/light-shaders.js`, still blocked by the sun's shadow. Only those materials get the extra shader code. Today a surface turned away from the sun skips it completely, shadow lookup included, so these need their own path.
+  - Try the bunting and the awnings on the bridge first, then the airport's tent and flags, then the trees.
+
+Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflections, water caustics and rim light. They cost too much or wouldn't show here. The tone curve stays our own, not ACES, to keep shaded places readable.
 
 ### Guns and combat
 
