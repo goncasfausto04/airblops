@@ -18,6 +18,7 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { createAsh, setAsh, updateAsh } from './ash.js';
 import { fadeVolume, setOpenAir } from './light-volume.js';
+import { setMist } from './mist.js';
 import { SUN_DIR } from './state.js';
 import { setShadowMap, staleShadows } from './sun-shadows.js';
 
@@ -216,16 +217,16 @@ export function initEnvironment(scene, renderer) {
   flash.castShadow = false;
 }
 
-let indoor = null, ashOn = true;
+let indoor = null, mists = null, ashOn = true;
 /**
  * The active map's own daylight, or null: { sky, ground, sun, sunI, unshadowed: { ... } } over the day's (unshadowed:
  * without sun shadows, on WebGL 1, where the sun comes through the ceiling). A haze of its own: fog, fogD.
  * ownSky: the map brings its own sky, and the war's isn't drawn. night (0..1): the war's sky that dark; dusk (0..1): its
- * horizon still burning orange.
+ * horizon still burning orange. mist: the map's low mist by day and at night (mist.js).
  */
-export function setLight(light) {
-  if (light === indoor) return;
-  indoor = light;
+export function setLight(light, mist = null) {
+  if (light === indoor && mist === mists) return;
+  indoor = light; mists = mist;
   if (skyMesh) skyMesh.visible = !light?.ownSky;
   setAsh(ashOn && !indoor);
   setMood(mood);
@@ -252,6 +253,7 @@ export function setMood(name) {
   if (hemiLight) { hemiLight.color.fromArray(m.sky); hemiLight.groundColor.fromArray(m.ground); }
   sunLight.color.setHex(m.sun); sunLight.intensity = m.sunI;
   sceneRef.fog.color.setHex(m.fog); sceneRef.fog.density = m.fogD;
+  setMist(mists?.[mood]);
   skyMat.uniforms.night.value = m.night; skyMat.uniforms.dusk.value = m.dusk || 0;
   if (m.night && !nightEnv && rendererRef) nightEnv = makeEnvironment(rendererRef, true);
   sceneRef.environment = m.night ? nightEnv || envTex : envTex;

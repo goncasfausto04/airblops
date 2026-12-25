@@ -23,7 +23,7 @@
  * A map module: { ID, NAME, build(B), LABELS, DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
  *                 VIEW?: [x0, x1, y0, y1, z0, z1] (the space its cameras stay in: faces turned away from all of it
  *                 are left out), DECK?: the camera height under which what was queued below o.deck is hidden,
- *                 LIGHT?: an indoor map's light, AIR?: [x0, x1, y0, y1, z0, z1], the space its soft light is worked
+ *                 LIGHT?: an indoor map's light, MIST?: its low mist by day and at night (mist.js), AIR?: [x0, x1, y0, y1, z0, z1], the space its soft light is worked
  *                 out for (VIEW up to 12 m; an indoor map's reaches 3 m past its walls and ceiling), update?(dt) }
  *                 (see maps/index.js).
  *
@@ -97,6 +97,7 @@ import { addLight, addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
 import { getEnv, getMood, getSun, initEnvironment, lightOf, setGraphics, setLight, setMood as setEnvMood, setShadowBox, update as updateEnvironment } from './environment.js';
 import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
+import { mistFrom } from './mist.js';
 import { lightDone, lightFrom, lightJob, readVolume, stepLight } from './light-volume.js';
 import { initMaterials, mats } from './materials.js';
 import { buildNav, findPath, flowField, flowStep, navFree, navState, nearestFreePoint, randomFreePoint, setBlocked, setNavState } from './navigation.js';
@@ -111,7 +112,7 @@ let renderer = null;
 function init(scene, r) {
   renderer = r;
   // (on the scene, not in the frame loop: the menu's pictures are drawn on their own)
-  scene.onBeforeRender = (r128, _, camera) => { lightFrom(camera); drawSunShadows(r128, scene, camera, getSun()); cullBatches(r128, scene, camera); };
+  scene.onBeforeRender = (r128, _, camera) => { lightFrom(camera); mistFrom(camera); drawSunShadows(r128, scene, camera, getSun()); cullBatches(r128, scene, camera); };
   scene.onAfterRender = restoreBatches;
   initMaterials();
   initEnvironment(scene, r);
@@ -176,7 +177,7 @@ function readLight(fade = false) {
 function applyLook() {
   const { map } = slots.get(active), [w, h] = map.SHADOW || [48, 44];
   setShadowBox(w, h);
-  setLight(map.LIGHT || null);
+  setLight(map.LIGHT || null, map.MIST || null);
   readLight();
 }
 

@@ -15,6 +15,7 @@ import { convoyLane, midLanes, wreckLane, yards } from './cover.js';
 import { cristoRei } from './cristo-rei.js';
 import { bunting, dressing } from './dressing.js';
 import { gameplayData } from './gameplay.js';
+import { WATER_Y } from './geo.js';
 import { HALF_X, LABELS, NAME, HALF_Z } from './layout.js';
 import { landmarks } from './landmarks.js';
 import { ground, perimeter } from './site.js';
@@ -47,6 +48,11 @@ function build(B) {
 export const MapPonte = {
   ID: 'ponte', NAME, SHORT: 'Ponte', build, LABELS,
   VIEW: [-42, 42, 0, 24, -34, 34],   // (the box every camera stays in: what faces away from all of it isn't built)
+  // By day it lies on the river, far below the players; at night knee-high along the deck
+  MIST: {
+    day: { color: 0xd6dfe4, thick: 0.011, base: WATER_Y, high: 9, most: 0.92 },
+    night: { color: 0x4a5666, thick: 0.12, base: 0, high: 0.6, most: 0.6 }
+  },
   DESC: 'War on the bridge, 35 m over the Tagus: two show houses turned strongholds face off across a burnt-out double-decker bus.',
   CREDIT: 'Scenery from map data © OpenStreetMap contributors'
 };

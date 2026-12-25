@@ -7,7 +7,8 @@
  * - The tone curve is the game's own (THREE.CustomToneMapping): the darks stay as they are, so what stands in the shade
  *   can be read, and the brightest third bends over softly, so a sunlit wall keeps its colour.
  * - Haze is light the air adds on the way: it is mixed in before the tone curve, by the real distance (three's own goes
- *   by depth, so it changed as you turned round). Its colour is the light of the sky at the horizon.
+ *   by depth, so it changed as you turned round). Its colour is the light of the sky at the horizon. Low mist (mist.js)
+ *   goes in just before it.
  * - Relief (Assets.relief): one lookup gives a surface's slopes and how rough it is there. A normalMap in this game is
  *   always one of those.
  * - A light that is off costs nothing (the explosion's and muzzle flash's lights are always in the scene, at 0).
@@ -20,6 +21,7 @@
  */
 import * as THREE from 'three';
 import { AIR_GLSL, air } from './light-volume.js';
+import { MIST_GLSL, MIST_PARS, mist } from './mist.js';
 import { sunShadowMap, sunShadowSize } from './sun-shadows.js';
 
 /** Replace parts of a shader chunk. A part that isn't there is an error: the shaders must never half change. */
@@ -119,6 +121,7 @@ const CURVE = /* glsl */`vec3 CustomToneMapping( vec3 color ) {
 }`;
 const HAZE = /* glsl */`
 #ifdef USE_FOG
+${MIST_GLSL}
 	#ifdef FOG_EXP2
 		float haze = 1.0 - exp( - fogDensity * fogDensity * dot( fogPlace, fogPlace ) );
 	#else
@@ -132,7 +135,9 @@ function installTone() {
   patch('tonemapping_pars_fragment', [[`vec3 CustomToneMapping( vec3 color ) { return color; }`, CURVE]]);
   patch('fog_pars_vertex', [[`varying float fogDepth;`, `varying vec3 fogPlace;`]]);
   patch('fog_vertex', [[`fogDepth = - mvPosition.z;`, `fogPlace = mvPosition.xyz;`]]);
-  patch('fog_pars_fragment', [[`varying float fogDepth;`, `varying vec3 fogPlace;`]]);
+  patch('fog_pars_fragment', [[`varying float fogDepth;`, `varying vec3 fogPlace;${MIST_PARS}`]]);
+  const low = Object.fromEntries(Object.entries(mist).map(([name, v]) => [name, share(v)]));
+  Object.values(THREE.ShaderLib).forEach(({ uniforms }) => { if (uniforms.fogColor) Object.assign(uniforms, low); });
   ShaderChunk.tonemapping_fragment = HAZE + ShaderChunk.tonemapping_fragment;   // (every shader with haze has this chunk)
   ShaderChunk.fog_fragment = '';
 }
