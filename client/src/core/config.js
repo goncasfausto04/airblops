@@ -19,7 +19,7 @@ const PHYS = {
   gravity: 21, stepHeight: 0.56,
   playerRadius: 0.38, standHeight: 1.76, crouchHeight: 1.2, proneHeight: 0.68,
   eyeStand: 1.64, eyeCrouch: 1.08, eyeProne: 0.46, chestProne: 0.3, crawlMult: 0.22,
-  walkSpeed: 6.0, sprintMult: 1.42, crouchMult: 0.5, jumpSpeed: 7.6
+  walkSpeed: 6.0, sprintMult: 1.42, marathonMult: 1.46, crouchMult: 0.5, jumpSpeed: 7.6
 };
 
 /** Match rules. */
@@ -143,14 +143,14 @@ const WEAPONS = {
   }
 };
 
-/** Player classes. `grenades` = frag count, `speed` = movement multiplier. */
+/** Player classes. `grenades` = frag count, `speed` = movement multiplier (free-for-all only: zombies and the arena have no class). */
 const CLASSES = [
-  { id: 'soldier',  name: 'A320 Striker',  role: 'Rifleman',    primary: 'm4a1',  secondary: 'usp',    hp: 100, speed: 1.00, grenades: 2, perk: 'Sleight of hand', perkDesc: 'Reloads 25% faster.' },
-  { id: 'sniper',   name: 'A350 Marksman', role: 'Sniper',      primary: 'awp',   secondary: 'glock',  hp: 95,  speed: 0.96, grenades: 2, perk: 'Steady aim',      perkDesc: 'Faster aiming, less scope sway, longer breath hold.' },
-  { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'glock',  hp: 90,  speed: 1.12, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
-  { id: 'heavy',    name: 'A380 Heavy',    role: 'Gunner',      primary: 'm249',  secondary: 'deagle', hp: 130, speed: 0.88, grenades: 2, perk: 'Flak jacket',     perkDesc: 'Takes 50% less explosive damage.' },
-  { id: 'breacher', name: 'A330 Breacher', role: 'Entry',       primary: 'm870',  secondary: 'deagle', hp: 110, speed: 1.02, grenades: 3, perk: 'Danger close',    perkDesc: 'Carries 3 frags with a larger blast radius.' },
-  { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'aug',   secondary: 'usp',    hp: 100, speed: 1.05, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }
+  { id: 'soldier',  name: 'A320 Striker',  role: 'Rifleman',    primary: 'm4a1',  secondary: 'usp',    hp: 100, speed: 0.95, grenades: 2, perk: 'Sleight of hand', perkDesc: 'Reloads 25% faster.' },
+  { id: 'sniper',   name: 'A350 Marksman', role: 'Sniper',      primary: 'awp',   secondary: 'glock',  hp: 95,  speed: 0.91, grenades: 2, perk: 'Steady aim',      perkDesc: 'Faster aiming, less scope sway, longer breath hold.' },
+  { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'glock',  hp: 90,  speed: 1.01, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
+  { id: 'heavy',    name: 'A380 Heavy',    role: 'Gunner',      primary: 'm249',  secondary: 'deagle', hp: 130, speed: 0.84, grenades: 2, perk: 'Flak jacket',     perkDesc: 'Takes 50% less explosive damage.' },
+  { id: 'breacher', name: 'A330 Breacher', role: 'Entry',       primary: 'm870',  secondary: 'deagle', hp: 110, speed: 0.97, grenades: 3, perk: 'Danger close',    perkDesc: 'Carries 3 frags with a larger blast radius.' },
+  { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'aug',   secondary: 'usp',    hp: 100, speed: 0.99, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }
 ];
 
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };

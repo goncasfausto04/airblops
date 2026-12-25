@@ -15,8 +15,8 @@
  *
  * Guns hit zombies harder than players in a few places (ZOMBIE_DAMAGE): the
  * starting pistol's headshot kills in the first two rounds, the Desert
- * Eagle's to round 4, the AWP kills with a body shot to round 6 and a
- * headshot to round 17. The loot crate is a gamble: mostly pistols and
+ * Eagle's to round 4, the AWP kills with a body shot to round 4 and a
+ * headshot to round 10, the shotgun's close blast to round 6. The loot crate is a gamble: mostly pistols and
  * mid-range guns, the big guns rarer, the Zephyr (an ion pistol whose bolts
  * burst round what they hit) rarest of all.
  */
@@ -93,8 +93,8 @@ export const OVERHAUL = { damage: 2, mag: 1.5, suffix: ' Mk II' };
 export const ZOMBIE_DAMAGE = {
   usp: { head: 4 },                    // 136: a headshot kills in rounds 1 and 2
   deagle: { body: 1.15, head: 4 },    // 224: to round 4
-  awp: { body: 3, head: 7.5 },        // 345 / 862: a body shot kills to round 6, a headshot to round 17
-  m870: { body: 1.25, head: 1.7 },    // per pellet: a close blast kills to round 3
+  awp: { body: 2, head: 5 },          // 230 / 575: a body shot kills to round 4, a headshot to round 10
+  m870: { body: 2.2, head: 2.9 },     // per pellet (337 / 444 for all nine): a close blast kills to round 6, to the head round 8
   zephyr: { head: 1.5 }               // 800 / 1200, and the burst round the hit: to round 15 / 22
 };
 export function zombieDamage(wep, zone) {

@@ -2,7 +2,7 @@
  * Zombies balance check. It prints the round table from zombies/rules.js (health, horde size,
  * spawn gap, speed mix, and the last round each gun kills in one shot). Then, in a real game, it
  * fires single shots at live zombies and checks the kills the table promises: the USP's headshot
- * in round 2 but not 3, the AWP's body shot in round 6 but not 7, and so on.
+ * in round 2 but not 3, the AWP's body shot in round 4 but not 5, and so on.
  *
  *   node match/zbalance.mjs [map]          default ponte; the game must be served (see lib/game.mjs)
  *   node match/zbalance.mjs --table        the table only (no browser)
@@ -44,8 +44,9 @@ const CASES = [
   { gun: 'zephyr', round: 15, zone: 'body', kill: true }, { gun: 'zephyr', round: 16, zone: 'body', kill: false },
   { gun: 'usp', round: 2, zone: 'head', kill: true }, { gun: 'usp', round: 3, zone: 'head', kill: false },
   { gun: 'deagle', round: 4, zone: 'head', kill: true }, { gun: 'deagle', round: 5, zone: 'head', kill: false },
-  { gun: 'awp', round: 6, zone: 'body', kill: true }, { gun: 'awp', round: 7, zone: 'body', kill: false },
-  { gun: 'awp', round: 17, zone: 'head', kill: true }
+  { gun: 'awp', round: 4, zone: 'body', kill: true }, { gun: 'awp', round: 5, zone: 'body', kill: false },
+  { gun: 'awp', round: 10, zone: 'head', kill: true }, { gun: 'awp', round: 11, zone: 'head', kill: false },
+  { gun: 'm870', round: 5, zone: 'body', kill: true, near: 3 }, { gun: 'm870', round: 9, zone: 'body', kill: false, near: 3 }   // near: the pellets spread (all nine on the body reach round 6)
 ];
 const map = process.argv[2] || 'ponte';
 const { browser, page, errors } = await openGame({ map, mode: 'ZM' });
@@ -127,7 +128,7 @@ for (const c of CASES) {
       const z = A.Horde.list.find((z) => {
         if (z.dead || z.tier === 3 || !['chase', 'attack'].includes(z.state) || !z.hb) return false;   // a bloater has more health and bursts
         const d = z.pos.distanceTo(P.pos);
-        return d > 1.5 && d < 14 && A.World.lineClear(cam.position, z.hb.head) && A.World.lineClear(cam.position, z.hb.body[1]);
+        return d > 1.5 && d < (c.near || 14) && A.World.lineClear(cam.position, z.hb.head) && A.World.lineClear(cam.position, z.hb.body[1]);
       });
       if (!z) return null;
       z.hp = z.maxHp = c.hp;

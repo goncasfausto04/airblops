@@ -690,9 +690,10 @@ function updateMovement(dt, cls, wep) {
   P.proneAmt = U.lerp(P.proneAmt, P.prone ? 1 : 0, 1 - Math.exp(-9 * dt));
 
   // Target speed and acceleration
-  const base = PH.walkSpeed * cls.speed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1) * (zombies() ? ZM.playerSpeed : 1);
+  const classSpeed = cls.id === P.classId ? cls.speed : 1;   // zombies and the arena have no class (currentClass falls back to the first)
+  const base = PH.walkSpeed * classSpeed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1) * (zombies() ? ZM.playerSpeed : 1);
   let target = base;
-  if (P.sprinting) target = base * (cls.id === 'scout' ? 1.5 : PH.sprintMult);
+  if (P.sprinting) target = base * (cls.id === 'scout' ? PH.marathonMult : PH.sprintMult);
   else if (P.crouching) target = base * (P.down ? 0.2 : P.prone ? PH.crawlMult : PH.crouchMult);
   if (P.adsProgress > 0.3) target *= U.lerp(1, 0.62, P.adsProgress);
   _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
