@@ -22,7 +22,7 @@ Files: `rules.js` (every number: health, horde, speeds, kinds, perks, damage, `Z
 - Keep it quiet, low and soft, and occasional: the user rejected a constant, loud, high, rough scream twice (rounds 45 and 46). They want it creepy and a warning that fast ones are coming. Check a change with the `check-sound` skill.
 
 ## Balance and movement
-- Guns hit zombies through `zombieDamage` (`ZOMBIE_DAMAGE`: per-gun body and head multipliers; unlisted guns' headshots at least 2.5×), not their PvP numbers. The one-shot rounds the user asked for (the USP's headshot in rounds 1–2, the AWP's body shot to round 6) depend on it and on `zombieHealth`: after changing either, run `tools/match/zbalance.mjs`.
+- Guns hit zombies through `zombieDamage` (`ZOMBIE_DAMAGE`: per-gun body and head multipliers; unlisted guns' headshots at least 2.5×), not their PvP numbers. The one-shot rounds the user asked for (the USP's headshot in rounds 1–2, the AWP's body shot to round 4, down from 6 after a playtest; the M870's close blast to round 6) depend on it and on `zombieHealth`: after changing either, run `tools/match/zbalance.mjs`.
 - The player is slower in zombies (`ZM.playerSpeed`, 0.8 of free-for-all's walk and sprint); a sprinter (4.6 m/s) nearly keeps up with a walk.
 - **The Zephyr is zombies-only:** the crate's wonder weapon, never on a wall rack, in a class or with bots (only the admin gun spawner hands it out in free-for-all, where it hits like a gun). Its bolts are slow (`boltSpeed`) and hurt when they land (`boltLands` in `player.js`, from `Effects.ionBolt`'s `onLand`): the zombie hit, then the burst, which is the shooter's (`Zombies.blast` with the hit zombie skipped) and hurts the shooter close by (`splash.selfDamage`). Its model rules are in `weapons/CLAUDE.md`.
 

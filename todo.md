@@ -5,13 +5,12 @@ One checkbox per session. Start at the top unless told otherwise. Bugs go in [pr
 | | Section | What it is |
 |---|---|---|
 | 1 | [Opening the game](#1-opening-the-game) | The first screen freezes. **Next up** |
-| 2 | [Quick balance fixes](#2-quick-balance-fixes) | AWP, shotgun and class speeds |
-| 3 | [Graphics](#3-graphics) | Vehicles, characters, maps and light effects |
-| 4 | [Guns](#4-guns) | Models, the Zephyr, handling and wallbangs |
-| 5 | [Zombies](#5-zombies) | Co-op, new layouts, difficulty and looks |
-| 6 | [Bots and multiplayer](#6-bots-and-multiplayer) | Smarter bots, smoother players |
-| 7 | [Sound](#7-sound) | Every sound redone, one family at a time |
-| 8 | [Performance ideas](#8-performance-ideas) | Only when a measurement shows the need |
+| 2 | [Graphics](#2-graphics) | Vehicles, characters, maps and light effects |
+| 3 | [Guns](#3-guns) | Models, the Zephyr, handling and wallbangs |
+| 4 | [Zombies](#4-zombies) | Co-op, new layouts, difficulty and looks |
+| 5 | [Bots and multiplayer](#5-bots-and-multiplayer) | Smarter bots, smoother players |
+| 6 | [Sound](#6-sound) | Every sound redone, one family at a time |
+| 7 | [Performance ideas](#7-performance-ideas) | Only when a measurement shows the need |
 
 ## 1. Opening the game
 
@@ -30,15 +29,7 @@ Asked for on 2026-12-25. Measured that day in headless Firefox (dev build, a fas
 
 Done when no frame on the menu is over 50 ms on this PC, the menu shows sooner than today, and `ui/home.mjs`, `world/routes.mjs` and a bot match on each map still pass.
 
-## 2. Quick balance fixes
-
-Small number changes. For the two guns, run `tools/match/zbalance.mjs` after each, and check them again once the new zombies layouts can be played.
-
-- [ ] **Nerf the AWP.** *(playtest)* It is far too strong in zombies (`ZOMBIE_DAMAGE` in `zombies/rules.js`). This revisits the earlier request for one-shot body kills to round 6.
-- [ ] **Buff the shotgun.** *(playtest)* The M870 is terrible in zombies.
-- [ ] **Class speeds.** *(playtest)* The SMG class (A220 Recon) is too fast: it has the highest class speed (1.12), a faster sprint (1.5x against 1.42x) and a light gun (`moveMult` 1.06). Consider lowering every class's speed and shrinking the SMG's advantage.
-
-## 3. Graphics
+## 2. Graphics
 
 More realistic, no flickering, and as fast as before or faster. Keep LOW playable and enemies easy to see. Show one or two examples before rolling a look out. Compare every step with the version before: `tools/match/gpu.mjs` (time), `tools/match/profile.mjs` and `tools/match/cost.mjs` (slow frames and draw calls), `tools/world/flicker.mjs`.
 
@@ -64,7 +55,7 @@ Each must cost next to nothing. Show before/after pictures by day and at night.
 
 Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflections, water caustics and rim light. They cost too much or wouldn't show here. The tone curve stays our own, not ACES, to keep shaded places readable.
 
-## 4. Guns
+## 3. Guns
 
 ### Looks
 
@@ -80,7 +71,7 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 - [ ] **Weapon handling.** Tune weight, breathing, wall clearance and sprint recovery while preserving aim and fire rates.
 - [ ] **Wallbangs through selected walls.** Explicitly mark penetrable panels. Start with a thin wooden partition and test reduced damage behind it. Keep solid cover bulletproof by default. Check shots from both sides, a second solid wall behind the first, existing glass behaviour and multiplayer hits. Keep movement, vision and melee blocking unchanged.
 
-## 5. Zombies
+## 4. Zombies
 
 ### Co-op and inventory
 
@@ -107,6 +98,7 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
 
 ### Difficulty, once the new layouts can be played
 
+- [ ] **Check the AWP and M870 again.** Round 109 weakened the AWP and strengthened the shotgun (`ZOMBIE_DAMAGE`); see how they feel on the new layouts.
 - [ ] **Scale the difficulty with the number of players.** *(playtest)* It doesn't feel harder with more people in the lobby. Today only the number of zombies grows (+50% per extra player, `zombiesInRound`); health, spawn delay and the limit of 24 alive stay the same.
 - [ ] **Spawn zombies in hordes.** *(playtest)* They should mostly arrive in groups instead of one at a time.
 
@@ -115,12 +107,12 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
 - [ ] **Perk machines.** Give each perk a distinctive cabinet, readable sign and recognizable dispensing mechanism. Show one example up close and from across the room at night before reworking the rest. Check both maps on LOW and keep prices and effects unchanged.
 - [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
 
-## 6. Bots and multiplayer
+## 5. Bots and multiplayer
 
 - [ ] **Bots.** Use cover during reloads, investigate last known positions, reposition and fire in bursts. Make missed shots visibly miss.
 - [ ] **Multiplayer.** Show recoil on remote players and smooth their movement without shifting hitboxes. Check whether bots react equally to hosts and guests.
 
-## 7. Sound
+## 6. Sound
 
 Asked for on 2026-12-23: redo all the game's sound, one family per step. The [audio review and plan](docs/audio-plan.md) has the measurements and details; where they differ, this list wins.
 
@@ -137,7 +129,7 @@ Done before the revamp: blast peaks balanced and rapid kill tones grouped (round
 - [ ] **7. Music, prompts and announcer.** Menu theme, round cues, crate, purchases, power-ups, hit and kill feedback and interface clicks. Reduce repetition and leave room for speech. Check transitions and mute.
 - [ ] **8. Final mix.** Play whole matches in every mode and ten minutes of late zombies rounds. Fix anything tiring, masked or too loud, check for stuck sounds after pausing, dying and leaving, and measure performance against the version before the revamp.
 
-## 8. Performance ideas
+## 7. Performance ideas
 
 Test these when profiling shows a bottleneck.
 
