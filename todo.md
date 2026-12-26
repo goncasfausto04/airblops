@@ -1,6 +1,6 @@
 # Airblops to do
 
-Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). *(playtest)* means friends asked for it on 2026-12-22.
+Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). *(playtest)* means friends asked for it on 2026-12-22; *(friends)* means they suggested it later, added on 2026-12-26.
 
 | | Section | What it is |
 |---|---|---|
@@ -11,6 +11,7 @@ Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt),
 | 5 | [Bots and multiplayer](#5-bots-and-multiplayer) | Smarter bots, smoother players |
 | 6 | [Sound](#6-sound) | Every sound redone, one family at a time |
 | 7 | [Performance ideas](#7-performance-ideas) | Only when a measurement shows the need |
+| 8 | [New map and patch notes](#8-new-map-and-patch-notes) | Estação do Oriente, and what changed in each update |
 
 ## 1. Opening the game
 
@@ -76,6 +77,7 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 ### Co-op and inventory
 
 - [ ] **Buy back dead teammates.** *(playtest)* Let players pay to bring back a teammate who has died. Today they wait for the next round.
+- [ ] **Spectator mode for dead players.** *(friends)* While they wait to come back in zombies, let them watch their living teammates and switch between them.
 - [ ] **Drop weapons.** *(playtest)* Let players drop their guns in zombies, and let teammates pick them up. Both sides need a new event, so bump `PROTOCOL_VERSION`.
 - [ ] **Mini inventory.** *(playtest)* Let players change which slot each weapon is in.
 
@@ -136,3 +138,8 @@ Test these when profiling shows a bottleneck.
 - **Rendering.** Try simpler shadow casters, skip unseen zombie geometry and hide idle effects. Preserve off-screen shadows and hit detection.
 - **Simulation.** Index nearby colliders and skip redundant bot sight checks.
 - **Automatic quality.** Test weaker GPUs, starting with the airport (never tried on one), and late waves. Check whether lowering resolution actually improves frame pacing.
+
+## 8. New map and patch notes
+
+- [ ] **Estação do Oriente map.** *(friends)* A new map at Lisbon's Oriente station. Agree the layout, size and modes first, then split the build into steps.
+- [ ] **Patch notes.** *(friends)* Show players what changed in each update, based on the git history. Decide where they appear, and turn the commits into short notes written for players. They must work offline too.
