@@ -981,6 +981,12 @@ explains them). Add a round here after each piece of work.
    - **Zombies and the arena keep their speed.** They have no class, and `currentClass()` falls back to the Striker, so lowering it would have slowed both; `player.js` now applies a class speed only when `cls.id === P.classId`. The MP5K's `moveMult` (1.06) stays, since lowering it would slow the gun in those modes too.
    - `match/zbalance.mjs`: new AWP rounds (4/5 body, 10/11 head) and M870 cases, taken within 3 m (`near`) because the pellets spread.
    - Checked: `match/zbalance.mjs` every case ok on the bridge; the first run found no zombie in a clear line for two AWP cases and was cut off before the M870, the rerun was clean. Speeds measured in the running game: Striker 5.53 walking / 7.85 sprinting, Recon 6.42 / 9.38, zombies with the USP 5.09 / 7.22, arena with the Glock 6.48 / 9.20 m/s, the last two as the old formula gives. `npm run check`: 70 pass, 4 skipped. Not checked: how it feels over a full game, the airport, online play, a deploy. The two guns get another look once the new zombies layouts can be played (`todo.md`).
+111. **Round 110.** The user passed on three suggestions from friends for the to-do list (an Estação do Oriente map, a spectator mode for dead players in zombies, patch notes based on the git history), then asked for the patch notes.
+   - **The card** (`app/patch-notes.js`, `#patch-notes` in `index.html`, styles in `menu.css`): opened by "Patch notes" in the menu's top bar, closed with its button or Esc. While it is open the menu's keys do nothing (`onMenuKey`). A dot marks the button until the newest entry has been opened in that browser (`airblops.patchNotes` in localStorage, compared by date and title).
+   - **The text** (`app/patch-notes-data.js`): 20 entries, one per day from 5 to 26 December. Written by hand rather than generated from the commits, whose subjects are for developers. Bundled, so it works offline. Tools, docs, the admin panel and the typed ninja cheat are left out.
+   - `record-round` (both copies) now adds an entry for a round players would notice.
+   - `ui/tour.mjs` takes a picture of the card.
+   - Checked: headless Firefox at 1280x720 (opening, scrolling with the keys, Esc, Close, key 1 ignored while open, the dot gone after opening and after a reload) without page errors, and a picture at 1000x600. `npm run check`: 70 pass, 4 skipped. Not checked: the full tour, a deploy. Seen, left as it is: about 1000 px wide with both Back and Log in showing, "Music on" wraps onto two lines.
 
 ## Verified, by round
 

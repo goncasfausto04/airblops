@@ -21,6 +21,7 @@ Each user request is a round. The order is: do the work, check it (`verify`), sh
 - Area files (`client/src/<area>/CLAUDE.md`, `server/`, `tools/`): add or change the rule a future change must follow (what to do and a short why). Keep stories and dates in the history; a rule may name its round.
 - `tools/README.md`: a line for any new harness; update lines whose behaviour changed.
 - `todo.md`: tick the step the round did (drop the section once all its steps are done). `problems.txt`: delete what the round fixed, add what it found but didn't fix.
+- Patch notes: if players would notice the change, add it to `client/src/app/patch-notes-data.js` (rules in `client/src/app/CLAUDE.md`), in the commit for the work. Plain words, what changed for them, no file names.
 - If the user decided something durable about how to work, also save it to memory.
 
 ## 3. Commits

@@ -142,4 +142,4 @@ Test these when profiling shows a bottleneck.
 ## 8. New map and patch notes
 
 - [ ] **Estação do Oriente map.** *(friends)* A new map at Lisbon's Oriente station. Agree the layout, size and modes first, then split the build into steps.
-- [ ] **Patch notes.** *(friends)* Show players what changed in each update, based on the git history. Decide where they appear, and turn the commits into short notes written for players. They must work offline too.
+- [x] **Patch notes.** *(friends)* Show players what changed in each update, based on the git history. Decide where they appear, and turn the commits into short notes written for players. They must work offline too.
