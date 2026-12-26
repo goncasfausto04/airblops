@@ -339,6 +339,18 @@
 .keys-note { min-height: 18px; margin: 10px 0 6px; color: var(--accent); }
 @media (max-width: 700px) { .keys { columns: 1; } }
 
+/* ---- Patch notes ---- */
+.notes-panel { max-height: min(100%, 720px); display: flex; flex-direction: column; }
+.notes { flex: 1; min-height: 0; overflow-y: auto; padding-right: 12px; outline: none; }
+.notes:focus-visible { outline: 1px solid var(--line-2); outline-offset: 6px; }
+.notes article { padding: 14px 0; border-top: 1px solid var(--line); }
+.notes article:first-child { padding-top: 0; border-top: 0; }
+.notes time { font: 500 13px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.notes h3 { margin: 5px 0 8px; font: 700 22px/1.1 var(--font-display); letter-spacing: 0.03em; }
+.notes ul { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.45; }
+.notes li + li { margin-top: 4px; }
+.tb-btn.new::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
+
 /* ---- Smaller windows ---- */
 @media (max-width: 1280px) {
   .col-left, .col-right { width: 320px; }

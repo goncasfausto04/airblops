@@ -243,6 +243,7 @@
         <label class="callsign"><span id="callsign-label">Callsign</span><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /></label>
         <button id="btn-login" class="tb-btn" hidden>Log in</button>
         <button id="btn-logout" class="tb-btn" hidden>Log out</button>
+        <button id="btn-patch-notes" class="tb-btn">Patch notes</button>
         <button id="btn-settings" class="tb-btn">Settings</button>
         <button id="btn-keys" class="tb-btn">Controls</button>
         <button id="btn-music" class="tb-btn" aria-pressed="true">Music on</button>
@@ -468,6 +469,14 @@
       <div id="keys-list" class="keys"></div>
       <p id="keys-note" class="small keys-note" role="status"></p>
       <p class="small muted">Always the same: <kbd>Esc</kbd> pause, and change class for your next spawn · <kbd>Mouse wheel</kbd> switch weapon</p>
+    </div>
+  </div>
+
+  <!-- Patch notes (opened from the menu's top bar; src/app/patch-notes.js) -->
+  <div id="patch-notes" class="layer center modal" role="dialog" aria-labelledby="patch-notes-title" hidden>
+    <div class="panel notes-panel">
+      <div class="result-head"><h2 id="patch-notes-title">Patch notes</h2><button id="btn-patch-notes-close" class="btn">Close</button></div>
+      <div id="patch-notes-list" class="notes" tabindex="0" aria-label="Updates, newest first"></div>
     </div>
   </div>
 

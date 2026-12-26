@@ -1,6 +1,6 @@
 /**
  * A screenshot of every menu screen and in-match state, to review the interface in one go:
- * start, modes, the class screen, the zombies briefing (on both maps), the arena briefing, the controls and settings panels, the HUD (hip,
+ * start, modes, the class screen, the zombies briefing (on both maps), the arena briefing, the controls, settings and patch notes panels, the HUD (hip,
  * aiming, scoreboard, pause, the controls from the pause menu, the FPS counter), the death card, the
  * results, zombies' HUD and the arena's countdown.
  *
@@ -35,6 +35,8 @@ await key('Escape'); await key('Escape');
 await click('#btn-keys'); await shot('controls');
 await click('#btn-keys-close');
 await click('#btn-settings'); await shot('settings');
+await key('Escape');
+await click('#btn-patch-notes'); await shot('patch_notes');
 await key('Escape');
 
 // A free-for-all match

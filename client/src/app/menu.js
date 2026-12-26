@@ -22,7 +22,7 @@
  * the server and returns to the server list.
  *
  * Keys: 1 / 2 / 3 pick on the start and mode screens, Esc / Backspace go back (or
- * close the Settings or Controls panel), Enter deploys. The 3D backdrop behind
+ * close the Settings, Controls or Patch notes panel), Enter deploys. The 3D backdrop behind
  * each screen lives in backdrop.js.
  *
  * API
@@ -56,6 +56,7 @@ import { openKeys, wireKeys } from './keys.js';
 import { serverWait } from './loading.js';
 import { showLogin } from './login.js';
 import { MODE_ART, renderModeArt } from './menu-art.js';
+import { closePatchNotes, wirePatchNotes } from './patch-notes.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
@@ -155,8 +156,8 @@ const menuOpen = () => S.game.phase === 'menu' && !U.$('lobby').hidden;
 
 function onMenuKey(e) {
   if (!menuOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (!U.$('keys-help').hidden || !U.$('settings').hidden) {
-    if (e.code === 'Escape') { e.preventDefault(); U.$('keys-help').hidden = true; if (!U.$('settings').hidden) setSettings(false); }
+  if (!U.$('keys-help').hidden || !U.$('settings').hidden || !U.$('patch-notes').hidden) {
+    if (e.code === 'Escape') { e.preventDefault(); U.$('keys-help').hidden = true; closePatchNotes(); if (!U.$('settings').hidden) setSettings(false); }
     return;
   }
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
@@ -483,6 +484,7 @@ function wireButtons() {
   U.$('guest-login').onclick = () => askLogin('');
   U.$('btn-logout').onclick = logout;
   wireKeys();
+  wirePatchNotes();
   U.$('btn-keys').onclick = openKeys;
   U.$('btn-pause-keys').onclick = openKeys;
   U.$('btn-settings').onclick = () => setSettings(true);
