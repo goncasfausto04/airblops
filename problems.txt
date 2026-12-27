@@ -70,6 +70,11 @@ OPEN
           World.lightFrom in their scene's onBeforeRender. holes.mjs still passes.
    Where: tools/viewmodel/glove.mjs, tools/viewmodel/bench.mjs, tools/characters/holes.mjs, tools/characters/studio.mjs
 
+9. Aeroporto: the planks blocking the jet bridge flicker against its walls (2026-12-27)
+   What:  in zombies, two debris planks share a plane with the jet bridge's wall, near (23.6, 5.7, -22.6).
+   See:   zombies at the airport, the jet bridge's paid door before it is cleared, from about 5 m.
+   Where: client/src/zombies/stations.js (the debris), client/src/zombies/places/aeroporto.js (its pile)
+
 
 NOT CHECKED (may be fine)
 

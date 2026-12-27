@@ -695,6 +695,7 @@ function buyPerk(m) {
   if (P.perks.has(m.id) || !spend(perkPrice(m.id))) return;
   P.perks.add(m.id);
   if (m.id === 'armour') { P.maxHp = ZM.armourHp; P.hp = Math.min(P.maxHp, P.hp + ZM.armourHp - ZM.playerHp); }
+  St.dispense(m);
   Sfx.play('perk');
   UI.banner(m.perk.name, m.perk.desc);
 }

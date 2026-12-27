@@ -3,7 +3,7 @@
  * places/), hidden in multiplayer and on the other maps:
  *   - weapon racks on the walls (buy the gun, or ammo for one you carry)
  *   - the loot crate: a random gun; after a few rolls it is airlifted to another spot
- *   - four perk machines
+ *   - four perk machines (cabinets of their own in machines.js)
  *   - the overhaul bench (doubles a gun's damage)
  *   - debris closing the paid areas: piles where you pay (at a stair foot, or barricading a
  *     doorway) and lids filling stairwells at the top, so jumping past a pile leads nowhere
@@ -17,6 +17,7 @@
  *   buildStations(scene, mapId, places)  build (once per map) and make that map's set current
  *   setActive(on), resetStations(crateSpot), updateStations(dt)
  *   nearestStation(pos, fwd) -> { kind: 'rack' | 'crate' | 'perk' | 'bench' | 'door', ... } | null
+ *   dispense(machine)     play a perk machine's vending animation (after buying)
  *   openDoor(id) -> newly opened?, isDoorOpen(id), openDoorIds()
  *   crate: { spot, state, owner, weaponId, t } ; rollCrate(owner, weaponId | 'move', nextSpot), takeCrateWeapon(),
  *          moveCrate(spot) (an idle crate only: a player joining a game in progress)
@@ -28,6 +29,7 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
+import { buildCabinet } from './machines.js';
 import { CRATE_POOL, PERKS, ZM } from './rules.js';
 
 let shared = false, active = false;
@@ -97,23 +99,16 @@ function buildRack(scene, set, w) {
 }
 
 function buildMachine(scene, set, spot) {
-  const p = PERKS[spot.id], col = new THREE.Color(p.color);
+  const p = PERKS[spot.id];
   const g = new THREE.Group();
   g.position.set(spot.x, spot.y, spot.z); g.rotation.y = spot.ry;
-  const body = std({ color: col, roughness: 0.45, metalness: 0.2 });
-  add(g, Assets.chamferBox(0.95, 2.05, 0.75, 0.04), body, 0, 1.025, 0);
-  add(g, Assets.boxGeo(0.8, 1.15, 0.02), sign([
-    { text: p.name.toUpperCase(), y: 0.2, size: 0.064 },
-    { text: p.desc.split(' · ')[0], y: 0.42, size: 0.052, weight: 500 },
-    { text: String(p.price), y: 0.78, size: 0.17, color: '#ffe9a0' }
-  ], { w: 512, h: 740, bg: '#0d1014', fg: p.color, border: p.color }), 0, 1.25, -0.386, { cast: false });
-  add(g, Assets.boxGeo(0.97, 0.1, 0.77), new THREE.MeshBasicMaterial({ color: col.clone().multiplyScalar(1.6), toneMapped: false }), 0, 2.0, 0, { cast: false });
-  add(g, Assets.boxGeo(0.3, 0.2, 0.06), std({ color: 0x111317 }), 0, 0.42, -0.39);
+  const cabinet = buildCabinet(spot.id, p);
+  g.add(cabinet.group);
   scene.add(g);
   g.visible = false;
   const fx = -Math.sin(spot.ry), fz = -Math.cos(spot.ry);
   const s = solid(spot.x, spot.y + 1.025, spot.z, 0.95, 2.05, 0.75, spot.ry);
-  set.machines.push({ ...spot, perk: p, group: g, solid: s, use: new THREE.Vector3(spot.x + fx * 0.75, spot.y + 1.0, spot.z + fz * 0.75) });
+  set.machines.push({ ...spot, perk: p, group: g, cabinet, solid: s, use: new THREE.Vector3(spot.x + fx * 0.75, spot.y + 1.0, spot.z + fz * 0.75) });
 }
 
 function buildCrate(scene) {
@@ -308,12 +303,15 @@ export function resetStations(crateSpot) {
   Object.assign(crate, { state: 'idle', owner: null, weaponId: null, t: 0, uses: 0, moveAfter: rollMoveAfter() });
   placeCrate(crateSpot);
   Object.assign(bench, { state: 'idle', weaponId: null, up: false, t: 0 });
+  cur.machines.forEach((m) => m.cabinet.reset());
   clearDisplay(crate); clearDisplay(bench);
   crate.lid.rotation.x = 0; crate.glow.visible = false; crate.beam.visible = true;
   setActive(true);
 }
 
 const rollMoveAfter = () => ZM.boxMoveAfter[0] + Math.floor(Math.random() * (ZM.boxMoveAfter[1] - ZM.boxMoveAfter[0] + 1));
+
+export function dispense(m) { m.cabinet.dispense(); }
 
 export function openDoor(id) {
   const d = cur?.doors.find((x) => x.id === id);
@@ -393,6 +391,7 @@ export function takeBenchWeapon() {
 export function updateStations(dt) {
   if (!active) return null;
   let event = null;
+  cur.machines.forEach((m) => m.cabinet.update(dt));
   const c = crate;
   c.beam.material.opacity = 0.32 + Math.sin(performance.now() / 400) * 0.08;
   if (c.state === 'rolling') {
