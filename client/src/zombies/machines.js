@@ -12,16 +12,17 @@
  *   wind     a breathing machine: bellows between two air bottles pump three times, and an air canister slides out
  *
  * API: buildCabinet(id, perk) -> { group, dispense(), update(dt), reset() }
+ *      kit, decal, metal, litMat and the metals' colours: what a machine is built with (also overhaul.js)
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 
-const C = (hex) => new THREE.Color(hex);
-const IRON = C(0x2c3036), STEEL = C(0xa9b0b8), BOLT = C(0x7b828a), BLACK = C(0x0c0d0f), WHITE = C(0xffffff);
-const FONT = '"Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+export const C = (hex) => new THREE.Color(hex);
+export const IRON = C(0x2c3036), STEEL = C(0xa9b0b8), BOLT = C(0x7b828a), BLACK = C(0x0c0d0f), WHITE = C(0xffffff);
+export const FONT = '"Arial Narrow", "Helvetica Neue", Arial, sans-serif';
 
 /** Collects parts to merge into one mesh. */
-function kit() {
+export function kit() {
   const items = [], dummy = new THREE.Object3D();
   return {
     put(geo, color, x, y, z, { rx = 0, ry = 0, rz = 0, s = [1, 1, 1] } = {}) {
@@ -37,7 +38,7 @@ function kit() {
 }
 
 /** A flat panel w × h showing the part [x, y, w, h] (pixels, from the top left) of a square atlas. */
-function decal(w, h, [px, py, pw, ph], size) {
+export function decal(w, h, [px, py, pw, ph], size) {
   const g = new THREE.PlaneGeometry(w, h), uv = g.attributes.uv;
   for (let i = 0; i < uv.count; i++) uv.setXY(i, (px + uv.getX(i) * pw) / size, 1 - (py + (1 - uv.getY(i)) * ph) / size);
   g.rotateY(Math.PI);   // facing -Z
@@ -46,7 +47,7 @@ function decal(w, h, [px, py, pw, ph], size) {
 
 let paint = null;
 /** Painted and bare metal, tinted per part. */
-const metal = () => (paint = paint || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }));
+export const metal = () => (paint = paint || new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }));
 
 const BLOWS = [0, 0.22, 0.44];          // seconds, as the thumps of the `perk` sound
 const OUT = 0.75, STAY = 3.2, BACK = 0.4;   // what was bought slides out, stays, goes back in
@@ -246,7 +247,7 @@ function signArt(o) {
   }, { clamp: true });
 }
 
-const litMat = (art) => new THREE.MeshStandardMaterial({ map: art, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 0.75, roughness: 0.6 });
+export const litMat = (art) => new THREE.MeshStandardMaterial({ map: art, emissive: 0xffffff, emissiveMap: art, emissiveIntensity: 0.75, roughness: 0.6 });
 
 /** A round panel of radius r, showing the circle inside part [x, y, w, h] of the atlas. */
 function disc(r, [px, py, pw, ph]) {

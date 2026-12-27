@@ -4,7 +4,7 @@
  *   - weapon racks on the walls (buy the gun, or ammo for one you carry)
  *   - the loot crate: a random gun; after a few rolls it is airlifted to another spot
  *   - four perk machines (cabinets of their own in machines.js)
- *   - the overhaul bench (doubles a gun's damage)
+ *   - the overhaul bench (doubles a gun's damage; the machine itself is in overhaul.js)
  *   - debris closing the paid areas: piles where you pay (at a stair foot, or barricading a
  *     doorway) and lids filling stairwells at the top, so jumping past a pile leads nowhere
  * Everything solid has colliders (and blocks the ground navigation grid), switched off outside
@@ -30,13 +30,14 @@ import { Config } from '../core/config.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 import { buildCabinet } from './machines.js';
+import { SIZE, buildOverhaul } from './overhaul.js';
 import { CRATE_POOL, PERKS, ZM } from './rules.js';
 
 let shared = false, active = false;
 const sets = new Map();     // mapId -> { id, places, racks, machines, doors, crateSolids, benchSolid, benchUse }
 let cur = null;
 export const crate = { spot: 0, state: 'idle', owner: null, weaponId: null, t: 0, nextSpot: 0, group: null, lid: null, glow: null, beam: null, display: null, displayId: null, use: null };
-export const bench = { state: 'idle', weaponId: null, up: false, t: 0, group: null, display: null, displayId: null, glow: null };
+export const bench = { state: 'idle', weaponId: null, up: false, t: 0, group: null, machine: null };
 
 const std = (o) => new THREE.MeshStandardMaterial({ roughness: 0.7, ...o });
 const add = (parent, geo, mat, x, y, z, o = {}) => {
@@ -150,27 +151,17 @@ function buildCrate(scene) {
 }
 
 function buildBench(scene) {
-  const g = new THREE.Group();
-  const steel = std({ color: 0x5b6470, metalness: 0.5, roughness: 0.45 });
-  add(g, Assets.boxGeo(0.72, 0.06, 0.62), std({ color: 0x8a5a34, roughness: 0.8 }), 0, 0.88, 0);
-  [-0.31, 0.31].forEach((x) => [-0.26, 0.26].forEach((z) => add(g, Assets.boxGeo(0.05, 0.86, 0.05), steel, x, 0.43, z)));
-  add(g, Assets.boxGeo(0.7, 0.42, 0.22), std({ color: 0x2b2f36 }), 0, 1.12, 0.22);
-  add(g, Assets.boxGeo(0.44, 0.16, 0.02), new THREE.MeshBasicMaterial({ color: 0xb48cff, toneMapped: false }), 0, 1.16, 0.105, { cast: false });
-  add(g, Assets.boxGeo(0.16, 0.12, 0.12), steel, -0.22, 0.97, -0.12);   // vice
-  add(g, Assets.boxGeo(0.62, 0.13, 0.012), sign([{ text: `OVERHAUL · ${ZM.upgradePrice}`, y: 0.55, size: 0.6 }], { w: 512, h: 96, bg: '#14101c', fg: '#c9b0ff' }), 0, 1.42, 0.2, { cast: false });
-  bench.glow = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0xb48cff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, toneMapped: false }));
-  bench.glow.scale.set(0.9, 0.5, 1); bench.glow.position.set(0, 1.05, -0.05);
-  g.add(bench.glow);
-  bench.group = g;
-  scene.add(g);
-  g.visible = false;
+  bench.machine = buildOverhaul(ZM.upgradePrice);
+  bench.group = bench.machine.group;
+  scene.add(bench.group);
+  bench.group.visible = false;
 }
 
 /** A map's bench: its collider and use point (the shared model moves there when the set is current). */
 function benchSpot(set) {
-  const s = set.places.bench, fx = -Math.sin(s.ry), fz = -Math.cos(s.ry);
-  set.benchSolid = solid(s.x, s.y + 0.6, s.z, 0.72, 1.2, 0.62, s.ry);
-  set.benchUse = new THREE.Vector3(s.x + fx * 0.55, s.y + 1.0, s.z + fz * 0.55);
+  const [w, h, d] = SIZE, s = set.places.bench, fx = -Math.sin(s.ry), fz = -Math.cos(s.ry);
+  set.benchSolid = solid(s.x, s.y + h / 2, s.z, w, h, d, s.ry);
+  set.benchUse = new THREE.Vector3(s.x + fx * 0.75, s.y + 1.0, s.z + fz * 0.75);
 }
 
 /** A pile's defaults: 2.3 m high, on the ground, used from its centre. */
@@ -294,7 +285,7 @@ export function setActive(on) {
   crate.group.visible = on && crate.state !== 'away';
   cur.crateSolids.forEach((c, i) => enable(c, on && i === crate.spot && crate.state !== 'away'));
   cur.doors.forEach((d) => { d.group.visible = on && !d.open; d.solids.forEach((s) => enable(s, on && !d.open)); });
-  if (!on) clearDisplay(crate), clearDisplay(bench);
+  if (!on) clearDisplay(crate), bench.machine.unload();
 }
 
 /** New game: doors closed, crate idle at `crateSpot`, bench free. */
@@ -304,7 +295,7 @@ export function resetStations(crateSpot) {
   placeCrate(crateSpot);
   Object.assign(bench, { state: 'idle', weaponId: null, up: false, t: 0 });
   cur.machines.forEach((m) => m.cabinet.reset());
-  clearDisplay(crate); clearDisplay(bench);
+  clearDisplay(crate); bench.machine.unload();
   crate.lid.rotation.x = 0; crate.glow.visible = false; crate.beam.visible = true;
   setActive(true);
 }
@@ -375,14 +366,13 @@ export function takeCrateWeapon() {
 
 export function startBench(weaponId, up) {
   Object.assign(bench, { state: 'working', weaponId, up, t: 0 });
-  showDisplay(bench, weaponId, bench.group, 0.98);
-  bench.display.position.z = -0.05;
+  bench.machine.load(gunModel(weaponId));
   Sfx.play('overhaul', { pos: bench.group.position });
 }
 
 export function takeBenchWeapon() {
   const id = bench.weaponId;
-  clearDisplay(bench);
+  bench.machine.unload();
   Object.assign(bench, { state: 'idle', weaponId: null, t: 0 });
   return id;
 }
@@ -434,14 +424,13 @@ export function updateStations(dt) {
   // Bench
   if (bench.state === 'working') {
     bench.t += dt;
-    bench.glow.material.opacity = 0.4 + Math.random() * 0.5;
+    bench.machine.update(bench.t);
     if (bench.t >= ZM.upgradeTime) { bench.state = 'ready'; bench.t = 0; Sfx.play('crate_ready', { pos: bench.group.position }); }
   } else if (bench.state === 'ready') {
     bench.t += dt;
-    bench.glow.material.opacity = 0.55 + Math.sin(bench.t * 5) * 0.2;
-    if (bench.display) bench.display.position.y = 0.98 + Math.min(0.25, bench.t * 0.5);
-    if (bench.t >= ZM.upgradeOffer) { takeBenchWeapon(); bench.glow.material.opacity = 0; }
-  } else bench.glow.material.opacity = 0;
+    bench.machine.update(ZM.upgradeTime + bench.t);
+    if (bench.t >= ZM.upgradeOffer) takeBenchWeapon();
+  }
   return event;
 }
 

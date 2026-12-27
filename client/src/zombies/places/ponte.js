@@ -46,8 +46,8 @@ const perkSpots = [
   { id: 'wind', x: 12.8, y: 0, z: HALF_Z - 0.6, ry: 0 }                      // south railing, wreck lane
 ];
 
-/** The overhaul bench, on the bus's upper deck at the front (+X side), facing the aisle. */
-const bench = { x: 0.62, y: BUS.upper, z: -BUS.halfLen + 0.85, ry: Math.PI / 2 };
+/** The overhaul machine, on the bus's upper deck against the front wall, facing down the deck beside the stairwell. */
+const bench = { x: 0.5, y: BUS.upper, z: -BUS.halfLen + 0.47, ry: Math.PI };
 
 /**
  * Debris that keeps players off the upper floors and the bus's upper deck until someone pays. Each

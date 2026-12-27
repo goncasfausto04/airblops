@@ -54,7 +54,7 @@ const perkSpots = [
 ];
 
 /** The overhaul bench: in the cabin, against door 2 left, facing the aisle. */
-const bench = { x: AC.doors[1], y: F, z: -2.15, ry: Math.PI };
+const bench = { x: AC.doors[1], y: F, z: -2.23, ry: Math.PI };
 
 /**
  * Debris barricades in doorways: { box: [minX, maxX, minZ, maxZ], y0, h, use: [x, z] } (pay

@@ -5,6 +5,7 @@
  *   init(scene), initFirstPerson(vmScene)
  *   tracer(from, to, color, o)            moving bullet streak
  *   impact(point, normal, surface)        sparks / dust / splinters + bullet hole
+ *   sparks(point, normal, color, n)       n sparks off a tool at work (no hole, no smoke)
  *   bodyHit(point, dir, head)             hit puff on characters
  *   muzzle(pos, scale, light)             world muzzle flash (bots, other players)
  *   lightFlash(pos, intensity, color)     brief point-light flash (warm unless a colour is given)
@@ -194,6 +195,8 @@ function impact(p, n, surface = 'concrete', o = {}) {
   }
   if (o.decal !== false && surface !== 'glass') decal(p, n, surface === 'metal' ? 0.07 : 0.1);
 }
+
+const sparks = (p, n, color, count) => particles(sparkSys, p, count, 2.2, color, 0.4, 0.8, 0.8, n);
 
 function bodyHit(p, dir, head = false) {
   particles(debrisSys, p, head ? 10 : 6, 2.2, 0x8f1111, 0.5, 0.6, 0.5, dir);
@@ -501,7 +504,7 @@ function clear() {
 }
 
 export const Effects = {
-  init, initFirstPerson, tracer, impact, bodyHit, muzzle, lightFlash, ionBolt, ionBurst, explosion, bloaterBurst, spawnGrenade, removeGrenade, ejectShell, update, clear,
+  init, initFirstPerson, tracer, impact, sparks, bodyHit, muzzle, lightFlash, ionBolt, ionBurst, explosion, bloaterBurst, spawnGrenade, removeGrenade, ejectShell, update, clear,
   shatterAlong, shatterNear, shuriken,
   grenades, shake: () => shake, addShake: (v) => { shake = Math.max(shake, v); }
 };
