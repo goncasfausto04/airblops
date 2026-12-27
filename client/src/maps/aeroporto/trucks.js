@@ -101,7 +101,7 @@ export function cateringTruck(B, M, x) {
     B.vis(Assets.boxGeo(0.016, 0.34, len - 0.24), P, ex, F + 0.42, cz, { ...c0, tint: BLUE });
   });
   B.box(x, F + h / 2, z1 - 0.05, hw * 2, h, 0.1, P, box);
-  B.box(x, F - 0.04, 2.95, 1.6, 0.08, 0.6, M.grating, { tint: 0xa9adb1, surface: 'metal', uv: 0.5 });
+  B.box(x, F - 0.04, 2.925, 1.6, 0.08, 0.55, M.grating, { tint: 0xa9adb1, surface: 'metal', uv: 0.5 });
   [-1, 1].forEach((s) => B.vis(Assets.boxGeo(0.05, 1.0, 0.05), P, x + s * 0.8, F + 0.5, 3.06, { tint: YELLOW }));
   // The cooling unit over the cab end, with its fan grille
   B.vis(Assets.chamferBox(1.5, 0.6, 0.42, 0.05), P, x, F + h - 0.4, z1 + 0.2, { tint: 0xb9bec4 });

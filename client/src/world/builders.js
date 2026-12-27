@@ -105,7 +105,8 @@ export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 
   for (let i = 0; i < steps; i++) {
     const top = h * (i + 1), lz = (i + 0.5) * run;
     f.col(0, top - h / 2, lz, width, h, run, { surface: 'metal' });
-    f.vis(Assets.boxGeo(width, 0.05, run + 0.02), mats.grating, 0, top - 0.025, lz, { tint: 0xc4cbd3 });
+    const lap = i === steps - 1 ? 0 : 0.01;   // (the top tread ends where the floor it reaches begins: over it, they flicker)
+    f.vis(Assets.boxGeo(width, 0.05, run + 0.01 + lap), mats.grating, 0, top - 0.025, lz + (lap - 0.01) / 2, { tint: 0xc4cbd3 });
     // (the riser reaches down over the step below's back face, which blocks: from under the stairs it shows. It
     // ends inside its tread and keeps off the tread's front and ends, or grating and steel flicker)
     const foot = Math.max(0, top - 2 * h), head = top - 0.045;

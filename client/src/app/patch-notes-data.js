@@ -6,9 +6,11 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-27', title: 'Bring back your friends, and new perk machines', notes: [
+  { date: '2026-12-27', title: 'Bring back your friends, new perk machines and smoother sprinting', notes: [
     'Zombies: pay 2,000 points beside a dead teammate to bring them back at once, instead of waiting for the next round.',
     'Each perk machine now has its own look, and hands you the perk in its own way.',
+    'Sprinting down stairs and down the A350\'s wing no longer stops and starts.',
+    'Less flickering round the jet bridge and the catering truck at the airport.',
   ] },
   { date: '2026-12-26', title: 'Patch notes', notes: [
     'You can now read what changed in each update here, from the menu.',

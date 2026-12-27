@@ -23,7 +23,7 @@ for (const pose of poses) {
     r.setSize(W, H); r.outputEncoding = THREE.sRGBEncoding; r.toneMapping = THREE.ACESFilmicToneMapping; r.domElement.style.cssText = 'display:block;position:fixed;inset:0;z-index:99999';
     document.body.appendChild(r.domElement);
     const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8d969c);
-    scene.add(new THREE.HemisphereLight(0xdfe8ff, 0x6a5d4c, 0.75));
+    scene.onBeforeRender = () => window.airblops.World.lightFrom(cam, 1, { sky: new THREE.Color(0xdfe8ff).multiplyScalar(0.75).toArray(), ground: new THREE.Color(0x6a5d4c).multiplyScalar(0.75).toArray() });
     const sun = new THREE.DirectionalLight(0xfff1dc, 1.9); scene.add(sun, sun.target);
     const t = performance.now(), hand = makeHand(side, pose), ms = performance.now() - t;
     scene.add(hand);

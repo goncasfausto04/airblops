@@ -21,7 +21,8 @@ const { shots, rows } = await page.evaluate(async (threeUrl) => {
   const A = window.airblops, T = A.S.three, R = T.renderer;
   A.S.player.god = true; A.S.game.paused = true;
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x8a929a); sc.environment = T.scene.environment;
-  const d = new THREE.DirectionalLight(0xfff2dd, 1.3); sc.add(new THREE.HemisphereLight(0xdfe8f5, 0x777068, 1), d, d.target);
+  const d = new THREE.DirectionalLight(0xfff2dd, 1.3); sc.add(d, d.target);
+  sc.onBeforeRender = () => window.airblops.World.lightFrom(cam, 1, { sky: new THREE.Color(0xdfe8f5).multiplyScalar(1).toArray(), ground: new THREE.Color(0x777068).multiplyScalar(1).toArray() });
   const flag = (skinning, back) => new THREE.ShaderMaterial({
     skinning, defines: { BACK: String(back) }, side: THREE.DoubleSide,
     vertexShader: '#include <common>\n#include <skinning_pars_vertex>\nvoid main() {\n#include <skinbase_vertex>\n#include <begin_vertex>\n#include <skinning_vertex>\n#include <project_vertex>\n}',

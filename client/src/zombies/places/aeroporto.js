@@ -66,7 +66,7 @@ const door = (i, side, use) => {
 };
 const rx = JET.x + 2.3;      // the rotunda's east wall, where its service stairs arrive
 const doors = [
-  { id: 'jetbridge', name: 'the jet bridge', price: 750, piles: [{ box: [rx - 0.12, rx + 0.22, JET.rotunda - 0.67, JET.rotunda + 0.67], y0: F, h: 2.1, use: [rx + 0.75, JET.rotunda] }] },
+  { id: 'jetbridge', name: 'the jet bridge', price: 750, piles: [{ box: [rx - 0.11, rx + 0.23, JET.rotunda - 0.67, JET.rotunda + 0.67], y0: F, h: 2.1, use: [rx + 0.75, JET.rotunda] }] },
   { id: 'a350', name: 'the A350', price: 1250, piles: [door(0, -1, 3.75), door(2, -1, 3.75), door(3, 1, 3.6), door(1, 1, 3.75)] }
 ];
 

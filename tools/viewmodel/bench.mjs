@@ -26,7 +26,7 @@ const shots = await page.evaluate(async (threeUrl, ids, look, world, at, from, s
   const room = new THREE.Scene(), wall = (c, i) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(i), side: THREE.BackSide });
   room.add(new THREE.Mesh(new THREE.BoxGeometry(10, 6, 10), [wall(0xc8d2de, 0.75), wall(0xc8d2de, 0.75), wall(0xffffff, 1.6), wall(0x8a8580, 0.5), wall(0xb8bcc2, 0.6), wall(0xb8bcc2, 0.6)]));
   const pm = new THREE.PMREMGenerator(R); sc.environment = pm.fromScene(room, 0.04).texture;
-  sc.add(new THREE.HemisphereLight(0xe6eefa, 0x8a8680, 0.6));
+  sc.onBeforeRender = () => window.airblops.World.lightFrom(cam, 1, { sky: new THREE.Color(0xe6eefa).multiplyScalar(0.6).toArray(), ground: new THREE.Color(0x8a8680).multiplyScalar(0.6).toArray() });
   const key = new THREE.DirectionalLight(0xfff4e2, 1.5); sc.add(key, key.target);
   const cam = new THREE.PerspectiveCamera(16, 1, 0.01, 50), res = {};
   for (const id of ids) {

@@ -56,6 +56,8 @@ const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vect
 const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _wish = new THREE.Vector3(), _dir = new THREE.Vector3();
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
 const THROW_TIME = 0.52;
+/** The deepest drop taken as a step, not a fall (the maps' stairs are about 26 cm a step, the A350's wing up to 23). */
+const STEP_DOWN = 0.3;
 
 function createState() {
   return {
@@ -720,6 +722,8 @@ function updateMovement(dt, cls, wep) {
   P.pos.addScaledVector(P.vel, dt);
   const res = World.resolveMovement(P.pos, PH.playerRadius, P.prone ? PH.proneHeight : P.crouching ? PH.crouchHeight : PH.standHeight, P.vel.y);
   P.vel.y = res.velY; P.grounded = res.grounded;
+  // Walking down stairs or a slope of slabs: keep the feet on the next one, or each edge is a short fall that stops a sprint
+  if (wasGrounded && !P.grounded && P.vel.y <= 0 && P.pos.y - res.floorY <= STEP_DOWN) { P.pos.y = res.floorY; P.vel.y = 0; P.grounded = true; }
   const b = World.bounds;
   P.pos.x = U.clamp(P.pos.x, b.minX + 0.4, b.maxX - 0.4);
   P.pos.z = U.clamp(P.pos.z, b.minZ + 0.4, b.maxZ - 0.4);

@@ -20,7 +20,8 @@ const result = await page.evaluate(async (threeUrl, want) => {
   A.S.player.god = true; A.S.game.paused = true;
   const sc = new THREE.Scene(); sc.background = new THREE.Color(0x8a929a); sc.environment = T.scene.environment;
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(60, 60), new THREE.MeshStandardMaterial({ color: 0x777777, roughness: 1 }));
-  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor, new THREE.HemisphereLight(0xdfe8f5, 0x555048, 0.7));
+  floor.rotation.x = -Math.PI / 2; floor.receiveShadow = true; sc.add(floor);
+  sc.onBeforeRender = () => window.airblops.World.lightFrom(cam, 1, { sky: new THREE.Color(0xdfe8f5).multiplyScalar(0.7).toArray(), ground: new THREE.Color(0x555048).multiplyScalar(0.7).toArray() });
   const d = new THREE.DirectionalLight(0xfff2dd, 1.6); d.position.set(-3, 6, -5); d.castShadow = true; d.shadow.mapSize.set(2048, 2048);
   Object.assign(d.shadow.camera, { left: -5, right: 5, top: 5, bottom: -5 }); d.shadow.bias = -0.0004; d.shadow.normalBias = 0.01; sc.add(d, d.target);
   const cam = new THREE.PerspectiveCamera(30, 1500 / 900, 0.05, 100);
