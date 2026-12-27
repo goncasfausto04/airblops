@@ -69,7 +69,9 @@
  *             host (round, zombies still to come, ZSTATE_STRIDE numbers per zombie)
  *   zevent    co-op zombies events: round changes, deaths, power-ups, doors, the
  *             loot crate, hits on zombies (to the host), zombie hits on players and
- *             revives (to that player); see ZEVENTS
+ *             revives (to that player), a teammate paying to bring a dead player back
+ *             (`buyback`, kind 'pay' to that player, who answers 'ok' or 'late': already back,
+ *             so the payer gets the points back); see ZEVENTS
  *   bstate    multiplayer bots: ~12 Hz snapshot from the room's bot host (one player
  *             in the match runs every bot; the others mirror them): the match clock,
  *             BSTATE_STRIDE numbers per bot, the bots' shots since the last snapshot
@@ -98,10 +100,11 @@
  * friendly matches but not cheat-proof.
  */
 
-/** v16: the optional foregrip in player state.
+/** v18: `buyback` in co-op zombies.
+ * v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 17;
+export const PROTOCOL_VERSION = 18;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -151,7 +154,7 @@ export const MSG = Object.freeze({
 export const ZSTATE_STRIDE = 7;
 export const MAX_SYNCED_ZOMBIES = 24;
 /** Co-op zombies event names (zevent.ev). */
-export const ZEVENTS = Object.freeze(['start', 'round', 'die', 'drop', 'pick', 'over', 'door', 'box', 'boxmove', 'hit', 'hurt', 'revive']);
+export const ZEVENTS = Object.freeze(['start', 'round', 'die', 'drop', 'pick', 'over', 'door', 'box', 'boxmove', 'hit', 'hurt', 'revive', 'buyback']);
 
 /**
  * Multiplayer bots. Per bot in a bstate: id, x, y, z (cm), yaw, pitch (milliradians), hp,

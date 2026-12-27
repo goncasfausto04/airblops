@@ -73,6 +73,8 @@ test('zombies events need a known name; kind is a short word, to a peer id', () 
   assert.deepEqual(e, { type: 'zevent', ev: 'hit', n: 55, id: 7, by: '', x: 0, z: 0, kind: 'head', to: 'host_1' });
   assert.equal(sanitizeGameMessage({ type: 'zevent', ev: 'pick', kind: 'Max Ammo!' }).kind, '');
   assert.equal('to' in sanitizeGameMessage({ type: 'zevent', ev: 'round', n: 2 }), false);
+  const pay = sanitizeGameMessage({ type: 'zevent', ev: 'buyback', kind: 'pay', to: 'peer_2' });
+  assert.deepEqual([pay.ev, pay.kind, pay.to], ['buyback', 'pay', 'peer_2']);
 });
 
 test('hit messages need a valid target id and clamp damage', () => {

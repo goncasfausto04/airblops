@@ -182,7 +182,7 @@ function stopActions() {
 function spawnAt(sp) {
   if (P.nextClass) { const id = P.nextClass; P.nextClass = null; loadout(id); }
   else if (S.game.mode === 'FFA') [1, 2].forEach((n) => { if (P.slots[n]) P.slots[n] = armed(P.slots[n].id); });   // the Armoury may have changed
-  P.pos.set(sp.x, 0.05, sp.z); P.vel.set(0, 0, 0); P.smoothY = 0.05;
+  P.pos.set(sp.x, sp.y ?? 0.05, sp.z); P.vel.set(0, 0, 0); P.smoothY = P.pos.y;
   P.yaw = sp.yaw ?? 0; P.pitch = 0;
   P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades;
   P.recoilPitch = P.recoilYaw = P.punchPitch = P.punchYaw = 0;
@@ -970,7 +970,7 @@ function updateFeedback(dt, wep, slot, move, aim) {
 function updateDeathCam(dt) {
   const cam = camera();
   P.respawnTimer -= dt;
-  if (S.game.mode === 'ZM') UI.deathTimer(null, null, 'Waiting for the next round');
+  if (S.game.mode === 'ZM') UI.deathTimer(null, null, 'Waiting for a teammate or the next round');
   else if (S.game.mode === 'AR') UI.deathTimer(null, null, 'The next round is a moment away');
   else UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
   cam.position.lerp(_v1.set(P.pos.x, P.smoothY + 0.35, P.pos.z), Math.min(1, dt * 4));

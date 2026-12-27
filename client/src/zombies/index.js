@@ -11,6 +11,7 @@
  * bridge; the jet bridge and the A350 at the airport). Zombies sometimes drop
  * power-ups for the whole team: Max Ammo, Insta-Kill, Kaboom, Double Points.
  * A player who goes down can be revived by a teammate before bleeding out;
+ * after that a teammate can pay to bring them back where they fell (bodies.js marks it);
  * alone, Second Wind gets you back up once. When nobody is left standing the
  * game is over, and the run is saved to the account's records.
  *
@@ -70,6 +71,7 @@ import { draw, hideAll, initModels, newLook, raycastZombies, zombiesNear } from 
 import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from './powerups.js';
 import { placesFor } from './places/index.js';
 import { PERKS, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
+import { hideBodies, initBodies, markBodies } from './bodies.js';
 import * as St from './stations.js';
 
 let P = null, scene = null;
@@ -80,10 +82,11 @@ const Z = {
   dropSeq: 0, dropsThisRound: 0, picked: new Set(),
   instakillUntil: 0, doubleUntil: 0,
   points: 0, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
-  down: null, out: false, revive: null, station: null, prompt: null,
+  down: null, out: false, revive: null, station: null, fallen: null, prompt: null,
   crateRefunded: false, groanAt: 0, scrambleAt: 0, reported: false, best: null
 };
 const team = new Map();     // key ('self' | peer id) -> { key, pos, standing, name, peer }
+const paid = new Map();     // peer id -> { ok }: teammates we paid to bring back, until they are up (or the points come back)
 const _fwd = new THREE.Vector3(), _a = new THREE.Vector3(), _v = new THREE.Vector3();
 
 const now = U.now;
@@ -104,6 +107,7 @@ function init(s) {
   scene = s;
   initModels(s);
   initDrops(s);
+  initBodies(s);
 }
 
 // ---------------------------------------------------------------------------
@@ -117,10 +121,10 @@ function start() {
     host: null, waitT: 1.2, heardHost: now(), syncT: 0,
     dropSeq: Math.floor(Math.random() * 9e6), dropsThisRound: 0, instakillUntil: 0, doubleUntil: 0,
     points: ZM.startPoints, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
-    down: null, out: false, revive: null, station: null, prompt: null,
+    down: null, out: false, revive: null, station: null, fallen: null, prompt: null,
     crateRefunded: false, groanAt: 0, scrambleAt: 0, reported: false, best: null
   });
-  Z.synced.clear(); Z.picked.clear(); team.clear();
+  Z.synced.clear(); Z.picked.clear(); team.clear(); paid.clear();
   Horde.reset(); clearDrops();
   St.resetStations(0);
   P.score = Z.points; P.kills = 0;
@@ -137,7 +141,7 @@ function leave() {
   if (Z.phase !== 'over' && (Z.round >= 2 || Z.kills > 0)) report();
   Z.on = false; Z.phase = 'idle'; Z.host = null;
   if (P.down) Player.setDowned(false);
-  Horde.reset(); hideAll(); clearDrops();
+  Horde.reset(); hideAll(); clearDrops(); hideBodies();
   St.setActive(false);
   Announcer.stop();
   Ambience.stop();
@@ -261,8 +265,10 @@ function update(dt) {
   draw(Horde.list);
   updateScreams(dt, Z.phase === 'over');
   Ambience.update(dt, P.down || P.dead ? 1 : 1 - P.hp / Math.max(1, P.maxHp));
-  if (Z.phase === 'over') return;
+  if (Z.phase === 'over') { hideBodies(); return; }
   updateLocal(dt, players);
+  settlePaid(players);
+  markBodies(players.filter((p) => canBuyBack(p)), S.three.camera.position);
   if (St.updateStations(dt) === 'crate-moved') UI.toast('The loot crate was airlifted somewhere else');
   if (St.crate.state === 'leaving' && St.crate.owner === 'self' && !Z.crateRefunded) {
     Z.crateRefunded = true;
@@ -411,7 +417,7 @@ function updateLocal(dt, players) {
     }
   } else Z.revive = null;
 
-  Z.station = null;
+  Z.station = null; Z.fallen = null;
   if (!standing()) Z.prompt = null;
   else if (target) Z.prompt = { use: true, text: `Hold ${useKey()} to revive ${target.name}`, progress: Z.revive ? Z.revive.t / need : 0 };
   else {
@@ -419,6 +425,11 @@ function updateLocal(dt, players) {
     Z.station = St.nearestStation(S.three.camera.position, _fwd);
     const text = Z.station && stationText(Z.station);
     Z.prompt = text ? { use: text.startsWith(`${useKey()} · `), text, progress: null } : null;
+    if (!Z.prompt) {   // (a station you face comes first: a body beside it must not hide it)
+      let bd = ZM.reviveRange;
+      players.forEach((p) => { const d = canBuyBack(p) ? p.pos.distanceTo(P.pos) : 1e9; if (d < bd) { bd = d; Z.fallen = p; } });
+      if (Z.fallen) Z.prompt = { use: true, text: `${useKey()} · Bring back ${Z.fallen.name} · ${ZM.buyBack}`, progress: null };
+    }
   }
 }
 
@@ -468,18 +479,67 @@ function bleedOut() {
   Player.stopActions();
   Viewmodel.setVisible(false);
   UI.scope(false); UI.crosshair(false); UI.progress(null); UI.hint(null);
-  UI.death({ killer: 'The horde', detail: 'You bled out. You are back when the next round starts.' });
+  UI.death({ killer: 'The horde', detail: 'You bled out. A teammate can pay to bring you back, or you return next round.' });
 }
 
-/** Back in the game after bleeding out: a pistol, next to a teammate. */
-function respawn() {
+/** Back in the game after bleeding out, with a pistol: next to a teammate, or where we fell (a teammate paid). */
+function respawn(whereFell = false) {
   Z.out = false;
   Player.setupZombies();
+  if (whereFell) {
+    Player.spawnAt({ x: P.pos.x, y: P.pos.y, z: P.pos.z, yaw: P.yaw });
+    Object.assign(P, { crouching: true, crouchAmt: 1 });   // gets up from the ground, if there is room to stand
+    P.grenades = ZM.grenades; P.lastDamageAt = clock();
+    UI.death(null);
+    return;
+  }
   const mate = teamList().find((p) => p.key !== 'self' && p.standing && p.pos.y < 0.5);
   const sp = (mate && World.nearestFreePoint(mate.pos.x + 1.2, mate.pos.z)) || places().start[0];
   Player.spawnAt({ x: sp.x, z: sp.z, yaw: P.yaw });
   P.grenades = ZM.grenades;
   UI.death(null);
+}
+
+// ---------------------------------------------------------------------------
+// Buying back a teammate who bled out
+// ---------------------------------------------------------------------------
+const canBuyBack = (p) => !!p.peer?.dead && !paid.has(p.key);
+
+function buyBack(p) {
+  if (!canBuyBack(p) || !spend(ZM.buyBack)) return;
+  paid.set(p.key, { ok: false });
+  send('buyback', { to: p.key, kind: 'pay' });
+}
+
+function refund(id, why) {
+  if (!paid.delete(id)) return;
+  Z.points += ZM.buyBack;
+  UI.toast(`${why}: ${ZM.buyBack} points back`);
+}
+
+/** Forget the ones who are up again; the points come back for one who left before answering. */
+function settlePaid(players) {
+  for (const [id, b] of paid) {
+    const p = players.find((x) => x.key === id);
+    if (b.ok ? !p?.peer.dead : !p) { if (b.ok) paid.delete(id); else refund(id, 'They left the game'); }
+  }
+}
+
+function onBuyBack(from, kind) {
+  if (kind === 'pay') {
+    const ok = Z.out && Z.phase !== 'over';
+    if (ok) {
+      respawn(true);
+      Sfx.play('revive');
+      UI.banner('Back in the fight', `${peerName(from)} paid to bring you back`);
+    }
+    send('buyback', { to: from, kind: ok ? 'ok' : 'late' });
+  } else if (kind === 'late') refund(from, `${peerName(from)} was already back`);
+  else if (kind === 'ok' && paid.has(from)) {
+    paid.get(from).ok = true;
+    Sfx.play('revive');
+    UI.toast(`${peerName(from)} is back`);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -670,6 +730,7 @@ function stationText(st) {
  * only inform ("ammo full", "you have it") leave F as the knife. */
 function interact() {
   if (!standing() || S.game.phase !== 'playing' || !Z.prompt?.use) return false;
+  if (Z.fallen) { buyBack(Z.fallen); return true; }
   const st = Z.station;
   if (!st) return true;   // the revive prompt: holding F is read in updateLocal
   if (st.kind === 'rack') buyRack(st.rack);
@@ -841,6 +902,7 @@ function onNet(from, msg) {
     case 'boxmove': St.moveCrate(msg.n); break;
     case 'hurt': hurt(msg.n, { x: msg.x, z: msg.z }); break;
     case 'revive': if (Z.down && !Z.down.self) standUp(peerName(from)); break;
+    case 'buyback': onBuyBack(from, msg.kind); break;
     case 'start':
       if (Z.phase === 'wait') { Z.host = from; Z.heardHost = now(); Z.round = msg.n; Z.phase = msg.kind === 'round' ? 'round' : 'break'; }
       break;
@@ -916,6 +978,7 @@ function minimapDots() {
   const c = St.crate;
   if (c.group && c.state !== 'away' && c.state !== 'leaving') out.push({ x: c.group.position.x, z: c.group.position.z, color: '#e8d23a', r: 3.8 });
   zmPeers().forEach((p) => { if (p.down && !p.dead && Math.sin(now() * 8) > 0) out.push({ x: p.pos.x, z: p.pos.z, color: '#ffffff', r: 4.2 }); });
+  teamList().forEach((p) => { if (canBuyBack(p)) out.push({ x: p.pos.x, z: p.pos.z, color: '#6fc3ff', r: 4.2 }); });
   return out;
 }
 

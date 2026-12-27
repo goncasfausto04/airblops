@@ -6,6 +6,10 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
+  { date: '2026-12-27', title: 'Bring back your friends, and new perk machines', notes: [
+    'Zombies: pay 2,000 points beside a dead teammate to bring them back at once, instead of waiting for the next round.',
+    'Each perk machine now has its own look, and hands you the perk in its own way.',
+  ] },
   { date: '2026-12-26', title: 'Patch notes', notes: [
     'You can now read what changed in each update here, from the menu.',
   ] },

@@ -30,6 +30,7 @@ export const ZM = {
   dropChance: 0.035, maxDrops: 4, dropLife: 26, powerTime: 30,
   attackRange: 1.15, attackReach: 1.7, attackDamage: 50, attackWindup: 0.42, attackTime: 0.95,
   bleedOut: 30, reviveTime: 3, reviveTimeFast: 1.5, reviveRange: 1.9, selfRevive: 4,
+  buyBack: 2000,                // to bring back a teammate who bled out, before the next round does
   playerHp: 100, armourHp: 250,
   // bloaters: health against the round's, and the burst when one dies (falling off with distance; zombies
   // caught in it die for whoever killed the bloater, the players only hurt themselves: each client its own)
