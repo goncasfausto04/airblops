@@ -76,7 +76,7 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 
 ### Co-op and inventory
 
-- [ ] **Buy back dead teammates.** *(playtest)* Let players pay to bring back a teammate who has died. Today they wait for the next round.
+- [x] **Buy back dead teammates.** *(playtest)* Let players pay to bring back a teammate who has died. Today they wait for the next round.
 - [ ] **Spectator mode for dead players.** *(friends)* While they wait to come back in zombies, let them watch their living teammates and switch between them.
 - [ ] **Drop weapons.** *(playtest)* Let players drop their guns in zombies, and let teammates pick them up. Both sides need a new event, so bump `PROTOCOL_VERSION`.
 - [ ] **Mini inventory.** *(playtest)* Let players change which slot each weapon is in.
@@ -106,7 +106,7 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
 
 ### Looks
 
-- [ ] **Perk machines.** Give each perk a distinctive cabinet, readable sign and recognizable dispensing mechanism. Show one example up close and from across the room at night before reworking the rest. Check both maps on LOW and keep prices and effects unchanged.
+- [x] **Perk machines.** Give each perk a distinctive cabinet, readable sign and recognizable dispensing mechanism. Show one example up close and from across the room at night before reworking the rest. Check both maps on LOW and keep prices and effects unchanged.
 - [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
 
 ## 5. Bots and multiplayer

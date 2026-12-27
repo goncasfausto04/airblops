@@ -24,6 +24,8 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Anything in a match | `match/botmatch.mjs ponte` and `aeroporto` (no page errors; draw calls); `MODE=ZM` for zombies |
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
+| Zombies perk machines | `match/perks.mjs <map> <quality> <perk>` on both maps (price, effect, flicker; look at the pictures) |
+| Buying back a dead teammate, zombies events | `match/buyback.mjs` (two browsers, its own server) |
 | Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Melee, walls, swipes | `match/melee.mjs` |
