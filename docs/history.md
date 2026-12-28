@@ -1085,6 +1085,17 @@ explains them). Add a round here after each piece of work.
    - Checked, on the final code: `boot.mjs` three runs each on dev (menu after 2.05 to 2.25 s) and production (1.8 to 2.2 s), no menu frame over 50 ms in any; before, 3.2 to 3.5 s. What is left near the limit can't be split: one shader compile (about 36 ms) and one triangulation of the flight deck's windows (about 39 ms; 57 ms for its frame with the profiler on). `home`, `tour`, `arena`, `guns`, `routes` and a free-for-all `botmatch` on both maps pass; choosing each mode early starts its match without errors. `npm run check` clean (71 pass, 0 fail).
    - Checked before the last changes to the schedule: zombies `botmatch` on both maps, `flicker` (0 seen), `hitboxes`, `holes`, `escape`, `servers`, `armoury`, `kinds`, `keys`, `anatomy`; workers blocked in three ways; `views.mjs` against the old version (22 views, only clouds and a bot differ); gloves pixel-identical, soldiers with the same draw calls and triangles.
    - Not checked: a slower PC, other browsers than Firefox, the live site.
+125. **Round 124.** The user asked to fix entry 2 of `problems.txt`, "the centre bus's hitbox is wrong" on the bridge, where neither the spot nor whether it was movement or shots was known.
+   - **Finding it:** a grid of rays from all four sides, from the aisle on both decks, and up and down, compared the first triangle seen with where `World.raycast` stops a bullet; a flood fill with `resolveMovement` did the same for a standing body. Movement was right. Bullets were not.
+   - **Seats (the big one):** `seatRow` had one solid box, 1 m high, for a whole row, so shots through the lower half of the upstairs windows stopped in thin air between the seats. The box now stops movement only, and each seat has two shapes for bullets (`SHOT`: `move: false`): the seat and its back. The seats are also spread to fill their row (upstairs 5 → 6 a row; one row's box ran about 0.5 m past its last seat).
+   - **Window posts and torn flaps** let bullets through; each has a bullet shape now.
+   - **Wheel arches** showed the lower deck above the tyre while the side's collider stopped bullets there. A dark lining closes each arch, and only a tyre's outer 10 cm is built (the rest stood in the cabin).
+   - **Stairs from behind:** the steps' colliders reached up to 27 cm past the visible risers. A sloping underside runs through the middle of them, so shots stop within about 14 cm of it.
+   - Left as it was: bullets pass the mesh guard beside the stairs, on purpose.
+   - **Cost:** the bridge has 585 colliders (490 before); one raycast took 7.8 µs instead of 6.6 (one run each).
+   - No new harness: the two probes were temporary.
+   - Checked: rays where a bullet stopped over 12 cm before anything seen, before and after: front 301 → 18, rear 44 → 1, from the aisle 557 → 117 and 513 → 98, from the sides 729 → 335 and 712 → 373 (over half of those left are the skirt's lowest 30 cm, with the dark chassis 13 cm behind). The flood fill reaches the same 3,671 places. `routes`, `slice` (0, 0, 0) and `flicker` (0 seen) on the bridge pass; free-for-all and zombies `botmatch` at 60 fps without errors; before/after pictures from four places on HIGH; `npm run check` clean (71 pass, 0 fail).
+   - Not checked: a player shooting there by hand, LOW, and night.
 
 ## Verified, by round
 
