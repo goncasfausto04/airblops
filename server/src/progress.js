@@ -1,7 +1,8 @@
 /**
  * Player progress: XP, credits and kills per gun, paid from match reports, and the skins bought with the credits.
  *
- *   createProgress({ store, sessions, now })
+ *   createProgress({ store, sessions, now, settled, metPlayer })
+ *                                       settled: stats.js, metPlayer: referee.js
  *     .progress({ token, report? })  -> { status, body: { progress, paid, duplicate } }
  *     .skin({ token, gun, skin })    -> { status, body: { progress, bought } }
  *
@@ -15,6 +16,11 @@
  * by its match time. It may be at most AHEAD_MS in front of the real time, and
  * starts at most BACKLOG_MS behind it, so matches played offline can be sent
  * together later. A report beyond that answers 429 and can be sent again later.
+ *
+ * What a report says about real players is checked too, since they pay four times what bots do. Every kill of
+ * a real player that the server counted (stats.js) can be claimed once (`claimed` on the account's progress);
+ * more than that are paid as kills of bots, not refused. A match counts as one against real players if one of
+ * its kills was, or if the referee saw the account in a match with somebody.
  * 400: not a report (the client drops it). 401, 503: as in stats.js.
  *
  * Buying a skin (rules and prices: shared/skins.js) takes the credits and adds the
@@ -48,7 +54,22 @@ function storeError(err, op) {
   return UNAVAILABLE;
 }
 
-export function createProgress({ store, sessions, now = Date.now }) {
+/**
+ * `report` with at most `allowed` kills of real players; the rest become bots' (their headshots with them).
+ * `met()`: did the server see this account in a match with a real player? Asked at most once.
+ */
+export function checkReal(report, allowed, met) {
+  let used = 0;
+  const guns = {};
+  for (const [gun, [kills, heads, botKills, botHeads, ...zombies]] of Object.entries(report.guns)) {
+    const real = Math.min(kills, allowed - used), realHeads = Math.min(heads, real);
+    used += real;
+    guns[gun] = [real, realHeads, botKills + kills - real, botHeads + heads - realHeads, ...zombies];
+  }
+  return { used, report: { ...report, guns, real: report.real && (met() || used > 0) } };
+}
+
+export function createProgress({ store, sessions, now = Date.now, settled = async () => {}, metPlayer = () => true }) {
   async function progress(input) {
     const s = sessions.verify(input?.token);
     if (!s) return SESSION;
@@ -58,13 +79,16 @@ export function createProgress({ store, sessions, now = Date.now }) {
     try {
       if (!report) return { status: 200, body: { progress: publicProgress(await store.progress(key)), paid: null } };
       let paid = null;
-      const result = await store.pay(key, report.id, (row) => {
+      await settled();   // (the match's last kill may still be on its way to the store)
+      const result = await store.pay(key, report.id, (row, counted) => {
         const time = now();
         const clock = Math.max(row.clock, time - BACKLOG_MS) + Math.max(MIN_MATCH_MS, report.seconds * 1000);
         if (clock > time + AHEAD_MS) return null;
-        const applied = applyReport(row, report);
+        // (claimed null: progress from before kills were claimed. What it has been paid isn't known, so it starts here)
+        const checked = checkReal(report, Math.max(0, counted - (row.claimed ?? 0)), () => metPlayer(key));
+        const applied = applyReport(row, checked.report);
         paid = applied.paid;
-        return { ...applied.progress, clock };
+        return { ...applied.progress, clock, claimed: row.claimed === null ? counted : row.claimed + checked.used };
       });
       if (!result) {
         log.warn('progress-too-soon', { username: s.username, mode: report.mode, seconds: report.seconds });

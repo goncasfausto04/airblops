@@ -14,9 +14,11 @@
  *   records(key) -> { kills, deaths, zombies: { round, score, kills, games } }
  *   leaderboards(limit) -> { zombies: [{ username, round, score, kills }], players: [{ username, kills, deaths }] }
  *                          admin accounts are left out (their own records() still has everything)
- * Progress (server/src/progress.js; clock: how far the time of the reported matches has run, ms):
- *   progress(key) -> { xp, credits, guns, skins, clock }
- *   pay(key, reportId, apply) -> { progress, duplicate }, or null if apply(progress) returned null (nothing is kept);
+ * Progress (server/src/progress.js; clock: how far the time of the reported matches has run, ms; claimed: how many
+ * of the recorded kills have been paid, null for progress saved before that was kept):
+ *   progress(key) -> { xp, credits, guns, skins, clock, claimed }
+ *   pay(key, reportId, apply) -> { progress, duplicate }, or null if apply(progress, kills) returned null (nothing is
+ *                                kept; kills: the account's recorded kills of real players);
  *                                a report id already paid for this account changes nothing
  *   change(key, apply) -> the progress after apply(progress) (or as it was, if that returned null); one step, as pay is
  */
@@ -51,7 +53,7 @@ export function createLocalStore(file = null) {
 
   const publicAccount = (a) => ({ id: a.id, username: a.username, passwordHash: a.passwordHash, admin: !!a.admin });
   // (the defaults fill in what progress saved by an older server lacks; old gun ids move to the new ones)
-  const progressOf = (key) => migrateProgress({ ...emptyProgress(), clock: 0, ...data.progress[key] });
+  const progressOf = (key) => migrateProgress({ ...emptyProgress(), clock: 0, claimed: data.progress[key] ? null : 0, ...data.progress[key] });
   const record = (key) => (data.stats[key] ??= emptyRecord());
   const nameOf = (key) => data.accounts.find((a) => a.key === key)?.username ?? key;
 
@@ -115,7 +117,7 @@ export function createLocalStore(file = null) {
       const paid = (data.payments[key] ??= {}), now = Date.now();
       const before = progressOf(key);
       if (Object.hasOwn(paid, reportId)) return { progress: before, duplicate: true };
-      const after = apply(before);
+      const after = apply(before, data.stats[key]?.kills ?? 0);
       if (!after) return null;
       for (const [id, at] of Object.entries(paid)) if (now - at > PAYMENT_DAYS * 86_400_000) delete paid[id];
       paid[reportId] = now;

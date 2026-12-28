@@ -80,7 +80,7 @@ import { Horde } from './horde.js';
 import { draw, hideAll, initModels, newLook, raycastZombies, zombiesNear } from './model.js';
 import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from './powerups.js';
 import { placesFor } from './places/index.js';
-import { PERKS, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
+import { PERKS, POWERUPS, POWERUP_KINDS, SPAWN_JITTER, SPAWN_START, ZM, spawnDelay, zombiesInRound } from './rules.js';
 import { hideBodies, initBodies, markBodies } from './bodies.js';
 import { addGun, clearGuns, gunInView, guns, initGuns, removeGun, restingPlace, updateGuns } from './guns.js';
 import { Spectate } from './spectate.js';
@@ -151,6 +151,7 @@ function start() {
   Player.spawnAt({ x: sp.x, z: sp.z, yaw: 0 });
   P.grenades = ZM.grenades;
   Ambience.start();
+  Net.beginRun();   // (the server notes when, to check the run at its end)
   if (!Net.code() || !others.length) becomeHost(true);
 }
 
@@ -198,7 +199,7 @@ function migrate() {
 // Rounds (host) and their effects (everyone)
 // ---------------------------------------------------------------------------
 function startRound(n, players) {
-  Object.assign(Z, { round: n, phase: 'round', toSpawn: zombiesInRound(n, players), spawnT: 1.2, dropsThisRound: 0 });
+  Object.assign(Z, { round: n, phase: 'round', toSpawn: zombiesInRound(n, players), spawnT: SPAWN_START, dropsThisRound: 0 });
   Z.left = Z.toSpawn;
   send('round', { n, kind: 'start' });
   roundStarted(n);
@@ -248,6 +249,7 @@ function report() {
 }
 
 function recordNote(r) {
+  if (r?.refused) return r.refused;
   if (!r || !r.best) return '';
   const b = r.best;
   return r.improved ? `New personal best: round ${b.round}, ${b.score.toLocaleString()} points` : `Your best: round ${b.round}, ${b.score.toLocaleString()} points`;
@@ -313,7 +315,7 @@ function hostUpdate(dt, players) {
     if (Z.toSpawn > 0 && Z.spawnT <= 0 && Horde.alive() < ZM.maxAlive) {
       Horde.spawn(Z.round, players);
       Z.toSpawn--;
-      Z.spawnT = spawnDelay(Z.round) * U.rand(0.6, 1.3);
+      Z.spawnT = spawnDelay(Z.round) * U.rand(...SPAWN_JITTER);
     }
     if (Z.toSpawn === 0 && Horde.alive() === 0) endRound();
   }

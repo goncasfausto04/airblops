@@ -5,7 +5,7 @@ import {
   CLASS_LEVELS, LEVELS, applyReport, classUnlocked, cleanReport, emptyProgress, levelOf, rewardFor, xpForNext, xpToReach
 } from '../../shared/progress.js';
 import { loadConfig } from '../src/config.js';
-import { createProgress } from '../src/progress.js';
+import { checkReal, createProgress } from '../src/progress.js';
 import { createAirblopsServer } from '../src/server.js';
 import { createLocalStore } from '../src/store/local.js';
 
@@ -69,12 +69,13 @@ test('credits: one per 10 XP and 100 per level; guns add up, zombies apart', () 
 
 // ---------------------------------------------------------------- the server
 let server, port, token;
+const store = createLocalStore();
 const post = async (path, body) => {
   const res = await fetch(`http://127.0.0.1:${port}${path}`, { method: 'POST', body: JSON.stringify(body) });
   return { status: res.status, body: await res.json() };
 };
 before(async () => {
-  server = createAirblopsServer({ ...loadConfig({}), host: '127.0.0.1' }, { store: createLocalStore() });
+  server = createAirblopsServer({ ...loadConfig({}), host: '127.0.0.1' }, { store });
   port = await server.listen(0);
   token = (await post('/account/signup', { username: 'Climber', password: 'secret1' })).body.token;
 });
@@ -83,6 +84,7 @@ after(() => server.close());
 test('route: starts empty, pays a report once, reads it back', async () => {
   const fresh = await post('/account/progress', { token });
   assert.deepEqual(fresh, { status: 200, body: { progress: { xp: 0, level: 1, credits: 0, guns: {}, skins: {} }, paid: null } });
+  for (let i = 0; i < 10; i++) await store.recordKill('climber', 'someone');   // (what the server counted while they played)
   const r = report({ real: true, result: 'win', guns: { m4a1: [10, 0, 0, 0, 0, 0] }, xp: 1e9 });
   const first = await post('/account/progress', { token, report: r });
   assert.equal(first.status, 200);
@@ -114,6 +116,39 @@ test('matches need the time they say they took', async () => {
   let empty = 0;
   while (empty < 1000 && await send(report({ seconds: 0 })) === 200) empty++;
   assert.ok(empty < 25, `reports with no time still use some (${empty})`);
+});
+
+test('kills of real players pay once each, and only as many as the server counted', async () => {
+  const store = createLocalStore();
+  let met = 0;
+  const { progress } = createProgress({ store, sessions: { verify: () => ({ username: 'Boaster' }) }, metPlayer: () => met-- > 0 });
+  const pay = async (over) => (await progress({ token: 't', report: report({ real: true, ...over }) })).body.paid.xp;
+  const guns = { m4a1: [6, 6, 1, 0, 0, 0], usp: [4, 0, 0, 0, 0, 0] };
+  assert.equal(await pay({ guns }), 11 * 25 + 6 * 5 + 50, 'nobody was there: all bots, and a match against bots');
+  for (let i = 0; i < 7; i++) await store.recordKill('boaster', 'someone');
+  assert.equal(await pay({ guns }), 7 * 100 + 4 * 25 + 6 * 25 + 200, 'seven counted: seven real, the rest bots');
+  assert.equal(await pay({ guns }), 11 * 25 + 6 * 5 + 50, 'the same seven are not paid again');
+  met = 1;
+  assert.equal(await pay({}), 200, 'no kill, but the server saw them play with somebody');
+  assert.equal(await pay({}), 50, 'once');
+  assert.deepEqual((await store.progress('boaster')).guns, { m4a1: [21, 18, 0, 0], usp: [12, 0, 0, 0] }, 'kills on the guns count either way');
+});
+
+test('progress from before kills were claimed starts from what is counted now', async () => {
+  const store = createLocalStore();
+  await store.change('veteran', () => ({ xp: 900, credits: 90, guns: {}, skins: {}, clock: 0 }));
+  for (let i = 0; i < 20; i++) await store.recordKill('veteran', 'someone');
+  const { progress } = createProgress({ store, sessions: { verify: () => ({ username: 'veteran' }) } });
+  const pay = async () => (await progress({ token: 't', report: report({ result: 'left', guns: { awp: [3, 0, 0, 0, 0, 0] } }) })).body.paid.xp;
+  assert.equal(await pay(), 300, 'a report that was waiting is still paid in full');
+  assert.equal(await pay(), 75, 'the old kills are not there to be claimed again');
+});
+
+test('checkReal leaves the counts whole', () => {
+  const clean = cleanReport(report({ real: true, guns: { awp: [5, 5, 2, 1, 0, 0] } }));
+  const { used, report: r } = checkReal(clean, 3, () => false);
+  assert.deepEqual([used, r.guns.awp, r.real], [3, [3, 3, 4, 3, 0, 0], true]);
+  assert.deepEqual(clean.guns.awp, [5, 5, 2, 1, 0, 0], 'the report itself is left alone');
 });
 
 test('a database that fails answers 503, a deleted account 401', async () => {

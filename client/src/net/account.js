@@ -103,7 +103,22 @@ async function postData(httpBase, path, body) {
 }
 
 export const records = (httpBase, token) => postData(httpBase, ACCOUNT_PATHS.records, { token });
-export const reportZombies = (httpBase, token, run) => postData(httpBase, ACCOUNT_PATHS.zombies, { token, ...run });
+export const startRun = (httpBase, token) => postData(httpBase, ACCOUNT_PATHS.run, { token });
+
+/** { best, improved }, { refused: why } when the server doesn't accept the run, or null. */
+export async function reportZombies(httpBase, token, run) {
+  try {
+    const res = await fetch(httpBase + ACCOUNT_PATHS.zombies, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token, ...run }),
+      cache: 'no-store', signal: AbortSignal.timeout(20_000)
+    });
+    const data = await res.json();
+    if (res.ok) return data;
+    return res.status === 422 && data.message ? { refused: data.message } : null;
+  } catch {
+    return null;
+  }
+}
 
 /** A request whose answer is the account's progress, also when the server says no and why. */
 async function progressPost(httpBase, path, body) {

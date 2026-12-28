@@ -11,6 +11,7 @@ import { createLocalStore } from '../src/store/local.js';
 
 const ORIGIN = 'https://airblops.example';
 let server, port;
+let skew = 0;   // the server's clock runs this far ahead (ms)
 
 const testConfig = (overrides = {}) => ({
   ...loadConfig({}),
@@ -25,7 +26,7 @@ before(async () => {
   // "Boss" and the "chief…" accounts are admins: in a real store the flag is set by hand (the database's admin column)
   const store = createLocalStore(), find = store.find;
   store.find = async (key) => { const a = await find(key); return a && { ...a, admin: key === 'boss' || key.startsWith('chief') }; };
-  server = createAirblopsServer(testConfig(), { store });
+  server = createAirblopsServer(testConfig(), { store, now: () => Date.now() + skew });
   port = await server.listen(0);
 });
 after(() => server.close());
@@ -86,6 +87,12 @@ async function joined(room, prefix) {
   ws.welcome = await next(ws, ofType('welcome'));
   return ws;
 }
+/** Say (as a client does 20 times a second) that these players are in a match; resolves once the server has heard. */
+async function playing(...players) {
+  for (const ws of players) send(ws, { type: 'state', inMatch: true, mode: 'mp', x: 0, y: 0, z: 0, hp: 100 });
+  await settle();
+}
+const hit = (from, to, over = {}) => send(from, { type: 'hit', to: to.welcome.id, dmg: 30, weaponName: 'M4A1', head: false, ...over });
 const records = async (token) => (await post('/account/records', { token })).json();
 
 test('GET /status and /health report status with CORS', async () => {
@@ -253,9 +260,10 @@ test('join, relay, unicast hits and leave', async () => {
   assert.equal(a.inbox.some(ofType('state')), false, 'the sender does not get its own state back');
 
   // hit: delivered to the target only
-  send(a, { type: 'hit', to: b.welcome.id, dmg: 40, weaponName: 'M4A1', head: false });
+  await playing(a, b);
+  hit(a, b, { dmg: 290 });
   const hb = await next(b, ofType('hit'));
-  assert.equal(hb.dmg, 40);
+  assert.equal(hb.dmg, 30, 'cut to what the gun can do');
   assert.equal(hb.from, a.welcome.id);
   await settle();
   assert.equal(c.inbox.some(ofType('hit')), false, 'bystanders do not receive hits');
@@ -293,14 +301,22 @@ test('full rooms, bad versions, bad codes and messages outside a room are refuse
 test('kills between real players count in both records; bots and spoofs do not', async () => {
   const a = await joined('KILL', 'ace'), b = await joined('KILL', 'bea');
   const c = await joined('KCOT', 'cid');   // another room
-  // b was killed by a (b's own killfeed names a's id): one kill for a, one death for b
+  await playing(a, b, c);
+  // b says a killed it, but a never hit it: shown without the id, and counted for nobody
+  send(b, { type: 'killfeed', killer: 'ace', victim: 'bea', weaponName: 'M4A1', killerId: a.welcome.id });
+  assert.equal('killerId' in await next(a, ofType('killfeed')), false);
+  // b was killed by a (a's hit, then b's own killfeed naming a's id): one kill for a, one death for b
+  hit(a, b);
+  await next(b, ofType('hit'));
   send(b, { type: 'killfeed', killer: 'ace', victim: 'bea', weaponName: 'M4A1', killerId: a.welcome.id });
   assert.equal((await next(a, ofType('killfeed'))).killerId, a.welcome.id);
   // a killed by a bot (no killerId), a "killing" itself, a killer from another room: nothing counts
   send(a, { type: 'killfeed', killer: 'A350_Ghost', victim: 'ace', weaponName: 'AWP' });
   send(a, { type: 'killfeed', killer: 'ace', victim: 'ace', weaponName: 'Frag', killerId: a.welcome.id });
   send(a, { type: 'killfeed', killer: 'cid', victim: 'ace', weaponName: 'Frag', killerId: c.welcome.id });
-  // a second death of b right away is throttled (respawning takes longer)
+  // a second death of b right away is throttled (respawning takes longer), even with another hit
+  hit(a, b);
+  await next(b, ofType('hit'));
   send(b, { type: 'killfeed', killer: 'ace', victim: 'bea', weaponName: 'M4A1', killerId: a.welcome.id });
   await settle();
   const ra = await records(a.token), rb = await records(b.token), rc = await records(c.token);
@@ -313,11 +329,16 @@ test('kills between real players count in both records; bots and spoofs do not',
 
 test('admins stay off the leaderboards; their own records still count, and so do kills on them', async () => {
   const boss = await joined('ADMN', 'chief'), pal = await joined('ADMN', 'pal');
+  await playing(boss, pal);
+  hit(boss, pal); hit(pal, boss);
+  await Promise.all([next(boss, ofType('hit')), next(pal, ofType('hit'))]);
   // pal kills the admin (the admin's own killfeed), then the admin kills pal (pal's killfeed)
   send(boss, { type: 'killfeed', killer: 'pal', victim: 'chief', weaponName: 'M4A1', killerId: pal.welcome.id });
   send(pal, { type: 'killfeed', killer: 'chief', victim: 'pal', weaponName: 'AWP', killerId: boss.welcome.id });
   await settle();
-  assert.equal((await post('/account/zombies', { token: boss.token, round: 99, score: 999_999, kills: 900 })).status, 200);
+  const { ticket } = await (await post('/account/run', { token: boss.token })).json();
+  skew += 6 * 3600_000;
+  assert.equal((await post('/account/zombies', { token: boss.token, round: 99, score: 999_999, kills: 900, ticket })).status, 200);
   const rb = await records(boss.token), rp = await records(pal.token);
   assert.deepEqual([rb.me.kills, rb.me.deaths, rb.me.zombies.round], [1, 1, 99], 'the admin sees its own records');
   assert.deepEqual([rp.me.kills, rp.me.deaths], [1, 1], 'a kill on an admin counts for the killer');
@@ -364,11 +385,18 @@ test('zombies runs keep the best per account and feed the leaderboard', async ()
   assert.equal((await run('nope', { round: 3, score: 900, kills: 20 })).status, 401);
   assert.equal((await run(t1, { round: 0, score: 900, kills: 20 })).status, 400);
   assert.equal((await run(t1, { round: 2.5, score: 900, kills: 20 })).status, 400);
-  let res = await run(t1, { round: 5, score: 3200, kills: 41 });
+  assert.equal((await post('/account/run', { token: 'nope' })).status, 401);
+  const start = async (token) => (await (await post('/account/run', { token })).json()).ticket;
+  const k1 = await start(t1), k2 = await start(t2);
+  assert.equal((await run(t1, { round: 5, score: 3200, kills: 41, ticket: k1 })).status, 422, 'no time for five rounds yet');
+  skew += 600_000;
+  assert.equal((await run(t1, { round: 5, score: 3200, kills: 41 })).status, 422, 'no ticket');
+  assert.equal((await run(t1, { round: 5, score: 3200, kills: 41, ticket: k2 })).status, 422, "somebody else's ticket");
+  let res = await run(t1, { round: 5, score: 3200, kills: 41, ticket: k1 });
   assert.equal(res.status, 200);
   assert.deepEqual(await res.json(), { best: { round: 5, score: 3200, kills: 41 }, improved: true });
   assert.equal((await run(t1, { round: 9, score: 1, kills: 1 })).status, 429, 'one run at a time');
-  res = await run(t2, { round: 7, score: 5100, kills: 70 });
+  res = await run(t2, { round: 7, score: 5100, kills: 70, ticket: k2 });
   assert.equal((await res.json()).improved, true);
   const r = await records(t1);
   assert.deepEqual(r.me.zombies, { round: 5, score: 3200, kills: 41, games: 1 });

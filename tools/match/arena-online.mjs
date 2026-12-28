@@ -55,8 +55,8 @@ async function player(name) {
   return {
     ...g, name, get, state, until,
     shot: (n) => page.screenshot({ path: `${dir}/${n}.png` }),
-    /** Hit the opponent with a bullet of `dmg`, as our client reports one. */
-    hit: (dmg) => get((dmg) => { const { Net } = window.airblops; Net.send({ type: 'hit', to: Net.matchPeers()[0].id, dmg, weaponName: 'Test', head: false }); }, dmg),
+    /** Hit the opponent for `dmg`, as our client reports it (an AWP headshot: the server cuts a hit to what its gun can do). */
+    hit: (dmg) => get((dmg) => { const { Net } = window.airblops; Net.send({ type: 'hit', to: Net.matchPeers()[0].id, dmg, weaponName: 'AWP', head: true }); }, dmg),
     cut: (on) => get((on) => { window.__cut = on; if (on) window.__ws.at(-1).close(); }, on),
     menu: async (fromServer) => {
       await get(() => document.getElementById('play-mp').click()); await sleep(300);

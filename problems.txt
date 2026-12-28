@@ -10,16 +10,21 @@ How to use it
 
 OPEN
 
-1. Multiplayer: a player can cheat (known from the start, 2026-12-17)
-   What:  each player's own browser decides its hits and reports its own zombies runs; the server only checks
-          that messages are well formed. A changed client can fake kills and records, and earn XP and credits
-          for matches that were never played.
-   Notes: how the game is built, not a slip. It matters more since sign-up opened to everyone. The server
-          limits levels and credits: it works out the pay itself, cuts each match to what a very good player
-          could do in that time, pays each match once, and pays no more match time than has really passed. The
-          records (kills, zombies runs) have no such limit.
-   Where: shared/protocol.js (sanitizeGameMessage), server/src/connection.js, server/src/stats.js;
-          the limits: shared/progress.js (LIMITS), server/src/progress.js
+1. Multiplayer: a player can still cheat within what is possible (known from the start, 2026-12-17; narrowed 2026-12-28)
+   What:  each player's own browser still decides its hits and reports its own matches. The server now refuses what
+          no honest player could do (hits too strong, too fast, from the dead or in the wrong mode, kills without a
+          hit, zombies runs faster than the horde allows) and pays only the real kills it counted. A changed client
+          can still:
+          - use an aimbot or see through walls, ignore hits on itself, or report a false position;
+          - save a made-up zombies run, or be paid for a made-up match against bots, after waiting as long as a
+            real one would take;
+          - change the bots or the horde while it hosts them;
+          - trade kills with a second account at a believable pace.
+          Fake records saved before this change are still there.
+   Notes: how the game is built, not a slip. Closing the rest means simulating matches on the server.
+          Honest players can lose a run in two rare cases: the server never heard it start (offline or asleep) and
+          it went past about round 4, or the server restarted and they joined a co-op game late.
+   Where: server/src/referee.js, hit-limits.js, runs.js, stats.js, progress.js; shared/protocol.js
 
 2. USP, Glock 17 and Zephyr: a small fold on top of the grip's tail (seen on the bench, 2026-12-22)
    What:  the thin tail over the web of the hand has a small crease and notch in its top edge. The hand hides
@@ -49,6 +54,13 @@ OPEN
    Notes: checked 2026-12-27: by day they look right. At night any side turned from the moon goes nearly black,
           the trucks' too, so it is the night's light (its sky and ground), not the crate's picture.
    Where: client/src/world/textures.js (the crate), client/src/world/environment.js (MOODS.night)
+
+6. The ui/progress.mjs harness stops at its first click on a class (seen 2026-12-28)
+   What:  "Node is either not clickable": the class list has no size yet and the loading screen (#boot) is on top.
+          The same on the committed code of round 125. With clicks sent through the DOM the whole harness passes.
+   See:   from tools/ with Vite running, node ui/progress.mjs
+   Notes: a guess: the harness doesn't wait for the loading screen to go.
+   Where: tools/ui/progress.mjs (click), tools/lib/game.mjs (openGame)
 
 
 NOT CHECKED (may be fine)

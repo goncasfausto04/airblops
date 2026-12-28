@@ -19,11 +19,18 @@
  * headshot to round 10, the shotgun's close blast to round 6. The loot crate is a gamble: mostly pistols and
  * mid-range guns, the big guns rarer, the Zephyr (an ion pistol whose bolts
  * burst round what they hit) rarest of all.
+ *
+ * How a round grows (its zombies, their health, the spawn times and breaks) is in shared/zombies.js, because the
+ * server judges reported runs by it; it is passed on from here, so the game imports everything from this file.
  */
+import { BREAK_TIME, FIRST_BREAK } from '../../../shared/zombies.js';   // (not @shared: the harnesses load this file in Node)
+
+export { SPAWN_JITTER, SPAWN_START, spawnDelay, zombieHealth, zombiesInRound } from '../../../shared/zombies.js';
+
 export const ZM = {
   startPoints: 500,
   maxAlive: 24,                 // zombies on the map at once
-  firstBreak: 6, breakTime: 15, // seconds before round 1 / between rounds
+  firstBreak: FIRST_BREAK, breakTime: BREAK_TIME, // seconds before round 1 / between rounds
   hitPoints: 10,                // per bullet that hits
   killPoints: { body: 60, limb: 60, head: 100, knife: 130, blast: 50 },
   kaboomBonus: 400,
@@ -44,23 +51,6 @@ export const ZM = {
   hostTimeout: 2.5,             // seconds without a horde snapshot before another player takes over
   syncInterval: 0.1
 };
-
-/** Zombies in a round for `players` players (6, 7, 8, 9, 11 … 19 in round 10, 30 in round 15, 43 in round 20). */
-export function zombiesInRound(round, players = 1) {
-  const base = Math.round(5 + 0.9 * round + 0.05 * round * round);
-  return Math.round(base * (1 + 0.5 * Math.max(0, players - 1)));
-}
-
-/**
- * Zombie health in a round: 100, 130, 165, 205, 250, 300 … 550 in round 10 (each round adds
- * 5 more than the last), then 6.5% a round (750 in round 15, 1030 in round 20, 1940 in round 30).
- */
-export const zombieHealth = (round) => (round <= 10
-  ? 100 + 30 * (round - 1) + 2.5 * (round - 1) * (round - 2)
-  : Math.round(550 * Math.pow(1.065, round - 10)));
-
-/** Seconds between spawns (2.4 s in round 1, 1.65 s in round 10, never under 0.8 s). */
-export const spawnDelay = (round) => Math.max(0.8, 2.5 - round * 0.085);
 
 /** The kinds of zombie (z.tier): 0 walker, 1 runner, 2 sprinter, 3 bloater. */
 export const TIERS = ['walker', 'runner', 'sprinter', 'bloater'];

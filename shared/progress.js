@@ -24,7 +24,8 @@
  *
  * The counts come from the player's own browser, so nothing here can prove a
  * kill happened. cleanReport() cuts them to what a very good player could do in
- * that time, and server/src/progress.js checks that the time itself passed.
+ * that time, and server/src/progress.js checks that the time itself passed and
+ * pays kills of real players only up to the ones the server counted.
  * Counts over a limit are cut, not refused: an honest lucky match still pays.
  */
 export const LEVELS = 50;

@@ -12,9 +12,11 @@
  *      sender's id (and `state` with the account name, so nobody can pose as
  *      someone else), then relayed: a message with `to` (hits, zombies events
  *      for one player) to that player only, the rest to the other members
- *   5. a killfeed with `killerId` comes from a victim killed by another player:
- *      if that player is in the same room, the kill and the death go to both
- *      accounts' records (stats.js). Bots are not connections, so they never count.
+ *   5. the referee (referee.js) drops a `hit` that can't have happened and cuts one that is too strong
+ *   6. a killfeed with `killerId` comes from a victim killed by another player: if the referee
+ *      saw that player hit them just before, the kill and the death go to both accounts'
+ *      records (stats.js); if not, the killfeed is relayed without the id, so it counts for
+ *      nobody. Bots are not connections, so they never count.
  */
 import { randomBytes } from 'node:crypto';
 import {
@@ -31,7 +33,7 @@ const newId = () => randomBytes(6).toString('base64url');
  * Wire up a freshly upgraded socket. Returns the client record
  * (the server uses `alive` for heartbeats).
  */
-export function handleConnection(socket, { rooms, config, sessions, stats = null }) {
+export function handleConnection(socket, { rooms, config, sessions, referee, stats = null }) {
   const client = {
     id: newId(),
     name: 'Player',
@@ -102,13 +104,16 @@ export function handleConnection(socket, { rooms, config, sessions, stats = null
   function onGame(msg) {
     if (!isGameMessage(msg.type)) { fail(ERROR.BAD_MESSAGE, 'Unknown message type.'); return; }
     if (!client.room) { fail(ERROR.NOT_IN_ROOM, 'Join a room first.'); return; }
-    const clean = sanitizeGameMessage(msg);
+    let clean = sanitizeGameMessage(msg);
+    if (clean?.type === MSG.HIT) clean = referee.hit(client, clean);
     if (!clean) return;
     clean.from = client.id;
-    if (clean.type === MSG.STATE) clean.name = client.name;
+    if (clean.type === MSG.STATE) { clean.name = client.name; referee.state(client, clean); }
+    if (clean.type === MSG.ZSTATE) referee.horde(client, clean);
     if (clean.type === MSG.KILLFEED && clean.killerId) {
-      const killer = client.room.members.get(clean.killerId);
-      if (killer && killer !== client) stats?.pvpKill(killer, client);
+      const killer = referee.kill(client, clean);
+      if (killer) stats?.pvpKill(killer, client);
+      else delete clean.killerId;
     }
     if (clean.to) rooms.sendTo(client.room, clean.to, clean);
     else rooms.broadcast(client.room, clean, client);

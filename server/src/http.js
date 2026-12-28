@@ -11,7 +11,9 @@
  *   POST /account/session   { token }                            -> 200 { username, admin }
  *                           (admin: the account's flag in the database, for the admin panel)
  *   POST /account/records   { token } -> 200 { username, me, zombies, players }   (stats.js)
- *   POST /account/zombies   { token, round, score, kills } -> 200 { best, improved }
+ *   POST /account/run       { token } -> 200 { ticket }   a zombies run begins (the signed time of it)
+ *   POST /account/zombies   { token, round, score, kills, ticket } -> 200 { best, improved }; 422 if there
+ *                           wasn't time for that round
  *   POST /account/progress  { token, report? } -> 200 { progress, paid, duplicate }   (progress.js)
  *   POST /account/skin      { token, gun, skin } -> 200 { progress, bought }; 409 { error: 'level' | 'credits',
  *                           message, progress }   buys a weapon skin (progress.js)
@@ -100,7 +102,7 @@ function postRoutes(accounts, stats, progress, rooms, sessions) {
     [ACCOUNT_PATHS.login]: accounts.login,
     [ACCOUNT_PATHS.session]: accounts.session,
     [ACCOUNT_PATHS.servers]: serverList(rooms, sessions),
-    ...(stats ? { [ACCOUNT_PATHS.records]: stats.records, [ACCOUNT_PATHS.zombies]: stats.zombies } : {}),
+    ...(stats ? { [ACCOUNT_PATHS.records]: stats.records, [ACCOUNT_PATHS.run]: stats.startRun, [ACCOUNT_PATHS.zombies]: stats.zombies } : {}),
     ...(progress ? { [ACCOUNT_PATHS.progress]: progress.progress, [ACCOUNT_PATHS.skin]: progress.skin } : {})
   };
 }

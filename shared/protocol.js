@@ -22,9 +22,12 @@
  *   POST /account/records  { token } -> 200 { me, zombies: [...], players: [...] }
  *                          the player's own records and the two leaderboards (best
  *                          zombies runs; kills and K/D against real players)
- *   POST /account/zombies  { token, round, score, kills } -> 200 { best, improved }
+ *   POST /account/run      { token } -> 200 { ticket }: a zombies run begins; the ticket is the
+ *                          server's signed note of when
+ *   POST /account/zombies  { token, round, score, kills, ticket } -> 200 { best, improved }
  *                          a finished zombies run; the server keeps each account's best
- *                          (highest round, then most points)
+ *                          (highest round, then most points). 422 when too little time has
+ *                          passed for that round (server/src/stats.js)
  *   POST /account/servers  { token } -> 200 { servers: [SERVER_INFO] }
  *                          the open game servers (the server browser; logged in only)
  *   Errors answer { error, message } with 400 (invalid input), 401 (wrong
@@ -64,7 +67,8 @@
  *   hit       damage dealt to one player (`to`)
  *   killfeed  kill notification. The victim sends it; `killerId` is set when the
  *             killer was another real player, and only then does the server count
- *             the kill and the death in both accounts' records (bots never count)
+ *             the kill and the death in both accounts' records (bots never count).
+ *             Without a hit of theirs just before, the server takes the id out
  *   zstate    co-op zombies: ~10 Hz snapshot of the horde from the room's zombies
  *             host (round, zombies still to come, ZSTATE_STRIDE numbers per zombie)
  *   zevent    co-op zombies events: round changes, deaths, power-ups, doors, the
@@ -98,16 +102,19 @@
  * on exactly what a valid message is.
  *
  * Gameplay is client-authoritative (each player decides their own hits; the
- * zombies host runs the horde, the bot host runs the bots), which is fine for
- * friendly matches but not cheat-proof.
+ * zombies host runs the horde, the bot host runs the bots). The server refuses
+ * what can't have happened (server/src/referee.js: a hit's weapon, damage and fire
+ * rate, kills without a hit, zombies runs without the time for them), but it does
+ * not simulate the match, so a clever cheat inside those limits still works.
  */
 
-/** v19: guns dropped and picked up in co-op zombies (`gundrop`, `guntake`, `guntaken`).
+/** v20: `/account/run` and the ticket a zombies run is reported with; the server refuses impossible hits.
+ * v19: guns dropped and picked up in co-op zombies (`gundrop`, `guntake`, `guntaken`).
  * v18: `buyback` in co-op zombies.
  * v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 19;
+export const PROTOCOL_VERSION = 20;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -116,7 +123,7 @@ export const STATUS_PATH = '/status';
 /** HTTP endpoints for accounts (POST, JSON bodies). */
 export const ACCOUNT_PATHS = Object.freeze({
   signup: '/account/signup', login: '/account/login', session: '/account/session',
-  records: '/account/records', zombies: '/account/zombies', servers: '/account/servers',
+  records: '/account/records', run: '/account/run', zombies: '/account/zombies', servers: '/account/servers',
   progress: '/account/progress', skin: '/account/skin'
 });
 

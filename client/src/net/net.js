@@ -40,7 +40,9 @@
  *   flushState()   send our state now (a match just ended: the others hide our avatar at once)
  *   Records (online and logged in; null otherwise)
  *   records() -> Promise<{ username, me, zombies, players } | null>   own records and leaderboards
- *   reportZombies({ round, score, kills }) -> Promise<{ best, improved } | null>
+ *   beginRun()     a zombies run begins: asks the server for the ticket the run is reported with (keeps
+ *                  trying for some minutes: it may be asleep)
+ *   reportZombies({ round, score, kills }) -> Promise<{ best, improved } | { refused } | null>
  *   progress(report?) -> Promise<{ ok, status, data }>   the account's progress; match/progress.js is what uses it
  *   buySkin(gun, skin) -> Promise<{ ok, status, data }>   the same, after buying a skin
  *   Accounts (online only; see account.js)
@@ -342,7 +344,20 @@ function update(dt) {
 
 // ---- Records (online, logged in) ----
 const records = () => (session && baseUrl ? Account.records(http(), session.token) : Promise.resolve(null));
-const reportZombies = (run) => (session && baseUrl ? Account.reportZombies(http(), session.token, run) : Promise.resolve(null));
+const RUN_TRIES = 8;
+let runTicket = null, runCount = 0;
+async function beginRun() {
+  const mine = ++runCount;
+  runTicket = null;
+  for (let i = 0; i < RUN_TRIES && session && baseUrl; i++) {
+    const r = await Account.startRun(http(), session.token);
+    if (mine !== runCount) return;   // another run has begun
+    if (r?.ticket) { runTicket = r.ticket; return; }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(60_000, 5000 * 2 ** i)));
+    if (mine !== runCount) return;
+  }
+}
+const reportZombies = (run) => (session && baseUrl ? Account.reportZombies(http(), session.token, { ...run, ticket: runTicket }) : Promise.resolve(null));
 
 async function accountCall(call, ...args) {
   if (!session || !baseUrl) return { ok: false, status: 401, data: null };
@@ -371,7 +386,7 @@ export const Net = {
   /** The server has answered for this login (so openAll() is final); false while a saved one waits for resume(). */
   sessionChecked: () => !!session && session.admin !== undefined,
   selfId: () => (target && transport ? transport.selfId() : null),
-  records, reportZombies, progress, buySkin,
+  records, beginRun, reportZombies, progress, buySkin,
   inServer: () => !!target,
   server: () => (target ? serverInfo : null),
   code: () => (target && serverInfo ? serverInfo.id : null),
