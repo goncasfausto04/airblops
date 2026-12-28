@@ -12,6 +12,7 @@
  *   grips               third-person hand targets { right, left } used by
  *                       Characters to pose the arms with IK
  *   hold                third-person stance: 'rifle' (default), 'pistol' or 'knife'
+ *   flash               'ion' for the Zephyr's muzzle flash (default: a gun's)
  *   magWell             where the support hand grabs magazines during reloads
  * Named sub-groups (mag, bolt, pump, slide, charge, knifeRoot, ...) are
  * animated by Viewmodel.
@@ -78,7 +79,7 @@ function createModel(id, vm, look, held = vm) {
   if (vm) {
     const ej = new THREE.Object3D(); ej.name = 'ejector'; ej.position.fromArray(info.ejector); R.add(ej); parts.ejector = ej;
     if (held) addHands(R, parts, info.hands);
-    if (held && info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale, isMk2(id, look));
+    if (held && info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale, isMk2(id, look), info.flash);
     bakeStatic(id, R, parts, look);
     // Store base transforms of animated parts
     ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => {
@@ -98,7 +99,7 @@ function createModel(id, vm, look, held = vm) {
  * paint; that geometry is the same for every skin.
  */
 const staticCache = new Map();
-const BAKED_PARTS = ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
+const BAKED_PARTS = ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'fan'];
 function bakeStatic(id, R, parts, look) {
   const paint = hasCoat(id, look), key = `${id}|${paint}|${lookKey({ ...look, skin: null, mk2: false })}`;
   const moving = new Set(Object.values(parts).filter((o) => o && o.isObject3D));

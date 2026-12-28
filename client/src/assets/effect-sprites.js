@@ -1,6 +1,6 @@
 /**
  * Effect sprites (exposed as Assets.fx): muzzle flash front/side, soft glow,
- * smoke puff, bullet hole and scorch decals. All drawn on canvases at start-up.
+ * the Zephyr's swirl of light, smoke puff, bullet hole and scorch decals. All drawn on canvases at start-up.
  */
 import { canvasTex, fbm } from './textures.js';
 
@@ -28,6 +28,31 @@ const drawFlashSide = (rgb) => canvasTex(128, (ctx, w, h) => {
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.moveTo(0, h * 0.42); ctx.quadraticCurveTo(w * 0.5, h * 0.05, w, h * 0.5); ctx.quadraticCurveTo(w * 0.5, h * 0.95, 0, h * 0.58); ctx.closePath(); ctx.fill();
 }, { clamp: true, height: 64 });
+// The Zephyr's, white-hot in the middle: thin curved blades of light like its fan's, and two strands wound round each other
+const ION = ['116,255,124', '172,120,255'];
+const ionSwirl = ION.map((rgb) => canvasTex(128, (ctx, w) => {
+  const c = w / 2;
+  ctx.translate(c, c);
+  const fill = (stops) => { const g = ctx.createRadialGradient(0, 0, 0, 0, 0, c); stops.forEach(([at, col, a]) => g.addColorStop(at, `rgba(${col},${a})`)); ctx.fillStyle = g; };
+  fill([[0, rgb, 0.8], [0.35, rgb, 0.35], [0.95, rgb, 0], [1, rgb, 0]]); ctx.fillRect(-c, -c, w, w);
+  fill([[0, '255,255,255', 1], [0.4, rgb, 0.9], [0.95, rgb, 0]]);
+  for (let i = 0; i < 9; i++) {
+    ctx.save(); ctx.rotate(i * Math.PI * 2 / 9 + (i % 2) * 0.12); ctx.scale(1 - (i % 3) * 0.16, 1 - (i % 3) * 0.16);
+    ctx.beginPath(); ctx.moveTo(0, -4); ctx.quadraticCurveTo(c * 0.6, -c * 0.06, c * 0.8, c * 0.5); ctx.quadraticCurveTo(c * 0.5, c * 0.09, 0, 5); ctx.fill();
+    ctx.restore();
+  }
+  fill([[0, '255,255,255', 1], [0.14, '255,255,255', 0.95], [0.3, rgb, 0]]); ctx.fillRect(-c, -c, w, w);
+}, { clamp: true }));
+const ionSide = ION.map((rgb) => canvasTex(128, (ctx, w, h) => {
+  const g = ctx.createLinearGradient(0, 0, w, 0);
+  g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, `rgba(${rgb},0.7)`); g.addColorStop(1, `rgba(${rgb},0)`);
+  ctx.strokeStyle = g; ctx.lineCap = 'round';
+  for (const [a, lw] of [[0.32, 5], [-0.32, 5], [0.14, 3], [-0.14, 3]]) {
+    ctx.lineWidth = lw; ctx.beginPath();
+    for (let x = 4; x < w; x += 3) ctx.lineTo(x, h / 2 + Math.sin(x / w * 9) * a * h * (1 - x / w * 0.6));
+    ctx.stroke();
+  }
+}, { clamp: true, height: 64 }));
 const soft = canvasTex(64, (ctx, w) => {
   const c = w / 2, g = ctx.createRadialGradient(c, c, 0, c, c, c);
   g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.4, 'rgba(255,255,255,0.5)'); g.addColorStop(1, 'rgba(255,255,255,0)');
@@ -63,5 +88,5 @@ const scorch = canvasTex(128, (ctx, w) => {
   }
   ctx.putImageData(img, 0, 0);
 }, { clamp: true });
-return { flash: drawFlash(FIRE.front), flashSide: drawFlashSide(FIRE.side), flashMk2: drawFlash(MK2.front), flashSideMk2: drawFlashSide(MK2.side), soft, smoke, hole, scorch };
+return { flash: drawFlash(FIRE.front), flashSide: drawFlashSide(FIRE.side), flashMk2: drawFlash(MK2.front), flashSideMk2: drawFlashSide(MK2.side), ionSwirl, ionSide, soft, smoke, hole, scorch };
 })();

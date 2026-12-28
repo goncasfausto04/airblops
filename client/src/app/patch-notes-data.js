@@ -14,6 +14,7 @@ export const PATCH_NOTES = [
     'Zombies: every overhauled gun now looks the part, in dark metal with glowing violet lines, and fires with a violet flash. Your skin stays on under the lines.',
     'The overhaul machine now hands the gun back with its new look on, and the lines light up each time you draw it.',
     'Zombies: the Zephyr has a whole new design, with a fan at the back, a glowing glass tube and a ring sight to aim through.',
+    'The Zephyr also comes alive in your hands: the fan races when you fire, the tube dims as it empties, and its bolts, flash and bursts are new.',
   ] },
   { date: '2026-12-27', title: 'Bring back your friends, new perk machines and smoother sprinting', notes: [
     'Zombies: pay 2,000 points beside a dead teammate to bring them back at once, instead of waiting for the next round.',

@@ -26,6 +26,7 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { Armoury } from '../match/armoury.js';
+import { Ion } from './ion.js';
 import { Reload } from './reload.js';
 import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
@@ -66,6 +67,7 @@ function equip(weaponId, look = Armoury.look(weaponId)) {
   model = Weapons.build(weaponId, true, look);
   parts = model.userData.parts;
   Reload.init(weaponId, parts, model.userData.info.hands);
+  Ion.init(parts);
   if (weaponId === 'm870' && parts.leftHand) {
     const shell = new THREE.Group();
     const body = new THREE.Mesh(Assets.cylGeo(0.0098, 0.0098, 0.05, 12), Assets.gun.shellRed);
@@ -93,8 +95,9 @@ function fire(wep) {
     parts.flash.visible = true;
     parts.flash.rotation.z = Math.random() * Math.PI;
     parts.flash.scale.setScalar(0.8 + Math.random() * 0.5);
-    flashT = 0.045;
+    flashT = wep.energy ? 0.07 : 0.045;
   }
+  if (wep.energy) Ion.fire();
   if (!wep.boltAction && !wep.pumpAction && !wep.isMelee && !wep.energy) {
     ejectShell(wep.pistol ? 'pistol' : 'rifle');
     if (Math.random() < 0.35) Sfx.play('shell_drop', { delay: 0.35 });
@@ -154,11 +157,16 @@ const IRON_FOV = 36;
 
 function update(dt, pl, wep, speedH, cam) {
   if (!model) return;
-  if (flashT > 0) { flashT -= dt; if (flashT <= 0 && parts.flash) parts.flash.visible = false; }
+  if (flashT > 0) {
+    flashT -= dt;
+    if (wep.energy && parts.flash) { parts.flash.rotation.z -= dt * 22; parts.flash.scale.multiplyScalar(1 + dt * 6); }   // the swirl turns and opens
+    if (flashT <= 0 && parts.flash) parts.flash.visible = false;
+  }
   const vmFov = U.lerp(58, wep.ironZ ? IRON_FOV : 50, U.smooth(pl.adsProgress));
   if (Math.abs(camera.fov - vmFov) > 0.01) { camera.fov = vmFov; camera.updateProjectionMatrix(); }
   updateLighting(dt, cam);
   tickMk2(dt);
+  Ion.update(dt, pl, wep.magSize);
   animate(dt, pl, wep, speedH);
 }
 

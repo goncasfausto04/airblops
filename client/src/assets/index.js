@@ -16,7 +16,8 @@
  * API (textures)
  *   relief(tex, deep, o)      { normalMap } that raises a texture's light spots, for a material's options
  *   canvasTex / pixelTex      canvas-backed textures; fbm / vnoise / hash for noise
- *   fx.{flash, flashSide, soft, smoke, hole, scorch}   effect sprites
+ *   fx.{flash, flashSide, soft, smoke, hole, scorch}   effect sprites;
+ *                        fx.ionSwirl, fx.ionSide: the Zephyr's, [green, violet]
  * API (materials)
  *   gun.{steel, polymer, ...} shared weapon & glove materials
  * ========================================================================== */

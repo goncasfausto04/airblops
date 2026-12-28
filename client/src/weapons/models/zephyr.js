@@ -27,7 +27,10 @@ const YA = 0.042, BACK = 0.086, COLLAR = -0.1, TIP = -0.206;
 /** [the glow, its core, the lit glass of the ampoule]: green, and violet once overhauled (as its bolts are, effects.js). */
 const lights = (glow, core, deep) => [new THREE.MeshBasicMaterial({ color: glow, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: core }),
   new THREE.MeshStandardMaterial({ color: deep, emissive: glow, emissiveIntensity: 0.5, metalness: 0, roughness: 0.12 })];
-const GREEN = lights(0x74ff7c, 0xe4ffe6, 0x2fae55), VIOLET = lights(0xa566ff, 0xf1e6ff, 0x6a3fc0);
+const GREEN = [0x74ff7c, 0xe4ffe6, 0x2fae55], VIOLET = [0xa566ff, 0xf1e6ff, 0x6a3fc0];
+/** Steady lights for the soldiers' copies, and a set of their own for the gun in the hands, which player/ion.js dims and flares. */
+const STILL = [lights(...GREEN), lights(...VIOLET)], LIVE = [lights(...GREEN), lights(...VIOLET)];
+const CELL = new THREE.MeshBasicMaterial(), BLUR = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
 
 /** The nacelle's outside, [radius, distance ahead of BACK]. */
 const NACELLE = [[0.0252, 0.004], [0.028, 0.012], [0.0303, 0.024], [0.0315, 0.038], [0.0318, 0.05], [0.0312, 0.064], [0.0294, 0.078], [0.0268, 0.09], [0.0244, 0.098]];
@@ -55,7 +58,7 @@ class Helix extends THREE.Curve {
 }
 
 export function buildZephyr(K, R, parts, look = null) {
-  const fine = !K.lod, enamel = M.enamelRed, chrome = M.steelBright, [glow, core, lit] = look?.mk2 ? VIOLET : GREEN;
+  const fine = !K.lod, enamel = M.enamelRed, chrome = M.steelBright, up = look?.mk2 ? 1 : 0, [glow, core, lit] = (fine ? LIVE : STILL)[up];
   /** A soldier's copy keeps only the outline points at `keep`. */
   const some = (pts, keep) => (fine ? pts : keep.map((i) => pts[i]));
   /** A frame standing on the bore, its Y pointing out at `deg` from straight up (toward +X). */
@@ -87,12 +90,12 @@ export function buildZephyr(K, R, parts, look = null) {
   // the fan in the intake: a dark well, a ring of light behind the blades, the hub
   K.cylZ(R, 0.0205, 0.0205, 0.001, M.inset, 0, YA, BACK - 0.0125, 28);
   K.lathe(R, 'zep_ring3', [[0.0125, 0], [0.0088, 0]], glow, 0, YA, BACK - 0.0112, 28);
-  const blades = fine ? 11 : 6;
+  const blades = fine ? 11 : 6, fan = K.group(R, 'fan', 0, YA, BACK - 0.0068);   // turned by player/ion.js
   for (let i = 0; i < blades; i++) {
-    const g = K.group(R, '', 0, YA, BACK - 0.0068); g.rotation.z = i * 2 * Math.PI / blades;
+    const g = K.group(fan, ''); g.rotation.z = i * 2 * Math.PI / blades;
     K.box(g, 0.0062, 0.0145, 0.0009, chrome, 0, 0.0122, 0, 0.0003, 0, 0.62);
   }
-  K.lathe(R, 'zep_hub3', [[0, -0.0068], [0.003, -0.0058], [0.0054, -0.003], [0.0064, 0.001], [0.0064, 0.006]], M.brass, 0, YA, BACK - 0.007, 20);
+  K.lathe(fan, 'zep_hub3', [[0, -0.0068], [0.003, -0.0058], [0.0054, -0.003], [0.0064, 0.001], [0.0064, 0.006]], M.brass, 0, 0, -0.0002, 20);
 
   // ---- brass spears and chrome portholes along the flanks, tail fins above them ----
   for (const s of [-1, 1]) {
@@ -121,7 +124,8 @@ export function buildZephyr(K, R, parts, look = null) {
   if (fine) K.lathe(R, 'zep_nosering', [[0.017, 0.0352], [0.0182, 0.0364], [0.0178, 0.0392], [0.0155, 0.0402], [0.006, 0.0402]], chrome, 0, YA, COLLAR, 32);
   K.lathe(R, 'zep_ceramic', some([0.0118, 0.0106, 0.0094].flatMap((r, i) => [[0.0066, i * 0.0072], [r, i * 0.0072 + 0.0018], [r, i * 0.0072 + 0.0042], [0.0066, i * 0.0072 + 0.0066]]), [1, 10, 11]), M.ceramic, 0, YA, COLLAR - 0.04, 24);
   K.lathe(R, 'zep_spike', [[0.0052, 0], [0.0052, 0.007], [0.0022, 0.013], [0.0022, 0.02]], M.brass, 0, YA, COLLAR - 0.061, 14);
-  K.sph(R, 0.0058, core, 0, YA, -0.185, 16, 12);
+  const spark = K.group(R, 'spark', 0, YA, -0.185);
+  K.sph(spark, 0.0058, core, 0, 0, 0, 16, 12);
   for (const a of [60, 180, 300]) {
     K.shape(spoke(a), 'zep_claw', [[-0.128, 0.0125], [-0.128, 0.0195, 0.002], [-0.158, 0.0235, 0.02], [-0.186, 0.018, 0.02], [TIP, 0.0062, 0.0008], [-0.1995, 0.006, 0.002], [-0.183, 0.0135, 0.02], [-0.158, 0.0188, 0.02], [-0.14, 0.0125, 0.004]],
       0.0042, chrome, { edge: 0.0012 });
@@ -144,14 +148,21 @@ export function buildZephyr(K, R, parts, look = null) {
   // ---- magazine: a power cell, a glowing window on each side ----
   const mag = K.group(R, 'mag', 0, -0.038, 0.055);
   K.box(mag, 0.019, 0.095, 0.03, M.steelDark, 0, -0.04, 0.012, 0.002, -0.2);
-  if (fine) [-1, 1].forEach((s) => K.box(mag, 0.001, 0.05, 0.012, glow, s * 0.0096, -0.035, 0.01, 0, -0.2));
+  if (fine) [-1, 1].forEach((s) => K.box(mag, 0.001, 0.05, 0.012, CELL, s * 0.0096, -0.035, 0.01, 0, -0.2));
   K.shape(mag, 'usp_mbase', [[0.002, -0.088], [0.04, -0.081], [0.043, -0.088, 0.003], [0.04, -0.094, 0.003], [0.004, -0.1, 0.003], [0, -0.094]], 0.026, M.brass, { edge: 0.003 });
   parts.mag = mag;
+  if (fine) {
+    const blur = K.lathe(R, 'zep_blur', [[0.0195, 0], [0.0068, 0]], BLUR, 0, YA, BACK - 0.0024, 28);   // the blades at speed
+    BLUR.color.setHex(up ? 0x5b4a80 : 0x3f7049);
+    CELL.color.setHex((up ? VIOLET : GREEN)[0]);
+    parts.fan = fan; parts.spark = spark;
+    parts.ion = { fan, blades, blur, spark, glow, lit, cell: CELL, glowColor: new THREE.Color((up ? VIOLET : GREEN)[0]) };
+  }
 
   return {
     hold: 'pistol',
     grips: { right: [0, -0.072, 0.058], left: [-0.02, -0.082, 0.056] },
-    muzzleZ: TIP - 0.004, muzzleY: YA, ejector: [0.016, 0.02, -0.026], flashScale: 0,
+    muzzleZ: TIP - 0.004, muzzleY: YA, ejector: [0.016, 0.02, -0.026], flashScale: 0.62, flash: 'ion',
     hands: {
       right: { pose: 'uspR', pos: [0.0261, -0.0462, 0.1334], palm: [-0.995, 0, -0.1], fingers: [0.1, -0.196, -0.97], elbow: [0.0203, -0.0911, 0.4299] },
       left: { pose: 'uspL', pos: [-0.0571, -0.0603, 0.1066], palm: [0.81, 0.583, -0.064], fingers: [0.235, -0.423, -0.875], elbow: [-0.1944, -0.1502, 0.3578] }
