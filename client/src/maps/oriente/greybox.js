@@ -1,7 +1,8 @@
 /**
- * The Oriente map as plain shapes: every solid in layout.js drawn as a tinted block that blocks what it shows, the
- * footbridge's stairs and guards, the edges, and what is seen past them (the tracks, the street, the Airbus office and
- * AURA). It stands in for the art, which replaces it kind by kind (todo.md, section 7).
+ * The Oriente map: every solid in layout.js drawn as a tinted block that blocks what it shows, the footbridge's stairs
+ * and guards, the edges, and what is seen past them (the tracks, the rest of the station, the street, the Airbus office
+ * and AURA). The blocks stand in for the art, which replaces them kind by kind (todo.md, section 7): the trees (tree.js)
+ * and the platforms (platform.js) are done.
  *
  * Tints: orange = cover to crouch behind, blue = cover to stand behind, red = wagons, white = trains, green = lifts.
  *
@@ -9,28 +10,48 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { AIRBUS, AURA, DECK, HX, HZ, PLAT, ROOF, STREET, TREES, boxes } from './layout.js';
+import { AIRBUS, AURA, DECK, HX, HZ, PLAT, ROOF, STATION, STREET, TREES, boxes } from './layout.js';
+import { platform } from './platform.js';
+import { farTree, tree } from './tree.js';
 
 const LOOK = {
-  platform: { tint: 0xc4c0b6, map: false }, low: { tint: 0xd08b45 }, board: { tint: 0x5b87b5 },
+  low: { tint: 0xd08b45 }, board: { tint: 0x5b87b5 },
   trainfloor: { tint: 0x7f858a, map: false, surface: 'metal' }, trainwall: { tint: 0xe4e7ea, surface: 'metal' }, cab: { tint: 0xe4e7ea, surface: 'metal' },
   seat: { tint: 0x6d7f98, surface: 'fabric' }, roof: { tint: 0xa3a9ae, map: false, surface: 'metal' }, evac: { tint: 0xc3c9ce, surface: 'metal' },
   wagon: { tint: 0xa4584a, surface: 'metal' }, room: { tint: 0xd6cfbf }, kiosk: { tint: 0xd6cfbf }, lift: { tint: 0x7fa596, surface: 'metal' },
-  well: { tint: 0x59636c }, tree: { tint: 0xf0f1f2, surface: 'metal' }, bridge: { tint: 0x8f969c, map: false, surface: 'metal' }, edge: { tint: 0x8b867d },
+  well: { tint: 0x59636c }, bridge: { tint: 0x8f969c, map: false, surface: 'metal' }, edge: { tint: 0x8b867d },
 };
 const RAIL = 1.15;        // the footbridge's guards
 const MESH = 3.4;         // the top of the mesh over the low walls
 const POST = 0x5c6268;
 
-/** See-through wire mesh, for now a pale film: it stops people, not bullets. */
-let film = null;
-const mesh = () => (film ||= new THREE.MeshBasicMaterial({ color: 0xb9c4cc, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide }));
+/** See-through wire mesh, 10 cm to a square: it stops people, not bullets. (An even film over the view greyed the office.) */
+let wire = null;
+function mesh() {
+  if (wire) return wire;
+  const map = Assets.canvasTex(256, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.fillStyle = 'rgba(98,106,112,0.9)';
+    for (let i = 0; i < 5; i++) { ctx.fillRect((i * w) / 5, 0, 2, h); ctx.fillRect(0, (i * h) / 5, w, 2); }
+  });
+  wire = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide });
+  wire.userData.uv = 0.5;
+  return wire;
+}
+
+/** The roof's edge beams a tree brings: two of its own, and those along the roof's own edge. */
+const beams = (x, z) => ['+x', '+z', ...(z === STATION.rows[0] ? ['-z'] : []), ...(x < TREES - STATION.x ? ['-x'] : [])];
 
 export function* solids(B) {
   const M = B.mats;
   let n = 0;
   for (const b of boxes) {
-    if (b.kind === 'stair') {
+    if (b.kind === 'platform') platform(B, b);
+    else if (b.kind === 'tree') {
+      const x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2;
+      B.collider(x, (b.y0 + b.y1) / 2, z, b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0, 0, { surface: 'metal' });
+      tree(B, x, z, beams(x, z));
+    } else if (b.kind === 'stair') {
       // up from the end nearer its own platform's lift side to the bridge, so each half's climbs towards x = 0
       const from = Math.abs(b.x0) > Math.abs(b.x1) ? b.x0 : b.x1, steps = 14;
       B.stairs(from, (b.z0 + b.z1) / 2, -Math.sign(from), 0, b.z1 - b.z0, b.y1 - b.y0, steps, (b.x1 - b.x0) / steps, POST, [1, 1], b.y0);
@@ -65,6 +86,8 @@ export function edges(B) {
   // Mesh over the two low walls: the Airbus office is seen through the one at x = 34
   B.vis(Assets.boxGeo(0.02, h, HZ * 2), mesh(), HX + 0.2, y, 0);
   B.vis(Assets.boxGeo(HX * 2, h, 0.02), mesh(), 0, y, -HZ - 0.2);
+  B.vis(Assets.boxGeo(0.08, 0.08, HZ * 2 + 0.08), M.steel, HX + 0.2, MESH + 0.04, 0, steel);
+  B.vis(Assets.boxGeo(HX * 2, 0.08, 0.08), M.steel, 0, MESH + 0.04, -HZ - 0.2, steel);
   for (let z = -HZ; z <= HZ; z += HZ / 5) B.vis(Assets.boxGeo(0.08, h, 0.08), M.steel, HX + 0.2, y, z, steel);
   for (let x = -HX; x < HX; x += HX / 7) B.vis(Assets.boxGeo(0.08, h, 0.08), M.steel, x, y, -HZ - 0.2, steel);
   // Nobody leaves the play area, whatever they climb; bullets do. The south one fills the space behind the shut train
@@ -86,12 +109,15 @@ export function outside(B) {
   B.vis(B.plane(L * 2, 80), M.concrete, 0, 0, 6, { tint: 0x85807a, cast: false });
   B.vis(Assets.boxGeo(L * 2, -STREET - 0.1, 79.8), M.concPlain, 0, STREET / 2 - 0.05, 6, { ...far, tint: 0xa9a59c });
   B.vis(B.plane(900, 900), M.concrete, 0, STREET, 0, { ...far, tint: 0x9b9c9b });
-  // The platforms and their trees go on past both ends, and there is a fourth platform behind the shut train
-  const on = (x0, x1, z0, z1) => B.vis(Assets.boxGeo(x1 - x0, PLAT, z1 - z0), M.concPlain, (x0 + x1) / 2, PLAT / 2, (z0 + z1) / 2, { ...far, tint: LOOK.platform.tint });
-  for (const [z0, z1] of [[-21.25, -12.75], [-4.25, 4.25], [12.75, 21.25]]) { on(HX + 0.4, 100, z0, z1); on(-100, -HX - 0.4, z0, z1); }
-  on(-100, 100, 26.2, 34);
-  for (const z of [-TREES, 0, TREES, TREES * 2 - 4]) for (const k of [-3.5, -2.5, 2.5, 3.5]) {
-    B.vis(Assets.boxGeo(1.2, 16 - PLAT, 1.2), M.concPlain, k * TREES, (16 + PLAT) / 2, z, { ...far, tint: LOOK.tree.tint });
+  // The platforms and the roof go on past both ends, and there is a fourth platform behind the shut train. The sun
+  // comes from +x and +z, so the first trees on those sides throw their shadow into the map and are whole ones
+  for (const z of STATION.rows) {
+    const on = (x0, x1) => platform(B, { x0, x1, y0: 0, y1: PLAT, z0: z - STATION.wide / 2, z1: z + STATION.wide / 2 }, true);
+    if (z > HZ) on(-STATION.x, STATION.x); else { on(HX + 0.4, STATION.x); on(-STATION.x, -HX - 0.4); }
+    for (let x = TREES / 2 - STATION.x; x < STATION.x; x += TREES) {
+      if (z < HZ && Math.abs(x) < HX) continue;
+      (x > -HX && x < HX + TREES ? tree : farTree)(B, x, z, beams(x, z));
+    }
   }
   B.vis(Assets.boxGeo(HX * 2, ROOF - 0.2, 0.3), M.concPlain, 0, ROOF / 2, 25.3, { ...far, tint: LOOK.evac.tint });
   // The office and AURA, one block per storey in two greys so their height can be counted

@@ -26,6 +26,6 @@ export const MapOriente = {
   ],
   DESC: 'Three platforms under the station\'s steel trees: two trains to fight through, a footbridge over the tracks, and wagons for cover.',
   VIEW: [-HX - 8, HX + 8, 0, 27, -HZ - 8, HZ + 8],
-  SHADOW: [44, 36], ORBIT: { rx: 27, rz: 22, h: 19 },
+  SHADOW: [44, 36], ORBIT: { rx: 31, rz: 8.5, h: 8, sway: 0.5 },   // (under the glass, between the rows of trees)
   MENU_SPOT: { x: -9, z: 10.6, yaw: Math.PI - 0.4 }
 };

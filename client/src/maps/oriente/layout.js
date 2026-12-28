@@ -28,6 +28,13 @@ export const PLAT = 0.42;               // the platforms' and the trains' floor
 export const ROOF = 3.9;                // the trains' roof
 export const DECK = 4.3;                // the footbridge's floor
 export const TREES = 17;                // the real grid of the steel trees, both ways
+/**
+ * The glass roof's height over a trunk, at the middle of a tree's side and at its corners. 23 m is the published height
+ * (detail.de, "Station in Lisbon"); the other two are read off a photo of the station from the side.
+ */
+export const TREE = { low: 14.2, mid: 18.6, top: 23 };
+/** The whole station: 14 trees along the tracks by four rows, one down the middle of each platform. */
+export const STATION = { x: TREES * 7, rows: [-TREES, 0, TREES, TREES * 2], wide: 8.5 };
 
 const list = [];
 const add = (x0, z0, x1, z1, y0, y1, kind, more = {}) => list.push({
@@ -88,7 +95,7 @@ function plan() {
   half(1);
   half(-1);
   for (const z of [-TREES, 0, TREES]) for (const x of [-1.5, -0.5, 0.5, 1.5]) {
-    add(x * TREES - 0.6, z - 0.6, x * TREES + 0.6, z + 0.6, PLAT, 16, 'tree');
+    add(x * TREES - 0.6, z - 0.6, x * TREES + 0.6, z + 0.6, PLAT, 10, 'tree');
   }
   add(-HX, -4.25, HX, 4.25, 0, PLAT, 'platform');
   add(-1.4, -1.2, 1.4, 1.2, PLAT, 2.6, 'kiosk');
