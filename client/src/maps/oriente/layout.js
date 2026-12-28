@@ -190,26 +190,22 @@ export const spawns = [
 export const STREET = -9;
 /**
  * The real Airbus office, seen from the station over the low wall at x = 34, down the tracks and to the right: the
- * LUMNIA building, where it really stands (outlines from OpenStreetMap, ODbL). Its corner nearest the station is
- * (203, 90.5). From there, in storeys (counted from photos, so roughly): 6 at that corner, 3 with a planted roof
- * terrace along the rest of the street side (z = 90.5), 8 or 9 at the far end, 7 behind; a white rounded plant room on
- * the tall ones. A glass ground floor with an open passage to the courtyard, bronze vertical slats 0.5 m deep, 1.5 m
- * apart, over green-blue glass. No sign on it in the photos from when it opened.
- * AURA, 11 storeys of red-brown slats, stands in front and hides its right-hand side, as it really does.
- * parts: the building cut up by height, each { storeys, outline }.
+ * LUMNIA building, where it really stands. Outlines from OpenStreetMap (ODbL); heights over the street measured from
+ * photos, good to a metre. Its corner nearest the station is (203, 90.5). A glass street floor with an open way through
+ * to the courtyard; two floors of close bronze slats along the whole street side, with a planted terrace on top; on them
+ * three floors of wider fins at that corner (`corner`), six at the far end (`tower`); `west` is the block behind. Cream
+ * plant rooms with round corners on the roofs. No sign on it in the photos from when it opened.
+ * AURA, dark red-brown slats over green glass, stands in front and hides its right-hand side, as it really does: a low
+ * wing by the tracks (`wing`), and the tower behind it, whose top floor stands back from the far side by `setback`.
  */
 export const AIRBUS = {
-  storey: 3.9,
-  outline: [[202.9, 90.6], [280.4, 90.4], [291.1, 159.5], [203.2, 173.1]],
-  courtyard: [[227, 112.6], [259.6, 112.5], [263.6, 138.5], [227.1, 144.1]],
-  parts: [
-    { storeys: 6, outline: [[202.9, 90.6], [227, 90.54], [227, 112.6], [203, 112.6]] },
-    { storeys: 3, outline: [[227, 90.54], [259.6, 90.45], [259.6, 112.5], [227, 112.6]] },
-    { storeys: 8, outline: [[259.6, 90.45], [280.4, 90.4], [291.1, 159.5], [266.8, 163.3], [263.6, 138.5], [259.6, 112.5]] },
-    { storeys: 7, outline: [[203, 112.6], [227, 112.6], [227.1, 144.1], [263.6, 138.5], [266.8, 163.3], [203.2, 173.1]] },
-  ],
+  outline: [[203.1, 90.5], [280.7, 90.4], [291.3, 159.6], [203.3, 173.1]],
+  glass: 5.9, terrace: 16,
+  corner: { top: 28.5, outline: [[203.1, 90.5], [228.2, 90.5], [227.2, 139], [203.2, 139]] },
+  west: { top: 31.7, outline: [[203.3, 148], [227.2, 144.2], [263.8, 138.5], [267, 163.4], [203.3, 173.1]] },
+  tower: { top: 40.4, outline: [[259.8, 112.5], [284.1, 112.5], [291.3, 159.6], [267, 163.4], [263.8, 138.5]] },
 };
 export const AURA = {
-  storey: 3.3,
-  parts: [{ storeys: 11, outline: [[129.1, 90.8], [153.6, 90.8], [153.9, 180.8], [138.4, 183.1], [129.2, 123]] }],
+  outline: [[129.1, 90.8], [153.7, 90.8], [153.9, 180.7], [138.4, 183.1], [129.2, 123]],
+  foot: 4.7, wing: 23.5, main: 47.7, top: 52, setback: 2.6,
 };

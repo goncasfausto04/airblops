@@ -2,18 +2,16 @@
  * The Oriente map's solids: every box in layout.js blocks what it shows, and those drawn piece by piece from the plan (the
  * platforms, the trees, the information boards) are drawn here through their own files. The rest have a file each that
  * draws them from the same plan: trains, wagons, cafe, post, bridge, escalators, cover, fittings. Also here: the mesh and
- * the unseen walls at the edges, and what is seen past them (the rest of the station, the street, the Airbus
- * office and AURA as plain blocks).
+ * the unseen walls at the edges, and what is seen past them (the rest of the station, the street).
  *
  * API: solids(B), edges(B), outside(B)
  */
-import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { infoBoard } from './boards.js';
 import { wireMat } from './bridge.js';
 import { SURFACE } from './cover.js';
 import { WELLS } from './escalators.js';
-import { AIRBUS, AURA, HX, HZ, PLAT, STATION, STREET, TREES, boxes } from './layout.js';
+import { HX, HZ, PLAT, STATION, STREET, TREES, boxes } from './layout.js';
 import { platform } from './platform.js';
 import { farTree, tree } from './tree.js';
 
@@ -64,12 +62,6 @@ export function edges(B) {
   for (const s of [-1, 1]) B.collider(s * (HX + 0.5), 6, 0, 1, 12, HZ * 2 + 4, 0, out);
 }
 
-/** A block with the given outline ([x, z] corners) from y0 up. */
-function prism(B, outline, y0, h, tint) {
-  const shape = new THREE.Shape(outline.map(([x, z]) => new THREE.Vector2(x, -z)));
-  B.vis(new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false }), B.mats.concPlain, 0, y0, 0, { rx: -Math.PI / 2, tint, cast: false, ao: false });
-}
-
 export function outside(B) {
   const M = B.mats, far = { cast: false, ao: false }, L = 130;
   // The station's viaduct, only its sides: track.js lays the ballast over it, and the escalators' hall is inside
@@ -77,7 +69,6 @@ export function outside(B) {
     B.vis(Assets.boxGeo(L * 2, -STREET - 0.1, 0.2), M.concPlain, 0, STREET / 2 - 0.05, 6 + s * 39.8, { ...far, tint: 0xa9a59c });
     B.vis(Assets.boxGeo(0.2, -STREET - 0.1, 79.4), M.concPlain, s * (L - 0.1), STREET / 2 - 0.05, 6, { ...far, tint: 0xa9a59c });
   }
-  B.vis(B.plane(900, 900), M.concrete, 0, STREET, 0, { ...far, tint: 0x9b9c9b });
   // The platforms and the roof go on past both ends, and there is a fourth platform behind the shut train. The sun
   // comes from +x and +z, so the first trees on those sides throw their shadow into the map and are whole ones
   for (const z of STATION.rows) {
@@ -87,9 +78,5 @@ export function outside(B) {
       if (z < HZ && Math.abs(x) < HX) continue;
       (x > -HX && x < HX + TREES ? tree : farTree)(B, x, z, beams(x, z));
     }
-  }
-  // The office and AURA, one block per storey in two greys so their height can be counted
-  for (const [{ storey, parts }, a, b] of [[AIRBUS, 0xb08c62, 0x86a7a5], [AURA, 0x8c4a38, 0xa8604b]]) {
-    for (const p of parts) for (let i = 0; i < p.storeys; i++) prism(B, p.outline, STREET + i * storey, storey, i % 2 ? b : a);
   }
 }
