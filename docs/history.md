@@ -1111,6 +1111,16 @@ explains them). Add a round here after each piece of work.
    - No patch note: nothing changes in the game.
    - Checked: dry runs against real commits (a whole day, a later push of a day, two days at once, a title-only change, a reworded note, an unknown commit, no secret), a local fake webhook (a post, and a 404 that fails the run), `npm run check` (71 pass, 4 skipped, the build), and that the secret exists under the right name.
    - Not checked: the Action on GitHub and a post on the real Discord, which need the push.
+128. **Round 127.** The user asked to "try and fix" the first entry of `problems.txt`: a changed client could fake kills, records and pay. Gameplay stays client-authoritative; the server now refuses what no honest player could do.
+   - `server/src/referee.js` (new) watches each hit, death and horde message, in memory. It drops hits from another match, from the dead (over 1 s; 10 s for blasts), with a weapon the mode doesn't have, a knife from over 8 m, or faster than the gun fires, and cuts damage to the weapon's most. The limits have slack on purpose: a refused honest hit is worse than a cheater at the top of the possible. Refusals are logged as `hit-refused`, once a minute per player.
+   - `server/src/hit-limits.js` (new) repeats the guns' numbers from `client/src/core/config.js`, because a change in `client/` alone doesn't redeploy Render. A test compares the guns; the blasts are by hand.
+   - A kill counts only if the server relayed a hit from that killer in the last 5 s; otherwise `killerId` is taken out of the `killfeed` before it is relayed.
+   - Zombies runs: `POST /account/run` gives a signed ticket at the start, so it survives a server restart. `server/src/runs.js` works out the least time to reach a round, with 90 s of grace, and cuts score and kills to what the horde allows. The time comes from the ticket or the room's own game, whichever is longer. Too fast is a 422 `run-time`, and the results screen says the run was not saved. The horde's numbers moved to `shared/zombies.js` so both sides use the same.
+   - Pay: kills of real players pay in full only up to the ones the server counted (`claimed`, a new nullable column of `airblops_progress`, added on start); the rest pay as bots.
+   - `PROTOCOL_VERSION` 20. `match/arena-online.mjs` sends its hits as an AWP: the made-up weapon "Test" is refused now.
+   - What stays possible is in `problems.txt` (aimbots, false positions, made-up runs and bot matches after waiting long enough, hosts, traded kills). Closing it means simulating matches on the server.
+   - Checked: `npm run check` (83 pass, 4 skipped, the build); the five Postgres store tests on PGlite, and a progress table made before the new column; `match/arena-online.mjs` (28 checks) and `match/buyback.mjs` (14); 330 real hits between two browsers with nine guns, none refused; a real solo run saved and a fake round 30 refused. `ui/progress.mjs` stops at a menu click, as it did on round 125's code; a scratch copy that clicks through the DOM passes (`problems.txt`, 6).
+   - Not checked: a knife, grenade or airstrike hit from the real game through the referee (server tests only), a slow or unsteady connection, a long co-op run, and the live server and database.
 
 ## Verified, by round
 

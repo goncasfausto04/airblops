@@ -13,7 +13,7 @@ Browser FPS (three.js) on two original maps in Lisbon: "Ponte 25 de Abril" (war 
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`; `maps/escritorio/` has none, its plan is in `layout.js`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
-- **`docs/history.md`:** every round (one request each; rounds 1 to 126 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
+- **`docs/history.md`:** every round (one request each; rounds 1 to 127 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
 - **`todo.md`:** planned features, split into steps, one per session; the first unticked step is next. Read it before starting one; tick the step when its round is recorded, and drop a section once all its steps are done.
 - **`problems.txt`:** known bugs and things nobody has checked. Read it before working on an area it names; add a bug you notice but aren't fixing (what, where, how to see it, the date); delete an entry once it is fixed. Update it in the same piece of work, and tell the user.
 - **Skills** (Claude in `.claude/skills/`, Codex in `.agents/skills/`) — `record-round` (once the user approves a piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin).
@@ -40,6 +40,7 @@ Reuse current findings. Use `verify` to choose checks for affected behaviour. Av
 - Map colliders feed movement and navigation. Bots and zombies share movement physics but use different pathfinding. Check elevated routes separately when changing geometry.
 - `server/src/`: HTTP + WebSocket relay, accounts and records (see `server/CLAUDE.md`).
 - `shared/protocol.js`: the single source of truth for message types, account paths and rules (`usernameProblem`, `passwordProblem`), `sanitizeGameMessage()`, `PROTOCOL_VERSION` and `SERVER_MAPS`. Both sides import it (the client through `@shared`).
+- `shared/zombies.js`: horde sizes, health, spawn gaps and breaks; the game plays by them and the server checks runs with them (the rest of the rules are in `client/src/zombies/rules.js`).
 - `shared/progress.js`: the rules of XP, levels, credits and class levels; the server pays by them and the client shows them.
 - `shared/attachments.js` defines compatibility and stat effects. For a gun change, trace the affected parts through config, loadouts, first- and third-person models, poses and sound.
 - `shared/skins.js`: the skins, their levels and prices, and the guns that take one.
@@ -55,7 +56,7 @@ Reuse current findings. Use `verify` to choose checks for affected behaviour. Av
 - **Conventions:** metres, +Y up, yaw 0 faces −Z.
 - **Module communication:** each module exposes one namespace object (`World`, `Player`, `UI`, `Net`, …) and talks to others only through those and `S`. Circular imports exist but are only touched at runtime, never while a module is being evaluated.
 - **Lint:** ESLint `no-undef` is the safety net for missing imports; run `npm run lint` after moving code. `.github/**` is ignored.
-- **Multiplayer model:** gameplay is client-authoritative (the shooter decides hits). The server validates and relays; the only state it keeps is the records (kills/deaths, zombies runs) and each account's progress. Shared simulations have one host client (bots: `bots/`; the horde: `zombies/`).
+- **Multiplayer model:** gameplay is client-authoritative (the shooter decides hits). The server validates and relays, and drops hits, kills and zombies runs that no honest player could have made (`server/src/referee.js`; its weapon limits follow `client/src/core/config.js`). It stores only the records (kills/deaths, zombies runs) and each account's progress. Shared simulations have one host client (bots: `bots/`; the horde: `zombies/`).
 - **Protocol changes:** a change to messages, `SERVER_MAPS` or anything both sides must agree on bumps `PROTOCOL_VERSION` in `shared/protocol.js`, and both Render and Vercel must be redeployed (until then joins fail with "Game and server versions differ").
 - **Pause on a server doesn't stop the world:** `sharedPause()` keeps `Match.update` running whenever the player is on a server (even alone). Gameplay code that reads keys goes through `Input.held(action)` (nothing while paused) or checks `isLive()`.
 - **Keys belong to the player:** never read a key code or write a key's name in gameplay code or on-screen text. Add the action to `core/keybinds.js` and use `Input.held(action)`, `ACTIONS` in `app/controls.js` and `Keybinds.name(action)`.
