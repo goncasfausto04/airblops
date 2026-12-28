@@ -45,7 +45,7 @@ More realistic, no flickering, and as fast as before or faster. Keep LOW playabl
 Each must cost next to nothing. Show before/after pictures by day and at night.
 
 - [ ] **1. Low mist at the airport.** Only a `MIST` in `maps/aeroporto/index.js`: thin over the far runway by day, low on the apron at night. Look inside the terminal, the hangar and the cabin too: the mist doesn't know about walls. Players across the apron must stay easy to see.
-- [ ] **2. Glow on lights.** A soft halo on lit lamps, headlights, fires and zombies' eyes, mostly at night.
+- [x] **2. Glow on lights.** A soft halo on lit lamps, headlights, fires and zombies' eyes, mostly at night.
   - One mesh per map for all the still halos (one draw call), its places taken from the parts already queued with `lamp`, plus one instanced mesh for the zombies' eyes. No new lights and no full-screen pass.
   - Halos face the camera, hide behind walls, shrink close up so they never fill the screen, and use `fog: false` or fade with distance themselves. Fade them where they cut into a wall, or keep them just in front of the lamp.
   - They must not give away a player or zombie that is out of sight. Decide what LOW gets: fewer or none.

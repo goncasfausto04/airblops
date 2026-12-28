@@ -18,7 +18,8 @@ Files: `index.js` (the `World` facade and the map slots), `batching.js` (static 
 
 ## Light and surfaces (round 107)
 - **One sun, and a soft light worked out per map.** All ambient light comes from the map's volume (`light-volume.js`, computed on the graphics card after a map is built, nothing to download). Don't add a HemisphereLight or AmbientLight, a fake glow on a material or painted-in shade to brighten or darken a spot: mark what gives light as a lamp, or change `MOODS` or a map's `LIGHT`.
-- **Lamps:** queue the part with `lamp: <strength>` (options in `batching.js`), or `addLight()` for a light without a part. One hung close under a ceiling needs `lampDrop` and `lampSize`, or it leaves a blot. They cost load time, not frame time.
+- **Lamps:** queue the part with `lamp: <strength>` (options in `batching.js`), or `addLight()` for a light without a part. One hung close under a ceiling needs `lampDrop` and `lampSize`, or it leaves a blot. They cost load time, not frame time. `night: true` lights one only at night (with `mats.nightLamp` on the part).
+- **Halos (round 114, `halos.js`):** the glow round a lamp is `halo: <radius>` on its part or `addLight`, never a sprite or a light of its own: a map's are one draw call. They show at night only, unless `haloDay`. Give a new still lamp one if it is lit and within about 60 m of play; beyond that the night haze hides it. Same on every preset.
 - **What the volume counts:** every still, solid, lit mesh. Something that moves needs `userData.noLight`. A glowing material lights its surroundings unless `userData.glow = 0`; one dimmed at night gives both strengths in `userData.shine`.
 - **`GREY` (0.6)** takes most of the colour out of bounced light. Without it wood and stone dye a whole room brown.
 - **A scene of its own** (viewmodel, menu pictures, a tool's studio) calls `World.lightFrom(camera, near, open)` in its `onBeforeRender`, or it is lit from wherever the last scene was seen.

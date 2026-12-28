@@ -10,6 +10,7 @@ Files: `rules.js` (every number: health, horde, speeds, kinds, perks, damage, `Z
 
 ## Kinds (round 44)
 - Walker, runner, sprinter, bloater (`TIERS` in `rules.js`; `speedTier` and `bloatShare` set the mix by round). Each has its build, skins and eye colour in `model.js` (`BUILDS`, `SKINS`, `EYES`).
+- **The eyes' glow (round 114)** must not give away a zombie out of sight: keep `EYE_GLOW` inside the shoulders, its pull small and no minimum size far off (`movingHalos` in `world/halos.js`).
 - A build's width goes on each instance's matrix (`bulk` parts), never on the shared rig (turned limbs would shear); the hit spheres follow it (`hb.w`, `hb.limb`). A part only one kind has is its own instanced mesh with `only: tier`.
 - **Instanced meshes:** the colour buffer is sized by the instance count when first written, so `setColorAt` must come before `mesh.count = 0` (the other order made the bodies invisible); every coloured part gets its buffer at init. Empty parts are hidden (no draw call).
 - Only the first `MAX` (32) zombies are drawn and get hit spheres (`ZM.maxAlive` is 24): a harness that spawns extras must take them off `Horde.list`.
