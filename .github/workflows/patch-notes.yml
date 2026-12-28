@@ -1,0 +1,35 @@
+# Posts new patch notes to Discord when a push to main changes them.
+# Needs the repository secret DISCORD_PATCH_NOTES_WEBHOOK (the channel's webhook URL).
+# Run by hand (Actions → Patch notes to Discord → Run workflow), it posts the newest day in full.
+name: Patch notes to Discord
+
+on:
+  push:
+    branches: [main]
+    paths: [client/src/app/patch-notes-data.js]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One at a time, so two quick pushes post in order
+concurrency:
+  group: patch-notes
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0   # the script compares with the version before the push
+          persist-credentials: false
+      - name: Give Vercel time to put the update live
+        if: github.event_name == 'push'
+        run: sleep 120
+      - name: Post
+        env:
+          DISCORD_PATCH_NOTES_WEBHOOK: ${{ secrets.DISCORD_PATCH_NOTES_WEBHOOK }}
+          BEFORE: ${{ github.event.before }}
+        run: node scripts/post-patch-notes.js ${BEFORE:+--since "$BEFORE"}

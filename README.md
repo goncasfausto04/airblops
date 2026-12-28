@@ -89,6 +89,8 @@ Optional on Render:
 - `SESSION_SECRET`: signs logins. By default it comes from `DATABASE_URL`, so changing that logs everyone out (accounts are kept).
 - `DATABASE_CA_CERT`, `MAX_ROOMS`, `MAX_CONNECTIONS`.
 
+Optional on GitHub: `DISCORD_PATCH_NOTES_WEBHOOK` (**Settings → Secrets and variables → Actions**), a Discord channel's webhook URL. New patch notes are then posted there after each push ([`patch-notes.yml`](.github/workflows/patch-notes.yml)). Without it that workflow fails, and nothing else is affected.
+
 New secret variables on an existing Blueprint go in by hand, under **Environment**.
 
 | If you see… | Do this |
