@@ -5,7 +5,7 @@
  *                                            and new accounts (config.js has the numbers)
  *     .blocked(address) -> true once `max` events from that address were counted within `windowMs`
  *     .count(address)   -> count one
- *   clientAddress(req) -> the caller's IP (first X-Forwarded-For entry on Render)
+ *   clientAddress(req) -> the caller's IP (CF-Connecting-IP on Render, which a visitor can't forge)
  *
  * The limits are generous because a whole school or office can share one public
  * address; they only have to make guessing passwords and mass sign-ups impractical.
@@ -42,11 +42,12 @@ export function createLimiter({ max, windowMs }, now = Date.now) {
 }
 
 /**
- * The caller's address. Render's proxy puts the real client first in
- * X-Forwarded-For; without a proxy (local development) it is the socket's peer.
+ * The caller's address. Render sits behind Cloudflare, which writes CF-Connecting-IP itself and refuses
+ * a request that arrives with one (403, tried 2026-12-28). X-Forwarded-For is not safe: its first entry
+ * is whatever the visitor wrote. It is only the fallback, so that a missing header can't make every
+ * player share the proxy's address, and one limit. Without a proxy (local development) it is the socket's peer.
  */
 export function clientAddress(req) {
-  const forwarded = req.headers['x-forwarded-for'];
-  const first = typeof forwarded === 'string' ? forwarded.split(',')[0].trim() : '';
-  return first || req.socket?.remoteAddress || 'unknown';
+  const header = (name) => { const value = req.headers[name]; return typeof value === 'string' ? value.split(',')[0].trim() : ''; };
+  return header('cf-connecting-ip') || header('x-forwarded-for') || req.socket?.remoteAddress || 'unknown';
 }

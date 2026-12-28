@@ -26,7 +26,13 @@ test('wrong guesses are limited per address and the block ends with the window',
   assert.equal(limiter.blocked('office'), false);
 });
 
-test('client address comes from X-Forwarded-For when present', () => {
+test('client address comes from Cloudflare, whatever the visitor writes in X-Forwarded-For', () => {
+  const from = (forwarded) => clientAddress({ headers: { 'cf-connecting-ip': '198.51.100.4', 'x-forwarded-for': forwarded }, socket: { remoteAddress: '10.0.0.1' } });
+  assert.equal(from('203.0.113.7, 198.51.100.4'), '198.51.100.4');
+  assert.equal(from('203.0.113.8, 198.51.100.4'), '198.51.100.4');
+});
+
+test('without Cloudflare the client address is the X-Forwarded-For entry, or the socket', () => {
   assert.equal(clientAddress({ headers: { 'x-forwarded-for': '203.0.113.7, 10.0.0.1' }, socket: { remoteAddress: '10.0.0.1' } }), '203.0.113.7');
   assert.equal(clientAddress({ headers: {}, socket: { remoteAddress: '127.0.0.1' } }), '127.0.0.1');
 });
