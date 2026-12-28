@@ -7,6 +7,7 @@ Files: `rules.js` (every number: health, horde, speeds, kinds, perks, damage, `Z
 - Keep new shared state (doors, crate) as events, and sync it to newcomers in `syncNewcomers`.
 - **Buying back a dead teammate (round 111):** the dead player's client decides (`buyback`: `pay`, then `ok` or `late`). The payer is charged at once, so every way it can fail must give the points back (`refund`, `settlePaid`). Check with `tools/match/buyback.mjs`.
 - **Watching teammates while out:** only the camera moves (`Spectate`). `S.player.pos` stays where the player fell: a teammate pays there and the others see the body there. It runs after `Net.update`, which places the avatars and sets their visibility again each frame. Check with `tools/match/spectate.mjs`.
+- **Dropped guns (`guns.js`):** the host says who gets one (`guntake`, then `guntaken`), so two players can't both take it; a client never takes a gun by itself. A gun keeps its rounds, reserve, Mk II and skin. The inventory only changes `P.order` (number key to storage slot); `P.slots` keeps its meaning (1 and 2 guns, 3 knife, 4 shuriken). A frozen host must keep sending its state, or the others take the horde over. Check with `tools/match/guns.mjs`.
 - The state flags carry a zombie's kind in two bits (tier 0–3): a fifth kind needs a protocol change.
 
 ## Kinds (round 44)

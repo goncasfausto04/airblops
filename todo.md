@@ -56,13 +56,6 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 
 ## 4. Zombies
 
-### Co-op and inventory
-
-- [x] **Buy back dead teammates.** *(playtest)* Let players pay to bring back a teammate who has died. Today they wait for the next round.
-- [x] **Spectator mode for dead players.** *(friends)* While they wait to come back in zombies, let them watch their living teammates and switch between them.
-- [ ] **Drop weapons.** *(playtest)* Let players drop their guns in zombies, and let teammates pick them up. Both sides need a new event, so bump `PROTOCOL_VERSION`.
-- [ ] **Mini inventory.** *(playtest)* Let players change which slot each weapon is in.
-
 ### Start small and win ground
 
 Like the zombies in Call of Duty: start shut in a small place, hold and repair its barricades, and pay to open more of the map as the rounds go on. The airport starts inside the A350 and the bridge inside one of the houses. Use our own layouts, names and barricades, never a copy of an existing map.
