@@ -52,7 +52,7 @@ const MK2 = {
   m870: { mark: [0.028, -0.001, 0.02], ends: [0.225, -0.034] },
   deagle: { mark: [0.022, 0.019, 0.012], ends: [0.04, -0.026] },
   glock: { mark: [0.02, 0.007, 0.014], ends: [0.038, -0.022] },
-  zephyr: { mark: [-0.01, 0.031, 0.013], ends: [0.074, -0.022] }
+  zephyr: { mark: [0.044, 0.042, 0.013], ends: [0.074, -0.022] }
 };
 
 const hasSkin = (look) => !!look?.skin && Object.hasOwn(SKINS, look.skin);

@@ -141,7 +141,7 @@ export function notchSight(K, p, sy, baseTop, z) {
 }
 
 /**
- * Pistols (and the Zephyr): the notch above, its top level with the post's tip (the aim point, sy), and a
+ * Pistols: the notch above, its top level with the post's tip (the aim point, sy), and a
  * thin post on the slide with a dot (fibre: orange). Like a real 3-dot sight, the post fills a little over
  * half the notch from ironZ, a bar of light either side.
  * rearZ or frontZ null: no rear (a red dot stands there) or no front sight.
