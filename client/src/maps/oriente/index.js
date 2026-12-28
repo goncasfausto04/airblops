@@ -1,18 +1,30 @@
 /**
  * Estação do Oriente — three platforms under the station's steel trees, with trains to run through and a footbridge
- * over them. Not finished: it is plain shapes so far (greybox.js), and only a dev build has it (DRAFTS in
- * maps/index.js). The plan is in layout.js, the steps in todo.md (section 7).
+ * over them. Not finished: the roof, platforms and trains are done, the rest is plain shapes (greybox.js), and only a
+ * dev build has it (DRAFTS in maps/index.js). The plan is in layout.js, the steps in todo.md (section 7).
  *
  * API: MapOriente.build(World.B), .NAME, .LABELS, the menu copy (SHORT, DESC) and the look: VIEW, SHADOW, ORBIT,
  *      MENU_SPOT; see maps/index.js
  */
+import { alfa } from './alfa.js';
 import { gameplayData } from './gameplay.js';
 import { edges, outside, solids } from './greybox.js';
+import { intercity } from './intercity.js';
 import { HX, HZ, NAME } from './layout.js';
+import { regional } from './regional.js';
+import { suburban } from './suburban.js';
+import { tracks } from './track.js';
+import { wagons } from './wagons.js';
 
 function* build(B) {
   B.setBounds(-HX, HX, -HZ, HZ);
   yield* solids(B); yield;
+  yield* suburban(B); yield;
+  yield* intercity(B); yield;
+  yield* alfa(B); yield;
+  yield* regional(B); yield;
+  yield* wagons(B); yield;
+  tracks(B); yield;
   edges(B); yield;
   outside(B); yield;
   gameplayData(B); yield;

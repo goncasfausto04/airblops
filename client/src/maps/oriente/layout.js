@@ -9,7 +9,7 @@
  *        z = -25.5   low wall; beyond it the Vasco da Gama mall, the twin towers and the Tagus (the real east)
  *     ┌──────────────────────────────────────────────┐
  *     │  works wagons on the outer track             │
- *     │  NORTH PLATFORM        ┌stair     café       │   x = -34: a blast wall and a derailed engine
+ *     │  NORTH PLATFORM        ┌stair     café       │   x = -34: a blast wall a train broke through
  *     │  track lane            │                     │   x = 34: a LOW wall with mesh above it, so the real
  *     │  suburban train ═══════│══   goods wagons    │           Airbus office stays in view (AIRBUS below)
  *     │  CENTRE PLATFORM  escalators │ escalators    │
@@ -25,7 +25,7 @@
 export const NAME = 'Estação do Oriente';
 export const HX = 34, HZ = 25.5;        // half the playable area: x and z
 export const PLAT = 0.42;               // the platforms' and the trains' floor
-export const ROOF = 3.9;                // the trains' roof
+export const ROOF = 3.9;                // the shut train's roof, and the high wall's top
 export const DECK = 4.3;                // the footbridge's floor
 export const TREES = 17;                // the real grid of the steel trees, both ways
 /**
@@ -35,6 +35,44 @@ export const TREES = 17;                // the real grid of the steel trees, bot
 export const TREE = { low: 14.2, mid: 18.6, top: 23 };
 /** The whole station: 14 trees along the tracks by four rows, one down the middle of each platform. */
 export const STATION = { x: TREES * 7, rows: [-TREES, 0, TREES, TREES * 2], wide: 8.5 };
+
+/**
+ * A car of the two trains to run through, in its own axes: u along it (the nose at -len / 2, the join with the other car
+ * at +len / 2), v across, heights from the rails. Its openings: two doors a side (their middles, half their width) and
+ * windows `win` wide with posts between, from sill to head. The sill hides who crouches; a broken window is too low to
+ * climb through.
+ */
+export const CAR = {
+  len: 17, half: 1.6, wall: 0.12, cab: 1.6, doors: [-4, 4], door: 0.8, sill: 1.4, head: 2.5, ceil: 2.75, eaves: 3.25, top: 3.5,
+  win: 1.3, post: 0.2, end: 8.3,          // (end: where the sides stop and the bellows between the cars begin)
+  seats: [[-2.4, 2.4], [5.6, 7.5]], seat: 0.55, seatTop: 1.3, gangway: 0.7,
+  gear: [[-2, 0.6, 0.8, 0.36], [1.6, 3.4, 0.7, 0.3], [4.4, 6.8, 0.75, 0.4]],   // on the roof: u from, to, half the width, height
+};
+export const TRAIN_Z = -5.9;
+/** The two cars of a train: the middle's x and which way u runs, so that both noses point outwards. */
+export const CARS = [[-21.5, 1], [-4.5, -1]];
+/** The stretches of a car's side between its openings, each with its windows: { a, b, windows: [[a, b], ...] }. */
+export const BAYS = /* @__PURE__ */ bays();
+function bays() {
+  const { len, cab, doors: [d, e], door, win, post, end } = CAR;
+  return [[cab - len / 2, d - door], [d + door, e - door], [e + door, end]].map(([a, b]) => {
+    const n = Math.floor((b - a - 0.3 + post) / (win + post)), first = (a + b - n * (win + post) + post) / 2;
+    return { a, b, windows: Array.from({ length: n }, (_, i) => [first + i * (win + post), first + i * (win + post) + win]) };
+  });
+}
+
+/** The burnt train's windows with a steel plate over them, in a car's own axes: they close the longest view through both trains. */
+export const SHUT = [{ car: 1, side: -1, bay: 1, window: 2 }, { car: 0, side: 1, bay: 1, window: 0 }];
+
+/**
+ * The Regional through the west wall: where its middle crosses the wall (z), how far it is turned, the hole in the wall
+ * (`gap`, where the wall is whole again; `torn`, about where its edges are), and the concrete that fell.
+ */
+export const WRECK = {
+  z: 10.98, turn: 0.06, gap: [8.6, 13.5], torn: [9.25, 12.85],
+  heaps: [{ x0: -HX, x1: -32.5, z0: 8.45, z1: 9.4, y0: 0, y1: 0.55 }, { x0: -HX, x1: -32.6, z0: 12.8, z1: 13.8, y0: PLAT, y1: 0.85 }],
+  slab: { x0: -31.55, x1: -30.75, z0: 10.3, z1: 11.5, y0: 0, y1: 0.32 },
+};
 
 const list = [];
 const add = (x0, z0, x1, z1, y0, y1, kind, more = {}) => list.push({
@@ -47,25 +85,40 @@ function half(s) {
   const low = (x0, z0, x1, z1, y0 = PLAT, y1 = 1.5) => b(x0, z0, x1, z1, y0, y1, 'low');
   const board = (x0, z0, x1, z1, y0 = PLAT, y1 = 2.8) => b(x0, z0, x1, z1, y0, y1, 'board');
 
-  // the train beside the centre platform: two cars, four doors a side
-  const T = { x0: -30, x1: 4, z0: -7.5, z1: -4.3 }, doors = [-25.5, -17.5, -8.5, -0.5], door = 0.8, wall = 0.12;
-  b(T.x0, T.z0, T.x1, T.z1, 0, PLAT, 'trainfloor', { s });
-  const cab = 1.6, top = ROOF - 0.1;   // (everything ends under the roof, never level with it)
-  for (const [z0, z1] of [[T.z0, T.z0 + wall], [T.z1 - wall, T.z1]]) {
-    let x = T.x0 + cab;
-    for (const d of doors) { b(x, z0, d - door, z1, PLAT, top, 'trainwall'); x = d + door; }
-    b(x, z0, T.x1 - cab, z1, PLAT, top, 'trainwall');
+  // the train beside the centre platform: two cars, two doors a side each
+  const C = CAR, end = C.len / 2;
+  for (const [i, [x, way]] of CARS.entries()) {
+    const car = (u0, v0, u1, v1, y0, y1, kind) => b(x + way * u0, TRAIN_Z + way * v0, x + way * u1, TRAIN_Z + way * v1, y0, y1, kind, { train: s });
+    const both = (u0, v0, u1, v1, y0, y1, kind) => { car(u0, v0, u1, v1, y0, y1, kind); car(u0, -v1, u1, -v0, y0, y1, kind); };
+    const inner = C.half - C.wall, mid = C.half - C.wall / 2;
+    car(-end, -C.half, end, C.half, 0, PLAT, 'trainfloor');
+    for (const { a, b: z, windows } of BAYS) {
+      both(a, inner, z, C.half, PLAT, C.sill, 'trainwall');
+      let u = a;
+      for (const [p, q] of windows) {
+        both(u, inner, p, C.half, C.sill, C.head, 'trainwall');
+        if (s > 0) both(p, mid - 0.02, q, mid + 0.02, C.sill, C.head, 'pane');      // (the burnt train has no glass left)
+        u = q;
+      }
+      both(u, inner, z, C.half, C.sill, C.head, 'trainwall');
+    }
+    both(C.cab - end, inner, C.end, C.half, C.head, C.ceil, 'trainwall');
+    if (s < 0) for (const t of SHUT) if (t.car === i) { const [p, q] = BAYS[t.bay].windows[t.window]; car(p, t.side * inner, q, t.side * C.half, C.sill, C.head, 'trainwall'); }
+    // the cab, its nose a little narrower (the burnt train ends in a coach's flat end instead); the roof
+    const nose = s < 0 && i ? 0 : 0.3;
+    car(nose - end, -C.half, C.cab - end, C.half, PLAT, C.ceil, 'cab');
+    if (nose) car(-end, -1.3, nose - end, 1.3, PLAT, C.ceil, 'cab');
+    car(0.25 - end, -C.half, end, C.half, C.ceil, C.eaves, 'roof');
+    car(0.5 - end, 0.3 - C.half, end, C.half - 0.3, C.eaves, C.top, 'roof');
+    for (const [u0, u1, w, h] of C.gear) car(u0, -w, u1, w, C.top, C.top + h, 'gear');
+    // the way through to the other car, and the bellows round it
+    both(end - 0.1, C.gangway, end, inner, PLAT, C.ceil, 'cab');
+    car(end - 0.1, -C.gangway, end, C.gangway, C.head, C.ceil, 'cab');
+    both(C.end, 1.36, end, 1.52, PLAT, C.ceil, 'cab');
+    for (const [u0, u1] of C.seats) both(u0, inner - C.seat, u1, inner, PLAT, C.seatTop, 'seat');
   }
-  b(T.x0, T.z0, T.x0 + cab, T.z1, PLAT, top, 'cab');
-  b(T.x1 - cab, T.z0, T.x1, T.z1, PLAT, top, 'cab');
-  for (const [x0, x1] of [[-23.9, -19.1], [-15.9, -14], [-12, -10.1], [-6.9, -2.1]]) {
-    b(x0, T.z0 + wall, x1, T.z0 + 0.67, PLAT, 1.3, 'seat');
-    b(x0, T.z1 - 0.67, x1, T.z1 - wall, PLAT, 1.3, 'seat');
-  }
-  for (const z of [T.z0 + 0.5, T.z1 - 0.5]) b(-13.1, z - 0.4, -12.9, z + 0.4, PLAT, top, 'cab');   // the gangway
-  b(T.x0, T.z0, T.x1, T.z1, top, ROOF, 'roof');
   // the wagons that carry the row on: goods wagons (north), containers on wagons (south)
-  for (const x of [8, 20]) b(x, -7.4, x + 10, -4.4, 0, s > 0 ? 2.6 : 3.5, 'wagon');
+  for (const x of [8, 20]) b(x, -7.3, x + 10, -4.5, 0, s > 0 ? 2.6 : 3.5, 'wagon');
 
   // the track lane behind the train
   low(-24, -12.55, -14, -9.75, 0, 1.1); low(-6, -9.7, -3.4, -8.4, 0, 1.1); low(25, -9.7, 28, -8.7, 0, 1.1);
@@ -104,7 +157,11 @@ function plan() {
   add(-HX, 21.35, HX, 24.55, 0, ROOF, 'evac');
   add(-14, -24.4, -4, -21.6, 0, 3.2, 'wagon'); add(12, -24.4, 22, -21.6, 0, 3.2, 'wagon');
   for (const x of [-22, 4, 28]) add(x - 1.4, -24.2, x + 1.4, -23.2, 0, 1.1, 'low');
-  add(-HX - 0.4, -HZ, -HX, HZ, 0, ROOF, 'edge');
+  const { gap, torn, heaps, slab } = WRECK;
+  add(-HX - 0.4, -HZ, -HX, gap[0], 0, ROOF, 'edge'); add(-HX - 0.4, gap[1], -HX, HZ, 0, ROOF, 'edge');
+  add(-HX - 0.4, gap[0], -HX, torn[0], 0, ROOF, 'broken'); add(-HX - 0.4, torn[1], -HX, gap[1], 0, ROOF, 'broken');
+  add(-HX - 0.4, 9.5, -31.5, 12.65, 0, 3.45, 'wreck');
+  for (const h of [...heaps, slab]) add(h.x0, h.z0, h.x1, h.z1, h.y0, h.y1, 'rubble');
   add(HX, -HZ, HX + 0.4, HZ, 0, 1.2, 'edge');
   add(-HX, -HZ - 0.4, HX, -HZ, 0, 1.2, 'edge');
   return list;
@@ -118,7 +175,7 @@ export const boxes = /* @__PURE__ */ plan();
  */
 export const spawns = [
   ...[
-    [-27, -5.9], [17, -18.5], [29, -9.5], [15, -2.6],      // a train's end, the room, the lane's end, beside the escalators
+    [-27, -5.9], [16, -18.5], [29, -9.5], [15, -2.6],      // a train's end, the room, the lane's end, beside the escalators
     [-32, -1], [-25, -19.5], [-10, -16.5], [32, -17],      // the platforms' ends, behind the lift
   ].flatMap(([x, z]) => [[x, z], [-x, -z]]),
   [25, -23.5], [-17, -23.4],
