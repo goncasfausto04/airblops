@@ -6,10 +6,11 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-28', title: 'Glowing lights and airport mist', notes: [
+  { date: '2026-12-28', title: 'Glowing lights, airport mist and sunlit cloth', notes: [
     'Lamps, headlights and fires now have a soft glow, and so do zombies\' eyes at night.',
     'At night, a few street lamps and two cars\' headlights light up the bridge.',
     'The airport has mist too: a thin haze over the runway by day, and low on the ground at night.',
+    'On the bridge, the sun now shines through the bunting, awnings, washing and flags.',
   ] },
   { date: '2026-12-27', title: 'Bring back your friends, new perk machines and smoother sprinting', notes: [
     'Zombies: pay 2,000 points beside a dead teammate to bring them back at once, instead of waiting for the next round.',

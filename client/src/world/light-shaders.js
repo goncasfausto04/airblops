@@ -15,6 +15,8 @@
  * - The sun: nothing is worked out for a surface turned away from it or in shadow, and its shadow is looked up in our
  *   own map (sun-shadows.js) with the graphics card comparing and blending: a soft 5 x 5 texel edge on HIGH
  *   (PCFSoftShadowMap), 3 x 3 on MEDIUM (PCFShadowMap), 2 x 2 on LOW (BasicShadowMap).
+ * - Thin things (thin(material, share)): cloth and paper pass on a share of the sun that falls on their other side, unless
+ *   something stands in its way. Only their own shader has the code for it.
  * - Everything else that reaches a surface comes from the map's soft light (light-volume.js): two lookups in place of
  *   three's sixteen in the sky's picture. Only a smooth surface still mirrors that picture, as far as it can see the sky.
  *   Each scene says before it is drawn where it is seen from (World.lightFrom).
@@ -158,6 +160,15 @@ function installRelief() {
 	#endif`]]);
 }
 
+/**
+ * Make a standard material one that sunlight comes through (before its first draw): `share` of what falls on its far side
+ * shows on this one. For sheets up to about 5 cm thick. A clone() loses it: call this again on the clone.
+ */
+export function thin(material, share) {
+  material.defines.THIN = share.toFixed(2);
+  return material;
+}
+
 let toned = false, installed = false;
 /** Change the shader chunks (once) for this renderer; false when it can't light the game's way (WebGL 1). */
 export function installLighting(renderer) {
@@ -190,29 +201,40 @@ export function installLighting(renderer) {
 
 		if ( directLight.visible ) RE_Direct(`],
     [`	DirectionalLight directionalLight;
-	#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
-	DirectionalLightShadow directionalLightShadow;
-	#endif
 `, `	DirectionalLight directionalLight;
-	float lit;
+	float facing, lit;
 `],
     [`		directionalLightShadow = directionalLightShadows[ i ];
 		directLight.color *= all( bvec2( directLight.visible, receiveShadow ) ) ? getShadow( directionalShadowMap[ i ], directionalLightShadow.shadowMapSize, directionalLightShadow.shadowBias, directionalLightShadow.shadowRadius, vDirectionalShadowCoord[ i ] ) : 1.0;
 		#endif
 
 		RE_Direct( directLight, geometry, material, reflectedLight );`,
-    `		if ( lit > 0.0 && receiveShadow ) lit = sunShadow( vec3( vDirectionalShadowCoord[ i ].xy, vDirectionalShadowCoord[ i ].z + directionalLightShadows[ i ].shadowBias ) );
+    `		directionalLightShadow = directionalLightShadows[ i ];
+		#ifdef THIN
+			// (from behind, looked up nearer the sun, 9 cm and more the flatter it strikes, or it would stand in its own shadow)
+			if ( facing < 0.0 ) directionalLightShadow.shadowBias *= 3.0 / max( - facing, 0.15 );
+		#endif
+		if ( lit > 0.0 && receiveShadow ) lit = sunShadow( vec3( vDirectionalShadowCoord[ i ].xy, vDirectionalShadowCoord[ i ].z + directionalLightShadow.shadowBias ) );
 		#endif
 
 		if ( lit > 0.0 ) {
 
 			directLight.color *= lit;
+			#ifdef THIN
+			if ( facing < 0.0 ) reflectedLight.directDiffuse -= THIN * facing * PI * directLight.color * BRDF_Diffuse_Lambert( material.diffuseColor );
+			else
+			#endif
 			RE_Direct( directLight, geometry, material, reflectedLight );
 
 		}`],
     [`getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );`,
       `getDirectionalDirectLightIrradiance( directionalLight, geometry, directLight );
-		lit = dot( geometry.normal, directLight.direction ) > 0.0 ? 1.0 : 0.0;`],
+		facing = dot( geometry.normal, directLight.direction );
+		#ifdef THIN
+			lit = 1.0;
+		#else
+			lit = facing > 0.0 ? 1.0 : 0.0;
+		#endif`],
     // (there are no light probes in the game: nine terms of nothing)
     [`	irradiance += getLightProbeIrradiance( lightProbe, geometry );
 `, '']

@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { thin } from '../../world/light-shaders.js';
 import { decalMat } from '../../world/builders.js';
 import { decalTex, signTex } from '../../world/textures.js';
 
@@ -117,7 +118,7 @@ export function officeMats() {
     books: V({ map: books, roughness: 0.85 }),
     art: V({ map: art, roughness: 0.7 }),
     screen: new THREE.MeshStandardMaterial({ map: screen, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 0.55, roughness: 0.3 }),
-    plant: V({ map: leaves, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide })
+    plant: thin(V({ map: leaves, alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide }), 0.35)
   };
   return mats;
 }

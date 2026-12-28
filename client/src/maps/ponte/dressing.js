@@ -38,7 +38,7 @@ export function dressing(B, M) {
  * across the lanes over the bus, all well above anyone's head.
  */
 export function bunting(B, M) {
-  const cloth = ponteMats().cloth, colours = [0xe2483d, 0xf2c53d, 0x3f9a5a, 0x3b7fd0, 0xf0ece0, 0xe87fb0];
+  const paper = ponteMats().thin, colours = [0xe2483d, 0xf2c53d, 0x3f9a5a, 0x3b7fd0, 0xf0ece0, 0xe87fb0];
   const string = (a, b, sag) => {
     const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), len = D.length(), n = Math.round(len / 0.55);
     const at = (t) => A.clone().addScaledVector(D, t).setY(A.y + D.y * t - sag * 4 * t * (1 - t));
@@ -55,7 +55,7 @@ export function bunting(B, M) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(list, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Array((list.length / 3) * 2).fill(0.5), 2));
       g.computeVertexNormals();
-      B.vis(g, cloth, 0, 0, 0, { tint, keepUV: true, cast: false, ao: false });
+      B.vis(g, paper, 0, 0, 0, { tint, keepUV: true, cast: false, ao: false });
     };
     pos.forEach((list, k) => { if (list.length) lay(list, colours[k]); });
     lay(rope, 0x4a4640);

@@ -83,8 +83,8 @@ export function showHouse(B, M, s) {
   B.vis(Assets.boxGeo(0.5, 0.36, 4.7), M.steel, X(0.5), 3.0, 0, { tint: 0xc9ccca });   // the rolled-up garage door
   for (let k = 0; k < 11; k++) {
     const z = (k - 5) * 0.44, tint = k % 2 ? WHITE : C.team;
-    B.vis(Assets.boxGeo(0.96, 0.02, 0.44), P.cloth, X(-0.46), 3.22, z, { rz: s * 0.3, tint, cast: k % 2 === 0 });
-    B.vis(Assets.boxGeo(0.015, 0.16, 0.44), P.cloth, X(-0.92), 3.0, z, { tint, cast: false });
+    B.vis(Assets.boxGeo(0.96, 0.02, 0.44), P.thin, X(-0.46), 3.22, z, { rz: s * 0.3, tint, cast: k % 2 === 0 });
+    B.vis(Assets.boxGeo(0.015, 0.16, 0.44), P.thin, X(-0.92), 3.0, z, { tint, cast: false });
   }
   const shutter = (d0, d1, y0, y1, z0, z1) => show(d0, d1, y0, y1, z0, z1, M.corr, C.shutter);
   [[-6.12, -5.72, 1], [-3.28, -2.88, 1], [2.88, 3.28, 1], [5.72, 6.12, 1]].forEach(([a, b]) => shutter(-0.045, 0, 0.98, 2.32, a, b));
@@ -102,7 +102,7 @@ export function showHouse(B, M, s) {
   B.vis(Assets.boxGeo(wx1 - wx0, 0.015, 0.015), M.rubber, (wx0 + wx1) / 2, F + 0.86, Z + 0.4, { cast: false });
   [3.05, 7.95].forEach((d) => B.vis(Assets.boxGeo(0.03, 0.03, 0.45), M.steel, X(d), F + 0.86, Z + 0.22, { cast: false, tint: 0x6b7075 }));
   [[3.6, 0.8, 0.62, 0xf1ede2], [4.45, 0.45, 0.55, C.team], [5.05, 0.4, 0.5, 0xe8c24a], [5.9, 0.95, 0.66, 0xdfe6ea], [6.75, 0.42, 0.56, 0x7fa66a], [7.35, 0.5, 0.45, 0xd98a9c]]
-    .forEach(([d, w, h, tint]) => B.vis(Assets.boxGeo(w, h, 0.015), P.cloth, X(d), F + 0.86 - h / 2, Z + 0.4, { tint, cast: false }));
+    .forEach(([d, w, h, tint]) => B.vis(Assets.boxGeo(w, h, 0.015), P.thin, X(d), F + 0.86 - h / 2, Z + 0.4, { tint, cast: false }));
 
   garden(B, M, P, s, X);
 
@@ -246,7 +246,7 @@ function roof(B, M, P, cx, y, s) {
   [-0.6, -0.3, 0, 0.3, 0.6].forEach((k) => put(-1.6 + k, 3.72, 2.4, 0.02, 0.02, 0.9 - k * 0.4, 0x8d939a, M.steel));
   // The army's mast and flag
   B.vis(Assets.cylGeo(0.04, 0.07, 5, 6), M.steel, cx + s * 3, y + 3, -3.6, { tint: 0xd8d4c8 });
-  B.vis(Assets.boxGeo(0.02, 1.0, 1.6), P.cloth, cx + s * 3, y + 4.9, -2.78, { tint: LOOK[s].team, ry: 0.15 });
+  B.vis(Assets.boxGeo(0.02, 1.0, 1.6), P.thin, cx + s * 3, y + 4.9, -2.78, { tint: LOOK[s].team, ry: 0.15 });
 }
 
 /** The lawns either side of the house, a picket fence along each, a letterbox by the front corner. */

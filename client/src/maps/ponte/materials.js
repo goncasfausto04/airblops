@@ -6,11 +6,13 @@
  *
  * API: ponteMats() -> { road (with the wear map over it), line (worn road paint), steel (the bridge's riveted
  *                       plates), rope (its cables), burnt, conc, broken (concrete's inside), crack, grate,
- *                       boards, tiles, azulejo, paper, checker, plaster, trim, supply, ammo, cartons, cloth }
+ *                       boards, tiles, azulejo, paper, checker, plaster, trim, supply, ammo, cartons, cloth,
+ *                       thin (cloth and paper the sun shines through) }
  *                       (made once, on the first call)
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { thin } from '../../world/light-shaders.js';
 
 let shared = null;
 
@@ -40,7 +42,8 @@ export function ponteMats() {
     supply: mk({ ...raised(crateTex(256, 192, 'MUNIÇÕES', 'LOTE 25-04'), 1.6), roughness: 0.85 }),
     ammo: mk({ ...raised(crateTex(256, 64, '7,62 mm · 400', ''), 1.6), roughness: 0.85 }),
     cartons: mk({ map: cartonsTex(), roughness: 0.7 }),
-    cloth: mk({ roughness: 0.95, side: THREE.DoubleSide }, 0, 0.4)
+    cloth: mk({ roughness: 0.95, side: THREE.DoubleSide }, 0, 0.4),
+    thin: thin(mk({ roughness: 0.95, side: THREE.DoubleSide }, 0, 0.4), 0.35)
   };
   return shared;
 }

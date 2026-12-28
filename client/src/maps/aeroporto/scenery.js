@@ -7,6 +7,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
+import { thin } from '../../world/light-shaders.js';
 import { grassAround } from './apron.js';
 import { airportCity } from './city.js';
 import { shed, terminal2 } from './sheds.js';
@@ -64,6 +65,7 @@ function airfield(B, M) {
   for (let x = RX1 + 30; x < RX1 + 420; x += 30) B.vis(Assets.boxGeo(0.6, 2.4, 6), lamp, x, 1.2, RZ, c);
   // Windsock between the taxiway and the runway, and the instrument landing system's antennas past the north end
   B.vis(Assets.cylGeo(0.12, 0.12, 6, 6), M.steel, 150, 3, 283, { ...c, tint: 0xd9dbdc });
-  B.vis(Assets.getGeo('sock', () => new THREE.ConeGeometry(0.6, 3.2, 10, 1, true).rotateZ(Math.PI / 2)), M.paint, 151.8, 5.7, 283, { ...c, tint: 0xf26a1b });
+  const sock = thin(new THREE.MeshStandardMaterial({ color: 0xf26a1b, roughness: 0.95, side: THREE.DoubleSide }), 0.35);
+  B.vis(Assets.getGeo('sock', () => new THREE.ConeGeometry(0.6, 3.2, 10, 1, true).rotateZ(Math.PI / 2)), sock, 151.8, 5.7, 283, c);
   for (let k = -6; k <= 6; k++) B.vis(Assets.boxGeo(0.3, 3, 0.3), M.paint, RX0 - 150, 1.5, RZ + k * 4, { ...c, tint: 0xd02a2a });
 }
