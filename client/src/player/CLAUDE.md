@@ -1,6 +1,6 @@
 # Player — rules for this area
 
-Files: `player.js` (movement, weapons, firing, melee, classes, damage taken, admin switches such as god mode and `adminGive`), `viewmodel.js` (the first-person gun and hands: poses, sway, reloads, swings). Gun models, hands and poses are in `weapons/` (see `weapons/CLAUDE.md`).
+Files: `player.js` (movement, weapons, firing, melee, classes, damage taken, admin switches such as god mode and `adminGive`), `viewmodel.js` (the first-person gun and hands: poses, sway, reloads, swings), `reload.js` (first-person reloads), `ion.js` (the Zephyr's fan, lights and spark). Gun models, hands and poses are in `weapons/` (see `weapons/CLAUDE.md`).
 
 - **Class changes wait for the next spawn:** no key or menu equips a class on the spot during a match; go through `Player.chooseClass`.
 - **Auto fire carries the frame overshoot:** keep the `fire(carry)` path in `updateWeapon`, or fire rates drop at low frame rates again.

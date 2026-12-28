@@ -6,7 +6,7 @@ Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt),
 |---|---|---|
 | 1 | [Opening the game](#1-opening-the-game) | The first screen freezes. **Next up** |
 | 2 | [Graphics](#2-graphics) | Vehicles, characters, maps and light effects |
-| 3 | [Guns](#3-guns) | Models, the Zephyr, handling and wallbangs |
+| 3 | [Guns](#3-guns) | Models, handling and wallbangs |
 | 4 | [Zombies](#4-zombies) | Co-op, new layouts, difficulty and looks |
 | 5 | [Bots and multiplayer](#5-bots-and-multiplayer) | Smarter bots, smoother players |
 | 6 | [Sound](#6-sound) | Every sound redone, one family at a time |
@@ -48,10 +48,6 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 
 - [ ] **Last pass on the M4A1, M249 and M9**, one per session, to the level of round 101. Compare them with the rebuilt guns and fix only what looks plain beside them. Start from `tools/viewmodel/bench.mjs` pictures, keep every surface a glove touches (or refit with `fit-hand`), and keep the soldiers' copies under about 1,900 triangles with no gaps at the joins.
 - [ ] **Two gun bugs from `problems.txt`:** the fold in the pistols' grip and the MP5K's charging handle.
-- [ ] **Redo the Zephyr.** Asked for on 2026-12-23: it looks bad. A new design, not a touch-up. One step per session.
-  - [x] **1. Agree the look.** Crimson enamel, chrome, brass and a green glow, built round a wind turbine (round 119).
-  - [x] **2. Build the model** (`weapons/models/zephyr.js`). It keeps the USP's grip, so the fitted hands still hold it (round 119).
-  - [ ] **3. Bring it to life.** Spin the fan, and match the reload, glow, muzzle flash, bolt and burst to the new look. Check it in the crate, on other players, as a Mk II, at night and on LOW. Keep damage and bolt speed unchanged. Its new sound belongs to step 3 of the sound section.
 
 ### How they play
 
@@ -115,7 +111,7 @@ Done before the revamp: blast peaks balanced and rapid kill tones grouped (round
 
 - [ ] **1. Agree the direction.** List every sound and have the user mark each one keep, improve or replace, with reference clips where they have them. Decide whether everything stays synthesised or free-licence (CC0) recordings are allowed too. Recordings could sound more real, but add download size and must be bundled for offline play. Compare one gunshot, one footstep and one zombie groan made both ways before deciding.
 - [ ] **2. Mix and space.** Do this before the sounds themselves, since it changes how they all sound. Keep nearby threats audible over debris, distant deaths and crate ticks when the mix is busy. Tell front from behind. Give the airport, bridge and office their own reflections and muffling, trying the apron to the A350 cabin first. Add separate ambience and announcer volumes.
-- [ ] **3. Guns.** Shots near, far and indoors, then reloads by weapon, dry clicks, casings by surface and a new Zephyr sound, after its redo. Check sustained fire for repetition.
+- [ ] **3. Guns.** Shots near, far and indoors, then reloads by weapon, dry clicks, casings by surface and a new Zephyr sound, to fit its new look (rounds 119 and 120). Check sustained fire for repetition.
 - [ ] **4. Movement, impacts and explosions.** Footsteps, slides and landings by surface; bullet hits, near misses, glass, melee and grenades, with a throw sound of their own. Keep enemy footsteps clear.
 - [ ] **5. Zombies.** Make them scarier through timing: directional breathing, distinct footsteps for each kind and swings you hear even when they miss. Try one runner at the A350 and a crowd by the bridge bus, in solo and co-op.
 - [ ] **6. Ambience.** A quiet background for each map, day and night, that varies and never sounds like a false threat.

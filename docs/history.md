@@ -1049,6 +1049,15 @@ explains them). Add a round here after each piece of work.
    - Cost: first person 5,680 → 14,172 triangles, 13 → 16 meshes; on a soldier 1,048 → 1,880.
    - Checked: `viewmodel/bench.mjs` (both versions), `irons.mjs` (the bead on the cross) and `mk2.mjs` (day and night) looked at; `pen.mjs` worst 0.8 mm, as before; 40 reloads passed before the sight change; `npm run check` clean (70 server tests pass, 4 skipped). Not checked: LOW, frame time, the crate and other players in a match. The fan doesn't spin yet (step 3).
 
+121. **Round 120.** The user asked for step 3 of "Redo the Zephyr" in `todo.md`, "Bring it to life": spin the fan and match the reload, glow, flash, bolt and burst to the new look, with damage and bolt speed unchanged. The sound waits for the sound section.
+   - **In the hands** (`player/ion.js`, new; the model hands it `parts.ion`): the fan idles at 0.9 turns/s and races to 5 on a shot. It turns at most 0.4 of a blade gap per frame, or it would seem to run backwards; past 1.4 turns/s a tinted disc fades in as the blur. The tube's light follows the rounds left (0.4 to 1), is out from the moment the cell is pulled, and surges when the new one clicks in. The spark flickers and flares.
+   - **Model** (`weapons/models/zephyr.js`): the blades and hub are a `fan` group (in `BAKED_PARTS`), the spark a `spark` group. The hands and the soldiers' copy have separate light materials (`LIVE`, `STILL`), so dimming the player's tube doesn't dim everyone's.
+   - **Flash** (`flash: 'ion'` in a model's info): thin curved blades with a white-hot middle, on screen for 0.07 s. The first one was a flat green flower that hid the target when aiming, so `flashScale` went 1 → 0.62.
+   - **Bolt and burst** (`effects/effects.js`): pools of 14 bolts (a white dart in a turning coil) and 12 swirls. The burst is two swirls turning opposite ways (2.6 m and 1.5 m) with 22 sparks, drawn 0.4 m back and at least 0.3 m up from where the bolt lands, or the ground hides half of it. Speed, landing time and `onLand` are the same. `ionFlash` is the flash at another player's muzzle. No lights were added.
+   - **Left out:** in the crate and on soldiers the gun stays one merged mesh, so its fan doesn't turn. Another player's Mk II still fires green, because the shot message doesn't say it is one.
+   - New harness: `viewmodel/zephyr.mjs`.
+   - Checked: `zephyr.mjs` passed all 10 checks on the bridge at night (HIGH, and LOW) and at the airport by day; pictures looked at, also of the crate and of a soldier model firing on both maps (bridge HIGH, airport LOW). `zbalance.mjs` every case ok; `overhaul.mjs` with the Zephyr ok, 0 flicker; a zombies `botmatch` without page errors; 4 ms median and 6 ms worst frame, both still and holding the trigger. First person 18 meshes, 14,172 triangles; soldier 1,880, as before. `npm run check` clean (70 pass, 4 skipped). Not checked: two real players online.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
