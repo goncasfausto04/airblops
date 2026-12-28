@@ -1103,6 +1103,14 @@ explains them). Add a round here after each piece of work.
    - No patch note: the cheat is left out of those.
    - Checked: `ui/keys.mjs` 29 of 29 (the cheat works in free-for-all, does nothing in zombies); `npm run check` (71 pass, 4 skipped, the build).
    - Not checked: typing it in the arena (refused before and after), and throwing a shuriken at a bot since the zombie branch went.
+127. **Round 126.** Friends asked on Discord for a bot that posts the patch notes there and takes requests and bug reports. The user approved doing it in parts, patch notes first; the rest is section 8 of `todo.md`.
+   - `.github/workflows/patch-notes.yml` (the repository's first Action) runs on a push to `main` that changes `patch-notes-data.js`, waits 2 minutes so Vercel has the update live, and runs `scripts/post-patch-notes.js`. Run by hand, it posts the newest day in full.
+   - The script compares the notes with those at the commit before the push and posts only the added ones, one message per day, oldest first, since a day often has several pushes. A later part of a day is titled "Another Airblops update": the day's own title sums up all of it. A day with no more notes than before was only reworded, and posts nothing.
+   - A channel webhook, not a bot: nothing has to stay running. Its URL is the repository secret `DISCORD_PATCH_NOTES_WEBHOOK`; anyone who has it can post, and the repository is public.
+   - Planned for `/bug` and `/pedido`: a Supabase Edge Function, because the free Render server sleeps and Discord waits only 3 seconds for an answer.
+   - No patch note: nothing changes in the game.
+   - Checked: dry runs against real commits (a whole day, a later push of a day, two days at once, a title-only change, a reworded note, an unknown commit, no secret), a local fake webhook (a post, and a 404 that fails the run), `npm run check` (71 pass, 4 skipped, the build), and that the secret exists under the right name.
+   - Not checked: the Action on GitHub and a post on the real Discord, which need the push.
 
 ## Verified, by round
 
