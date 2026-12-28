@@ -93,9 +93,9 @@ export const props = {
 let scorchMat = null;
 /** Irregular burn mark with a soot halo, shared by every scorch decal. */
 function scorchMaterial() {
-  const tex = Assets.canvasTex(256, (ctx, w) => {
+  const tex = Assets.canvasTex(256, function* (ctx, w) {
     const img = ctx.createImageData(w, w);
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    for (let y = 0; y < w; y++, yield) for (let x = 0; x < w; x++) {
       const dx = x / w - 0.5, dy = y / w - 0.5, r = Math.sqrt(dx * dx + dy * dy) * 2;
       const n = Assets.fbm(x / w * 5, y / w * 5, 5, 23, 5), streak = Assets.fbm(Math.atan2(dy, dx) * 3 + 10, r * 2, 6, 29, 3);
       const a = Math.max(0, 1 - r * (0.75 + n * 0.6) - (streak - 0.5) * 0.5 * r);

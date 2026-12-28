@@ -4,6 +4,7 @@
  *   body.js              the clothed body, head and boots, and the bind pose's joints
  *   gear.js              carrier, pouches, belt, helmet, goggles
  *   parts.js             shapes the gear is made of; merging into one skinned geometry
+ *   soldier-shape.js     the shared body and lens put together from those, for the mesh workers (weapons/meshes.js)
  *   soldier-material.js  colour schemes, camouflage, cloth
  *   held-gun.js          the gun and the gloves on it
  *   motion.js            gait, IK, aiming, deaths
@@ -29,7 +30,8 @@
  *        group.userData.rig        bones + animation state
  *        group.userData.hitMeshes  hitboxes for raycasting
  *   Characters.dispose(group)      remove it and free its skeleton (the meshes are shared)
- *   Characters.prewarm()           build the shared meshes and every gun's gloves while the page idles
+ *   Characters.ready(weaponIds)    a promise: soldiers holding these guns can be created without a wait
+ *   Characters.prewarm()           build every gun's gloves and distant model while the page idles
  *   Characters.animate(rig, dt, pose)
  *        pose: { speed, moveAng, crouch 0..1, prone, lean -1..1, pitch, flinch, kick, low 0..1 (gun lowered),
  *                dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
@@ -40,12 +42,11 @@ import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { gloveMaterial } from '../weapons/glove-material.js';
 import { orientHand } from '../weapons/hands.js';
+import { meshFor, order, ready } from '../weapons/meshes.js';
 import { Weapons } from '../weapons/index.js';
-import { BONE, HIP_Y, JOINTS as J, addBody, bodyShape } from './body.js';
-import { addGear, gearProxies, lensPart } from './gear.js';
-import { gloveMesh, gunMarkers, gunMeshes, handSpecs } from './held-gun.js';
+import { BONE, HIP_Y, JOINTS as J } from './body.js';
+import { gloveKeys, gloveMesh, gunMarkers, gunMeshes, handSpecs } from './held-gun.js';
 import { animate as move, orient, poseArm } from './motion.js';
-import { Collector } from './parts.js';
 import { lensMaterial, soldierMaterial } from './soldier-material.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -65,16 +66,12 @@ const CULL_SPHERE = new THREE.Sphere(V(0, 0.9, 0), 2.0);
 
 // ---- the shared meshes ---------------------------------------------------------------------------
 
-/** Grid step of the body's mesh, near and far; FAR is the distance (metres, at a 74° view) where they swap. */
-const STEP = [0.0165, 0.03];
+/** The distance (metres, at a 74° view) where a soldier's near and far meshes swap. */
 const FAR = { HIGH: 18, MEDIUM: 14, LOW: 9 };
 const shared = [null, null];
 function soldierMeshes(level) {
   if (shared[level]) return shared[level];
-  const lo = level === 1, shape = bodyShape(), occlusion = gearProxies(bodyShape());
-  const body = new Collector(occlusion), lens = new Collector();
-  addBody(body, shape, STEP[level]); addGear(body, lo); lensPart(lens, lo);
-  const out = { body: body.build(), lens: lens.build() };
+  const out = { body: meshFor(`body|${level}`), lens: meshFor(`lens|${level}`) };
   out.body.boundingSphere = out.lens.boundingSphere = CULL_SPHERE;
   return (shared[level] = out);
 }
@@ -229,13 +226,17 @@ function dispose(group) {
   group.userData.skeleton?.dispose();
 }
 
-/** Build the distant meshes and every gun's gloves ahead of use, one piece per idle moment. */
-function prewarm() {
-  const todo = [() => soldierMeshes(0), () => soldierMeshes(1)];
-  Object.keys(Config.WEAPONS).forEach((id) => todo.push(() => gloveMesh(id, false, boneInverses()), () => gloveMesh(id, true, boneInverses()), () => gunMeshes(id)));
-  const idle = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 400 }) : (fn) => setTimeout(fn, 30);
-  const next = () => { const job = todo.shift(); if (job) { job(); idle(next); } };
-  idle(next);
+const soldierKeys = (ids) => ['body|0', 'body|1', 'lens|0', 'lens|1', ...ids.flatMap((id) => [...gloveKeys(id, false), ...gloveKeys(id, true)])];
+const whenReady = (ids) => ready(soldierKeys(ids));
+
+/** Every gun's gloves (the workers mesh them) and distant model ahead of use, one piece per idle moment. */
+async function prewarm() {
+  const ids = Object.keys(Config.WEAPONS), idle = window.requestIdleCallback ? (fn) => window.requestIdleCallback(fn, { timeout: 400 }) : (fn) => setTimeout(fn, 30);
+  order(soldierKeys(ids));
+  for (const id of ids) {
+    await ready(soldierKeys([id]));
+    for (const job of [() => gloveMesh(id, false, boneInverses()), () => gloveMesh(id, true, boneInverses()), () => gunMeshes(id)]) await new Promise((next) => { idle(() => { job(); next(); }); });
+  }
 }
 
-export const Characters = { create, animate, dispose, prewarm };
+export const Characters = { create, animate, dispose, ready: whenReady, prewarm };

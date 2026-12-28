@@ -67,9 +67,9 @@ import { World } from './world/index.js';
 import { Horde } from './zombies/horde.js';
 import { Zombies } from './zombies/index.js';
 
-// Debug handle for the browser console and automated tests: open the page with ?debug
-if (new URLSearchParams(location.search).has('debug')) {
-  window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Progress, Zombies, Horde };
-}
-
-Main.boot();
+Main.boot().then(() => {
+  // Debug handle for the browser console and automated tests, there once the menu is: open the page with ?debug
+  if (new URLSearchParams(location.search).has('debug')) {
+    window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Progress, Zombies, Horde };
+  }
+});

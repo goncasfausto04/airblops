@@ -28,25 +28,25 @@ const DW = AC.doorW, DH = AC.doorH;
 const LENGTH = AC.nose - AC.tail;
 const metal = { surface: 'metal' };
 
-export function a350(B, M) {
+export function* a350(B, M) {
   const m = airframeMaterials();
   // Skin with every hole cut, the glass in the windows, and the reveals joining the skin to the linings
-  B.vis(fuselageLoft(HULL, { ts: TS, x0: AC.tail, length: LENGTH, skip: inHole }), m.skin, 0, 0, 0, { keepUV: true });
-  B.vis(fuselageLoft(HULL.filter(([x]) => x >= AC.cabin.aft - 1 && x <= AC.cabin.cockpit), { ts: TS, inset: 0.03, skip: (x, t) => !inWindowHole(x, t) }), m.glass, 0, 0, 0, { cast: false });
-  B.vis(fuselageLoft(HULL.filter(([x]) => x >= AC.cabin.aft - 1 && x <= AC.cabin.cockpit), { ts: TS, inset: 0.02, skip: (x, t) => !inWindowHole(x, t) }), m.tint, 0, 0, 0, { cast: false });
-  B.vis(holeReveals(HULL, HOLES.filter((h) => h.kind !== 'cockpit'), INSET, HULL_XS, TS), m.reveal, 0, 0, 0, { cast: false });
+  B.vis(fuselageLoft(HULL, { ts: TS, x0: AC.tail, length: LENGTH, skip: inHole }), m.skin, 0, 0, 0, { keepUV: true }); yield;
+  B.vis(fuselageLoft(HULL.filter(([x]) => x >= AC.cabin.aft - 1 && x <= AC.cabin.cockpit), { ts: TS, inset: 0.03, skip: (x, t) => !inWindowHole(x, t) }), m.glass, 0, 0, 0, { cast: false }); yield;
+  B.vis(fuselageLoft(HULL.filter(([x]) => x >= AC.cabin.aft - 1 && x <= AC.cabin.cockpit), { ts: TS, inset: 0.02, skip: (x, t) => !inWindowHole(x, t) }), m.tint, 0, 0, 0, { cast: false }); yield;
+  B.vis(holeReveals(HULL, HOLES.filter((h) => h.kind !== 'cockpit'), INSET, HULL_XS, TS), m.reveal, 0, 0, 0, { cast: false }); yield;
   // The cabin windows are cut square on the loft's stations: a ring round each rounds its corners
   // (the last few stand in the rear fuselage's blue)
   const windows = HOLES.filter((h) => h.kind === 'window'), blue = (h) => h.x0 < -22.1;
-  B.vis(holeRings(HULL, windows.filter((h) => !blue(h))), m.windowRing, 0, 0, 0, { cast: false });
-  B.vis(holeRings(HULL, windows.filter(blue)), m.windowRingBlue, 0, 0, 0, { cast: false });
-  flightDeckWindows(B, m);
-  hullColliders(B);
-  cabin(B, M);
-  flightDeck(B, M);
-  doors(B, M);
-  airframe(B, M);
-  slide(B, M);
+  B.vis(holeRings(HULL, windows.filter((h) => !blue(h))), m.windowRing, 0, 0, 0, { cast: false }); yield;
+  B.vis(holeRings(HULL, windows.filter(blue)), m.windowRingBlue, 0, 0, 0, { cast: false }); yield;
+  yield* flightDeckWindows(B, m);
+  hullColliders(B); yield;
+  yield* cabin(B, M);
+  yield* flightDeck(B, M);
+  doors(B, M); yield;
+  airframe(B, M); yield;
+  slide(B, M); yield;
 }
 
 // ---------------------------------------------------------------------------
@@ -67,20 +67,20 @@ function cockpitPatchOutline(side) {
   return out;
 }
 
-function flightDeckWindows(B, m) {
-  [1, -1].forEach((side) => {
+function* flightDeckWindows(B, m) {
+  for (const side of [1, -1]) {
     const outlines = COCKPIT_OUTLINES.slice(side > 0 ? 0 : 3, side > 0 ? 3 : 6);
-    B.vis(loftPatch(HULL, cockpitPatchOutline(side), outlines, { x0: AC.tail, length: LENGTH, max: 0.1 }), m.skin, 0, 0, 0, { keepUV: true });
+    B.vis(yield* loftPatch(HULL, cockpitPatchOutline(side), outlines, { x0: AC.tail, length: LENGTH, max: 0.1 }), m.skin, 0, 0, 0, { keepUV: true }); yield;
     // The black mask: one shape round the three windows, meeting the other side's on the centre line,
     // 6 mm proud of the skin. Built on the +Z side's outlines and mirrored, so both sides match.
     const flip = (poly) => (side > 0 ? poly : poly.map(([x, t]) => [x, Math.PI * 2 - t]).reverse());
-    B.vis(loftPatch(HULL, flip(COCKPIT_MASK_OUTLINE), COCKPIT_OUTLINES.slice(0, 3).map(flip), { inset: -0.006, max: 0.1 }), m.mask, 0, 0, 0, { cast: false });
-    outlines.forEach((o) => {
-      B.vis(loftPatch(HULL, o, [], { inset: 0.025, max: 0.12 }), m.windscreen, 0, 0, 0, { cast: false });
-      B.vis(outlineReveal(HULL, o, 0, INSET), m.deckReveal, 0, 0, 0, { cast: false });
-      B.vis(loftPatch(HULL, offsetOutline(HULL, o, 0.016), [o], { inset: -0.01, max: 0.1 }), m.frame, 0, 0, 0, { cast: false });
-    });
-  });
+    B.vis(yield* loftPatch(HULL, flip(COCKPIT_MASK_OUTLINE), COCKPIT_OUTLINES.slice(0, 3).map(flip), { inset: -0.006, max: 0.1 }), m.mask, 0, 0, 0, { cast: false }); yield;
+    for (const o of outlines) {
+      B.vis(yield* loftPatch(HULL, o, [], { inset: 0.025, max: 0.12 }), m.windscreen, 0, 0, 0, { cast: false }); yield;
+      B.vis(outlineReveal(HULL, o, 0, INSET), m.deckReveal, 0, 0, 0, { cast: false }); yield;
+      B.vis(yield* loftPatch(HULL, offsetOutline(HULL, o, 0.016), [o], { inset: -0.01, max: 0.1 }), m.frame, 0, 0, 0, { cast: false }); yield;
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------

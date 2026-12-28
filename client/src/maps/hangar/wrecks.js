@@ -162,17 +162,19 @@ function scraps(B, m) {
 // ---------------------------------------------------------------------------
 /** A texture with soot over it: blotches from noise, then streaks. amount: 0..1; burn: [x, half width] (0..1 across) blackest there; fx, fy: blotches across and down. */
 function sooty(tex, amount, seed, burn = [], fx = 12, fy = 6) {
-  const src = tex.image, w = src.width, h = src.height;
-  const soot = document.createElement('canvas'); soot.width = 256; soot.height = 128;
-  const c = soot.getContext('2d'), img = c.createImageData(256, 128);
-  for (let y = 0; y < 128; y++) for (let x = 0; x < 256; x++) {
-    const u = x / 256, v = y / 128, n = Assets.fbm(u * fx, v * fy, fx, seed, 5), fine = Assets.fbm(u * fx * 4, v * fy * 4, fx * 4, seed + 3, 3);
-    const hot = burn.reduce((k, [b, r]) => Math.max(k, 1 - Math.abs(u - b) / r), 0);
-    const a = Math.min(0.94, Math.max(0, (n - 0.5) * 3.2 + amount * 0.55 + hot * 1.0 + (fine - 0.5) * 0.7)), i = (y * 256 + x) * 4, rust = fine * 18;
-    img.data.set([20 + rust, 17 + rust * 0.6, 15 + rust * 0.3, a * 255], i);
-  }
-  c.putImageData(img, 0, 0);
-  return Assets.canvasTex(w, (ctx) => { ctx.drawImage(src, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(soot, 0, 0, w, h); }, { height: h, clamp: true });
+  const [w, h] = Assets.sizeOf(tex);
+  return Assets.canvasTex(w, function* (ctx) {
+    const soot = document.createElement('canvas'); soot.width = 256; soot.height = 128;
+    const c = soot.getContext('2d'), img = c.createImageData(256, 128);
+    for (let y = 0; y < 128; y++, yield) for (let x = 0; x < 256; x++) {
+      const u = x / 256, v = y / 128, n = Assets.fbm(u * fx, v * fy, fx, seed, 5), fine = Assets.fbm(u * fx * 4, v * fy * 4, fx * 4, seed + 3, 3);
+      const hot = burn.reduce((k, [b, r]) => Math.max(k, 1 - Math.abs(u - b) / r), 0);
+      const a = Math.min(0.94, Math.max(0, (n - 0.5) * 3.2 + amount * 0.55 + hot * 1.0 + (fine - 0.5) * 0.7)), i = (y * 256 + x) * 4, rust = fine * 18;
+      img.data.set([20 + rust, 17 + rust * 0.6, 15 + rust * 0.3, a * 255], i);
+    }
+    c.putImageData(img, 0, 0);
+    ctx.drawImage(tex.image, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(soot, 0, 0, w, h);
+  }, { height: h, clamp: true });
 }
 
 function burntMaterials() {

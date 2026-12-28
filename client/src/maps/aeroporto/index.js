@@ -30,25 +30,25 @@ import { remote } from './remote.js';
 import { scenery } from './scenery.js';
 import { terminal } from './terminal.js';
 
-function build(builder) {
+function* build(builder) {
   const B = { ...builder, props: apronProps(builder) };
   const M = B.mats;
   B.setBounds(BOUNDS.minX, BOUNDS.maxX, BOUNDS.minZ, BOUNDS.maxZ);
-  apron(B, M);
-  terminal(B, M);
-  a350(B, M);
-  jetBridge(B, M);
-  groundEquipment(B, M);
-  military(B, M);
-  cover(B, M);
-  hangar(B, M);
-  scenery(B, M);
-  remote(B, M);
-  airlift(B, M);
-  details(B);
-  parkedA321s(B);
-  movingA321s(B);
-  gameplayData(B);
+  apron(B, M); yield;
+  terminal(B, M); yield;
+  yield* a350(B, M);
+  jetBridge(B, M); yield;
+  yield* groundEquipment(B, M);
+  military(B, M); yield;
+  cover(B, M); yield;
+  hangar(B, M); yield;
+  yield* scenery(B, M);
+  remote(B, M); yield;
+  airlift(B, M); yield;
+  details(B); yield;
+  parkedA321s(B); yield;
+  movingA321s(B); yield;
+  gameplayData(B); yield;
 }
 
 export const MapAeroporto = {

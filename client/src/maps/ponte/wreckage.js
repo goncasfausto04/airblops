@@ -164,9 +164,9 @@ export function scorch(B, x, z, size, rot = 0) {
   B.vis(B.plane(1, 1), scorchMat, x, 0.014, z, { sx: size * 1.25, sz: size * 1.25, ry: rot, cast: false, keepUV: true });
 }
 function scorchTex() {
-  return Assets.canvasTex(256, (ctx, w) => {
+  return Assets.canvasTex(256, function* (ctx, w) {
     const img = ctx.createImageData(w, w), { fbm } = Assets;
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    for (let y = 0; y < w; y++, yield) for (let x = 0; x < w; x++) {
       const dx = (x / w - 0.5) * 2, dy = (y / w - 0.5) * 2, r = Math.hypot(dx, dy), a = Math.atan2(dy, dx) / (Math.PI * 2) + 0.5;
       const n = fbm((x / w) * 6, (y / w) * 6, 6, 23, 5), ray = fbm(a * 22, r * 1.5, 22, 29, 3);   // (rays thrown outward)
       const edge = Math.max(0, 1 - r / (0.5 + ray * 0.5)), k = Math.min(1, edge * 1.9) ** 1.3 * (0.45 + n * 0.75), i = (y * w + x) * 4, g = 16 + n * 20;

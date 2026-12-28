@@ -19,7 +19,7 @@
  *   climb (bool), yOff (rising out of the ground), fall (0..PI/2 when dead), flinch
  *
  * API
- *   initModels(scene), newLook(rand, tier) -> look, draw(list), hideAll()
+ *   initModels(scene) -> the group they are in, newLook(rand, tier) -> look, draw(list), hideAll()
  *   raycastZombies(list, origin, dir, maxDist) -> { zombie, dist, point, zone } | null
  *   zombiesNear(list, point, radius) -> [{ zombie, dist }]
  */
@@ -51,7 +51,7 @@ const SACS = [[0.16, 0.36, 0.22, 0.06], [-0.12, 0.22, 0.22, 0.075], [0.02, 0.47,
 /** The glow round an eye at night: small enough to stay within the shoulders, so it never shows round a corner before the body does. */
 const EYE_AT = [-0.05, 0.05].map((x) => new THREE.Vector3(x, 0.155, -0.127)), EYE_GLOW = 0.17;
 
-let parts = null, glows = null;
+let parts = null, glows = null, group = null;
 const rig = {};
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _f = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4();
 
@@ -127,7 +127,7 @@ function textures() {
 
 /** Create the instanced meshes (empty) and add them to the scene. */
 export function initModels(scene) {
-  if (parts) return;
+  if (parts) return group;
   buildRig();
   const tex = textures();
   const mat = (map, o = {}) => new THREE.MeshStandardMaterial({ map, roughness: 0.9, ...o });
@@ -151,7 +151,10 @@ export function initModels(scene) {
     { geo: belly, mat: skin, nodes: ['spine'], color: 'skin', only: 3 },
     { geo: sacGeo, mat: sacs, nodes: ['spine'], color: 'sac', only: 3, cast: false }
   ];
-  glows = movingHalos(scene, MAX * EYE_AT.length);
+  group = new THREE.Group();
+  group.visible = false;   // (until there is one to draw)
+  scene.add(group);
+  glows = movingHalos(group, MAX * EYE_AT.length);
   parts = defs.map((d) => {
     const mesh = new THREE.InstancedMesh(d.geo, d.mat, MAX * d.nodes.length);
     // The colour buffer is sized by the instance count when first written: create it before count drops to 0
@@ -159,9 +162,11 @@ export function initModels(scene) {
     mesh.count = 0;
     mesh.frustumCulled = false;
     mesh.castShadow = d.cast !== false; mesh.receiveShadow = true;
-    scene.add(mesh);
+    mesh.userData.warm = true;   // (world/warm.js: the tiers not about yet too)
+    group.add(mesh);
     return { ...d, mesh };
   });
+  return group;
 }
 
 /** Colours and build of one zombie of a tier. */
@@ -237,6 +242,7 @@ function pose(z) {
 export function draw(list) {
   if (!parts) return;
   const n = Math.min(list.length, MAX);
+  group.visible = n > 0;
   for (const p of parts) p.n = 0;
   glows.begin();
   for (let i = 0; i < n; i++) {
@@ -271,6 +277,7 @@ export function draw(list) {
 
 export function hideAll() {
   if (!parts) return;
+  group.visible = false;
   parts.forEach((p) => { p.mesh.count = 0; });
   glows.begin(); glows.end();
 }

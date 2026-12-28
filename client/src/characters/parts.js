@@ -4,7 +4,7 @@
  *
  *   const c = new Collector(occlusion);          occlusion: an SDF of the dressed soldier (baked shading)
  *   c.add(geo, style, weights, warp?)   geo in the bind pose's space (metres, feet at y 0)
- *     style    { pal, rough, print, weave, folds, glow, eye(p) } (see soldier-material.js)
+ *     style    { pal, rough, print, weave, folds, glow, eye(p) } (PAL, WEAVE; drawn by soldier-material.js)
  *     weights  [[bone, weight], ...], or a function (p) -> the same
  *     warp     (p) => moves a point in place; the normals follow
  *   c.build()                                    the BufferGeometry
@@ -16,7 +16,10 @@
  *   tube(points, radius, seg, radial, closed)
  */
 import * as THREE from 'three';
-import { PAL, WEAVE } from './soldier-material.js';
+
+/** Palette slots (which colour a part takes) and surface kinds, as soldier-material.js reads them from the vertices. */
+export const PAL = { uniform: 0, vest: 1, gear: 2, helmet: 3, strap: 4, boot: 5, rubber: 6, bala: 7, accent: 8, steel: 9 };
+export const WEAVE = { cloth: 0, cordura: 1, smooth: 2, leather: 3 };
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 

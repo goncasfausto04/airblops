@@ -74,6 +74,7 @@ await a.get(() => document.getElementById('btn-play').click());
 await a.until((s) => s.phase === 'playing');
 await b.get(() => document.getElementById('play-mp').click()); await sleep(300);
 await b.get(() => document.getElementById('mode-zm').click()); await sleep(1200);
+await b.page.waitForSelector('.srv-row', { timeout: 15000 });
 await b.get(() => document.querySelector('.srv-row').click()); await sleep(2000);
 await b.get(() => document.getElementById('btn-play').click());
 await b.until((s) => s.phase === 'playing' && s.mate);

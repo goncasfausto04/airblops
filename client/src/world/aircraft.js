@@ -423,12 +423,14 @@ function delaunayFlips(verts, tris, r) {
  * than 1.5 mm off an edge, and mapped onto the surface (inset o.inset), without cracks. Winding, UVs
  * (o.x0, o.length) and outward normals as fuselageLoft's, so a patch can fill a hole cut in a skin
  * seamlessly (give its outline a point on every station and angle of the skin along its edges).
+ * A generator, since a big one takes 70 ms: `yield* loftPatch(...)` is the geometry.
  */
-export function loftPatch(stations, outer, holes = [], o = {}) {
+export function* loftPatch(stations, outer, holes = [], o = {}) {
   const inset = o.inset || 0, max = o.max || 0.12;
   const x0 = o.x0 ?? stations[0][0], len = o.length ?? (stations[stations.length - 1][0] - x0);
   const v2 = (p) => new THREE.Vector2(p[0], p[1]);
   const inner = steinerPoints(stations, outer, holes, max);
+  yield 'long';
   const verts = [...outer, ...holes.flat(), ...inner].map((p) => [p[0], p[1]]);
   // (a hole of one point is a Steiner point to earcut: a vertex inside, joined to its neighbours)
   let tris = THREE.ShapeUtils.triangulateShape(outer.map(v2), [...holes.map((h) => h.map(v2)), ...inner.map((p) => [v2(p)])]);
@@ -437,10 +439,12 @@ export function loftPatch(stations, outer, holes = [], o = {}) {
     const A = verts[a], B = verts[b], C = verts[c];
     return (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]) > 0 ? [a, c, b] : [a, b, c];
   });
+  yield;
   const polys = [[0, outer.length]];
   holes.forEach((h) => polys.push([polys[polys.length - 1][0] + polys[polys.length - 1][1], h.length]));
   tris = restoreDropped(polys, tris);
   delaunayFlips(verts, tris, radiusAt(stations, verts.reduce((sum, v) => sum + v[0], 0) / verts.length));
+  yield;
   // Refined conformingly (every split edge is split at its midpoint in both of its triangles, so no
   // cracks open between them), except the outer outline's edges, which meet the skin's own. An edge is
   // split while the surface stands more than 1.5 mm off its middle, round the section or along a
@@ -481,6 +485,7 @@ export function loftPatch(stations, outer, holes = [], o = {}) {
       }
     });
     tris = next;
+    yield;
   }
   const P = (x, t) => loftPoint(stations, x, t, inset);
   const pos = [], nor = [], uv = [];

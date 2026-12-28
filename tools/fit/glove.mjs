@@ -1,7 +1,7 @@
 /**
- * The first-person glove's distance shape, in Node, straight from the game's code: the shape and
- * skeleton functions are cut out of client/src/weapons/hands.js (and sdf.js) into fit/.gen/ each run,
- * so a change in the game is picked up without copying anything by hand.
+ * The first-person glove's distance shape, in Node, straight from the game's code: client/src/weapons/glove-shape.js
+ * and sdf.js are copied into fit/.gen/ each run (with three's path put in), so a change in the game is picked up
+ * without copying anything by hand.
  *
  *   import { THREE, glove, skeleton, POSES } from './glove.mjs';
  *   const g = glove(1, POSES.m4R);        // side +1 right, -1 left
@@ -19,23 +19,15 @@ const three = `${root}node_modules/three/build/three.module.js`;
 fs.mkdirSync(gen, { recursive: true });
 // written to a temporary file and renamed, so fits running side by side never import a half-written module
 const put = (name, text) => { const tmp = `${gen}${name}.${process.pid}`; fs.writeFileSync(tmp, text); fs.renameSync(tmp, gen + name); };
-const hands = fs.readFileSync(`${root}src/weapons/hands.js`, 'utf8');
-const cut = (a, b) => {
-  const i = hands.indexOf(a), j = hands.indexOf(b, i);
-  if (i < 0 || j < 0) throw new Error(`fit/glove.mjs: "${a}" or "${b}" not found in hands.js; update the markers`);
-  return hands.slice(i, j);
-};
-put('sdf.mjs', fs.readFileSync(`${root}src/weapons/sdf.js`, 'utf8').replace("from 'three'", `from '${three}'`));
-put('glove.mjs', `import * as THREE from '${three}';
-import { SDF } from './sdf.mjs';
-${cut('const FINGERS =', 'const lin =')}
-${cut('/** Joint chains of a pose', '/** Meshing a glove, as steps')}
-export { THREE, skeleton, gloveShape, gloveDist, gloveFields, CMC };
-`);
+const source = (file) => fs.readFileSync(`${root}src/weapons/${file}`, 'utf8').replace("from 'three'", `from '${three}'`)
+  .replace("from './sdf.js'", "from './sdf.mjs'").replace("from './poses.js'", `from '${root}src/weapons/poses.js'`);
+put('sdf.mjs', source('sdf.js'));
+put('glove.mjs', source('glove-shape.js'));
 const G = await import(`${gen}glove.mjs`);
 const { POSES } = await import(`${root}src/weapons/poses.js`);
 
-export const { THREE, skeleton, CMC, gloveFields } = G;
+export const THREE = await import(three);
+export const { skeleton, CMC, gloveFields } = G;
 export { POSES };
 export const glove = (side, pose) => G.gloveDist(G.gloveShape(side, pose));
 

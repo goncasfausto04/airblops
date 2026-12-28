@@ -19,7 +19,9 @@ fs.mkdirSync(dir, { recursive: true });
 const { browser, page, errors } = await openGame({ start: false, width: +w, height: +h });
 let n = 0;
 const shot = async (name) => { await page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}_${name}.png` }); };
-const click = async (sel, wait = 900) => { await page.click(sel); await sleep(wait); };
+// (a map the menu hasn't got ready yet comes behind the loading screen)
+const loaded = () => page.waitForFunction(() => !document.getElementById('boot-status').offsetParent, { timeout: 20000 });
+const click = async (sel, wait = 900) => { await page.click(sel); await sleep(100); await loaded(); await sleep(wait); };
 const key = async (k, wait = 700) => { await page.keyboard.press(k); await sleep(wait); };
 
 await sleep(1500);

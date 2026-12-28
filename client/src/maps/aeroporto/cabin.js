@@ -34,7 +34,7 @@ const nearDoor = (x, d = DOOR_ZONE) => AC.doors.some((dx) => Math.abs(x - dx) < 
 /** Height of the bins' undersides, the flat ceiling over the door zones. */
 const BIN = F + 1.9, ROOF = F + 2.47;
 
-export function cabin(B, M) {
+export function* cabin(B, M) {
   const m = cabinMaterials(M);
   const { aft, cockpit } = AC.cabin;
   // Lining: the skin's loft shrunk by INSET, with the same holes, from the aft bulkhead to the cockpit
@@ -44,24 +44,27 @@ export function cabin(B, M) {
   for (let i = 0; i < uv.count; i++) uv.setX(i, (p.getX(i) - WINDOWS.from + WINDOWS.pitch / 2) / PANEL);
   B.vis(lining, m.wall, 0, 0, 0, { ...inner, keepUV: true });
 
+  yield;
   floorAndCeiling(B, m);
-  windowSurrounds(B, m);
+  windowSurrounds(B, m); yield;
   bulkheads(B, m);
 
   // Bins along both sides and over the middle block (not over business), stopped at the door zones
   const doors = [...AC.doors].sort((a, b) => a - b);   // aft to fwd
   binRun(B, m, aft + 1.9, doors[0] - DOOR_ZONE, true);
   for (let k = 0; k < doors.length - 1; k++) binRun(B, m, doors[k] + DOOR_ZONE, doors[k + 1] - DOOR_ZONE, k < doors.length - 2);
+  yield;
 
   // Seats: economy aft of the middle, premium economy ahead of it, business ahead of door 2
   rows(B, m, ECONOMY, AC.doors[3] + DOOR_ZONE + 0.15, AC.doors[2] - DOOR_ZONE);
-  rows(B, m, ECONOMY, AC.doors[2] + DOOR_ZONE + 0.1, -1.2);
+  rows(B, m, ECONOMY, AC.doors[2] + DOOR_ZONE + 0.1, -1.2); yield;
   rows(B, m, PREMIUM, 1.2, AC.doors[1] - DOOR_ZONE);
   suites(B, m, AC.doors[1] + DOOR_ZONE + 0.1, AC.doors[0] - DOOR_ZONE);
 
+  yield;
   monuments(B, m);
   oxygenMasks(B, m);
-  debris(B, m);
+  debris(B, m); yield;
 }
 
 // ---------------------------------------------------------------------------

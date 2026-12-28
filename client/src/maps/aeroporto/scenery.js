@@ -17,16 +17,16 @@ import { fireStation, tower } from './tower.js';
 
 const c = { cast: false };
 
-export function scenery(B, M) {
-  airfield(B, M);
+export function* scenery(B, M) {
+  airfield(B, M); yield;
   const at = (id) => BUILDINGS.find((b) => b.id === id);
-  terminal2(B, M, at('t2'));
+  terminal2(B, M, at('t2')); yield;
   shed(B, M, { ...at('hangar5'), doors: 6 });
   shed(B, M, { ...at('hangarNorth'), doors: 16 });
-  shed(B, M, { ...at('tapMaintenance'), doors: 5 });
+  shed(B, M, { ...at('tapMaintenance'), doors: 5 }); yield;
   fireStation(B, M, at('fireStation'));
-  tower(B, M);
-  skyline(B, M, airportCity(B, M));
+  tower(B, M); yield;
+  skyline(B, M, yield* airportCity(B, M));
 }
 
 // ---------------------------------------------------------------------------

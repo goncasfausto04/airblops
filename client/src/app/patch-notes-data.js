@@ -6,7 +6,8 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-28', title: 'Watch your friends, a new Zephyr and glowing lights', notes: [
+  { date: '2026-12-28', title: 'No more freezing menu, watch your friends and a new Zephyr', notes: [
+    'The menu shows sooner when you open the game, and no longer freezes while the maps get ready.',
     'Zombies: while you wait to come back, you now watch your living teammates. Fire and aim switch between them, and the mouse looks around.',
     'Zombies: drop the gun in your hands with H, and anyone can pick it up, with the ammo and overhaul it had.',
     'Zombies: press T, then a number, to choose which key each weapon is on.',

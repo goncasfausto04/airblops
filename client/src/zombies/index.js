@@ -55,6 +55,7 @@
  *   isHost()                      this client runs the horde
  *   showcase(poses | null)        menu art: draw posed zombies ([{ x, z, yaw, phase, speed, tier, attack }]),
  *                                 or hide them; does nothing while a game runs
+ *   warm(until)                   get their models ready to be drawn, a little (World.warm); true once they are
  * ========================================================================== */
 import * as THREE from 'three';
 import { MSG } from '@shared/protocol.js';
@@ -85,7 +86,7 @@ import { addGun, clearGuns, gunInView, guns, initGuns, removeGun, restingPlace, 
 import { Spectate } from './spectate.js';
 import * as St from './stations.js';
 
-let P = null, scene = null;
+let P = null, scene = null, bodies = null;
 const Z = {
   on: false, phase: 'idle',          // 'wait' (looking for a host) | 'break' | 'round' | 'over'
   round: 0, left: 0, toSpawn: 0, breakT: 0, spawnT: 0,
@@ -120,7 +121,7 @@ const wname = (id) => Config.WEAPONS[id]?.name || id;
 
 function init(s) {
   scene = s;
-  initModels(s);
+  bodies = initModels(s);
   initDrops(s);
   initBodies(s);
   initGuns(s);
@@ -131,6 +132,7 @@ function init(s) {
 // ---------------------------------------------------------------------------
 function start() {
   P = S.player;
+  World.warm(bodies);   // (before the first of them walks in; the menu has done most of it already)
   St.buildStations(scene, World.mapId(), places());
   Object.assign(Z, {
     on: true, phase: 'wait', round: 0, left: 0, toSpawn: 0, breakT: 0, spawnT: 0,
@@ -1129,6 +1131,6 @@ export const Zombies = {
   init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
   dropWeapon, toggleInventory, placeWeapon,
   groundGuns: () => guns.map((g) => ({ weapon: g.weapon, mag: g.mag, up: g.up, pos: g.pos.toArray() })),
-  scoreboard, results, minimapDots, showcase, screaming: () => caller ? 1 : 0, admin,
+  scoreboard, results, minimapDots, showcase, warm: (until) => World.warm(bodies, until), screaming: () => caller ? 1 : 0, admin,
   isHost: () => isHost()
 };

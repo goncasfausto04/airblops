@@ -42,19 +42,20 @@ function materials(M) {
   return mats;
 }
 
-export function flightDeck(B, M) {
+export function* flightDeck(B, M) {
   const m = materials(M);
   // Lining from the cockpit door to the radome, with the window holes; a disc closes it in front
   const stations = HULL.filter(([x]) => x >= C - 1e-3 && x <= 28.2 + 1e-3);
   B.vis(fuselageLoft(stations, { ts: TS, inset: INSET, skip: inHole }), m.wall, 0, 0, 0, { ...inner, tint: 0x5e6268, keepUV: true });
   // (round the windows the lining is rebuilt like the skin, with the same rounded openings)
-  [1, -1].forEach((side) => {
+  yield;
+  for (const side of [1, -1]) {
     const { x0, x1, t1 } = COCKPIT_PATCH, flip = (t) => (side > 0 ? t : Math.PI * 2 - t);
     const xs = HULL_XS.filter((x) => x > x0 + 1e-4 && x < x1 - 1e-4), ts = TS.filter((t) => t > 1e-4 && t < t1 - 1e-4);
     const rect = [[x0, 0], ...xs.map((x) => [x, 0]), [x1, 0], ...ts.map((t) => [x1, t]), [x1, t1], ...[...xs].reverse().map((x) => [x, t1]), [x0, t1], ...[...ts].reverse().map((t) => [x0, t])];
     const holes = COCKPIT_OUTLINES.slice(side > 0 ? 0 : 3, side > 0 ? 3 : 6);
-    B.vis(loftPatch(HULL, rect.map(([x, t]) => [x, flip(t)]), holes, { inset: INSET, max: 0.15 }), m.wall, 0, 0, 0, { ...inner, tint: 0x5e6268 });
-  });
+    B.vis(yield* loftPatch(HULL, rect.map(([x, t]) => [x, flip(t)]), holes, { inset: INSET, max: 0.15 }), m.wall, 0, 0, 0, { ...inner, tint: 0x5e6268 }); yield;
+  }
   const [hw, hh, cy] = sec(28.2);
   B.vis(Assets.getGeo('a350NoseDisc', () => new THREE.CircleGeometry(1, 24)), m.panel, 28.2, cy, 0, { sx: hw - INSET + 0.02, sy: hh - INSET + 0.02, ry: -Math.PI / 2, tint: 0x2a2c30, ...inner });
 
@@ -65,13 +66,14 @@ export function flightDeck(B, M) {
   B.vis(Assets.boxGeo(25.3 - C, 0.05, rw * 2), m.panel, (C + 25.3) / 2, ROOF + 0.025, 0, { tint: 0x6b6f75, ...inner });
   B.vis(Assets.boxGeo(0.5, 0.02, 0.5), m.alu, 24.5, ROOF - 0.005, 0, { tint: 0xfff4dc, ...inner });   // dome light
 
+  yield;
   instrumentPanel(B, m);
   glareshield(B, m);
   pedestal(B, m);
   [-1, 1].forEach((s) => { pilotSeat(B, m, s); sideConsole(B, m, s); });
   overheadPanel(B, m);
   observer(B, m);
-  wipers(B, m);
+  wipers(B, m); yield;
 }
 
 // ---------------------------------------------------------------------------

@@ -10,6 +10,8 @@
  *   setShadowMap({ size, moving })   map size in pixels (0 = none); moving: people cast shadows too (off on LOW)
  *   staleShadows()                   something that stands still changed: draw the still map again
  *   drawSunShadows(renderer, scene, camera, light)   before the world is drawn (its onBeforeRender)
+ *   readyShadowMap(renderer)         make the texture now, for a draw before the first frame (warm.js)
+ *   warmCaster(renderer, o, camera)   draw a caster's shadow into the target that is set (warm.js); once per shader
  *   sunShadowMap, sunShadowSize      the texture the shaders look up, and its size
  */
 import * as THREE from 'three';
@@ -60,6 +62,9 @@ function prepare(renderer, gl) {
   stale = true;
 }
 
+/** Make the maps if they aren't there: a surface that shadows fall on can't be drawn without them. */
+export function readyShadowMap(renderer) { if (want.size) prepare(renderer, renderer.getContext()); }
+
 // ---- Casters ----
 // Drawn with the side that three's own shadow pass uses: the back faces of closed shapes (no acne on the lit ones)
 const SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
@@ -83,6 +88,15 @@ function draw(renderer, meshes, camera) {
     meshes.forEach((m, i) => { m.material = kept[i].material; m.visible = kept[i].visible; m.children = kept[i].children; });
     pass.children = none;
   }
+}
+
+const warmed = new Set();
+/** The shader that draws this caster's shadow, compiled ahead: a draw nobody sees, for the first of each kind. */
+export function warmCaster(renderer, o, camera) {
+  const key = `${depthMaterial(o).uuid}${!!o.instanceColor}`;
+  if (warmed.has(key)) return;
+  warmed.add(key);
+  draw(renderer, [o], camera);
 }
 
 /** The casters under `o`: the still ones (hidden decks too: only their parent has to show), or the others. */

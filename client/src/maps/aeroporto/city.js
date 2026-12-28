@@ -35,7 +35,7 @@ const LAWN = -0.03;
 const decode = (s) => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
 const inField = (x, z, m = 0) => FIELDS.some((f) => x > f[0] - m && x < f[1] + m && z > f[2] - m && z < f[3] + m);
 
-export function airportCity(B, M) {
+export function* airportCity(B, M) {
   const { xs, zs } = GEO, nx = xs.length, nz = zs.length, kind = decode(GRID_C), storeys = decode(GRID_L);
   const height = Float32Array.from(decode(GRID_H), (v, k) => {
     const x = xs[k % nx], z = zs[Math.floor(k / nx)];
@@ -76,10 +76,13 @@ export function airportCity(B, M) {
     const t = (q) => (kind[q] >> 5 >= CLS.urban ? 1 : 0);
     return (t(k) * (1 - u) + t(k + 1) * u) * (1 - v) + (t(k + nx) * (1 - u) + t(k + nx + 1) * u) * v;
   };
+  yield;
   land(B, M, { xs, zs, nx, nz, kind, height, shown });
   const onRoad = roads(B, groundAt, shown);
   const free = (x, z, m) => !inField(x, z, m) && !onRoad(x, z, m);
-  districts(B, { groundAt, cellAt, urban, free, shown });
+  yield;
+  yield* districts(B, { groundAt, cellAt, urban, free, shown });
+  yield;
   trees(B, M, { xs, zs, nx, nz, kind, groundAt, free, shown });
   return groundAt;
 }
@@ -122,9 +125,9 @@ function land(B, M, { xs, zs, nx, nz, kind, height, shown }) {
 }
 
 /** Neutral speckle: the vertex colours carry the hue. */
-const speckle = () => Assets.canvasTex(256, (ctx, w) => {
+const speckle = () => Assets.canvasTex(256, function* (ctx, w) {
   const img = ctx.createImageData(w, w);
-  for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+  for (let y = 0; y < w; y++, yield) for (let x = 0; x < w; x++) {
     const v = 205 + Assets.fbm(x / w * 8, y / w * 8, 4, 31, 8) * 40 + (Assets.hash(x, y, 5) - 0.5) * 22, i = (y * w + x) * 4;
     img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, v)); img.data[i + 3] = 255;
   }
@@ -178,11 +181,12 @@ function roads(B, groundAt, shown) {
 /** The middle of district (i, j). */
 const centre = (i, j) => [(i + 0.5 + (Assets.hash(i + 50, j + 50, 41) - 0.5) * 0.6) * DISTRICT, (j + 0.5 + (Assets.hash(i + 50, j + 50, 42) - 0.5) * 0.6) * DISTRICT];
 
-function districts(B, { groundAt, cellAt, urban, free, shown }) {
+function* districts(B, { groundAt, cellAt, urban, free, shown }) {
   const mats = townMaterials(), n = Math.ceil(REACH / DISTRICT) + 1;
   for (let i = -n; i < n; i++) for (let j = -n; j < n; j++) {
     const [cx, cz] = centre(i, j), d = Math.hypot(cx, cz);
     if (d > REACH + DISTRICT) continue;
+    yield;
     const around = [];
     for (let a = -2; a <= 2; a++) for (let b = -2; b <= 2; b++) if (a || b) around.push(centre(i + a, j + b));
     // Streets `row` apart, houses `step` wide along them, a side street every fifth house

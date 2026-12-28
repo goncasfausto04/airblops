@@ -9,6 +9,8 @@
  * its beam. The same on every preset. Moving ones (zombies' eyes) are one instanced mesh; they never grow with distance,
  * so they stay within what shows of the body.
  *
+ * haloQueue(), setHaloQueue(q): what is queued so far, put aside while a half-built map waits (world/index.js).
+ *
  * API: addHalo(at, color, size, to, always) queue one: its middle, a hex colour, its radius in metres, the way its lamp
  *      faces (null, or straight down: all round), always: by day too; buildHalos(parent) the queued ones as a mesh, once per
  *      map; haloMood(name) 'day' puts them out; movingHalos(scene, max) -> { begin(), add(at, color, size, to), end() },
@@ -16,7 +18,8 @@
  */
 import * as THREE from 'three';
 
-const queued = [], haze = { value: 0 };
+let queued = [];
+const haze = { value: 0 };
 
 /** near, far and pull in metres (see above); far 0: a halo gets smaller with distance like anything else. */
 const material = ({ near, far, pull }) => new THREE.ShaderMaterial({
@@ -53,6 +56,9 @@ const LAMP = { near: 6, far: 26, pull: 0.35 };
 const mat = material(LAMP), alwaysMat = material(LAMP), movingMat = material({ near: 2.5, far: 0, pull: 0.12 });
 mat.visible = movingMat.visible = false;   // (day, until haloMood says otherwise)
 const readHaze = (renderer, scene) => { haze.value = scene.fog?.density || 0; };
+
+export const haloQueue = () => queued;
+export function setHaloQueue(q) { queued = q || []; }
 
 export function addHalo(at, color, size, to = null, always = false) {
   const c = new THREE.Color(color).convertLinearToSRGB();   // (added to the finished picture, so in its own colours)

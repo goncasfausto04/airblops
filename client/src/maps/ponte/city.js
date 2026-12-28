@@ -76,7 +76,7 @@ export function wallsMeet(a, b) {
   return [0, 1].some((m) => Math.abs(at[1 - m]) < A[1 - m] + half[1 - m] && [-1, 1].some((side) => Math.abs(side * at[m] + half[m] - A[m]) < near + skew * half[1 - m]));
 }
 
-export function city(B, M) {
+export function* city(B, M) {
   const mats = townMaterials(), built = new Map(), square = (v) => Math.round(v / 40);
   // Keeps a building and returns true, or false when a wall of it would meet a neighbour's in one plane
   const fits = (b) => {
@@ -88,6 +88,7 @@ export function city(B, M) {
   const { coords, n, c: cls, l } = grid();
   const isTown = (v) => v === CLS.urban || v === CLS.industrial;
   for (let iz = 0; iz < n - 1; iz++) for (let ix = 0; ix < n - 1; ix++) {
+    if (!ix) yield;
     const ks = [iz * n + ix, iz * n + ix + 1, (iz + 1) * n + ix, (iz + 1) * n + ix + 1];
     const kinds = ks.map((k) => cls[k] >> 5);
     const x0 = coords[ix], x1 = coords[ix + 1], z0 = coords[iz], z1 = coords[iz + 1];

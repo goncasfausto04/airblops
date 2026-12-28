@@ -10,8 +10,9 @@
  *
  * API
  *   MODE_ART              [{ mode, map }]: the pictures to take, in order
- *   renderModeArt(mode)   -> a JPEG data URL, or null when the GPU can't read back;
- *                         its map has to be the one showing (backdrop.js onEmptyMap)
+ *   modeArt(mode, onMap)  a generator, a small piece of work per step, that returns a JPEG data URL (null when the GPU
+ *                         can't read back); onMap(fn) runs fn with the picture's map showing (backdrop.js onEmptyMap)
+ *   renderModeArt(mode)   the same all at once, on the map that is showing (dev builds)
  *   skinSwatches()        -> { [skin]: a JPEG data URL }: a plate in each weapon skin, for the Armoury's list ({} when
  *                         the GPU can't read back); in a small scene of its own, so any map may be showing
  */
@@ -22,6 +23,7 @@ import { S } from '../core/state.js';
 import { coatMaterial, setRest } from '../weapons/skins.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
+import { render } from './renderer.js';
 
 const W = 640, H = 800;   // picture size (the tiles are 4:5)
 
@@ -101,8 +103,8 @@ function capture(shot) {
   return picture;
 }
 
-/** Colour grade: a tint over the midtones, crushed shadows, a vignette and a little film grain. */
-function grade({ canvas, ctx }, g) {
+/** Colour grade: a tint over the midtones, crushed shadows, a vignette and a little film grain. In turns. */
+function* grade({ canvas, ctx }, g) {
   ctx.globalCompositeOperation = 'soft-light';
   ctx.fillStyle = g.tint; ctx.fillRect(0, 0, W, H);
   ctx.globalCompositeOperation = 'multiply';
@@ -112,43 +114,67 @@ function grade({ canvas, ctx }, g) {
   v.addColorStop(1, `rgba(0,0,0,${g.vignette})`);
   ctx.globalCompositeOperation = 'source-over';
   ctx.fillStyle = v; ctx.fillRect(0, 0, W, H);
+  yield;
   const img = ctx.getImageData(0, 0, W, H), d = img.data;
   for (let i = 0; i < d.length; i += 4) {
     const n = (Math.random() - 0.5) * 14;
     d[i] += n; d[i + 1] += n; d[i + 2] += n;
   }
   ctx.putImageData(img, 0, 0);
+  yield;
   return canvas.toDataURL('image/jpeg', 0.85);
 }
 
+/** How long one step of getting the subjects ready may take, in milliseconds. */
+const STEP = 6;
+/** Take the picture on its map; the page's own view is drawn again at once, so nothing flickers. */
+const take = (shot, onMap, put, away) => {
+  const picture = onMap(() => { put(); try { return capture(shot); } finally { away(); } });
+  render(false);
+  return picture;
+};
+
 /** A picture with operators posed on the map. */
-function operatorsArt(shot) {
-  const scene = S.three.scene;
-  const ops = shot.operators.map(([skin, gun, x, z, speed, phase, pitch, turn = 0], i) => {
-    const o = Characters.create(skin, gun, i);
-    o.position.set(x, 0, z);
-    o.rotation.y = yawTo(x, z, shot.cam, turn);
-    o.userData.rig.phase = phase;
-    Characters.animate(o.userData.rig, 0.001, { speed, pitch });
-    scene.add(o);
-    return o;
-  });
-  try { return grade(capture(shot), shot.grade); } finally { ops.forEach((o) => Characters.dispose(o)); }
+function* operatorsArt(shot, onMap) {
+  const ops = new THREE.Group();
+  try {
+    for (const [i, [skin, gun, x, z, speed, phase, pitch, turn = 0]] of shot.operators.entries()) {
+      const o = Characters.create(skin, gun, i);
+      o.position.set(x, 0, z);
+      o.rotation.y = yawTo(x, z, shot.cam, turn);
+      o.userData.rig.phase = phase;
+      Characters.animate(o.userData.rig, 0.001, { speed, pitch });
+      ops.add(o);
+      yield;
+      while (!World.warm(o, performance.now() + STEP)) yield;
+    }
+    return take(shot, onMap, () => S.three.scene.add(ops), () => S.three.scene.remove(ops));
+  } finally { [...ops.children].forEach((o) => Characters.dispose(o)); }
 }
 
-function zombiesArt() {
-  const shot = SHOTS.zm;
-  Zombies.showcase(shot.zombies.map(([x, z, tier, speed, phase, attack]) => ({ x, z, tier, speed, phase, attack, yaw: yawTo(x, z, shot.cam, (Math.sin(x * 3.1) * 0.3)) })));
-  try { return grade(capture(shot), shot.grade); } finally { Zombies.showcase(null); }
+function* zombiesArt(shot, onMap) {
+  const poses = shot.zombies.map(([x, z, tier, speed, phase, attack]) => ({ x, z, tier, speed, phase, attack, yaw: yawTo(x, z, shot.cam, (Math.sin(x * 3.1) * 0.3)) }));
+  while (!Zombies.warm(performance.now() + STEP)) yield;
+  return take(shot, onMap, () => Zombies.showcase(poses), () => Zombies.showcase(null));
+}
+
+/** One tile's picture; a failure (no read-back on this GPU) leaves the tile on its plain background. */
+export function* modeArt(mode, onMap = (fn) => fn()) {
+  const shot = SHOTS[mode];
+  try {
+    const picture = yield* (shot.zombies ? zombiesArt : operatorsArt)(shot, onMap);
+    yield;
+    return yield* grade(picture, shot.grade);
+  } catch { return null; }
+}
+/** All of it now, on the map that is showing. */
+function renderModeArt(mode) {
+  const steps = modeArt(mode);
+  for (;;) { const { done, value } = steps.next(); if (done) return value; }
 }
 
 /** The tiles' pictures, in the order they are taken (the first two modes first), each on its own map. */
 export const MODE_ART = [{ mode: 'mp', map: 'aeroporto' }, { mode: 'zm', map: 'ponte' }, { mode: 'ar', map: 'escritorio' }];
-
-/** One tile's picture; a failure (no read-back on this GPU) leaves the tile on its plain background. */
-export function renderModeArt(mode) {
-  try { return mode === 'zm' ? zombiesArt() : operatorsArt(SHOTS[mode]); } catch { return null; }
-}
 
 const SWATCH = { w: 144, h: 80 };
 /** How much of the gun a swatch shows (metres along it) and around where (z): most skins a hand's width. */

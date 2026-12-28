@@ -22,27 +22,27 @@ import { ground, perimeter } from './site.js';
 import { showHouse } from './show-house.js';
 import { terrain } from './terrain.js';
 
-function build(B) {
+function* build(B) {
   const M = B.mats;
   B.setBounds(-HALF_X, HALF_X, -HALF_Z, HALF_Z);
-  ground(B, M);
-  perimeter(B, M);
-  showHouse(B, M, -1);
-  showHouse(B, M, +1);
-  bunting(B, M);
-  bus(B, M);
-  midLanes(B, M);
-  convoyLane(B, M);
-  wreckLane(B, M);
-  yards(B, M);
-  dressing(B, M);
-  bridge(B, M);
-  terrain(B, M);
-  city(B, M);
-  landmarks(B, M);
-  cristoRei(B, M);
-  a380(B, M);
-  gameplayData(B);
+  ground(B, M); yield;
+  perimeter(B, M); yield;
+  showHouse(B, M, -1); yield;
+  showHouse(B, M, +1); yield;
+  bunting(B, M); yield;
+  bus(B, M); yield;
+  midLanes(B, M); yield;
+  convoyLane(B, M); yield;
+  wreckLane(B, M); yield;
+  yards(B, M); yield;
+  dressing(B, M); yield;
+  bridge(B, M); yield;
+  terrain(B, M); yield;
+  yield* city(B, M);
+  landmarks(B, M); yield;
+  cristoRei(B, M); yield;
+  a380(B, M); yield;
+  gameplayData(B); yield;
 }
 
 export const MapPonte = {

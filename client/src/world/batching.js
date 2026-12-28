@@ -17,17 +17,26 @@
  * each other it leaves a blot), and o.lampSize, how wide it spreads there in metres. Its material has userData.lamp, so it
  * doesn't shade itself. addLight() is a light with no part (a fire). o.night: it is only lit at night. o.halo: the radius
  * in metres of the glow drawn round it (halos.js) at night, o.haloColor its colour, o.haloDay: by day too.
+ *
+ * A map is built in turns (world/index.js), so what is queued so far can be put aside: queueState(), setQueueState(s)
+ * (null: empty queues). flush() is a generator: it pauses after each mesh.
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
-import { addHalo } from './halos.js';
+import { addHalo, haloQueue, setHaloQueue } from './halos.js';
 
-const batches = new Map();
+let batches = new Map(), lamps = [], loose = [];   // (batches: key -> { mat, cast, low, items })
+/** Everything queued so far, halos too, for a map that is only half built. */
+export const queueState = () => ({ batches, lamps, loose, halos: haloQueue() });
+export function setQueueState(s) {
+  ({ batches, lamps, loose } = s || { batches: new Map(), lamps: [], loose: [] });
+  setHaloQueue(s?.halos);
+}
 /** Dev builds opened by a harness: every part remembers the lines that queued it (mesh.userData.items, tools/lib/flicker.mjs). */
 const TRACE = import.meta.env.DEV && !!globalThis.__traceGeometry;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 
-const lamps = [], _c = new THREE.Vector3(), _col = new THREE.Color();
+const _c = new THREE.Vector3(), _col = new THREE.Color();
 /**
  * A light of `strength` and a hex colour, `size` metres across, that no part shows. o: to (the way it shines, a unit
  * vector; all round without), night (only then), halo (its glow's radius), haloDay (by day too).
@@ -80,7 +89,6 @@ export function vis(geo, mat, x, y, z, o = {}) {
   addGeo(geo, mat, compose(x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, o.sx || 1, o.sy || 1, o.sz || 1, o.order || 'XYZ'), o);
 }
 /** Queue a ready-made mesh (one with its own vertex attributes, e.g. terrain) to be added at flush. */
-const loose = [];
 export function addMesh(mesh) { loose.push(mesh); }
 const _ab = new THREE.Vector3(), _ac = new THREE.Vector3(), _n = new THREE.Vector3();
 /** Whether triangle abc shows its front to any point of the box v: [x0, x1, y0, y1, z0, z1]. */
@@ -114,22 +122,22 @@ function pieces(items) {
 /**
  * Merge every batch into meshes and add them (and the loose meshes) to `parent` (the map's group). view: the box the
  * camera stays in, or nothing to keep every triangle. Track deck visibility and static non-casters separately, and hand
- * over the lamps.
+ * over the lamps. In turns: a pause after each mesh.
  */
-export function flush(parent, view = null) {
+export function* flush(parent, view = null) {
   const lows = [], nonCasters = [];
   loose.forEach((m) => parent.add(m));
   loose.length = 0;
-  batches.forEach((b) => {
+  for (const b of batches.values()) {
     const cull = view && !b.cast && b.mat.side === THREE.FrontSide;
     b.items.forEach((it) => {
       if (!cull && it.deck === undefined) return;
       it.keep = (p, q, r) => (it.deck === undefined || (Math.max(p.y, q.y, r.y) <= it.deck) === it.low) && (!cull || faces(view, p, q, r));
     });
     // (what you see through keeps its one mesh: its parts are drawn in the order they were queued)
-    (b.mat.transparent ? [b.items] : pieces(b.items)).forEach((items) => {
+    for (const items of b.mat.transparent ? [b.items] : pieces(b.items)) {
       const geo = Assets.mergeGeometries(items, !!b.mat.vertexColors);
-      if (!geo.index.count) return;
+      if (!geo.index.count) continue;
       const mesh = new THREE.Mesh(geo, b.mat);
       mesh.castShadow = mesh.userData.still = b.cast;   // (still: its shadow is drawn once, sun-shadows.js)
       mesh.receiveShadow = !b.mat.transparent && !b.mat.userData.noShadow;
@@ -143,8 +151,9 @@ export function flush(parent, view = null) {
         geo.boundingBox.expandByScalar(0.01);
         nonCasters.push(mesh);
       }
-    });
-  });
+      yield;
+    }
+  }
   batches.clear();
   return { lows, nonCasters, lamps: lamps.splice(0) };
 }

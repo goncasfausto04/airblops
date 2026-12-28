@@ -3,12 +3,10 @@
  *
  *   soldierMaterial(skinKey, tone)   the MeshStandardMaterial (skinned) of a colour scheme and skin tone
  *   lensMaterial(skinKey)            its goggles' lens
- *   PAL                              palette slots: which colour a part takes
- *   WEAVE                            surface kinds
  *
  * Every soldier shares the same meshes (body.js, gear.js): the colours live here, as a small palette, so a
  * colour scheme is a material and not another mesh. Each vertex carries:
- *   sA  x palette slot   y roughness   z how much camouflage (0-1)   w surface kind (WEAVE)
+ *   sA  x palette slot (PAL)   y roughness   z how much camouflage (0-1)   w surface kind (WEAVE, parts.js)
  *   sB  x occlusion      y cloth folds (0-1)   z distance inside the balaclava's eye opening (metres)   w glow
  *
  * Patterns are projected along the three axes of the bind pose, so they follow the body as it moves.
@@ -16,9 +14,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
-
-export const PAL = { uniform: 0, vest: 1, gear: 2, helmet: 3, strap: 4, boot: 5, rubber: 6, bala: 7, accent: 8, steel: 9 };
-export const WEAVE = { cloth: 0, cordura: 1, smooth: 2, leather: 3 };
+import { PAL } from './parts.js';
 
 const SKINS = {
   A: { uniform: 0x3c4759, vest: 0x232a35, gear: 0x2f3947, helmet: 0x354052, accent: 0x28608a, visor: 0x6fb4d8 },
@@ -111,6 +107,7 @@ export function soldierMaterial(skinKey, tone = 0) {
   const pal = Object.keys(PAL).map((k) => new THREE.Color(s[k]));
   const mat = new THREE.MeshStandardMaterial({ roughness: 1, metalness: 0, skinning: true });
   mat.envMapIntensity = 0.4;
+  Object.assign(mat, { weaveMap: textures.weave, printMap: textures.print });   // (where world/warm.js finds them)
   mat.extensions = { derivatives: true };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uWeave: { value: textures.weave }, uPrint: { value: textures.print }, uPal: { value: pal }, uSkin: { value: new THREE.Color(TONES[tone % 3]) } });

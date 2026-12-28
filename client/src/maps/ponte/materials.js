@@ -68,15 +68,16 @@ const WEAR = [75, 60];
  */
 function wearTex() {
   const { hash, fbm } = Assets, W = 1024, H = 1024, X = W / WEAR[0], Z = H / WEAR[1];
-  return Assets.canvasTex(W, (ctx) => {
+  return Assets.canvasTex(W, function* (ctx) {
     const img = ctx.createImageData(W, H);
-    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    for (let y = 0; y < H; y++, yield) for (let x = 0; x < W; x++) {
       const n = fbm((x / W) * 6, (y / H) * 22, 1e6, 61, 3), m = fbm((x / W) * 18, (y / H) * 14, 18, 62, 3), i = (y * W + x) * 4;
       // (the streaky layer isn't periodic: fade it out at the ends, where the map repeats)
       const g = 128 + (n - 0.5) * 62 * Math.min(1, Math.min(x, W - x) / 90) + (m - 0.5) * 45;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = g; img.data[i + 3] = 255;
     }
     ctx.putImageData(img, 0, 0);
+    yield;
     const z = (m) => (m + WEAR[1] / 2) * Z;
     const band = (at, wide, a, light) => {
       const g = ctx.createLinearGradient(0, z(at - wide / 2), 0, z(at + wide / 2)), c = light ? '235,230,220' : '20,19,18';
@@ -106,6 +107,7 @@ function wearTex() {
       ctx.fillStyle = i % 4 ? 'rgba(24,22,20,0.28)' : 'rgba(225,213,192,0.38)';
       ctx.fillRect(hash(i, 1, 64) * W, z(seam + offset * 0.36), 1 + hash(i, 2, 64) * 4, 1.4);
     }
+    yield;
     // Tyre marks where drivers braked and swerved
     ctx.lineCap = 'round';
     [[8, 5, 22, 8.5], [30, -6, 46, -9.4], [48, 17, 63, 21.5], [12, -13, 27, -13.6], [55, -18, 68, -21], [26, 13, 40, 17.5]].forEach(([x0, z0, x1, z1]) => [-0.75, 0.75].forEach((d) => {
@@ -118,6 +120,7 @@ function wearTex() {
 /** The asphalt with the wear map multiplied in (the road is batched in world space, so a vertex's x and z place it). */
 function roadMat() {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, ...raised(roadTex(), 2.2, { rough: 0.3 }), roughness: 0.95 }), wear = { value: wearTex() };
+  m.wearMap = wear.value;   // (where world/warm.js finds it)
   m.onBeforeCompile = (sh) => {
     sh.uniforms.wearMap = wear;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vWear;')
@@ -130,9 +133,9 @@ function roadMat() {
 
 /** Road paint: white, worn through to the asphalt in specks and where the tyres cross it. */
 function paintTex() {
-  const c = Assets.canvasTex(256, (ctx, w) => {
+  const c = Assets.canvasTex(256, function* (ctx, w) {
     const img = ctx.createImageData(w, w);
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    for (let y = 0; y < w; y++, yield) for (let x = 0; x < w; x++) {
       const n = Assets.fbm((x / w) * 14, (y / w) * 14, 14, 71, 4), b = Assets.vnoise((x / w) * 4, (y / w) * 4, 4, 72), i = (y * w + x) * 4;
       // Coarse missing flakes with pinholes and dark grit at the exposed edges.
       const grit = Assets.hash(x, y, 73), wear = n + (b - 0.5) * 0.29 + (grit - 0.5) * 0.22;
@@ -151,9 +154,9 @@ function paintTex() {
  */
 function steelTex() {
   const { hash, fbm } = Assets;
-  return Assets.canvasTex(512, (ctx, w) => {
+  return Assets.canvasTex(512, function* (ctx, w) {
     const img = ctx.createImageData(w, w), half = w / 2;
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    for (let y = 0; y < w; y++, yield) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, run = fbm((x / w) * 40, (y / w) * 3, 1e6, 81, 3), n = fbm((x / w) * 7, (y / w) * 7, 7, 82, 3);
       // Chips cluster at plate laps. Use the same noise for streaks below the exposed steel.
       const edge = Math.min(x % half, y % half, half - x % half, half - y % half);

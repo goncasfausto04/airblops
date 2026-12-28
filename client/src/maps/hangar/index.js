@@ -20,12 +20,12 @@ import { wrecks } from './wrecks.js';
 
 export const MapHangar = {
   ID: 'hangar', NAME: 'Hangar', SHORT: 'Hangar', DESC: '', LABELS: [],
-  build(B) {
+  * build(B) {
     B.setBounds(-12, 12, -12, 12);
-    shell(B, B.mats);
-    wrecks(B, B.mats);
-    dressing(B, B.mats);
-    air(B);
+    shell(B, B.mats); yield;
+    wrecks(B, B.mats); yield;
+    dressing(B, B.mats); yield;
+    air(B); yield;
   },
   update: updateAir,
   setGraphics: (q) => setAir(q.sky !== 'lite'),

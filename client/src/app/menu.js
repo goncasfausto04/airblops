@@ -31,8 +31,8 @@
  *   showRoom()         Net's onRoomChange: the server, its players or the connection changed
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
- *   paintNextTile()    takes the next mode tile's picture on its map (Main, after the menu shows); false when none are left
- *   nextTileMap()      that map, for Main to build first
+ *   paintNextTile()    one step of the next mode tile's picture, on its map (Main, after the menu shows); false when none are left
+ *   nextTileMap(n)     that map, for Main to build first, or the one `n` tiles later
  *   (the level, its class locks and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
@@ -53,9 +53,9 @@ import { adminAvailable, wireAdmin } from './admin.js';
 import { loadoutParts, openArmoury, syncArmoury, wireArmoury, wireLoadout } from './armoury.js';
 import { inMatch, setLoadoutPicker, setPause } from './controls.js';
 import { openKeys, wireKeys } from './keys.js';
-import { serverWait } from './loading.js';
+import { mapReady, serverWait } from './loading.js';
 import { showLogin } from './login.js';
-import { MODE_ART, renderModeArt } from './menu-art.js';
+import { MODE_ART, modeArt } from './menu-art.js';
 import { closePatchNotes, wirePatchNotes } from './patch-notes.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
@@ -73,13 +73,15 @@ let mode = Object.keys(PROFILE_MODE).find((m) => PROFILE_MODE[m] === Config.prof
 const online = () => Net.mode() === 'online';
 const modeScreen = () => (mode === 'ffa' ? 'mp' : mode);
 /** On a mode's last screen, the one with Deploy? */
-const onModeScreen = () => screen === 'mp' || screen === 'zm' || screen === 'ar';
+const MODE_SCREENS = ['mp', 'zm', 'ar'];
+const onModeScreen = () => MODE_SCREENS.includes(screen);
 
 // ---------------------------------------------------------------------------
 // Navigation
 // ---------------------------------------------------------------------------
 /** Switch the menu screen. */
 function go(name, sound = true) {
+  if (MODE_SCREENS.includes(name) && !mapReady(chosenMap(), mapFor(chosenMap()).NAME, () => go(name, sound))) return;
   if (screen === 'servers' && name !== 'servers') closeServers();
   if (name !== 'armoury') armouryFrom = null;
   screen = name;
@@ -211,6 +213,7 @@ let cardMap = null;
 function syncMapCard() {
   if (!onModeScreen()) return;   // (the card isn't showing, and its plan needs the map built)
   const id = chosenMap();
+  if (!mapReady(id, mapFor(id).NAME, showRoom)) return;
   setBackdropMap(id);
   if (id === cardMap) return;
   cardMap = id;
@@ -270,15 +273,18 @@ export function showRoom() {
 }
 
 /**
- * Take the next mode tile's picture on its map. Main calls it a moment after the menu shows, once per map with a pause
- * between, each time the map is ready (World.prepare), until it returns false: none left.
+ * Work on the next mode tile's picture, a small step (menu-art.js modeArt). Main calls it in turns on the menu, while the
+ * picture's map is ready (World.prepare), until it returns false: none left.
  */
 const artLeft = [...MODE_ART];
-export const nextTileMap = () => artLeft[0]?.map;
+let art = null;   // the picture being taken
+export const nextTileMap = (after = 0) => artLeft[after]?.map;
 export function paintNextTile() {
-  const next = artLeft.shift();
+  const next = artLeft[0];
   if (!next) return false;
-  const url = onEmptyMap(next.map, () => renderModeArt(next.mode));
+  art ||= modeArt(next.mode, (fn) => onEmptyMap(next.map, fn));
+  const { done, value: url } = art.next();
+  if (done) { artLeft.shift(); art = null; }
   if (url) U.$(`mode-${next.mode}`).querySelector('.mt-art').style.backgroundImage = `url(${url})`;
   return artLeft.length > 0;
 }

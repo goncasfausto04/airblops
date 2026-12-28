@@ -26,18 +26,19 @@ const metal = { surface: 'metal' };
 const c0 = { cast: false };
 const YELLOW = 0xe0a51c, WHITE = 0xd2d5d9, CHASSIS = 0x3b4046;
 
-export function groundEquipment(B, M) {
+export function* groundEquipment(B, M) {
   stairsTruck(B, M, AC.doors[3]);
-  cateringTruck(B, M, AC.doors[1]);
+  cateringTruck(B, M, AC.doors[1]); yield;
   cargoLoader(B, M, 15.6, 7.6);
   rampTruck(B, M, -14.8, 6.9, 0);
   vehicleShade(B.frame(-14.8, 6.9, 0), 3.1, 5.7, [-1.28, 1.28], 0.82, 0.34, 0.24);
   pushbackTug(B, M, 32.6, 0);
-  gpu(B, M, 26.2, 4.6);
+  gpu(B, M, 26.2, 4.6); yield;
   hydrantTruck(B, M, -2.2, -14.6);
   fireTender(B, M, 39.8, 9.5);
   apronBus(B, M, 29, 23.2);
 
+  yield;
   // Baggage trains: a tractor pulling carts and ULD dollies
   baggageTrain(B, M, -6, 20.5, 0, ['cart', 'cart', 'uld']);
   baggageTrain(B, M, -26, -19.6, Math.PI, ['uld', 'uld', 'cart']);
@@ -47,6 +48,7 @@ export function groundEquipment(B, M) {
   [[12.4, -18.4], [-14.4, -27.4], [40.5, -29.6]].forEach(([x, z], i) => B.props.pallet(x, z, 0.2 * i - 0.2, 1.1 + 0.2 * i));
   [[-37.2, 22.2], [-36, 24]].forEach(([x, z], i) => B.props.crate(x, z, 1.1 + (i % 2) * 0.2, 0, i * 0.4));
 
+  yield;
   // The army on the apron: sandbag nests, trucks, a follow-me car and an airport police car
   sandbagNest(B, 37.6, 17.6, 0.3);
   sandbagNest(B, -30.4, -26.2, 0);
@@ -63,7 +65,7 @@ export function groundEquipment(B, M) {
     vehicleShade(B.frame(x, z, ry), 2.9, 5.7, [-1.33, 1.33], 0.76, o.burnt ? 0.25 : 0.31, 0.2);
   });
   B.props.scorch(-20.6, -12.4, 4.5, 0.6);
-  B.props.scorch(23.4, 19.2, 3.8, 1.2);
+  B.props.scorch(23.4, 19.2, 3.8, 1.2); yield;
 }
 
 // ---------------------------------------------------------------------------

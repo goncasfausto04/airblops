@@ -151,9 +151,9 @@ const FOAM = 110;
 /** Foam clinging to the waterline and trailing off in torn patches, in the aircraft's own plan (x along the hull). */
 function foamMaterial() {
   const S = 512, box = (x, z, x0, x1, w) => Math.hypot(Math.max(0, x0 - x, x - x1), Math.max(0, Math.abs(z) - w));
-  const tex = Assets.canvasTex(S, (ctx) => {
+  const tex = Assets.canvasTex(S, function* (ctx) {
     const img = ctx.createImageData(S, S);
-    for (let j = 0; j < S; j++) for (let i = 0; i < S; i++) {
+    for (let j = 0; j < S; j++, yield) for (let i = 0; i < S; i++) {
       const x = (i / S - 0.5) * FOAM, z = (j / S - 0.5) * FOAM, u = i / S, v = j / S;
       const lead = -11 + Math.abs(z) * 0.72;
       const d = Math.min(box(x, z, -33, 15, 3.3), box(x, z, 19, 33, 2.6), Math.abs(z) < 21 ? Math.max(0, lead - x, x - 10.5) : 99);

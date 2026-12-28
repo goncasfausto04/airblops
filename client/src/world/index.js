@@ -9,18 +9,18 @@
  *
  * Lifecycle
  *   World.init(scene, renderer)   lights, sky, image-based lighting, fog, falling ash
- *   World.buildMap(id, map, scene)   build a map (map.build(World.B) adds ground, meshes,
- *                                 colliders, spawns, POIs, routes), merge its batches into its
- *                                 own group, build its nav grid & minimap footprints; it
- *                                 becomes the active map
- *   World.register(id, map, scene)   a map to build later: in the background (prepare), or
- *                                 at once when useMap or mapInfo first needs it (the active map
- *                                 stays active)
+ *   World.register(id, map)       a map to build later, in turns or when something needs it
+ *   World.build(id, until)        build it (map.build(World.B) adds ground, meshes, colliders, spawns, POIs, routes;
+ *                                 finish() merges its batches into its own group and makes its nav grid & minimap
+ *                                 footprints) until performance.now() reads `until`, or all of it now; true once it
+ *                                 is whole. It stays hidden and the active map stays active. useMap and mapInfo
+ *                                 finish whatever is left
+ *   World.built(id, mood?)        whether prepare() has nothing left to do for it: it can show at once
  *   World.useMap(id)              switch the active map: its group shows, the others hide, and
  *                                 the shared data (colliders, spawns, nav grid, glass) is swapped
  *   World.mapId(), World.map()    the active map's id and module
  *   World.mapInfo(id)             { map, footprints, bounds } of any built map (menu previews)
- * A map module: { ID, NAME, build(B), LABELS, DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
+ * A map module: { ID, NAME, *build(B) (a generator: `yield` after each part, none over about 20 ms), LABELS, DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
  *                 VIEW?: [x0, x1, y0, y1, z0, z1] (the space its cameras stay in: faces turned away from all of it
  *                 are left out), DECK?: the camera height under which what was queued below o.deck is hidden,
  *                 LIGHT?: an indoor map's light, MIST?: its low mist by day and at night (mist.js), AIR?: [x0, x1, y0, y1, z0, z1], the space its soft light is worked
@@ -55,7 +55,9 @@
  *
  * Soft light (world/light-volume.js): worked out on the graphics card, a little per frame, once a map is built;
  * the day's and the night's each on their own, the night's when it is first asked for
- *   prepare(id, mood = 'day')     build a map if it isn't yet and work on its light; true once both are done
+ *   prepare(id, mood = 'day', ms, next)   a short turn (TURN, or `ms`) of building a map, getting it ready to be drawn, then its
+ *                                 light (and building the map `next` meanwhile); true once all are done
+ *   warm(root, until)             a turn of getting anything else ready for its first draw (warm.js); true once it is
  *   finishLight()                 all that is left of the active map's in the current mood, at once (before a match)
  *   lightFrom(camera, near, open) in the onBeforeRender of any other scene that is drawn: the world's camera it is
  *                                 seen from, or a light of its own
@@ -93,7 +95,7 @@
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { airfoilLoft, latheX } from './aircraft.js';
-import { addLight, addMesh, flush, vis } from './batching.js';
+import { addLight, addMesh, flush, queueState, setQueueState, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
 import { getEnv, getMood, getSun, initEnvironment, lightOf, setGraphics, setLight, setMood as setEnvMood, setShadowBox, update as updateEnvironment } from './environment.js';
 import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
@@ -107,11 +109,12 @@ import { props } from './props.js';
 import { SUN_DIR, bounds, colliders, footprints, pois, restoreState, routes, setBounds, snapshotState, spawns } from './state.js';
 import { drawSunShadows, staleShadows } from './sun-shadows.js';
 import { decalTex, signTex } from './textures.js';
+import { warm as warmSteps } from './warm.js';
 
-let renderer = null;
+let renderer = null, scene = null;
 /** Lights, sky, environment, fog and materials. Call before building a map. */
-function init(scene, r) {
-  renderer = r;
+function init(into, r) {
+  renderer = r; scene = into;
   // (on the scene, not in the frame loop: the menu's pictures are drawn on their own)
   scene.onBeforeRender = (r128, _, camera) => { lightFrom(camera); mistFrom(camera); drawSunShadows(r128, scene, camera, getSun()); cullBatches(r128, scene, camera); };
   scene.onAfterRender = restoreBatches;
@@ -119,16 +122,18 @@ function init(scene, r) {
   initEnvironment(scene, r);
 }
 
-/** Merge batches, then derive navigation and minimap data from the colliders. */
-function finish(parent, map) {
+/** Merge batches, then derive navigation and minimap data from the colliders. In turns. */
+function* finish(parent, map) {
   colliders.forEach((c) => {
     if (!c.map || !c.move || c.maxY < 0.9 || c.minY > 1.5 || c.hx * c.hz < 0.04) return;
     footprints.push({ cx: c.cx, cz: c.cz, hx: c.hx, hz: c.hz, rotY: c.rotY, h: c.maxY });
   });
-  const batches = flush(parent, map.VIEW);
+  const batches = yield* flush(parent, map.VIEW);
   map.bake?.(parent, colliders);  // static lighting on the merged, world-space vertices
+  yield;
   buildPanes(parent);
   buildHalos(parent);
+  yield;
   buildNav();
   routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });
   return batches;
@@ -183,23 +188,6 @@ function applyLook() {
   readLight();
 }
 
-/** Build `map` into its own group; it becomes the active map. */
-function buildMap(id, map, scene) {
-  if (active) { stash(); slots.get(active).group.visible = false; }
-  restoreState(null); setNavState(null); setGlassState(null);
-  const group = new THREE.Group();
-  group.name = `map-${id}`;
-  group.userData.stillGroup = true;   // (nothing in it moves and casts a shadow: sun-shadows.js)
-  scene.add(group);
-  map.build(B);
-  const batches = finish(group, map);
-  slots.set(id, { map, group, ...batches, state: null, nav: null, glass: null, lights: {} });
-  active = id;
-  applyLook();
-  map.setMood?.(getMood());
-  map.setGraphics?.(graphics);
-}
-
 let graphics = { air: 2e6 };
 /** Apply a preset's world side (environment.js), and tell every built map (its own effects). */
 function setWorldGraphics(q) {
@@ -217,28 +205,61 @@ function setMood(name) {
   readLight();
 }
 
-// ---- Maps built later (boot builds only the menu's map) ----
-const pending = new Map();   // id -> { map, scene }
+// ---- Building: in turns, the active map staying as it is ----
+const pending = new Map();   // id -> { map, half: { steps, group, data } once it is begun }
 
-function register(id, map, scene) { if (!slots.has(id)) pending.set(id, { map, scene }); }
+function register(id, map) { if (!slots.has(id)) pending.set(id, { map }); }
 
-/** Build a registered map now if it isn't built yet; the active map stays active. */
-function ensure(id) {
+/** What the world's modules share between them, the queues of a map being built included; putShared(null) empties it all. */
+const shared = () => ({ state: snapshotState(), nav: navState(), glass: glassState(), queue: queueState() });
+function putShared(s) { restoreState(s && s.state); setNavState(s && s.nav); setGlassState(s && s.glass); setQueueState(s && s.queue); }
+
+function* steps(map, group) {
+  yield* map.build(B);
+  return yield* finish(group, map);
+}
+
+/** Whether a turn has room for another step. One that takes long by itself says so before it starts, with `yield 'long'`: it gets a turn of its own. */
+const more = ({ done, value }, until) => !done && (until === Infinity || (value !== 'long' && performance.now() < until));
+
+/**
+ * Build a registered map until the clock reads `until` (performance.now(); nothing: all of it now); true once it is built.
+ * It takes the shared data over for the turn and gives it back, so the active map never notices; its own group joins the
+ * scene, hidden, when it is whole.
+ */
+function build(id, until = Infinity) {
   const p = pending.get(id);
-  if (!p) return;
+  if (!p) return true;
+  if (!p.half) {
+    const group = new THREE.Group();
+    group.name = `map-${id}`;
+    group.visible = false;
+    group.userData.stillGroup = true;   // (nothing in it moves and casts a shadow: sun-shadows.js)
+    p.half = { group, steps: steps(p.map, group), data: null };
+  }
+  const { map, half } = p, was = shared();
+  let turn;
+  putShared(half.data);
+  try {
+    do turn = half.steps.next(); while (more(turn, until));
+    half.data = shared();
+  } finally { putShared(was); }
+  if (!turn.done) return false;
   pending.delete(id);
-  const was = active;
-  buildMap(id, p.map, p.scene);
-  if (renderer) Assets.applyAnisotropy(renderer);
-  if (was) useMap(was);
+  scene.add(half.group);
+  const { state, nav, glass } = half.data;
+  slots.set(id, { map, group: half.group, ...turn.value, state, nav, glass, lights: {} });
+  Assets.applyAnisotropy(renderer);
+  map.setMood?.(getMood());
+  map.setGraphics?.(graphics);
+  return true;
 }
 
 /** Switch to a map (built first if it was only registered; unknown ids are ignored). */
 function useMap(id) {
-  ensure(id);
+  build(id);
   if (id === active || !slots.has(id)) return;
-  stash();
-  slots.get(active).group.visible = false;
+  if (active) { stash(); slots.get(active).group.visible = false; }
   const s = slots.get(id);
   restoreState(s.state); setNavState(s.nav); setGlassState(s.glass);
   s.group.visible = true;
@@ -248,17 +269,65 @@ function useMap(id) {
 
 /** Work on a map's soft light: a few directions (more on a preset that draws more anyway); true once it is done. */
 const moreLight = (light, n) => { const points = graphics.air || 2e6; return stepLight(renderer, light, n ?? Math.max(1, Math.round(points / 6e5)), points); };
-let pace = 2, turn = 0;   // directions a turn of prepare(), and when the last one began
-/** Build a map if it isn't yet, and work a little on its soft light in one mood; true once there is nothing left to do. */
-function prepare(id, name = 'day') {
-  if (pending.has(id)) { ensure(id); return false; }
-  const s = slots.get(id), light = s && lightIn(s, name);
+const warming = new Map();   // root -> what is left to do of it
+/** Get what stands under `root` ready to be drawn (warm.js) until the clock reads `until`; true once it is. */
+function warm(root, until = Infinity) {
+  if (!warming.has(root)) warming.set(root, warmSteps(renderer, scene, root));
+  const job = warming.get(root);
+  let step;
+  do step = job.next(); while (more(step, until));
+  if (step.done) warming.delete(root);
+  return step.done;
+}
+let fence = null;
+/** Whether the graphics card is still at the light it was last given: anything asked of it now would wait for that. */
+function cardBusy() {
+  if (!fence) return false;
+  const gl = renderer.getContext();
+  if (!gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) return true;
+  gl.deleteSync(fence);
+  fence = null;
+  return false;
+}
+/** A turn of the light in prepare(): true once it is done and the card has finished with it too. */
+function lightTurn(light, n) {
+  if (!lightDone(renderer, light)) {
+    moreLight(light, n);
+    const gl = renderer.getContext();
+    if (gl.fenceSync) { if (fence) gl.deleteSync(fence); fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0); gl.flush(); }
+  }
+  return lightDone(renderer, light) && !cardBusy();
+}
+/** How long a turn of prepare() works for, in milliseconds: with one part's overrun, well inside two frames. */
+const TURN = 8;
+let pace = 2, turn = 0;   // directions a turn of the light, and when the last one began
+/**
+ * Build a map if it isn't yet, get it ready to be drawn, and work on its soft light in one mood, for `ms`; true once there
+ * is nothing left to do. The light is the graphics card's work: meanwhile the turn goes on building the map `next`.
+ * (A longer turn than a frame has room for is for a loading screen: the light goes at full speed.)
+ */
+function prepare(id, name = 'day', ms = TURN, next = null) {
+  const until = performance.now() + ms;
+  if (!build(id, until)) return false;
+  const s = slots.get(id);
+  if (!s) return true;
+  if (!s.warm && !warm(s.group, until)) return false;
+  s.warm = true;
+  const light = lightIn(s, name);
   if (!light) return true;
-  // (the turns come 15 ms apart: while they do, take more on; a late one means the card or the scripts are busy)
+  const done = lightPart(light, ms);
+  if (!done && next && performance.now() < until) build(next, until);
+  return done;
+}
+/** prepare()'s part for the light. */
+function lightPart(light, ms) {
+  if (cardBusy()) return false;
+  if (ms > TURN) return lightTurn(light, 24);
+  // (the turns come one a frame: while they do, take more on; a late one means the card or the scripts are busy)
   const now = performance.now();
-  pace = now - turn < 24 ? Math.min(24, pace * 1.5) : Math.max(1, pace / 2);
+  pace = now - turn < 24 ? Math.min(24, pace * 1.25) : Math.max(1, pace / 2);
   turn = now;
-  return moreLight(light, Math.round(pace));
+  return lightTurn(light, Math.round(pace));
 }
 /** All that is left of the active map's soft light. */
 function finishLight() {
@@ -270,11 +339,17 @@ function finishLight() {
 
 /** A built map's preview data (the active one's live data). */
 function mapInfo(id) {
-  ensure(id);
+  build(id);
   const s = slots.get(id);
   if (!s) return null;
   if (id === active) return { map: s.map, footprints, bounds };
   return { map: s.map, footprints: s.state.footprints, bounds: s.state.bounds };
+}
+
+/** Whether prepare() has nothing left to do: the map can show at once. */
+function built(id, name = getMood()) {
+  const s = slots.get(id), light = s && lightIn(s, name);
+  return !!s?.warm && (!light || lightDone(renderer, light));
 }
 
 /** Per frame: the sky, the ash, and the active map's moving scenery. */
@@ -297,10 +372,10 @@ const B = {
 };
 
 export const World = {
-  init, buildMap, register, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
+  init, register, build, built, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
   resolveMovement, canRise, floorSurface, shotSpace, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
-  glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes, staleShadows, prepare, finishLight, lightFrom, sun: getSun,
+  glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes, staleShadows, warm, prepare, finishLight, lightFrom, sun: getSun,
   colliders, spawns, pois, routes, footprints, bounds, SUN_DIR,
   getEnv
 };

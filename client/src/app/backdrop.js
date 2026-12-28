@@ -21,7 +21,7 @@
  * stayed on the bridge whatever the map, and so did the map name beside the logo).
  *
  * API
- *   placeMenuOperators(scene)   once at boot: the hangar's squad
+ *   placeMenuOperators(scene)   once at boot: the hangar's squad;  squadGuns() -> the guns it carries
  *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gun'
  *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came)
  *   turnGun(radians)            the player turns it; it swings back slowly
@@ -68,6 +68,9 @@ const ORBIT = { rx: 31, rz: 23, h: 17 };
 
 /** Where the camera and the squad stand on the start, mode and server screens. */
 const HOME = MAPS[MENU_MAP].HOME;
+
+/** The guns the squad carries. */
+export const squadGuns = () => HOME.squad.map(([, gun]) => gun);
 
 /** The hangar's squad, idle, shown behind the start, mode and server screens. */
 export function placeMenuOperators(scene) {

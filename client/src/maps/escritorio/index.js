@@ -16,13 +16,13 @@ import { traffic } from './traffic.js';
 import { CEILING, HX, HZ, LABELS, NAME } from './layout.js';
 
 let outside = [];
-function build(B) {
+function* build(B) {
   B.setBounds(-HX, HX, -HZ, HZ);
-  building(B, B.mats);
-  furniture(B, B.mats);
-  city(B);
-  outside = [skyline(B), traffic(B)];
-  gameplayData(B);
+  building(B, B.mats); yield;
+  furniture(B, B.mats); yield;
+  yield* city(B);
+  outside = [skyline(B), traffic(B)]; yield;
+  gameplayData(B); yield;
 }
 
 export const MapEscritorio = {

@@ -61,9 +61,9 @@ export function terrain(B, M) {
 
 /** Neutral speckled detail texture: the vertex colours carry the hue. */
 function terrainMaterial() {
-  const tex = Assets.canvasTex(256, (ctx, w) => {
+  const tex = Assets.canvasTex(256, function* (ctx, w) {
     const img = ctx.createImageData(w, w);
-    for (let y = 0; y < w; y++) for (let x = 0; x < w; x++) {
+    for (let y = 0; y < w; y++, yield) for (let x = 0; x < w; x++) {
       const v = 205 + Assets.fbm(x / w * 8, y / w * 8, 4, 31, 8) * 40 + (Assets.hash(x, y, 5) - 0.5) * 22;
       const i = (y * w + x) * 4;
       img.data[i] = img.data[i + 1] = img.data[i + 2] = Math.max(0, Math.min(255, v)); img.data[i + 3] = 255;

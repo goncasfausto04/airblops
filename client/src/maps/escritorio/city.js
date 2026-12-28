@@ -28,7 +28,7 @@ export function land(x, z) {
   return STREET - t * 18 + hills;
 }
 
-export function city(B) {
+export function* city(B) {
   const paint = cityPaint(), S = soup();
   ground(B, paint);
   const own = cell(12);                                // our own building, for who looks down along it
@@ -37,6 +37,7 @@ export function city(B) {
     S.box(a, STREET, -HZ - 0.4, b, -0.35, HZ + 0.4, own, WHITE, { keep: true });
   }
   for (let c = 0; c < 30; c++) for (const s of [-1, 1]) for (let r = -7; r <= 3; r++) {
+    if (r === -7) yield;
     const x = s * (COL0 + c * PX), z = ROW0 + r * PZ, X = Math.abs(x);
     if (r < 0 && X < 45) continue;                                        // our own block
     if (z < -10 && X < 34 - z * 0.55) continue;                           // behind the wall without windows
@@ -45,7 +46,8 @@ export function city(B) {
     const d = Math.hypot(Math.max(0, X - HX), Math.max(0, z - BL / 2 - HZ, -HZ - z - BL / 2));
     if (d < 330) block(S, x, z, d, c * s * 37 + r); else farBlock(S, x, z, c * s * 37 + r);
   }
-  square(S); castle(S); church(S); trees(S); terraces(S);
+  yield;
+  square(S); castle(S); church(S); trees(S); terraces(S); yield;
   S.meshes(paint.atlas).forEach(B.mesh);
 }
 

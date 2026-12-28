@@ -49,6 +49,7 @@ export function createAsh(scene) {
   });
   points = new THREE.Points(geo, mat);
   points.frustumCulled = false;
+  points.userData.warm = true;
   scene.add(points);
 }
 
