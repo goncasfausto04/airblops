@@ -25,7 +25,10 @@
  * sending for ZM.hostTimeout seconds, the remaining player with the lowest id
  * takes the horde over where it stands; if two players host at once, the lower
  * id keeps it. A player joining mid-game waits briefly for the host, then gets
- * the round, the open doors, the crate's spot and the power-ups lying around.
+ * the round, the open doors, the crate's spot, and the power-ups and guns lying around.
+ *
+ * Players can drop their guns for each other (guns.js; the host says who gets one), and
+ * choose which number key holds which weapon (the inventory).
  *
  * Points, perks and weapons are each player's own (points are shown to the
  * others through the `state` message's score).
@@ -40,8 +43,12 @@
  *   blast(pos, radius, damage, skip, gun)   the local player's explosion (skip: a zombie it leaves alone)
  *   hurt(amount, fromPos)         damage to the local player (downs instead of killing)
  *   interact()                    F: buy, open, take; true when F was a use (no melee)
+ *   dropWeapon()                  put the gun in hand on the ground
+ *   toggleInventory(), placeWeapon(n)   open or close it; with it open, the weapon in hand goes under number n
+ *                                 (false: it is closed, so n is an ordinary weapon key)
  *   onNet(from, msg)              zstate / zevent from Net
  *   scoreboard(), results(), minimapDots()
+ *   groundGuns()                  the dropped guns lying about (tests)
  *   screaming()                   how many sprinters are screaming now (tests)
  *   admin.points(n), perks(), killAll(), round(n), drop(kind), doors(), down()
  *                                 the admin panel (testing): each marks the run cheated, returns a note
@@ -61,6 +68,7 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { Match } from '../match/match.js';
+import { Armoury } from '../match/armoury.js';
 import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -73,6 +81,7 @@ import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from '
 import { placesFor } from './places/index.js';
 import { PERKS, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
 import { hideBodies, initBodies, markBodies } from './bodies.js';
+import { addGun, clearGuns, gunInView, guns, initGuns, removeGun, restingPlace, updateGuns } from './guns.js';
 import { Spectate } from './spectate.js';
 import * as St from './stations.js';
 
@@ -85,10 +94,14 @@ const Z = {
   instakillUntil: 0, doubleUntil: 0,
   points: 0, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
   down: null, out: false, revive: null, station: null, fallen: null, prompt: null,
+  gun: null,                         // the dropped gun we look at
+  taking: null,                      // { id, until }: one we asked the host for
+  inv: null,                         // the inventory while open: { t, moved, held }
   crateRefunded: false, groanAt: 0, scrambleAt: 0, reported: false, best: null
 };
 const team = new Map();     // key ('self' | peer id) -> { key, pos, standing, name, peer }
 const paid = new Map();     // peer id -> { ok }: teammates we paid to bring back, until they are up (or the points come back)
+const INVENTORY_TIME = 5, INVENTORY_DONE = 1.2;   // seconds it stays open with nothing pressed, and after a move
 const _fwd = new THREE.Vector3(), _a = new THREE.Vector3(), _v = new THREE.Vector3();
 
 const now = U.now;
@@ -110,6 +123,7 @@ function init(s) {
   initModels(s);
   initDrops(s);
   initBodies(s);
+  initGuns(s);
 }
 
 // ---------------------------------------------------------------------------
@@ -123,11 +137,11 @@ function start() {
     host: null, waitT: 1.2, heardHost: now(), syncT: 0,
     dropSeq: Math.floor(Math.random() * 9e6), dropsThisRound: 0, instakillUntil: 0, doubleUntil: 0,
     points: ZM.startPoints, earned: 0, kills: 0, headshots: 0, downs: 0, revives: 0,
-    down: null, out: false, revive: null, station: null, fallen: null, prompt: null,
+    down: null, out: false, revive: null, station: null, fallen: null, gun: null, taking: null, inv: null, prompt: null,
     crateRefunded: false, groanAt: 0, scrambleAt: 0, reported: false, best: null
   });
   Z.synced.clear(); Z.picked.clear(); team.clear(); paid.clear();
-  Horde.reset(); clearDrops();
+  Horde.reset(); clearDrops(); clearGuns();
   St.resetStations(0);
   P.score = Z.points; P.kills = 0;
   const others = zmPeers();
@@ -144,7 +158,8 @@ function leave() {
   Z.on = false; Z.phase = 'idle'; Z.host = null;
   if (P.down) Player.setDowned(false);
   Spectate.stop();
-  Horde.reset(); hideAll(); clearDrops(); hideBodies();
+  Horde.reset(); hideAll(); clearDrops(); clearGuns(); hideBodies();
+  Z.inv = null; UI.inventory(null);
   St.setActive(false);
   Announcer.stop();
   Ambience.stop();
@@ -269,6 +284,8 @@ function update(dt) {
   updateScreams(dt, Z.phase === 'over');
   const seen = Spectate.target();   // (watching a teammate: their heartbeat, not ours)
   Ambience.update(dt, seen ? (seen.down ? 1 : 1 - seen.hp / ZM.playerHp) : P.down || P.dead ? 1 : 1 - P.hp / Math.max(1, P.maxHp));
+  updateGuns(dt);
+  updateInventory(dt);
   if (Z.phase === 'over') { hideBodies(); return; }
   updateLocal(dt, players);
   settlePaid(players);
@@ -286,7 +303,7 @@ function update(dt) {
 }
 
 function hostUpdate(dt, players) {
-  if (S.admin.freeze) { syncNewcomers(players); return; }   // the admin panel's freeze: no spawns, no moves, no clock
+  if (S.admin.freeze) { share(dt, players); return; }   // the admin panel's freeze: no spawns, no moves, no clock
   if (Z.phase === 'break') {
     if ((Z.breakT -= dt) <= 0) startRound(Z.round + 1, players.length);
   } else if (Z.phase === 'round') {
@@ -302,6 +319,11 @@ function hostUpdate(dt, players) {
   Z.left = Z.toSpawn + Horde.alive();
   // Nobody standing (a solo player getting up with Second Wind still counts)
   if (players.every((p) => !p.standing && !(p.key === 'self' && Z.down?.self))) { gameOver(true); return; }
+  share(dt, players);
+}
+
+/** Host: the horde and the round for everyone else. A host that goes quiet loses the horde (ZM.hostTimeout). */
+function share(dt, players) {
   syncNewcomers(players);
   if ((Z.syncT -= dt) <= 0 && Net.code()) {
     Z.syncT = ZM.syncInterval;
@@ -371,6 +393,7 @@ function syncNewcomers(players) {
     send('boxmove', { to: p.key, n: St.crate.spot });
     St.openDoorIds().forEach((id) => send('door', { to: p.key, kind: id }));
     drops.forEach((d) => send('drop', { to: p.key, id: d.id, kind: d.kind, x: d.pos.x, z: d.pos.z, n: Math.round(d.pos.y * 100) }));
+    guns.forEach((g) => sendGun(g, p.key));
   }
 }
 
@@ -421,7 +444,7 @@ function updateLocal(dt, players) {
     }
   } else Z.revive = null;
 
-  Z.station = null; Z.fallen = null;
+  Z.station = null; Z.fallen = null; Z.gun = null;
   if (!standing()) Z.prompt = null;
   else if (target) Z.prompt = { use: true, text: `Hold ${useKey()} to revive ${target.name}`, progress: Z.revive ? Z.revive.t / need : 0 };
   else {
@@ -429,6 +452,10 @@ function updateLocal(dt, players) {
     Z.station = St.nearestStation(S.three.camera.position, _fwd);
     const text = Z.station && stationText(Z.station);
     Z.prompt = text ? { use: text.startsWith(`${useKey()} · `), text, progress: null } : null;
+    if (!Z.prompt) {
+      Z.gun = gunInView(S.three.camera.position, S.three.camera.getWorldDirection(_v));
+      if (Z.gun) Z.prompt = { use: true, text: gunText(Z.gun), progress: null };
+    }
     if (!Z.prompt) {   // (a station you face comes first: a body beside it must not hide it)
       let bd = ZM.reviveRange;
       players.forEach((p) => { const d = canBuyBack(p) ? p.pos.distanceTo(P.pos) : 1e9; if (d < bd) { bd = d; Z.fallen = p; } });
@@ -544,6 +571,84 @@ function onBuyBack(from, kind) {
     Sfx.play('revive');
     UI.toast(`${peerName(from)} is back`);
   }
+}
+
+// ---------------------------------------------------------------------------
+// Dropping guns and picking them up. The zombies host decides who gets one, so two players
+// pressing at once never both do.
+// ---------------------------------------------------------------------------
+const sendGun = (g, to) => send('gundrop', { id: g.id, kind: g.weapon, x: g.pos.x, y: g.pos.y, z: g.pos.z, yaw: g.yaw, mag: g.mag, res: g.reserve, up: g.up, skin: g.skin, ...(to ? { to } : {}) });
+
+/** Put a gun (a slot of the inventory) on the ground, on every screen. */
+function layDown(slot, at, yaw) {
+  const id = 1 + Math.floor(Math.random() * 9_999_998);
+  if (!addGun({ id, weapon: slot.id, ...at, yaw, mag: slot.mag, reserve: slot.reserve, up: slot.up, skin: Armoury.look(slot.id)?.skin || '' })) return;
+  sendGun(guns[guns.length - 1]);
+  Sfx.play('mag_in', { pos: _v.copy(at) });
+}
+
+function dropWeapon() {
+  if (!standing() || S.game.phase !== 'playing') return;
+  const slot = Player.dropWeapon();
+  if (slot) layDown(slot, restingPlace(P.pos, P.yaw), P.yaw + Math.PI / 2 + U.rand(-0.4, 0.4));
+}
+
+const gunName = (g) => wname(g.weapon || g.id) + (g.up ? ' Mk II' : '');
+function gunText(g) {
+  const old = P.slots[Player.slotFor(g.weapon)], ammo = `${g.mag} / ${g.reserve}`;
+  return old ? `${useKey()} · Swap your ${gunName(old)} for the ${gunName(g)} · ${ammo}` : `${useKey()} · Take the ${gunName(g)} · ${ammo}`;
+}
+
+function askForGun(g) {
+  if (P.throwT > 0) return;
+  if (isHost()) { handOver(g.id, selfId()); return; }
+  if (!Z.host || (Z.taking && now() < Z.taking.until)) return;   // (one at a time; ask again if the host went quiet)
+  Z.taking = { id: g.id, until: now() + 1.5 };
+  send('guntake', { to: Z.host, id: g.id });
+}
+
+/** Host: the first to ask gets the gun; anyone after that is told it is gone. */
+function handOver(id, who) {
+  if (!guns.some((g) => g.id === id)) { if (who !== selfId()) send('guntaken', { to: who, id }); return; }
+  send('guntaken', { id, by: who });
+  gunTaken(id, who);
+}
+
+/** A gun left the ground: into our hands if it was ours to take. */
+function gunTaken(id, who) {
+  if (Z.taking?.id === id) Z.taking = null;
+  const g = removeGun(id);
+  if (!g || who !== selfId()) return;
+  const slot = { id: g.weapon, mag: g.mag, size: Player.fullSize(g.weapon, g.up), reserve: g.reserve, up: g.up };
+  const old = standing() ? Player.takeWeapon(slot) : slot;   // (we went down before the host answered: it stays there)
+  if (old) layDown(old, { x: g.pos.x, y: g.pos.y, z: g.pos.z }, g.yaw);
+}
+
+// ---------------------------------------------------------------------------
+// The inventory: which number key holds which weapon
+// ---------------------------------------------------------------------------
+function toggleInventory() {
+  if (standing() && S.game.phase === 'playing') Z.inv = Z.inv ? null : { t: INVENTORY_TIME, moved: false, held: P.activeSlot };
+}
+
+/** A number key with the inventory open: the weapon in hand goes there. False when the key is an ordinary one. */
+function placeWeapon(n) {
+  if (!Z.inv || Z.inv.moved) return false;
+  if (Player.placeWeapon(n)) { Z.inv.moved = true; Z.inv.t = INVENTORY_DONE; Sfx.play('switch'); }
+  return true;
+}
+
+function updateInventory(dt) {
+  if (Z.inv) {
+    if (Z.inv.held !== P.activeSlot) { Z.inv.held = P.activeSlot; if (!Z.inv.moved) Z.inv.t = INVENTORY_TIME; }
+    if (!standing() || (Z.inv.t -= dt) <= 0) Z.inv = null;
+  }
+  if (!Z.inv) { UI.inventory(null); return; }
+  const rows = P.order.map((n, i) => {
+    const s = P.slots[n], w = s && Config.WEAPONS[s.id];
+    return { slot: n, key: Keybinds.name(`slot${i + 1}`), name: s ? gunName(s) : '', ammo: w && !w.isMelee && !w.thrown ? `${s.mag} / ${s.reserve}` : '', on: n === P.activeSlot };
+  }).filter((r) => r.slot !== 4 || r.name);
+  UI.inventory({ rows, note: Z.inv.moved ? 'Moved' : 'Press a number to put the weapon in your hand there' });
 }
 
 // ---------------------------------------------------------------------------
@@ -734,6 +839,7 @@ function stationText(st) {
  * only inform ("ammo full", "you have it") leave F as the knife. */
 function interact() {
   if (!standing() || S.game.phase !== 'playing' || !Z.prompt?.use) return false;
+  if (Z.gun) { askForGun(Z.gun); return true; }
   if (Z.fallen) { buyBack(Z.fallen); return true; }
   const st = Z.station;
   if (!st) return true;   // the revive prompt: holding F is read in updateLocal
@@ -907,6 +1013,13 @@ function onNet(from, msg) {
     case 'hurt': hurt(msg.n, { x: msg.x, z: msg.z }); break;
     case 'revive': if (Z.down && !Z.down.self) standUp(peerName(from)); break;
     case 'buyback': onBuyBack(from, msg.kind); break;
+    case 'gundrop': {
+      const at = { x: msg.x, y: msg.y, z: msg.z };
+      if (addGun({ id: msg.id, weapon: msg.kind, ...at, yaw: msg.yaw, mag: msg.mag, reserve: msg.res, up: msg.up, skin: msg.skin })) Sfx.play('mag_in', { pos: _v.copy(at) });
+      break;
+    }
+    case 'guntake': if (isHost()) handOver(msg.id, from); break;
+    case 'guntaken': gunTaken(msg.id, msg.by); break;
     case 'start':
       if (Z.phase === 'wait') { Z.host = from; Z.heardHost = now(); Z.round = msg.n; Z.phase = msg.kind === 'round' ? 'round' : 'break'; }
       break;
@@ -979,6 +1092,7 @@ function minimapDots() {
   const out = [];
   Horde.list.forEach((z) => { if (!z.dead) out.push({ x: z.pos.x, z: z.pos.z, color: '#f26464', r: 2.4 }); });
   drops.forEach((d) => out.push({ x: d.pos.x, z: d.pos.z, color: '#b8ff4d', r: 3.4 }));
+  guns.forEach((g) => out.push({ x: g.pos.x, z: g.pos.z, color: g.up ? '#b884ff' : '#ffd9a0', r: 2.8 }));
   const c = St.crate;
   if (c.group && c.state !== 'away' && c.state !== 'leaving') out.push({ x: c.group.position.x, z: c.group.position.z, color: '#e8d23a', r: 3.8 });
   zmPeers().forEach((p) => { if (p.down && !p.dead && Math.sin(now() * 8) > 0) out.push({ x: p.pos.x, z: p.pos.z, color: '#ffffff', r: 4.2 }); });
@@ -1013,6 +1127,8 @@ function seeded(seed) {
 
 export const Zombies = {
   init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
+  dropWeapon, toggleInventory, placeWeapon,
+  groundGuns: () => guns.map((g) => ({ weapon: g.weapon, mag: g.mag, up: g.up, pos: g.pos.toArray() })),
   scoreboard, results, minimapDots, showcase, screaming: () => caller ? 1 : 0, admin,
   isHost: () => isHost()
 };

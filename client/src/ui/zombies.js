@@ -5,6 +5,7 @@
  *   zombies(d)             per frame: round, zombies left, the team's points, perks, power-up
  *                          timers, the use prompt (with a progress bar while reviving), downed state
  *   zombiesPoints(n)       "+n" floating up from your points
+ *   inventory(d | null)    the weapons by number: { rows: [{ key, name, ammo, on }], note }
  *   spectate(d | null, dead)   the card while watching a teammate ({ name, down, hp, keys }) in place of the
  *                          death card; null puts it away (dead: the death card comes back)
  *   records(data | null)   lobby: your kills, deaths and K/D, your best zombies run, leaderboards
@@ -44,6 +45,13 @@ export function zombiesPoints(n) {
   el['zm-pops'].appendChild(s);
   setTimeout(() => s.remove(), 900);
   while (el['zm-pops'].children.length > 12) el['zm-pops'].firstChild.remove();
+}
+
+export function inventory(d) {
+  show('zm-inv', !!d);
+  if (!d) return;
+  html('zm-inv-list', d.rows.map((r) => `<li class="${r.on ? 'on' : ''} ${r.name ? '' : 'none'}"><kbd>${U.esc(r.key)}</kbd><span>${U.esc(r.name || 'Empty')}</span><small>${U.esc(r.ammo)}</small></li>`).join(''));
+  text('zm-inv-note', d.note);
 }
 
 export function spectate(d, dead = false) {

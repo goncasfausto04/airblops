@@ -24,6 +24,15 @@
 .zm-down { position: absolute; left: 50%; top: 28%; transform: translateX(-50%); text-align: center; }
 .zm-down strong { display: block; font-size: 30px; font-weight: 800; color: var(--danger); letter-spacing: 0.08em; text-transform: uppercase; }
 .zm-down span { font-size: 14px; color: var(--text); }
+.zm-inv { position: absolute; right: 20px; bottom: 250px; width: 250px; padding: 8px; border-radius: 8px; background: rgba(10, 12, 15, 0.78); }
+.zm-inv ol { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 3px; }
+.zm-inv li { display: flex; align-items: center; gap: 10px; padding: 5px 8px; border-radius: 5px; font-size: 14px; color: var(--muted); }
+.zm-inv li.on { color: var(--text); font-weight: 650; background: rgba(184, 255, 77, 0.14); box-shadow: inset 3px 0 0 #b8ff4d; }
+.zm-inv li.none { color: var(--faint); }
+.zm-inv kbd { min-width: 22px; padding: 1px 5px; border-radius: 4px; font: inherit; font-size: 12px; text-align: center; color: var(--text); background: rgba(255, 255, 255, 0.13); }
+.zm-inv span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zm-inv small { font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+.zm-inv p { margin: 6px 8px 2px; font-size: 12px; color: var(--muted); }
 body.zm-downed #view { filter: grayscale(0.85) brightness(0.75) contrast(1.05); }
 .hud-score:empty, .hud-time:empty { display: none; }
 

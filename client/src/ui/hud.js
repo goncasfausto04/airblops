@@ -40,7 +40,7 @@ export function hud(player, game, cls, wep, slot, arena = null) {
   const low = !wep.isMelee && !wep.thrown && slot.mag <= Math.ceil(size * 0.25);
   if (shown.ammoLow !== low) { shown.ammoLow = low; el['hud-ammo'].classList.toggle('low', low); }
   text('hud-weapon', slot.up ? `${wep.name} Mk II` : wep.name);
-  html('hud-slots', (arena ? [1, 3] : player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === n ? 'on' : ''}">${n}</b>`).join(''));
+  html('hud-slots', (arena ? [1, 3] : player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === player.order[n - 1] ? 'on' : ''}">${n}</b>`).join(''));
   text('hud-nades', `Frag ×${player.grenades}`);
 
   if (zm) { text('hud-score', ''); text('hud-time', ''); }

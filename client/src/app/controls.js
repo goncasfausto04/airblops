@@ -106,19 +106,24 @@ export function setAdmin(open) {
   if (open) { syncAdmin(); releaseLock(); } else requestLock();
 }
 
+/** A number key: takes out that weapon, or with the zombies inventory open puts the one in hand there. */
+const weaponKey = (n) => { if (!(Zombies.active() && Zombies.placeWeapon(n))) Player.pickSlot(n); };
+
 /** Actions that happen once when pressed (held ones are read by Player through Input). */
 const ACTIONS = {
   fire: () => Player.setFiring(true),
   aim: () => Player.setAds(true),
-  slot1: () => Player.switchSlot(1),
-  slot2: () => Player.switchSlot(2),
-  slot3: () => Player.switchSlot(3),
-  slot4: () => Player.switchSlot(4),
+  slot1: () => weaponKey(1),
+  slot2: () => weaponKey(2),
+  slot3: () => weaponKey(3),
+  slot4: () => weaponKey(4),
   prone: () => Player.toggleProne(),
   lastWeapon: () => Player.switchSlot(S.player.lastSlot),
   reload: () => Player.startReload(),
   grenade: () => Player.throwGrenade(),
   airstrike: () => Match.callAirstrike(),
+  inventory: () => { if (Zombies.active()) Zombies.toggleInventory(); },
+  dropWeapon: () => { if (Zombies.active()) Zombies.dropWeapon(); },
   inspect: () => Player.inspect(),
   use: () => { if (!(Zombies.active() && Zombies.interact())) Player.quickKnife(); }
 };

@@ -304,9 +304,18 @@ function showing(id) {
   return shown;
 }
 
+/**
+ * The slot others see in our hands: the first, but in zombies the gun we hold (or held before the knife), as any of
+ * them may be dropped; the knife when there is no gun left.
+ */
+function shownSlot(player) {
+  if (modeKey() !== 'zm') return 1;
+  return [player.activeSlot, player.lastSlot, 1, 2].find((n) => n <= 2 && player.slots[n]) || 3;
+}
+
 /** Our state snapshot (position, aim, stance, mode, score, the gun's look, the level). */
 function sendState() {
-  const player = S.player, slot = player.slots[1], weaponId = slot ? slot.id : 'm4a1', { skin, sight, muzzle, mag, grip, lvl } = showing(weaponId);
+  const player = S.player, slot = player.slots[shownSlot(player)], weaponId = slot ? slot.id : 'm4a1', { skin, sight, muzzle, mag, grip, lvl } = showing(weaponId);
   send({
     type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, lvl,
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,

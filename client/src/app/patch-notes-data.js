@@ -8,6 +8,8 @@
 export const PATCH_NOTES = [
   { date: '2026-12-28', title: 'Watch your friends, a new Zephyr and glowing lights', notes: [
     'Zombies: while you wait to come back, you now watch your living teammates. Fire and aim switch between them, and the mouse looks around.',
+    'Zombies: drop the gun in your hands with H, and anyone can pick it up, with the ammo and overhaul it had.',
+    'Zombies: press T, then a number, to choose which key each weapon is on.',
     'Lamps, headlights and fires now have a soft glow, and so do zombies\' eyes at night.',
     'At night, a few street lamps and two cars\' headlights light up the bridge.',
     'The airport has mist too: a thin haze over the runway by day, and low on the ground at night.',

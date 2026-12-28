@@ -77,6 +77,13 @@ test('zombies events need a known name; kind is a short word, to a peer id', () 
   assert.deepEqual([pay.ev, pay.kind, pay.to], ['buyback', 'pay', 'peer_2']);
 });
 
+test('a dropped gun carries its rounds, overhaul and skin, clamped; other events do not', () => {
+  const g = sanitizeGameMessage({ type: 'zevent', ev: 'gundrop', id: 9, kind: 'm4a1', x: 1, y: 3.5, z: -2, yaw: 1.5, mag: 12, res: 1e9, up: true, skin: 'Gold!' });
+  assert.deepEqual(g, { type: 'zevent', ev: 'gundrop', n: 0, id: 9, by: '', x: 1, z: -2, kind: 'm4a1', y: 3.5, yaw: 1.5, mag: 12, res: 9999, up: true, skin: '' });
+  assert.equal('mag' in sanitizeGameMessage({ type: 'zevent', ev: 'guntake', id: 9, mag: 5 }), false);
+  assert.equal(sanitizeGameMessage({ type: 'zevent', ev: 'guntaken', id: 9, by: 'peer_2' }).by, 'peer_2');
+});
+
 test('hit messages need a valid target id and clamp damage', () => {
   assert.equal(sanitizeGameMessage({ type: 'hit', dmg: 30 }), null);
   assert.equal(sanitizeGameMessage({ type: 'hit', to: 'bad id!', dmg: 30 }), null);

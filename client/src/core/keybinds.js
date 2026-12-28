@@ -51,6 +51,8 @@ const ACTIONS = [
   { id: 'slot2', label: 'Weapon 2', keys: ['Digit2'] },
   { id: 'slot3', label: 'Weapon 3', keys: ['Digit3'] },
   { id: 'slot4', label: 'Weapon 4', keys: ['Digit4'] },
+  { id: 'inventory', label: 'Change weapon slots (zombies)', keys: ['KeyT'] },
+  { id: 'dropWeapon', label: 'Drop weapon (zombies)', keys: ['KeyH'] },
   { id: 'inspect', label: 'Inspect knife', keys: ['KeyV'] }
 ];
 

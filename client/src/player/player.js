@@ -24,7 +24,11 @@
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   currentWeapon(), currentSlot(), currentClass(), slotSize(slot)
  *   Zombies: setupZombies(), giveWeapon(id, up), removeWeapon(n), findWeapon(id), ownedWeapons(),
- *            ammoFull(slot), fillAmmo(slot), refillAmmo(), setDowned(on)
+ *            ammoFull(slot), fillAmmo(slot), refillAmmo(), setDowned(on), fullSize(id, up),
+ *            dropWeapon() -> the slot let go | null, slotFor(id) -> where a gun would go,
+ *            takeWeapon(slot) -> the slot it replaced | null
+ *   pickSlot(pos)              the weapon under number `pos`: P.order says which slot each number holds
+ *   placeWeapon(pos)           puts the weapon in hand under it, swapping the two (zombies only)
  * ========================================================================== */
 import * as THREE from 'three';
 import { Sfx } from '../audio/sfx.js';
@@ -71,7 +75,7 @@ function createState() {
     grounded: true, crouching: false, crouchAmt: 0, prone: false, wantProne: false, proneAmt: 0, sprinting: false,
     sliding: false, slideTimer: 0, slideDir: new THREE.Vector3(), slideSpeed: 0, crouchHeld: false, sprintHeld: false, jumpHeld: false,
     // inventory
-    slots: { 1: null, 2: null, 3: null, 4: null }, activeSlot: 1, lastSlot: 2, grenades: 2, maxGrenades: 2,
+    slots: { 1: null, 2: null, 3: null, 4: null }, order: [1, 2, 3, 4], activeSlot: 1, lastSlot: 2, grenades: 2, maxGrenades: 2,
     // weapon state (read by Viewmodel)
     ads: false, adsProgress: 0, firing: false, fireCooldown: 0, lastShotT: -9,
     reloading: false, reloadTimer: 0, reloadDuration: 1, reloadEmpty: false, reloadFlags: {},
@@ -117,6 +121,7 @@ function reset() {
   });
   P.perks.clear();
   P.slots[4] = null;
+  P.order = [1, 2, 3, 4];
   P.vel.set(0, 0, 0);
 }
 
@@ -172,9 +177,19 @@ function switchSlot(n) {
 
 /** Next (dir 1) or previous (dir -1) weapon that is there (mouse wheel). */
 function cycleSlot(dir) {
-  const order = [1, 2, 3, 4].filter((n) => P.slots[n]);
+  const order = P.order.filter((n) => P.slots[n]);
   const i = order.indexOf(P.activeSlot);
   if (order.length > 1) switchSlot(order[(i + dir + order.length) % order.length]);
+}
+
+const pickSlot = (pos) => switchSlot(P.order[pos - 1]);
+
+/** Put the weapon in hand under number `pos`; what was there takes its old number. */
+function placeWeapon(pos) {
+  const to = pos - 1, from = P.order.indexOf(P.activeSlot);
+  if (P.knifeBack || (pos === 4 && !P.slots[4])) return false;   // (a quick stab: the knife is only passing through)
+  [P.order[from], P.order[to]] = [P.order[to], P.order[from]];
+  return true;
 }
 
 /** Cancel reloads, bolt/pump cycles, knife swings and inspects. */
@@ -208,8 +223,9 @@ function spawnAt(sp) {
 // ------------------------------------------------------------------
 // Zombies inventory
 // ------------------------------------------------------------------
+const fullSize = (id, up) => Math.round(Config.WEAPONS[id].magSize * (up ? OVERHAUL.mag : 1));
 function zombieSlot(id, up = false) {
-  const wep = Config.WEAPONS[id], size = Math.round(wep.magSize * (up ? OVERHAUL.mag : 1));
+  const wep = Config.WEAPONS[id], size = fullSize(id, up);
   return { id, mag: size, size, reserve: maxReserve(wep, up), up };
 }
 
@@ -245,15 +261,32 @@ function refillAmmo() {
   P.grenades = P.maxGrenades;
 }
 
-/** A bought gun: refills it if carried, else takes a free slot, else replaces the gun in hand. */
-function giveWeapon(id, up = false) {
-  let n = [1, 2].find((k) => P.slots[k]?.id === id);
-  if (!n) n = !P.slots[1] ? 1 : !P.slots[2] ? 2 : P.activeSlot <= 2 ? P.activeSlot : P.lastSlot <= 2 ? P.lastSlot : 1;
-  P.slots[n] = zombieSlot(id, up);
+/** Where a gun goes: the same gun's slot if carried, else a free one, else the gun in hand's. */
+const slotFor = (id) => [1, 2].find((k) => P.slots[k]?.id === id)
+  || (!P.slots[1] ? 1 : !P.slots[2] ? 2 : P.activeSlot <= 2 ? P.activeSlot : P.lastSlot <= 2 ? P.lastSlot : 1);
+
+/** A bought gun: full, in its slot (slotFor) and in hand. */
+function giveWeapon(id, up = false) { takeWeapon(zombieSlot(id, up)); }
+
+/** A gun as it is (`slot`: its rounds, reserve and overhaul), in hand at once. Returns the one it replaced. */
+function takeWeapon(slot) {
+  const n = slotFor(slot.id), old = P.slots[n];
+  P.knifeBack = null;
+  P.slots[n] = slot;
   if (P.activeSlot !== n) P.lastSlot = P.activeSlot;
   P.activeSlot = n;
   Sfx.play('switch');
   equipCurrent();
+  return old;
+}
+
+/** Let go of the gun in hand; null when there is none, or the hands are busy. */
+function dropWeapon() {
+  const slot = currentSlot(), wep = currentWeapon();
+  if (P.dead || P.down || P.throwT > 0 || P.knifeBack || !slot || wep.isMelee || wep.thrown) return null;
+  P.firing = P.ads = false;
+  removeWeapon(P.activeSlot);
+  return slot;
 }
 
 /** Hand a gun over (to the overhaul bench). */
@@ -1001,8 +1034,8 @@ function update(dt) {
 }
 
 export const Player = {
-  reset, loadout, chooseClass, switchSlot, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
+  reset, loadout, chooseClass, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
-  setupZombies, setupArena, giveWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
+  setupZombies, setupArena, giveWeapon, fullSize, slotFor, takeWeapon, dropWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive
 };
