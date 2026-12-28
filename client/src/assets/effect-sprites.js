@@ -5,12 +5,15 @@
 import { canvasTex, fbm } from './textures.js';
 
 export const fx = (() => {
-const flash = canvasTex(128, (ctx, w) => {
+// The muzzle flash's colours from the middle out: fire, and the violet of a Mk II gun
+const FIRE = { front: ['255,255,240', '255,232,160', '255,160,50', '255,90,0'], side: ['255,255,230', '255,200,90', '255,100,0'] };
+const MK2 = { front: ['252,244,255', '218,180,255', '150,80,255', '90,20,255'], side: ['250,240,255', '185,125,255', '95,25,255'] };
+const drawFlash = (rgb) => canvasTex(128, (ctx, w) => {
   const c = w / 2;
   ctx.save(); ctx.translate(c, c);
   const g = ctx.createRadialGradient(0, 0, 0, 0, 0, c);
-  g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.2, 'rgba(255,232,160,0.95)');
-  g.addColorStop(0.5, 'rgba(255,160,50,0.55)'); g.addColorStop(1, 'rgba(255,90,0,0)');
+  g.addColorStop(0, `rgba(${rgb[0]},1)`); g.addColorStop(0.2, `rgba(${rgb[1]},0.95)`);
+  g.addColorStop(0.5, `rgba(${rgb[2]},0.55)`); g.addColorStop(1, `rgba(${rgb[3]},0)`);
   ctx.fillStyle = g;
   for (let i = 0; i < 7; i++) {
     ctx.rotate((Math.PI * 2) / 7);
@@ -19,9 +22,9 @@ const flash = canvasTex(128, (ctx, w) => {
   ctx.beginPath(); ctx.arc(0, 0, c * 0.42, 0, Math.PI * 2); ctx.fill();
   ctx.restore();
 }, { clamp: true });
-const flashSide = canvasTex(128, (ctx, w, h) => {
+const drawFlashSide = (rgb) => canvasTex(128, (ctx, w, h) => {
   const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, 'rgba(255,255,230,1)'); g.addColorStop(0.35, 'rgba(255,200,90,0.85)'); g.addColorStop(1, 'rgba(255,100,0,0)');
+  g.addColorStop(0, `rgba(${rgb[0]},1)`); g.addColorStop(0.35, `rgba(${rgb[1]},0.85)`); g.addColorStop(1, `rgba(${rgb[2]},0)`);
   ctx.fillStyle = g;
   ctx.beginPath(); ctx.moveTo(0, h * 0.42); ctx.quadraticCurveTo(w * 0.5, h * 0.05, w, h * 0.5); ctx.quadraticCurveTo(w * 0.5, h * 0.95, 0, h * 0.58); ctx.closePath(); ctx.fill();
 }, { clamp: true, height: 64 });
@@ -60,5 +63,5 @@ const scorch = canvasTex(128, (ctx, w) => {
   }
   ctx.putImageData(img, 0, 0);
 }, { clamp: true });
-      return { flash, flashSide, soft, smoke, hole, scorch };
+return { flash: drawFlash(FIRE.front), flashSide: drawFlashSide(FIRE.side), flashMk2: drawFlash(MK2.front), flashSideMk2: drawFlashSide(MK2.side), soft, smoke, hole, scorch };
 })();

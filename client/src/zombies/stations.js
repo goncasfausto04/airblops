@@ -27,6 +27,7 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
+import { Armoury } from '../match/armoury.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
 import { buildCabinet } from './machines.js';
@@ -51,8 +52,8 @@ const add = (parent, geo, mat, x, y, z, o = {}) => {
 const sign = (lines, o) => { const t = World.B.signTex(lines, o); return new THREE.MeshStandardMaterial({ map: t, roughness: 0.6, emissive: 0xffffff, emissiveIntensity: 0.18, emissiveMap: t }); };
 
 /** A gun model (world detail) lying along a wall, side on. */
-function gunModel(id) {
-  const g = Weapons.build(id, false);
+function gunModel(id, look = null) {
+  const g = Weapons.build(id, false, look);
   g.traverse((o) => { if (o.isMesh) o.castShadow = false; });
   return g;
 }
@@ -366,7 +367,8 @@ export function takeCrateWeapon() {
 
 export function startBench(weaponId, up) {
   Object.assign(bench, { state: 'working', weaponId, up, t: 0 });
-  bench.machine.load(gunModel(weaponId));
+  const look = Armoury.look(weaponId);
+  bench.machine.load(gunModel(weaponId, look), gunModel(weaponId, { ...look, mk2: true }));
   Sfx.play('overhaul', { pos: bench.group.position });
 }
 

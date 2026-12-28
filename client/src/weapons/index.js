@@ -46,7 +46,7 @@ import { buildGlock } from './models/glock.js';
 import { buildUSP } from './models/usp.js';
 import { buildZephyr } from './models/zephyr.js';
 import { addFlash } from './muzzle-flash.js';
-import { coatMaterial, hasCoat, paintOf, setRest } from './skins.js';
+import { coatMaterial, hasCoat, isMk2, paintOf, setRest } from './skins.js';
 
 const worldCache = new Map();
 
@@ -66,7 +66,7 @@ function createModel(id, vm, look, held = vm) {
     case 'deagle': info = buildDeagle(K, R, parts, look); break;
     case 'glock': info = buildGlock(K, R, parts, look); break;
     case 'usp': info = buildUSP(K, R, parts, look); break;
-    case 'zephyr': info = buildZephyr(K, R, parts); break;
+    case 'zephyr': info = buildZephyr(K, R, parts, look); break;
     case 'm9': info = buildKnife(K, R, parts); break;
     case 'shuriken': info = buildShuriken(K, R, parts); break;
     default: info = buildM4(K, R, parts);
@@ -78,7 +78,7 @@ function createModel(id, vm, look, held = vm) {
   if (vm) {
     const ej = new THREE.Object3D(); ej.name = 'ejector'; ej.position.fromArray(info.ejector); R.add(ej); parts.ejector = ej;
     if (held) addHands(R, parts, info.hands);
-    if (held && info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale);
+    if (held && info.flashScale > 0) addFlash(R, parts, info.muzzleZ - 0.004, info.muzzleY || 0, info.flashScale, isMk2(id, look));
     bakeStatic(id, R, parts, look);
     // Store base transforms of animated parts
     ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot', 'star'].forEach(k => {

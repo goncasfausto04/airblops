@@ -11,6 +11,7 @@
  *   hasCoat(gun, look)                        does this look ({ skin, mk2 }) paint anything on this gun?
  *   isMk2(gun, look)                          does it show the Mk II engraving (zombies' overhauled guns)?
  *   tickMk2(dt)                               moves the light along the engraving
+ *   wakeMk2()                                 a Mk II gun is drawn: its engraving lights up from the back to the muzzle
  *
  * The pattern is projected in the gun's frame at rest, so it runs on across parts, and a slide or a magazine carries its
  * own piece of it along. A part is left out by putting it in a group with userData.plain (optics.js does).
@@ -33,7 +34,8 @@ const GUNS = {
   deagle: { span: [-0.18, 0.09] },
   usp: { also: [G.steel, G.steelDark], span: [-0.135, 0.09] },
   glock: { also: [G.steel, G.steelDark], span: [-0.13, 0.09] },
-  m9: { not: [G.stainless], span: [-0.18, 0.02] }   // (the ground edge stays bright)
+  m9: { not: [G.stainless], span: [-0.18, 0.02] },   // (the ground edge stays bright)
+  zephyr: { also: [G.enamelRed], span: [-0.22, 0.09] }   // (Mk II only: it takes no skins, and its rings and bell stay chrome)
 };
 
 /**
@@ -42,7 +44,15 @@ const GUNS = {
  */
 const MK2 = {
   m4a1: { mark: [-0.063, -0.0385, 0.016], ends: [0.31, -0.06] },
-  usp: { mark: [0.026, 0.005, 0.011], ends: [0.034, -0.026] }
+  usp: { mark: [0.026, 0.005, 0.011], ends: [0.034, -0.026] },
+  aug: { mark: [0.236, -0.008, 0.024], ends: [0.262, -0.03] },
+  mp5k: { mark: [-0.008, -0.0148, 0.011], ends: [0.11, -0.022] },
+  m249: { mark: [0.045, 0.008, 0.026], ends: [0.1, -0.042] },
+  awp: { mark: [-0.045, -0.0245, 0.014], ends: [0.2, -0.054] },
+  m870: { mark: [0.028, -0.001, 0.02], ends: [0.225, -0.034] },
+  deagle: { mark: [0.022, 0.019, 0.012], ends: [0.04, -0.026] },
+  glock: { mark: [0.02, 0.007, 0.014], ends: [0.038, -0.022] },
+  zephyr: { mark: [-0.01, 0.031, 0.013], ends: [0.074, -0.022] }
 };
 
 const hasSkin = (look) => !!look?.skin && Object.hasOwn(SKINS, look.skin);
@@ -217,6 +227,7 @@ const ENGRAVE_PARS = /* glsl */`
 uniform float uMkT;
 uniform vec3 uMkAt;
 uniform vec2 uMkEnd;
+uniform float uMkWake;
 vec3 mkE = vec3(0.0);
 `;
 const ENGRAVE = /* glsl */`
@@ -241,10 +252,20 @@ const ENGRAVE = /* glsl */`
   skC *= 1.0 - 0.85 * cut; skR = mix(skR, 0.6, cut);
   mkE = vec3(0.30, 0.055, 1.0) * (core * (0.55 + 1.5 * run) + on * exp(-d / 0.0016) * (0.05 + 0.22 * run) + mark * 1.3)
       + vec3(0.5, 0.36, 0.5) * (core * run * 0.9 + mark * 0.35);
+  mkE *= 1.0 + 1.6 * smoothstep(0.0012, 0.0026, px);   // seen from further off (the machine), the thin lines would fade
+  // just drawn: dark ahead of a bright front that runs from the back to the muzzle
+  float front = z - mix(uSkSpan.y + 0.06, uSkSpan.x - 0.12, uMkWake);
+  mkE *= mix(0.06, 1.0, smoothstep(-0.012, 0.012, front)) + 3.0 * exp(-front * front / 0.002);
 }
 `;
 const mkTime = { value: 0 };
-export function tickMk2(dt) { mkTime.value = (mkTime.value + dt) % (Math.PI * 2000 / 1.7); }
+const WAKE = 0.5, WAKE_WAIT = 0.26;   // seconds the light takes along the gun, and before it sets off (the gun is nearly up)
+const mkWake = { value: 2 };           // 0 at the back, 1 past the muzzle; 2: awake
+export function wakeMk2() { mkWake.value = -WAKE_WAIT / WAKE; }
+export function tickMk2(dt) {
+  mkTime.value = (mkTime.value + dt) % (Math.PI * 2000 / 1.7);
+  mkWake.value = Math.min(2, mkWake.value + dt / WAKE);
+}
 
 const COLOUR = (glsl) => /* glsl */`
 vec3 skC = vec3(1.0), skP = vSkP, skN = normalize(vSkN); float skR = 0.6, skM = 0.0;
@@ -272,7 +293,7 @@ export function coatMaterial(paint, look, gun, skinned = false) {
   mat.userData.skin = { paint, skin, mk2, gun };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uSkNoise: { value: noise }, uSkC: { value: pal }, uSkSpan: { value: new THREE.Vector2(...span) } });
-    if (mk2) Object.assign(sh.uniforms, { uMkT: mkTime, uMkAt: { value: new THREE.Vector3(...MK2[gun].mark) }, uMkEnd: { value: new THREE.Vector2(...MK2[gun].ends) } });
+    if (mk2) Object.assign(sh.uniforms, { uMkT: mkTime, uMkWake: mkWake, uMkAt: { value: new THREE.Vector3(...MK2[gun].mark) }, uMkEnd: { value: new THREE.Vector2(...MK2[gun].ends) } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 skP; attribute vec3 skN;\nvarying vec3 vSkP; varying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = skP; vSkN = skN;');

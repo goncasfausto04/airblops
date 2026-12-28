@@ -10,7 +10,7 @@
  * geometry keys, so the USP's fitted hands, uspR and uspL, hold it as they hold the USP); a pylon
  * joins the two. The magazine is a power cell with a glowing window.
  *
- * Builder signature: (K, R, parts) -> info (see weapons/index.js).
+ * Builder signature: (K, R, parts, look) -> info (see weapons/index.js).
  */
 import * as THREE from 'three';
 import { Config } from '../../core/config.js';
@@ -20,12 +20,12 @@ import { GUARD_HOLE, USP_GUARD } from './pistol.js';
 
 /** Bore axis height; the body's rounded back and the emitter bell's mouth. */
 const YA = 0.032, BACK = 0.078, BELL = -0.188;
-const enamel = new THREE.MeshStandardMaterial({ color: 0xb0141c, metalness: 0.3, roughness: 0.26, envMapIntensity: 0.9 });   // candy-apple red
-const glow = new THREE.MeshBasicMaterial({ color: 0x74ff7c, side: THREE.DoubleSide });
-const core = new THREE.MeshBasicMaterial({ color: 0xe4ffe6 });
+/** [the glow, its core]: green, and violet once overhauled (as its bolts are, effects.js). */
+const lights = (glow, core) => [new THREE.MeshBasicMaterial({ color: glow, side: THREE.DoubleSide }), new THREE.MeshBasicMaterial({ color: core })];
+const GREEN = lights(0x74ff7c, 0xe4ffe6), VIOLET = lights(0xa566ff, 0xf1e6ff);
 
-export function buildZephyr(K, R, parts) {
-  const fine = !K.lod;
+export function buildZephyr(K, R, parts, look = null) {
+  const fine = !K.lod, enamel = M.enamelRed, [glow, core] = look?.mk2 ? VIOLET : GREEN;
 
   // ---- the USP's lower half: frame, guard, trigger, grip (same keys as weapons/models/pistol.js) ----
   K.shape(R, 'usp_frame2', [[0.08, -0.0035], [-0.12, -0.0035], [-0.123, -0.019, 0.003], [-0.116, -0.0235, 0.003], [-0.03, -0.0235], [0.03, -0.022], [0.078, -0.022]], 0.027, enamel, { edge: 0.0025 });

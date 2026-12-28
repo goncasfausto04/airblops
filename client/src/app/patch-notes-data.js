@@ -11,7 +11,8 @@ export const PATCH_NOTES = [
     'At night, a few street lamps and two cars\' headlights light up the bridge.',
     'The airport has mist too: a thin haze over the runway by day, and low on the ground at night.',
     'On the bridge, the sun now shines through the bunting, awnings, washing and flags.',
-    'Zombies: an overhauled M4A1 or USP now looks the part, in dark metal with glowing violet lines. Your skin stays on under them.',
+    'Zombies: every overhauled gun now looks the part, in dark metal with glowing violet lines, and fires with a violet flash. Your skin stays on under the lines.',
+    'The overhaul machine now hands the gun back with its new look on, and the lines light up each time you draw it.',
   ] },
   { date: '2026-12-27', title: 'Bring back your friends, new perk machines and smoother sprinting', notes: [
     'Zombies: pay 2,000 points beside a dead teammate to bring them back at once, instead of waiting for the next round.',

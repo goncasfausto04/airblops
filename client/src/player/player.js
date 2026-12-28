@@ -57,6 +57,7 @@ const _fwd = new THREE.Vector3(), _right = new THREE.Vector3(), _wish = new THRE
 const _q = new THREE.Quaternion(), _m = new THREE.Matrix4(), _up = new THREE.Vector3(0, 1, 0);
 const THROW_TIME = 0.52;
 /** The deepest drop taken as a step, not a fall (the maps' stairs are about 26 cm a step, the A350's wing up to 23). */
+const MK2_GLOW = 0xc59bff;   // an overhauled gun's tracers and the light of its shots
 const STEP_DOWN = 0.3;
 
 function createState() {
@@ -371,9 +372,9 @@ function fire(carry = 0) {
 
   // Sound, alerting bots, flash and recoil
   Sfx.play('shot', { ...World.shotSpace(cam.position), kind: wep.audio, suppressed: !!wep.suppressed, important: true });
-  if (wep.energy) Effects.lightFlash(muzzle, 2.4, slot.up ? 0xc59bff : 0x74ff7c);
+  if (wep.energy) Effects.lightFlash(muzzle, 2.4, slot.up ? MK2_GLOW : 0x74ff7c);
   else if (!wep.suppressed) {
-    Effects.lightFlash(muzzle, wep.pellets ? 3 : 2.2);
+    Effects.lightFlash(muzzle, wep.pellets ? 3 : 2.2, slot.up ? MK2_GLOW : undefined);
     Bots.hearNoise(P.pos, wep.isSniper || wep.sniperHip || wep.pellets ? 55 : 42);
   }
   if (wep.suppressed) Bots.hearNoise(P.pos, 9);
@@ -447,7 +448,7 @@ function traceShots(wep, cam, muzzle, slot) {
       } : null;
       Effects.ionBolt(muzzle, end, { up: slot.up, speed: wep.boltSpeed, onLand: bolt ? () => boltLands(wep, bolt) : null });
     } else if (i === 0 || (pellets > 1 && i % 3 === 0)) {
-      Effects.tracer(muzzle, end, slot.up ? 0xc59bff : wep.suppressed ? 0xc8d6e5 : 0xffd27a, { opacity: wep.suppressed && !slot.up ? 0.35 : 0.85, offset: 1.2 });
+      Effects.tracer(muzzle, end, slot.up ? MK2_GLOW : wep.suppressed ? 0xc8d6e5 : 0xffd27a, { opacity: wep.suppressed && !slot.up ? 0.35 : 0.85, offset: 1.2 });
     }
     if (i === 0) Net.send({ type: 'shoot', fx: muzzle.x, fy: muzzle.y, fz: muzzle.z, tx: end.x, ty: end.y, tz: end.z, kind: wep.audio, sup: !!wep.suppressed });
   }

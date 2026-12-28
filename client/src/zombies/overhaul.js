@@ -1,12 +1,12 @@
 /**
  * The overhaul machine: a purple gunsmith's machine with a big lit sign. The gun slides in on a cradle, clamps
  * close on it, an engraver and a hammer work along it on the seven beats of the `overhaul` sound (a lamp lights
- * for each), then the clamps open and it rises out in front, glowing.
+ * for each), the last one leaves it engraved (the Mk II look), then the clamps open and it rises out in front.
  * Looks only: where it stands, its collider, the times and the states are in stations.js. The body stays inside
  * SIZE (the front faces -Z, the floor is y = 0); only a finished gun hangs out in front of it.
  *
- * API: SIZE [w, h, d]; buildOverhaul(price) -> { group, load(gun), unload(), update(t) }
- *   load(gun)   a gun model (muzzle towards -Z) goes on the cradle
+ * API: SIZE [w, h, d]; buildOverhaul(price) -> { group, load(gun, made), unload(), update(t) }
+ *   load(gun, made)   a gun model (muzzle towards -Z) goes on the cradle; made: the same gun overhauled, which comes out
  *   update(t)   seconds since the gun went in: it works until ZM.upgradeTime, then holds the finished gun out
  */
 import * as THREE from 'three';
@@ -179,11 +179,11 @@ export function buildOverhaul(price) {
   // The gun's own shape again in violet light, over it
   const charge = new THREE.MeshBasicMaterial({ color: 0x5a1cff, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2, toneMapped: false });
 
-  let hits = null, done = 0;
+  let hits = null, done = 0, guns = [];
   const _p = new THREE.Vector3(), _n = new THREE.Vector3();
 
   function rest() {
-    hits = null; done = 0;
+    hits = null; done = 0; guns = [];
     cradle.position.z = TRAY;
     tools.forEach((m, j) => m.position.set(j ? PARK : -PARK, TIP, 0));
     jaws.forEach((w) => w.mesh.position.set(w.sx * 0.12, 0, w.sz * 0.13));
@@ -197,17 +197,17 @@ export function buildOverhaul(price) {
     rest();
   }
 
-  function load(gun) {
+  function load(gun, made) {
     unload();
-    gun.rotation.y = -Math.PI / 2;
-    gun.position.set(0, 0, 0);
+    guns = [gun, made];
+    guns.forEach((g) => { g.rotation.y = -Math.PI / 2; g.position.set(0, 0, 0); });
     const box = new THREE.Box3().setFromObject(gun);
-    gun.position.x = -(box.min.x + box.max.x) / 2;
+    guns.forEach((g) => { g.position.x = -(box.min.x + box.max.x) / 2; });
     hits = strikes(gun);                                       // (before it hangs in the machine: in its own space)
     const meshes = [];
-    gun.traverse((o) => { if (o.isMesh) meshes.push(o); });
+    guns.forEach((g) => g.traverse((o) => { if (o.isMesh) meshes.push(o); }));
     meshes.forEach((o) => { const m = new THREE.Mesh(o.geometry, charge); m.renderOrder = 1; o.add(m); });
-    hold.add(gun);
+    hold.add(gun, made);
     halo.scale.set(hits.w + 0.35, 0.55, 1);
     update(0);
   }
@@ -257,9 +257,10 @@ export function buildOverhaul(price) {
     flash.visible = pulse > 0.03; flash.material.opacity = pulse;
     lampGeo.setDrawRange(0, n * 6);
     lit.emissiveIntensity = 0.85 + 0.35 * pulse;
-    // It charges up beat by beat, and comes out glowing
-    const breathe = up * Math.sin(after * 3) * 0.06;
-    charge.opacity = 0.03 * n + 0.35 * pulse + 0.12 * up + breathe;
+    // It charges up beat by beat. The last blow's flash hides the change to the engraved gun, whose own lines glow from then on
+    const breathe = up * Math.sin(after * 3) * 0.06, finished = n === BEATS.length;
+    guns[0].visible = !finished; guns[1].visible = finished;
+    charge.opacity = finished ? 0.03 + 0.5 * pulse : 0.03 * n + 0.35 * pulse;
     halo.visible = up > 0; halo.material.opacity = 0.4 * up + breathe;
     halo.position.set(0, hold.position.y - 0.03, hold.position.z + 0.12);
   }

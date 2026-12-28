@@ -29,7 +29,7 @@ import { Armoury } from '../match/armoury.js';
 import { Reload } from './reload.js';
 import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
-import { tickMk2 } from '../weapons/skins.js';
+import { isMk2, tickMk2, wakeMk2 } from '../weapons/skins.js';
 import { World } from '../world/index.js';
 
 let scene = null, camera = null, root = null, key = null, rim = null;
@@ -79,6 +79,7 @@ function equip(weaponId, look = Armoury.look(weaponId)) {
     parts.handRel = parts.knifeRoot.matrix.clone().invert().multiply(parts.rightHand.matrix);
   }
   root.add(model);
+  if (isMk2(weaponId, look)) wakeMk2();
   VMS.inited = false;
   flashT = 0;
   return model;

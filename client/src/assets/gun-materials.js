@@ -56,6 +56,7 @@ export const gunMats = {
   webbing:    std({ color: 0x3d3c2b, metalness: 0.0, roughness: 0.95, bumpMap: nylon, bumpScale: 0.0015 }),
   rubber:     std({ color: 0x222326, metalness: 0.0, roughness: 0.88, bumpMap: stipple, bumpScale: 0.004 }),
   gripChecker:std({ color: 0x1d1e20, metalness: 0.0, roughness: 0.74, bumpMap: checker, bumpScale: 0.003 }),   // moulded nylon, checkered
+  enamelRed:  std({ color: 0xb0141c, metalness: 0.3, roughness: 0.26, envMapIntensity: 0.9 }),                // candy-apple red (the Zephyr)
   stainless:  std({ color: 0xb9bec5, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
   brushed:    std({ color: 0xb4b8bd, metalness: 1.0, roughness: 0.4, roughnessMap: streaks }),             // brushed stainless (the Desert Eagle's slide and barrel)
   stainDark:  std({ color: 0x7a8088, metalness: 1.0, roughness: 0.38, roughnessMap: gunNoise }),
@@ -80,5 +81,5 @@ export const gunMats = {
 };
 Object.keys(gunMats).forEach(k => {
   const m = gunMats[k];
-  if (m.isMeshStandardMaterial && k !== 'lens' && k !== 'lensDark') m.envMapIntensity = m.metalness > 0.25 ? 0.95 : 0.6;
+  if (m.isMeshStandardMaterial && k !== 'lens' && k !== 'lensDark' && k !== 'enamelRed') m.envMapIntensity = m.metalness > 0.25 ? 0.95 : 0.6;
 });
