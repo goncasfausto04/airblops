@@ -49,9 +49,9 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 - [ ] **Last pass on the M4A1, M249 and M9**, one per session, to the level of round 101. Compare them with the rebuilt guns and fix only what looks plain beside them. Start from `tools/viewmodel/bench.mjs` pictures, keep every surface a glove touches (or refit with `fit-hand`), and keep the soldiers' copies under about 1,900 triangles with no gaps at the joins.
 - [ ] **Two gun bugs from `problems.txt`:** the fold in the pistols' grip and the MP5K's charging handle.
 - [ ] **Redo the Zephyr.** Asked for on 2026-12-23: it looks bad. A new design, not a touch-up. One step per session.
-  - [ ] **1. Agree the look.** Wait for the user's reference images before designing. Take shapes, materials and mood from them, but keep the design and name our own, unlike Call of Duty's ray gun. Agree whether the red enamel, chrome and green glow stay, then show one rough model on the bench, in hand and aimed.
-  - [ ] **2. Build the model** (`weapons/models/zephyr.js`) to the level of the rebuilt guns. Decide first whether it keeps the USP's grip, guard and trigger, so the fitted hands still hold it, or gets its own and a `fit-hand` refit. Include the sights, the power cell and the soldiers' copy (under about 1,900 triangles).
-  - [ ] **3. Bring it to life.** Match the reload, glow, muzzle flash, bolt and burst to the new look. Check it in the crate, on other players, as a Mk II, at night and on LOW. Keep damage and bolt speed unchanged. Its new sound belongs to step 3 of the sound section.
+  - [x] **1. Agree the look.** Crimson enamel, chrome, brass and a green glow, built round a wind turbine (round 119).
+  - [x] **2. Build the model** (`weapons/models/zephyr.js`). It keeps the USP's grip, so the fitted hands still hold it (round 119).
+  - [ ] **3. Bring it to life.** Spin the fan, and match the reload, glow, muzzle flash, bolt and burst to the new look. Check it in the crate, on other players, as a Mk II, at night and on LOW. Keep damage and bolt speed unchanged. Its new sound belongs to step 3 of the sound section.
 
 ### How they play
 
