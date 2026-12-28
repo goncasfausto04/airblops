@@ -7,10 +7,16 @@
  *      MENU_SPOT; see maps/index.js
  */
 import { alfa } from './alfa.js';
+import { bridge } from './bridge.js';
+import { cafe } from './cafe.js';
+import { cover } from './cover.js';
+import { escalators } from './escalators.js';
+import { fittings } from './fittings.js';
 import { gameplayData } from './gameplay.js';
 import { edges, outside, solids } from './greybox.js';
 import { intercity } from './intercity.js';
 import { HX, HZ, NAME } from './layout.js';
+import { post } from './post.js';
 import { regional } from './regional.js';
 import { suburban } from './suburban.js';
 import { tracks } from './track.js';
@@ -24,6 +30,12 @@ function* build(B) {
   yield* alfa(B); yield;
   yield* regional(B); yield;
   yield* wagons(B); yield;
+  yield* cafe(B); yield;
+  yield* post(B); yield;
+  bridge(B); yield;
+  yield* escalators(B); yield;
+  yield* cover(B); yield;
+  yield* fittings(B); yield;
   tracks(B); yield;
   edges(B); yield;
   outside(B); yield;

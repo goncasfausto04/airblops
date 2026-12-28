@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
-import { TRAIN_Z } from './layout.js';
+import { STATION, TRAIN_Z } from './layout.js';
 
 /** The middles of the tracks (z): the trains', the free lanes behind them, the works wagons' and the shut train's. */
 const LINES = [TRAIN_Z, -TRAIN_Z, -11.1, 11.1, -23, 22.95];
@@ -63,7 +63,9 @@ export const gravelMat = () => trackMats().ground;
 
 export function tracks(B) {
   const { ground, bed, rail } = trackMats(), flat = { cast: false, ao: false };
-  B.vis(B.plane(HALF * 2, 80), ground, 0, 0, 6, { ...flat, tint: 0xf2efe8 });
+  // (none under the middle platform: the escalators' hall is there)
+  const side = STATION.wide / 2 - 0.05, lay = (x0, x1, z0, z1) => B.vis(B.plane(x1 - x0, z1 - z0), ground, (x0 + x1) / 2, 0, (z0 + z1) / 2, { ...flat, tint: 0xf2efe8 });
+  lay(-HALF, HALF, -34, -side); lay(-HALF, HALF, side, 46); lay(-HALF, 1 - STATION.x, -side, side); lay(STATION.x - 1, HALF, -side, side);
   const strip = Assets.getGeo('oriente-bed', () => {
     const g = new THREE.PlaneGeometry(HALF * 2, BED), uv = g.attributes.uv;
     for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * HALF * 2 / TILE);

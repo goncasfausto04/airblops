@@ -3,7 +3,7 @@
  * gravel or old sleepers, containers on flat ones, two vans of the works on the outer track. Looks only: layout.js has
  * their colliders ('wagon'), and each wagon here fills its own.
  *
- * API: wagons(B) (a generator)
+ * API: wagons(B) (a generator), frame(F, M, L, half, short) (a wagon's frame and wheels alone; its floor is at y = 1)
  */
 import { Assets } from '../../assets/index.js';
 import { bar, kitMats } from '../../world/vehicle-kit.js';
@@ -37,7 +37,7 @@ export function* wagons(B) {
 }
 
 /** What every wagon stands on: a steel frame with buffers at its ends, and two bogies, or two axles under a short one. */
-function frame(F, M, L, half, short = false) {
+export function frame(F, M, L, half, short = false) {
   const { paint } = kitMats(), end = L / 2, v = half - 0.16, wheel = 0.44;
   F.vis(Assets.boxGeo(L - 0.1, 0.05, half * 2 - 0.04), M.steel, 0, BED - 0.025, 0, { tint: GREY });
   F.vis(Assets.boxGeo(L - 0.6, 0.72, half * 1.1), M.dark, 0, 0.44, 0, c0);         // (nobody sees or shoots through underneath)

@@ -2,7 +2,8 @@
  * The platforms: cream stone with panels of grey-green mosaic, a pale kerb that stands a little over the track, and a
  * concrete side below it. The same paving fits all three, since they are two tiles apart.
  *
- * API: platform(B, box, far)   box: { x0, x1, y0, y1, z0, z1 }; far: scenery past the map, which nobody stands on
+ * API: platform(B, box, far, holes)   box: { x0, x1, y0, y1, z0, z1 }; far: scenery past the map, which nobody stands
+ *      on; holes: [{ x0, x1, z0, z1 }], in a row along the platform and as wide as each other, that its paving leaves open
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -60,10 +61,16 @@ function pavingMat() {
   return paving;
 }
 
-export function platform(B, b, far = false) {
+export function platform(B, b, far = false, holes = []) {
   const M = B.mats, long = b.x1 - b.x0, wide = b.z1 - b.z0, x = (b.x0 + b.x1) / 2, z = (b.z0 + b.z1) / 2, top = b.y1, side = top - LIP - b.y0;
   if (!far) B.collider(x, (b.y0 + top) / 2, z, long, top - b.y0, wide, 0, { map: false });
-  B.vis(B.plane(long, wide), pavingMat(), x, top, z, { ao: false, cast: false, tint: far ? SHADE : 0xffffff });
+  const paved = (x0, x1, z0, z1) => B.vis(B.plane(x1 - x0, z1 - z0), pavingMat(), (x0 + x1) / 2, top, (z0 + z1) / 2, { ao: false, cast: false, tint: far ? SHADE : 0xffffff });
+  if (!holes.length) paved(b.x0, b.x1, b.z0, b.z1);
+  else {
+    const { z0, z1 } = holes[0], row = [...holes].sort((p, q) => p.x0 - q.x0), lap = 0.01;      // (the strips lie a little over each other: no pinholes)
+    paved(b.x0, b.x1, b.z0, z0 + lap); paved(b.x0, b.x1, z1 - lap, b.z1);
+    row.forEach((h, i) => paved(i ? row[i - 1].x1 : b.x0, h.x0, z0, z1)); paved(row[row.length - 1].x1, b.x1, z0, z1);
+  }
   const kerb = { tint: 0xc6c0b3, ao: false, cast: false }, wall = { tint: 0xa39c90, ao: !far, cast: !far };
   for (const s of [-1, 1]) {
     B.vis(sheet(long, LIP), M.concPlain, x, top - LIP / 2, z + (s * wide) / 2, { ...kerb, ry: s > 0 ? 0 : Math.PI });

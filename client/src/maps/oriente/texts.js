@@ -3,7 +3,8 @@
  * numbers are made up and nothing carries a railway's logo.
  *
  * API: textMat(), board(name, w) (a flat board w wide with that text, facing +Z), area(name) (its corner of the picture,
- *      for train-kit.js patch()). Draw them with keepUV: true.
+ *      for train-kit.js patch()), cut(key, piece, w, W, H) (a board from another picture: signs.js). Draw them with
+ *      keepUV: true.
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -63,11 +64,11 @@ export function textMat() {
   mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, roughness: 0.5, envMapIntensity: 0.5 });
   return mat;
 }
-export function board(name, w) {
-  return Assets.getGeo(`tr-text-${name}-${w}`, () => {
-    const [x, y, sw, sh] = TEXT[name], g = new THREE.PlaneGeometry(w, (w * sh) / sw), uv = g.attributes.uv;
-    for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * sw) / S, 1 - (y + (1 - uv.getY(i)) * sh) / S);
-    return g;
-  });
-}
+/** A flat board w wide showing the piece [x, y, w, h] (pixels) of a picture W by H, facing +Z. */
+export const cut = (key, [x, y, sw, sh], w, W, H) => Assets.getGeo(`or-cut-${key}-${w}`, () => {
+  const g = new THREE.PlaneGeometry(w, (w * sh) / sw), uv = g.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, (x + uv.getX(i) * sw) / W, 1 - (y + (1 - uv.getY(i)) * sh) / H);
+  return g;
+});
+export const board = (name, w) => cut(`train-${name}`, TEXT[name], w, S, S);
 export const area = (name) => { const [x, y, w, h] = TEXT[name]; return [x / S, 1 - (y + h) / S, (x + w) / S, 1 - y / S]; };

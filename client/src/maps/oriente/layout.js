@@ -82,8 +82,10 @@ const add = (x0, z0, x1, z1, y0, y1, kind, more = {}) => list.push({
 /** Half the map; s = 1 the north half, s = -1 the same turned round the middle. */
 function half(s) {
   const b = (x0, z0, x1, z1, y0, y1, kind, more) => add(s * x0, s * z0, s * x1, s * z1, y0, y1, kind, more);
-  const low = (x0, z0, x1, z1, y0 = PLAT, y1 = 1.5) => b(x0, z0, x1, z1, y0, y1, 'low');
-  const board = (x0, z0, x1, z1, y0 = PLAT, y1 = 2.8) => b(x0, z0, x1, z1, y0, y1, 'board');
+  // cover to crouch behind, and to stand behind: what it is made of is its look (cover.js; the thin boards: boards.js)
+  const low = (look, x0, z0, x1, z1, y0 = PLAT, y1 = 1.5) => b(x0, z0, x1, z1, y0, y1, 'low', { look });
+  const high = (look, x0, z0, x1, z1) => b(x0, z0, x1, z1, 0, 2.4, 'high', { look });
+  const board = (x0, z0, x1, z1) => b(x0, z0, x1, z1, PLAT, 2.8, 'board');
 
   // the train beside the centre platform: two cars, two doors a side each
   const C = CAR, end = C.len / 2;
@@ -121,9 +123,9 @@ function half(s) {
   for (const x of [8, 20]) b(x, -7.3, x + 10, -4.5, 0, s > 0 ? 2.6 : 3.5, 'wagon');
 
   // the track lane behind the train
-  low(-24, -12.55, -14, -9.75, 0, 1.1); low(-6, -9.7, -3.4, -8.4, 0, 1.1); low(25, -9.7, 28, -8.7, 0, 1.1);
+  low('flat', -24, -12.55, -14, -9.75, 0, 1.1); low('sleepers', -6, -9.7, -3.4, -8.4, 0, 1.1); low('bigbags', 25, -9.7, 28, -8.7, 0, 1.1);
   b(12, -12.4, 17, -9.8, 0, 2.6, 'wagon');
-  board(-0.6, -12.5, 0.6, -10.4, 0, 2.4); board(20.6, -11, 21.8, -8.6, 0, 2.4); board(-28.6, -9.9, -27.4, -7.8, 0, 2.4);
+  high('tower', -0.6, -12.5, 0.6, -10.4); high('power', 20.6, -11, 21.8, -8.6); high('stack', -28.6, -9.9, -27.4, -7.8);
 
   // the outer platform: the room (café, command post) with two doors, the lift, the footbridge's stair, cover
   b(-HX, -21.25, HX, -12.75, 0, PLAT, 'platform');
@@ -133,15 +135,18 @@ function half(s) {
   b(21.85, -19.6, 22, -15.1, PLAT, 3.4, 'room');
   b(16.6, -15.25, 18.2, -15.1, 2.6, 3.4, 'room'); b(14, -18.2, 14.15, -16.6, 2.6, 3.4, 'room');     // over the doors
   b(13.8, -19.8, 22.2, -14.9, 3.4, 3.6, 'roof');
-  low(18.6, -18.4, 20.9, -17.8);                                                                   // its counter
+  // in it: a counter with a machine on it, a bench and a table in the corner; on its roof, the air conditioning
+  b(18.6, -18.4, 20.9, -17.8, PLAT, 1.5, 'counter'); b(20.15, -18.33, 20.85, -17.87, 1.5, 1.98, 'machine');
+  b(19.2, -15.7, 21.85, -15.25, PLAT, 0.87, 'bench'); b(20.95, -16.4, 21.55, -15.8, PLAT, 1.17, 'table');
+  b(15.4, -18.9, 16.8, -18.1, 3.6, 4.25, 'aircon');
   b(-18, -18.2, -15.6, -15.8, PLAT, 4, 'lift');
   b(0.9, -15.4, 6.6, -14.2, PLAT, DECK, 'stair');
-  low(-6.2, -19.6, -3.2, -18.7); low(-31.5, -15.2, -28.8, -14.3); low(28.6, -15.4, 31.2, -14.5);
+  low('planter', -6.2, -19.6, -3.2, -18.7); low('sandbags', -31.5, -15.2, -28.8, -14.3); low('crates', 28.6, -15.4, 31.2, -14.5);
   board(-12.4, -20.9, -12, -18.6); board(10.4, -15.4, 10.8, -13); board(-22.6, -15.3, -22.2, -13); board(25.6, -20.9, 26, -18.6);
 
   // this half of the centre platform: the escalators' well, cover, timetable boards across the long view
   b(13, -1.5, 21, 1.5, 0, 1.5, 'well');
-  low(4.6, 2, 7.2, 2.9); low(28.4, -2.9, 31, -2);
+  low('trolley', 4.6, 2, 7.2, 2.9); low('sandbags', 28.4, -2.9, 31, -2);
   board(-10.6, -3.9, -10.2, -1.5); board(10.6, -3.4, 11, -1); board(24, 1.2, 24.4, 3.9);
 }
 function plan() {
@@ -156,7 +161,7 @@ function plan() {
   // the edges, the only part that isn't the same on both sides
   add(-HX, 21.35, HX, 24.55, 0, ROOF, 'evac');
   add(-14, -24.4, -4, -21.6, 0, 3.2, 'wagon'); add(12, -24.4, 22, -21.6, 0, 3.2, 'wagon');
-  for (const x of [-22, 4, 28]) add(x - 1.4, -24.2, x + 1.4, -23.2, 0, 1.1, 'low');
+  for (const [x, look] of [[-22, 'sleepers'], [4, 'bigbags'], [28, 'concrete']]) add(x - 1.4, -24.2, x + 1.4, -23.2, 0, 1.1, 'low', { look });
   const { gap, torn, heaps, slab } = WRECK;
   add(-HX - 0.4, -HZ, -HX, gap[0], 0, ROOF, 'edge'); add(-HX - 0.4, gap[1], -HX, HZ, 0, ROOF, 'edge');
   add(-HX - 0.4, gap[0], -HX, torn[0], 0, ROOF, 'broken'); add(-HX - 0.4, torn[1], -HX, gap[1], 0, ROOF, 'broken');
