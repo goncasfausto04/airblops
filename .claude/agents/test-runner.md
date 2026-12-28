@@ -11,7 +11,7 @@ You run tests for Airblops, a three.js browser game, and report results. You don
 
 How to run things:
 - Repo root: /home/goncalo/Documents/GitHub/airblops. `npm run check` from there.
-- Browser harnesses are in `tools/` (see `tools/README.md` and `tools/CLAUDE.md`). Start your own Vite for them in the background on a free port: `cd client && npx vite --port 5181 --strictPort`, wait a few seconds (if the port is taken, use another), then run each harness from `tools/` with `AIRBLOPS_URL=http://localhost:5181`. Run harnesses one at a time.
+- Browser harnesses are in `tools/` (see `tools/README.md` and `tools/CLAUDE.md`). Start your own Vite for them in the background on a free port: `cd client && npx vite --port 5181 --strictPort`, wait a few seconds (if the port is taken, use another), then run each harness from `tools/` with `AIRBLOPS_URL=http://localhost:5181`. If Vite refuses because another dev server of this project runs, use that one (`AIRBLOPS_URL=http://127.0.0.1:5180`, or 5173) and don't stop it. Run harnesses one at a time.
 - When done, stop your Vite with `pkill -f "[v]ite --port 5181"` (the brackets keep pkill from matching your own shell). Stop nothing else.
 - Write outputs to the folder you were given, or the session scratchpad, never inside the repo except `tools/out/`.
 - If a harness reports "no zombie in a clear line" or a similar targeting miss, rerun it once and report both runs.

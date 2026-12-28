@@ -1173,6 +1173,21 @@ explains them). Add a round here after each piece of work.
    - Not checked: a person playing it, speed on LOW, and whether a player can jump from the footbridge onto the train roofs (3.9 m against 4.3 m, so probably; bots can't follow).
    - Found: `match/botmatch.mjs` reports 0 kills from its second match on, on Ponte too (`problems.txt`).
 
+134. **Round 133.** The second step of the Estação do Oriente map (`todo.md`, section 7): the glass roof on its steel trees, and the platforms. One tree and the centre platform first ("good"), then the rest.
+   - **The roof's height** was found after all: 23 m at the top (detail.de, "Station in Lisbon"), 14 trees in 4 rows, 17 x 17 m each. The glass's low point (14.2 m) and the ridge's middle (18.6 m) are judged from photos. They are `TREE` in `layout.js`; `STATION` there has the rows' places.
+   - **`oriente/tree.js`** (new): `tree()` is a whole tree (3,216 triangles, casts its shadow): an eight-sided trunk, four curved ribs that make pointed arches with the neighbours, valley beams with struts, spines with a V pattern of bars, and four flat glass kites. `farTree()` (880 triangles, the bars painted on the glass, no shadow) is for the rows seen past the map. The glass is an unlit see-through material.
+   - **`oriente/platform.js`** (new): cream slabs with grey-green mosaic panels and a pale kerb, from one 1024² texture that repeats every 8.5 m. The kerb's side is recessed 6 cm under a 12 cm lip.
+   - **Outside the map:** the platforms run on to x = ±119, and the fourth one moved to its real row (z = 34, was 26.2 to 34). Of the 44 outer trees, 8 are whole: those on the sunny sides (x = 42.5, and the fourth row), because their shadows fall into the map. No shadow is drawn past the map, so the far platforms are tinted a little darker to match.
+   - **The band on the far trunks** (left open in round 132) wasn't the soft light's edge: it was the top edge of the pale see-through film that stood for the mesh on the low wall. The mesh is now a real wire pattern (10 cm squares) with a rail on top, and the office shows through it better too. Raising the soft light's limit from 12 to 24 m (`AIR`) didn't touch the band and turned the roof's bars a dull brown, so it stays at 12 m.
+   - **The results camera** (`ORBIT`) came down to 8 m and close to the centre platform: at 19 m it would have been inside the roof.
+   - The trunks' colliders end at 10 m (were 16): nobody gets higher.
+   - `tools/match/gpu.mjs` has five views of Oriente.
+   - **Vite refuses a second dev server** for the same project (its command lock), so harnesses can't have their own on 5181 while the review server runs. They ran against the review server; the notes that said otherwise are corrected.
+   - **For the next steps:** the glass is unlit, so it needs a night colour before zombies (step 7).
+   - No patch note: nothing changes for players until step 6.
+   - Checked: `npm run check` (84 + 8 pass, 4 skipped, build ok) and no trace of the map in the production bundle. `world/slice.mjs oriente`: nothing to walk through, invisible or floating (it found the glass's low point hanging in the air, so the trunk now goes up to it as a slim mast). `world/routes.mjs oriente`: no fails. `world/flicker.mjs oriente`: 444 views, no faces too close and none seen to flicker. Graphics card at 2560 x 1440, per frame: Oriente 3.8 to 5.5 ms on HIGH and 2.0 to 4.8 on LOW, Ponte 6.4 to 8.2 and 6.3 to 7.0. `match/botmatch.mjs` in turns on a busy machine: Oriente 58 and 59 fps (134 and 95 draw calls), Ponte 52 and 56 (237 and 224); no page errors. Pictures looked at on HIGH and LOW.
+   - Not checked: the results camera in motion (one still near its path), a weak graphics card, a person playing it. `world/spawns.mjs` wasn't run again (no cover or spawn moved). On LOW the edges of the roof's shadow are a little jagged.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
