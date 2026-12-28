@@ -58,6 +58,12 @@ export const MapAeroporto = {
   // (the results screen's orbit is the widest and highest the camera goes)
   VIEW: [-58, 58, 0, 27, -46, 46], DECK: 3.6,
   SHADOW: [64, 60], ORBIT: { rx: 52, rz: 40, h: 24 },
+  // By day a thin haze over the far runway, next to nothing across the apron; at night knee-high on the concrete.
+  // It gets indoors at ground level (the hangar), but the cabin and the jet bridge stand above it
+  MIST: {
+    day: { color: 0xd6dfe4, thick: 0.0018, base: 0, high: 6, most: 0.95 },
+    night: { color: 0x4a5666, thick: 0.12, base: 0, high: 0.6, most: 0.6 }
+  },
   MENU_SPOT: { x: 4, z: 20, yaw: Math.PI - 0.62 },
   ZM_MENU: { cam: [-0.5, 1.5, 23.5], look: [4.4, 1.25, 16.4], poses: [[4.7, 19.3, 0], [6.3, 18.8, 1], [6.6, 16.5, 0], [8.1, 17.9, 0], [4.1, 17.1, 2], [9.1, 16.1, 0]] },
   update(dt) { updateA321s(dt); updateCabin(dt); },
