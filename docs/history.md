@@ -1139,6 +1139,16 @@ explains them). Add a round here after each piece of work.
    - No patch note: nothing changes in the game.
    - Checked: `npm run check` (83 + 8 pass, 4 skipped, build ok); the patch notes script against a faked Discord (right channel and token, a refusal fails the run, missing secrets named); the function in Deno against a throwaway Postgres and a faked Discord; deployed, and a real `/bug` saved and posted by Blopino with no errors logged.
    - Not checked: patch notes posted by Blopino on the real Discord (the workflow changes with the next push).
+131. **Round 130.** "Can you check": the four things under NOT CHECKED in `problems.txt`. Three were real problems, one of them only in part; the login limits are fixed here, the other two are now open entries.
+   - **Login and sign-up limits (fixed):** on the live server, 20 wrong logins with a made-up `X-Forwarded-For` were followed by a 429, and the next one with another made-up address went through. Cloudflare, in front of Render, adds to the visitor's header instead of replacing it, so its first entry is whatever the visitor wrote.
+   - `clientAddress` (`server/src/auth.js`) now reads `CF-Connecting-IP`. A live request that brings its own is refused by Cloudflare (403, error 1000); a forged `True-Client-IP` is let through, so that one is no use. Without the header it falls back to `X-Forwarded-For` as before: falling back to the socket would put every player behind the proxy's one address, and 20 wrong logins would lock everyone out.
+   - The host has no IPv6 address, so changing addresses within an IPv6 block is not a way round it. If that changes, count by /64.
+   - **A350:** walking in and out of the cockpit with real keys always works. Zombies find their way round the wings and engines on the ground, but never reach a player on top of the wings, who gets there from round 1 by the slide at door 3 left (`problems.txt`).
+   - **Office stairs:** not a bug in the game. `match/arena.mjs` makes the player unkillable, and a bot that sees them from the foot of the stairs stops there to shoot (`engage` doesn't move on a route), so it can stand there for the whole wait (99.0 m). Seen from the opposite corner, so for the harness's own corner it is inferred. The harness can still fail this way now and then.
+   - **Watching a teammate at the airport:** the camera never goes through a wall, but in the aisles the seats push it so close that the teammate is hidden (`problems.txt`).
+   - No patch note: nothing changes for honest players.
+   - Checked: `npm run check` (84 + 8 pass, 4 skipped, build ok); a real sign-up and login on a local server; the attack replayed on a local server, 25 wrong logins with a new fake address each: all 25 go through on the old code, refused from the 21st on the new, and another address can still try. For the office: that step 8 of 8 and `match/arena.mjs` 3 of 3, and with a player who can die the bot killed them 8 of 8. For the wing: 150 s with six zombies and god mode off, never hit.
+   - Not checked: that Render passes `CF-Connecting-IP` on to the server. Repeat the attack on the live server after the deploy.
 
 ## Verified, by round
 
