@@ -1,6 +1,6 @@
 /**
  * /bug and /pedido on Discord: each opens a form, and what is sent is saved and posted in the
- * reports channel. A Discord app with commands only (no bot user), which Discord calls over HTTP.
+ * reports channel, by the bot Blopino. Discord calls it over HTTP, so the bot is never "online".
  * No Deno or database here, so Node can test it (reports.test.js); index.js plugs those in.
  *
  * API

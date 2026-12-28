@@ -89,13 +89,13 @@ Optional on Render:
 - `SESSION_SECRET`: signs logins. By default it comes from `DATABASE_URL`, so changing that logs everyone out (accounts are kept).
 - `DATABASE_CA_CERT`, `MAX_ROOMS`, `MAX_CONNECTIONS`.
 
-Optional on GitHub: `DISCORD_PATCH_NOTES_WEBHOOK` (**Settings → Secrets and variables → Actions**), a Discord channel's webhook URL. New patch notes are then posted there after each push ([`patch-notes.yml`](.github/workflows/patch-notes.yml)). Without it that workflow fails, and nothing else is affected.
-
-Optional, `/bug` and `/pedido` on Discord (a [Supabase Edge Function](supabase/functions/discord/)):
+Optional, a Discord bot that posts the patch notes and takes `/bug` and `/pedido` (a [Supabase Edge Function](supabase/functions/discord/)):
 1. Run [the reports table's SQL](supabase/migrations/20261228170000_airblops_reports.sql) and deploy the function as `discord`, with JWT verification off.
-2. Create an app in the [Discord Developer Portal](https://discord.com/developers/applications). In Supabase, under **Edge Functions → Secrets**, set `DISCORD_PUBLIC_KEY` (the app's Public Key) and `DISCORD_REPORTS_WEBHOOK` (the reports channel's webhook URL).
-3. Put the function's URL in the app's **Interactions Endpoint URL**.
-4. Run `node scripts/register-discord-commands.js`, and open the link it prints to install the app in your server.
+2. Create an app in the [Discord Developer Portal](https://discord.com/developers/applications), and copy its token from the **Bot** page. A channel's id: turn on **Developer Mode** in Discord, right-click the channel, **Copy Channel ID**.
+3. In Supabase, under **Edge Functions → Secrets**, set `DISCORD_PUBLIC_KEY` (the app's Public Key), `DISCORD_BOT_TOKEN` and `DISCORD_REPORTS_CHANNEL` (the channel's id).
+4. On GitHub, under **Settings → Secrets and variables → Actions**, set `DISCORD_BOT_TOKEN` and `DISCORD_PATCH_NOTES_CHANNEL` (the channel's id). New patch notes are then posted after each push ([`patch-notes.yml`](.github/workflows/patch-notes.yml)); without these that workflow fails, and nothing else is affected.
+5. Put the function's URL in the app's **Interactions Endpoint URL**.
+6. Run `node scripts/register-discord-commands.js`, and open the link it prints to add the bot to your server.
 
 New secret variables on an existing Blueprint go in by hand, under **Environment**.
 

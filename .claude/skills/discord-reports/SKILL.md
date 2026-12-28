@@ -5,7 +5,7 @@ description: Use when the user asks to see, sort or close the bug reports and re
 
 # Discord reports
 
-`/bug` and `/pedido` are a Discord app with commands only. Discord calls the Supabase Edge Function `discord` (`supabase/functions/discord/`), which saves each report in `airblops_reports` (Supabase project `airblops`) and posts it in the reports channel.
+`/bug` and `/pedido` belong to the bot Blopino (always offline in the member list: nothing keeps it connected). Discord calls the Supabase Edge Function `discord` (`supabase/functions/discord/`), which saves each report in `airblops_reports` (Supabase project `airblops`) and posts it in the reports channel.
 
 ## Reading them
 With the Supabase tools (`execute_sql`, project `airblops`):
@@ -21,4 +21,4 @@ Then, for the ones they chose:
 - The forms, texts and channel messages are in `reports.js`; the database, limits (5 an hour each, 60 in all) and secrets in `index.js`. Test with `npm test`.
 - After the user's yes, deploy both files with `deploy_edge_function` (name `discord`, entrypoint `index.js`, `verify_jwt` **false**: Discord has no Supabase token, and the function checks Discord's signature itself). A push doesn't deploy it.
 - A new or renamed command, or a new description: the user runs `node scripts/register-discord-commands.js`.
-- Never ask for the Client Secret or a webhook URL in the chat.
+- Never ask for the Client Secret or the bot's token in the chat.

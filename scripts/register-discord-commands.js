@@ -36,7 +36,8 @@ try {
     body: JSON.stringify(COMMANDS)
   });
   console.log(`Registered: ${commands.map((c) => `/${c.name}`).join(', ')}`);
-  console.log(`Install it in the server: https://discord.com/oauth2/authorize?client_id=${id}&scope=applications.commands&integration_type=0`);
+  // Permissions: view channels, send messages, embed links
+  console.log(`Add the bot to the server: https://discord.com/oauth2/authorize?client_id=${id}&scope=bot+applications.commands&permissions=19456&integration_type=0`);
 } catch (e) {
   console.error(e.message);
   process.exit(1);

@@ -1,5 +1,5 @@
 # Posts new patch notes to Discord when a push to main changes them.
-# Needs the repository secret DISCORD_PATCH_NOTES_WEBHOOK (the channel's webhook URL).
+# Needs the repository secrets DISCORD_BOT_TOKEN and DISCORD_PATCH_NOTES_CHANNEL (the channel's id).
 # Run by hand (Actions → Patch notes to Discord → Run workflow), it posts the newest day in full.
 name: Patch notes to Discord
 
@@ -30,6 +30,7 @@ jobs:
         run: sleep 120
       - name: Post
         env:
-          DISCORD_PATCH_NOTES_WEBHOOK: ${{ secrets.DISCORD_PATCH_NOTES_WEBHOOK }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+          DISCORD_PATCH_NOTES_CHANNEL: ${{ secrets.DISCORD_PATCH_NOTES_CHANNEL }}
           BEFORE: ${{ github.event.before }}
         run: node scripts/post-patch-notes.js ${BEFORE:+--since "$BEFORE"}

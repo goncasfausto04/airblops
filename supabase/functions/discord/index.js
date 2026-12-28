@@ -4,13 +4,16 @@
  *
  * Secrets (Supabase → Edge Functions → Secrets):
  *   DISCORD_PUBLIC_KEY        the app's Public Key (Discord Developer Portal → General Information)
- *   DISCORD_REPORTS_WEBHOOK   the reports channel's webhook URL
+ *   DISCORD_BOT_TOKEN         the bot's token (Bot page); it posts the reports
+ *   DISCORD_REPORTS_CHANNEL   the reports channel's id
  *   SUPABASE_DB_URL           set by Supabase
  */
 import postgres from 'npm:postgres@3.4.7';
 import { createHandler } from './reports.js';
 
 const PER_PERSON = 5, EVERYONE = 60;   // reports an hour
+
+const API = 'https://discord.com/api/v10';
 
 const env = (name) => Deno.env.get(name) ?? '';
 // (no prepared statements: they fail through a transaction pooler)
@@ -26,20 +29,19 @@ async function save(r) {
   return rows.length ? Number(rows[0].id) : null;
 }
 
-async function send(method, url, body) {
-  const res = await fetch(url, { method, headers: { 'Content-Type': 'application/json' }, body: body && JSON.stringify(body) });
+async function send(method, path, body, headers = {}) {
+  const res = await fetch(API + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: body && JSON.stringify(body) });
   if (!res.ok) throw new Error(`Discord answered ${res.status}: ${await res.text()}`);
-  return res;
 }
 
 /** The message only the sender sees. */
 const original = (interaction) =>
-  `https://discord.com/api/v10/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`;
+  `/webhooks/${interaction.application_id}/${interaction.token}/messages/@original`;
 
 async function post(message) {
-  const url = new URL(env('DISCORD_REPORTS_WEBHOOK'));
-  url.searchParams.set('wait', 'true');   // answer with the message, which says its channel
-  return (await (await send('POST', url, message)).json()).channel_id;
+  const channel = env('DISCORD_REPORTS_CHANNEL');
+  await send('POST', `/channels/${channel}/messages`, message, { Authorization: `Bot ${env('DISCORD_BOT_TOKEN')}` });
+  return channel;
 }
 
 Deno.serve(createHandler({

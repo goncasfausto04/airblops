@@ -1,5 +1,5 @@
 /**
- * Posts the patch notes to Discord, through a channel's webhook. Run by
+ * Posts the patch notes to Discord, as the bot Blopino. Run by
  * .github/workflows/patch-notes.yml after a push that changes them.
  *
  *   node scripts/post-patch-notes.js [--since <commit>] [--dry-run]
@@ -8,7 +8,8 @@
  *            (without it: the newest day, in full)
  * --dry-run  print the messages instead of sending them
  *
- * The webhook's URL comes from DISCORD_PATCH_NOTES_WEBHOOK. It is a secret: anyone who has it can post.
+ * From the environment: DISCORD_BOT_TOKEN (a secret: anyone who has it is the bot) and
+ * DISCORD_PATCH_NOTES_CHANNEL (the channel's id).
  */
 import { execFileSync } from 'node:child_process';
 import { PATCH_NOTES } from '../client/src/app/patch-notes-data.js';
@@ -17,6 +18,9 @@ const FILE = 'client/src/app/patch-notes-data.js';
 const GAME_URL = 'https://airblops.vercel.app';
 const COLOUR = 0xf2a33a;
 const MAX_TEXT = 4000;   // Discord allows 4096 characters in an embed's description
+
+const token = process.env.DISCORD_BOT_TOKEN;
+const channel = process.env.DISCORD_PATCH_NOTES_CHANNEL;
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
@@ -64,10 +68,10 @@ function message({ date, title, notes }) {
   };
 }
 
-async function send(webhook, body) {
-  const res = await fetch(webhook, {
+async function send(body) {
+  const res = await fetch(`https://discord.com/api/v10/channels/${channel}/messages`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Authorization: `Bot ${token}` },
     body: JSON.stringify(body)
   });
   if (!res.ok) throw new Error(`Discord answered ${res.status}: ${await res.text()}`);
@@ -76,13 +80,12 @@ async function send(webhook, body) {
 const days = since ? added(await notesAt(since), PATCH_NOTES) : [PATCH_NOTES[0]];
 if (!days.length) console.log('No new notes to post.');
 
-const webhook = process.env.DISCORD_PATCH_NOTES_WEBHOOK;
-if (days.length && !dryRun && !webhook) {
-  console.error('DISCORD_PATCH_NOTES_WEBHOOK is not set (README → Deploying).');
+if (days.length && !dryRun && !(token && channel)) {
+  console.error('DISCORD_BOT_TOKEN or DISCORD_PATCH_NOTES_CHANNEL is not set (README → Deploying).');
   process.exit(1);
 }
 for (const day of days) {
   if (dryRun) { console.log(JSON.stringify(message(day), null, 2)); continue; }
-  await send(webhook, message(day));
+  await send(message(day));
   console.log(`Posted ${day.date}: ${day.notes.length} notes.`);
 }

@@ -105,7 +105,7 @@ test('says so when it is over the limit or cannot save, and gives the text back'
 });
 
 test('a saved report is confirmed even if the channel post fails', async () => {
-  const { handler, calls } = setup({ post: async () => { throw new Error('no webhook'); } });
+  const { handler, calls } = setup({ post: async () => { throw new Error('no channel'); } });
   await handler(await signed(submit('pedido', part({ type: 4, custom_id: 'body', value: 'Um mapa novo' }))));
   await Promise.all(calls.work);
   assert.equal(calls.saved[0].kind, 'request');
