@@ -12,6 +12,9 @@
  *
  * Colliders: the solid panels block bullets; the empty window bands block
  * movement only, so you can shoot through the windows but not climb out.
+ * Bullets stop where something is seen: window posts, torn flaps and each
+ * seat have shapes of their own for them (SHOT), apart from the plain boxes
+ * that stop movement.
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -30,6 +33,10 @@ const CREAM = 0xd9d3c3, STRIPE = 0xc4532c, TEAL = 0x1f5c66, SOOT = 0x3a3632;
  * ends, and posts, seals and door frames stand further out in that order, on the inside too.
  */
 const OUT = { stripe: 0.004, end: 0.008, endStripe: 0.012, post: 0.016, seal: 0.02, frame: 0.024 };
+/** A collider for bullets only. */
+const SHOT = { move: false, map: false };
+/** Half a wheel arch's width (z), and the top of its opening. */
+const ARCH = { half: 0.62, top: 1.05 };
 /** A layer of a side wall: [thickness, x of its middle], from `inn` inside the panel's inner face to `out` past W. */
 const layer = (s, out, inn = out) => [0.08 + out + inn, s * (W - 0.04 + (out - inn) / 2)];
 
@@ -48,6 +55,7 @@ export function bus(B, M) {
   [[-1, -0.8, 1, 0.3, 0.5], [-1, 0.8, -1, 0.22, 0.5], [-1, 4.1, 1, 0.28, 0.5], [-1, 5.25, -1, 0.2, 0.3]].forEach(([s, z, d, a, len], k) => {
     const out = s * (W + 0.03 + (len / 2) * Math.sin(a)), along = z - d * (len / 2) * Math.cos(a);
     B.vis(Assets.boxGeo(0.04, 0.9, len), M.paint, out, 0.9 + k * 0.15, along, { ry: -s * d * a, rz: 0.08, tint: k % 2 ? CREAM : SOOT });
+    B.collider(out, 0.9 + k * 0.15, along, 0.04, 0.9, len, -s * d * a, { ...SHOT, surface: 'metal' });
   });
 
   // ---- Ends: front (windscreen and the upper front window broken out), rear (engine panel, small upper window)
@@ -61,12 +69,14 @@ export function bus(B, M) {
   B.vis(Assets.boxGeo(1.9, 0.34, 0.03), dest, 0, 2.45, -L - 0.03, { keepUV: true, cast: false, ry: Math.PI });
   B.vis(Assets.boxGeo(1.2, 0.26, 0.03), dest, 0, 2.6, L + 0.03, { keepUV: true, cast: false });
 
-  // ---- Running gear: wheels in the arches, the front +X tyre flat
+  // ---- Running gear: wheels in the arches, the front +X tyre flat. Only a tyre's outer 10 cm is built: the rest
+  // would stand in the lower deck. A dark lining closes each arch behind it, where the side's collider stops bullets.
   baseShade(B, 0, 0, 2 * W + 1, 2 * L + 1.8);
   [[ARCHES[0], 0], [ARCHES[1], 1]].forEach(([z, rear]) => [-1, 1].forEach((s) => {
     const flat = !rear && s > 0;
     tyreContact(B, s * (W - (rear ? 0.27 : 0.18)), z, 0.5, rear ? 0.5 : 0.32, Math.PI / 2);
-    B.vis(Assets.cylGeo(0.5, 0.5, rear ? 0.5 : 0.32, 16), M.rubber, s * (W - (rear ? 0.27 : 0.18)), flat ? 0.42 : 0.5, z, { rz: Math.PI / 2, sy: 1, sx: flat ? 0.84 : 1 });
+    B.vis(Assets.cylGeo(0.5, 0.5, 0.1, 16), M.rubber, s * (W - 0.07), flat ? 0.42 : 0.5, z, { rz: Math.PI / 2, sy: 1, sx: flat ? 0.84 : 1 });
+    B.vis(Assets.boxGeo(0.064, ARCH.top - 0.28, ARCH.half * 2 + 0.02), M.dark, s * (I - 0.028), (ARCH.top + 0.32) / 2, z, { cast: false });
     B.vis(Assets.cylGeo(0.26, 0.26, 0.04, 12), M.steel, s * (W - 0.01), flat ? 0.42 : 0.5, z, { rz: Math.PI / 2, tint: 0x8a8f94 });
   }));
   B.vis(Assets.boxGeo(2.3, 0.3, L * 2 - 0.4), M.dark, 0, 0.22, 0, { cast: false });
@@ -135,11 +145,11 @@ function sideWall(B, M, s, doors, body) {
   for (let i = 0; i < cuts.length - 1; i++) {
     const z0 = cuts[i], z1 = cuts[i + 1], zm = (z0 + z1) / 2, len = z1 - z0;
     if (doors.some(([a, b]) => zm > a && zm < b)) continue;
-    // Lower panel (skipping the wheel arches below 1.05 m), and its colliders
+    // Lower panel (skipping the wheel arches), and its colliders
     const segs = [[z0, z1]];
     ARCHES.forEach((a) => {
-      const k = segs.findIndex(([p, q]) => a - 0.62 > p && a + 0.62 < q);
-      if (k >= 0) { const [p, q] = segs[k]; segs.splice(k, 1, [p, a - 0.62], [a + 0.62, q]); }
+      const k = segs.findIndex(([p, q]) => a - ARCH.half > p && a + ARCH.half < q);
+      if (k >= 0) { const [p, q] = segs[k]; segs.splice(k, 1, [p, a - ARCH.half], [a + ARCH.half, q]); }
     });
     segs.forEach(([p, q], k) => B.vis(Assets.boxGeo(t, 0.75, q - p), M.paint, x, 0.675, (p + q) / 2, body(CREAM, i * 5 + k + (s > 0 ? 0 : 50))));
     // Above it, over the arches too: the strip under the windows, with the stripe on its outside
@@ -159,12 +169,16 @@ function sideWall(B, M, s, doors, body) {
   B.box(x, (BANDS.roofBand + BUS.roof) / 2, 0, t, BUS.roof - BANDS.roofBand, L * 2, M.paint, { tint: CREAM, surface: 'metal' });
 }
 
-/** Empty window frames on side s, between y0 and y1 along z0..z1: posts, rubber seals, a movement-only collider. */
+/** Empty window frames on side s, between y0 and y1 along z0..z1: posts (which stop bullets), rubber seals, a movement-only collider. */
 function windowBand(B, M, s, z0, z1, y0, y1) {
   const len = z1 - z0, n = Math.max(1, Math.round(len / 1.15)), h = y1 - y0;
   const [pt, px] = layer(s, OUT.post), [st, sx] = layer(s, OUT.seal, OUT.seal + 0.004);   // (+4 mm: clear of the lining inside)
   // (the first and last post stand inside the band's ends: at the bus's corners they would stick out past the end walls)
-  for (let k = 0; k <= n; k++) B.vis(Assets.boxGeo(pt, h, 0.1), M.paint, px, (y0 + y1) / 2, z0 + (len * k) / n + (k ? k === n ? -0.046 : 0 : 0.046), { tint: 0x2a2d31 });
+  for (let k = 0; k <= n; k++) {
+    const z = z0 + (len * k) / n + (k ? k === n ? -0.046 : 0 : 0.046);
+    B.vis(Assets.boxGeo(pt, h, 0.1), M.paint, px, (y0 + y1) / 2, z, { tint: 0x2a2d31 });
+    B.collider(px, (y0 + y1) / 2, z, pt, h, 0.1, 0, { ...SHOT, surface: 'metal' });
+  }
   [y0, y1].forEach((y) => B.vis(Assets.boxGeo(st, 0.05, len), M.rubber, sx, y, (z0 + z1) / 2, {}));
   B.collider(s * (W - 0.04), (y0 + y1) / 2, (z0 + z1) / 2, 0.08, h, len, 0, { shot: false, surface: 'metal', map: false });
 }
@@ -179,7 +193,12 @@ function endWall(B, M, e, bands) {
     B.collider(0, y, z, W * 2, h, 0.08, 0, solid ? { surface: 'metal' } : { shot: false, surface: 'metal', map: false });
     if (solid) part(h, y, OUT.end, 0, M.paint, { tint: k === 0 && e > 0 ? 0xbfb8a8 : CREAM });
     else {
-      [-1, 1, 0].forEach((sx) => { if (sx || h > 1.1) B.vis(Assets.boxGeo(0.112, h, 0.08 + 2 * OUT.post), M.paint, sx * (W + OUT.post - 0.056), y, z, { tint: 0x2a2d31 }); });
+      [-1, 1, 0].forEach((sx) => {
+        if (!sx && h <= 1.1) return;
+        const px = sx * (W + OUT.post - 0.056), pd = 0.08 + 2 * OUT.post;
+        B.vis(Assets.boxGeo(0.112, h, pd), M.paint, px, y, z, { tint: 0x2a2d31 });
+        B.collider(px, y, z, 0.112, h, pd, 0, { ...SHOT, surface: 'metal' });
+      });
       [y0, y1].forEach((yy) => part(0.05, yy, OUT.seal, OUT.seal, M.rubber, {}));
     }
   });
@@ -208,15 +227,27 @@ function busStairs(B, M, x, zFoot, dir) {
   B.vis(Assets.boxGeo(0.08, 0.28, slope), M.paint, x + side * (ST.width / 2 + 0.03), BUS.upper / 2 - 0.1, zc, { rx, tint: 0x5b6068 });
   // Perforated panel between stringer and handrail (the guard colliders there are solid)
   B.vis(Assets.boxGeo(0.02, 0.9, slope - 0.1), M.grating, x + side * (ST.width / 2 + 0.03), BUS.upper / 2 + 0.45, zc, { rx, tint: 0x8d939a, uv: 0.25 });
+  // Underside: a sloping panel through the middle of the steps' colliders, from under the floor to the slab, so a
+  // shot from behind stops at something seen. (u is measured along the run from the foot)
+  const k = h / ST.run, u0 = (0.3 + h / 2) / k, u1 = run - 0.01, um = (u0 + u1) / 2;
+  B.vis(Assets.boxGeo(ST.width - 0.02, 0.02, (u1 - u0) * slope / run), M.paint, x, um * k - h / 2, zFoot + dir * um, { rx, tint: 0x5b6068, cast: false });
 }
 
-/** Seats along one side (s) from z0 to z1, `depth` from the wall inward, on the floor at y. */
+/**
+ * Seats along one side (s) filling z0 to z1, `depth` from the wall inward, on the floor at y. Movement meets one
+ * box for the whole row (nobody fits between two seats); bullets meet each seat, and pass between them.
+ */
 function seatRow(B, M, s, z0, z1, depth, y) {
   const x = s * (I - depth / 2 - 0.02), w = depth - 0.04;
-  for (let z = z0 + 0.4; z < z1 - 0.05; z += 0.8) {
+  // A seat reaches 0.26 m in front of its middle and 0.31 m behind it
+  const first = z0 + 0.26, last = z1 - 0.31, n = Math.round((last - first) / 0.8);
+  for (let i = 0; i <= n; i++) {
+    const z = n ? first + (last - first) * i / n : first;
     B.vis(Assets.chamferBox(w, 0.14, 0.48, 0.04), M.fabric, x, y + 0.46, z, { tint: 0xa8423a });
     B.vis(Assets.chamferBox(w, 0.62, 0.1, 0.04), M.fabric, x, y + 0.82, z + 0.22, { rx: 0.1, tint: 0xa8423a });
     B.vis(Assets.boxGeo(w - 0.1, 0.38, 0.36), M.paint, x, y + 0.2, z, { tint: 0x3f4652 });
+    B.collider(x, y + 0.265, z, w, 0.53, 0.46, 0, { ...SHOT, surface: 'fabric' });
+    B.collider(x, y + 0.82, z + 0.22, w, 0.62, 0.13, 0, { ...SHOT, surface: 'fabric' });
   }
-  B.collider(x, y + 0.5, (z0 + z1) / 2, depth, 1.0, z1 - z0, 0, { surface: 'fabric' });
+  B.collider(x, y + 0.5, (z0 + z1) / 2, depth, 1.0, z1 - z0, 0, { shot: false, surface: 'fabric' });
 }

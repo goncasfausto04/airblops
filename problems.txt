@@ -21,14 +21,7 @@ OPEN
    Where: shared/protocol.js (sanitizeGameMessage), server/src/connection.js, server/src/stats.js;
           the limits: shared/progress.js (LIMITS), server/src/progress.js
 
-2. Ponte: the centre bus's hitbox is wrong (reported by the user, 2026-12-19)
-   What:  the exact spot, and whether it affects movement, shots or both, are still unconfirmed.
-   See:   go through the burnt-out double-decker's lower doors and blast opening, climb both stairs, then fire
-          through open windows and at solid panels on both decks. Compare where movement and bullets stop with
-          the visible bodywork.
-   Where: client/src/maps/ponte/bus.js (sideWall, windowBand, endWall, busStairs)
-
-3. USP, Glock 17 and Zephyr: a small fold on top of the grip's tail (seen on the bench, 2026-12-22)
+2. USP, Glock 17 and Zephyr: a small fold on top of the grip's tail (seen on the bench, 2026-12-22)
    What:  the thin tail over the web of the hand has a small crease and notch in its top edge. The hand hides
           most of it.
    See:   from tools/ with Vite running, node viewmodel/bench.mjs usp,glock, the rear views.
@@ -36,7 +29,7 @@ OPEN
           over itself. The glove rests on this surface: check the hand (fit-hand skill) after changing it.
    Where: client/src/weapons/models/pistol.js (the grip, usp_grip2)
 
-4. MP5K: the charging handle passes through the receiver when pulled back (seen on the bench, 2026-12-22)
+3. MP5K: the charging handle passes through the receiver when pulled back (seen on the bench, 2026-12-22)
    What:  on an empty reload the handle slides back past the end of its slot in the cocking tube and through the
           receiver's upper left side.
    See:   empty the magazine and reload, looking at the gun's left side as the handle comes back.
@@ -44,14 +37,14 @@ OPEN
           that pulls it (mp5kAction, fit-hand skill).
    Where: client/src/weapons/models/mp5.js (the charge group), client/src/player/reload.js
 
-5. Aeroporto: small dark smudges on the A350 (seen in pictures, 2026-12-23)
+4. Aeroporto: small dark smudges on the A350 (seen in pictures, 2026-12-23)
    What:  at the wing's edge and on top of the engine nozzle.
    See:   by day, from the apron, looking up at the wing and the back of the engine.
    Notes: from the soft light of round 107: its points are wider apart than these parts are thick, so the dark
           inside them shows through.
    Where: client/src/world/light-volume.js (CLEAN_FS, GROW_FS)
 
-6. Ponte: the wooden crates are too dark at night (seen in pictures, 2026-12-23)
+5. Ponte: the wooden crates are too dark at night (seen in pictures, 2026-12-23)
    See:   zombies on the bridge, the stacks away from the lamps.
    Notes: checked 2026-12-27: by day they look right. At night any side turned from the moon goes nearly black,
           the trucks' too, so it is the night's light (its sky and ground), not the crate's picture.
