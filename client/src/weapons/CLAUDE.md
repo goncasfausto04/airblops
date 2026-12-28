@@ -1,6 +1,6 @@
 # Weapons — rules for this area
 
-Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `zephyr.js`, the zombies crate's ray pistol), `kit.js` (`K.shape`, `K.section`, `K.loft` and other part helpers), `optics.js`, `hands.js` (gloves, forearms, `poseArm`), `poses.js` (glove poses and `PREWARM`), `glove-material.js` (how the gloves are drawn), `sdf.js` (the signed-distance modeller behind the gloves), `skins.js` (the skins' patterns), `index.js` (viewmodel building, `bakeStatic`). The viewmodel's animation is in `player/viewmodel.js` (see `player/CLAUDE.md`). History: rounds 25–26, 29, 33–38 (gloves, poses, the knife), 41–42 (the Zephyr), 48 (the gloves rebuilt, every grip fitted again).
+Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `zephyr.js`, the zombies crate's ray pistol), `kit.js` (`K.shape`, `K.section`, `K.loft` and other part helpers), `optics.js`, `hands.js` (gloves on their arms, `poseArm`), `glove-shape.js` (the gloves' and cuffs' shapes, no materials), `meshes.js` (the heavy meshes, made once by workers), `mesh-recipes.js` and `mesh-worker.js` (what the workers run), `poses.js` (glove poses and `PREWARM`), `glove-material.js` (how the gloves are drawn), `sdf.js` (the signed-distance modeller behind the gloves), `skins.js` (the skins' patterns), `index.js` (viewmodel building, `bakeStatic`). The viewmodel's animation is in `player/viewmodel.js` (see `player/CLAUDE.md`). History: rounds 25–26, 29, 33–38 (gloves, poses, the knife), 41–42 (the Zephyr), 48 (the gloves rebuilt, every grip fitted again).
 
 ## Models
 - A gun's origin is the trigger, with the bore along −Z. Each weapon's `grips` (third-person hand targets for IK), `hold` (third-person stance) and `hands` (viewmodel) live in its model file.
@@ -30,7 +30,8 @@ Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon, and `z
 - Viewmodel hands: the wrist is the hand's origin, so a forearm (wrist → elbow) should continue roughly along the hand's axis, or the glove cuff shows end-on as a dark disc. The viewmodel camera is 58° vertical with near 0.01.
 
 ## Gloves are SDF meshes
-- A change to `gloveShape` or `cuffSteps` (`hands.js`) changes meshing time: keep the grid step (`h` 0.0024) and time it (about 150 ms a hand, `tools/viewmodel/glove.mjs`).
+- **Made by workers (round 123):** what `mesh-recipes.js` imports runs without a page, so no materials, textures, `document` or game state there. Test a change with workers blocked too (the page then makes them itself).
+- A change to `gloveShape` or `cuffSteps` (`glove-shape.js`) changes meshing time: keep the grid step (`h` 0.0024) and time it (about 150 ms a hand, `tools/viewmodel/glove.mjs`).
 - Hand proportions (`FINGERS`, `THUMB`, `CMC`) are a real hand's: the thumb's metacarpal about 38 mm, its base opening 60° at most, no joint bending backwards. `tools/fit/anatomy.mjs` checks every pose; run it after any fit. A change to them means fitting every weapon again.
 - Every weapon's poses belong in `PREWARM` (`poses.js`), the default class's first.
 - The gloves' panels, seams, weave and creases are drawn per pixel by `glove-material.js` from the smooth fields `gloveFields` writes on each vertex (`gA`, `gB`), not from vertex colours, which blur at the mesh's 2.4 mm. It replaces three r128's shader chunks in `onBeforeCompile`, so a three upgrade needs it redone. In r128 a bump map uses the colour map's `uvTransform` when there is one (the sleeve's camo `repeat` sets both).

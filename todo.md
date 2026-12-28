@@ -4,33 +4,15 @@ Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt),
 
 | | Section | What it is |
 |---|---|---|
-| 1 | [Opening the game](#1-opening-the-game) | The first screen freezes. **Next up** |
-| 2 | [Graphics](#2-graphics) | Vehicles, characters, maps and light effects |
-| 3 | [Guns](#3-guns) | Models, handling and wallbangs |
-| 4 | [Zombies](#4-zombies) | Co-op, new layouts, difficulty and looks |
-| 5 | [Bots and multiplayer](#5-bots-and-multiplayer) | Smarter bots, smoother players |
-| 6 | [Sound](#6-sound) | Every sound redone, one family at a time |
-| 7 | [Performance ideas](#7-performance-ideas) | Only when a measurement shows the need |
-| 8 | [New map and patch notes](#8-new-map-and-patch-notes) | Estação do Oriente, and what changed in each update |
+| 1 | [Graphics](#1-graphics) | Vehicles, characters, maps and light effects. **Next up** |
+| 2 | [Guns](#2-guns) | Models, handling and wallbangs |
+| 3 | [Zombies](#3-zombies) | Co-op, new layouts, difficulty and looks |
+| 4 | [Bots and multiplayer](#4-bots-and-multiplayer) | Smarter bots, smoother players |
+| 5 | [Sound](#5-sound) | Every sound redone, one family at a time |
+| 6 | [Performance ideas](#6-performance-ideas) | Only when a measurement shows the need |
+| 7 | [New map and patch notes](#7-new-map-and-patch-notes) | Estação do Oriente, and what changed in each update |
 
-## 1. Opening the game
-
-Asked for on 2026-12-25. Measured that day in headless Firefox (dev build, a fast PC, 1920x1080), the same on every load. Everything runs on the page's one thread, so nothing moves or clicks meanwhile, and a slower PC waits longer.
-
-| When | How long | What |
-|---|---|---|
-| Before the menu | about 3 s | `World.init` 0.7 s, `placeMenuOperators` 0.7 to 0.8 s, `Player.loadout` 0.8 to 0.9 s, the hangar and its light 0.4 s, the first frame 0.3 s |
-| Half a second after the menu shows | 2.3 to 2.6 s | **the freeze you notice:** the airport is built in one go (`buildNext` in `app/main.js`, `World.prepare`). `groundEquipment` 0.9 s, `apron` 0.5 to 0.6 s, `a350` 0.4 s, `finish` 0.3 s |
-| The next 7 s | 0.1 to 0.5 s each | the bridge (0.5 s) and the office (0.2 s) being built, and the mode pictures |
-
-- [ ] **1. Measure and find the cause.** Add a harness, `tools/ui/boot.mjs`, that lists every frame over 50 ms from opening the page, with what ran in it, on the dev and production builds. Then profile the slow parts above. Look first at pictures drawn pixel by pixel (canvas textures, noise, `Assets.relief`), a guess not yet checked: `groundEquipment` has too little geometry for 0.9 s.
-- [ ] **2. Build the maps in small turns.** Let a map's `build` pause between its parts and `finish` between its batches, so no turn on the menu takes over about 30 ms. The half-built map stays hidden, and the menu's own map must stay the active one between turns (`buildMap` swaps shared state). Choosing a map or starting a match early finishes the rest at once, behind the loading screen.
-- [ ] **3. Make the slow parts cheaper.** Draw heavy textures smaller, once and shared, or in a worker. This helps a match that starts early as well.
-- [ ] **4. Show the menu sooner.** Put off what the first screen doesn't need, and keep the loading screen moving until the menu is ready to use.
-
-Done when no frame on the menu is over 50 ms on this PC, the menu shows sooner than today, and `ui/home.mjs`, `world/routes.mjs` and a bot match on each map still pass.
-
-## 2. Graphics
+## 1. Graphics
 
 More realistic, no flickering, and as fast as before or faster. Keep LOW playable and enemies easy to see. Show one or two examples before rolling a look out. Compare every step with the version before: `tools/match/gpu.mjs` (time), `tools/match/profile.mjs` and `tools/match/cost.mjs` (slow frames and draw calls), `tools/world/flicker.mjs`.
 
@@ -42,7 +24,7 @@ More realistic, no flickering, and as fast as before or faster. Keep LOW playabl
 
 Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflections, water caustics and rim light. They cost too much or wouldn't show here. The tone curve stays our own, not ACES, to keep shaded places readable.
 
-## 3. Guns
+## 2. Guns
 
 ### Looks
 
@@ -54,7 +36,7 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 - [ ] **Weapon handling.** Tune weight, breathing, wall clearance and sprint recovery while preserving aim and fire rates.
 - [ ] **Wallbangs through selected walls.** Explicitly mark penetrable panels. Start with a thin wooden partition and test reduced damage behind it. Keep solid cover bulletproof by default. Check shots from both sides, a second solid wall behind the first, existing glass behaviour and multiplayer hits. Keep movement, vision and melee blocking unchanged.
 
-## 4. Zombies
+## 3. Zombies
 
 ### Start small and win ground
 
@@ -89,12 +71,12 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
   - [ ] **4. Teammates see it.** Put the look on the soldiers' guns too. First confirm what is sent today; a new player-state field means bumping `PROTOCOL_VERSION`.
 - [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
 
-## 5. Bots and multiplayer
+## 4. Bots and multiplayer
 
 - [ ] **Bots.** Use cover during reloads, investigate last known positions, reposition and fire in bursts. Make missed shots visibly miss.
 - [ ] **Multiplayer.** Show recoil on remote players and smooth their movement without shifting hitboxes. Check whether bots react equally to hosts and guests.
 
-## 6. Sound
+## 5. Sound
 
 Asked for on 2026-12-23: redo all the game's sound, one family per step. The [audio review and plan](docs/audio-plan.md) has the measurements and details; where they differ, this list wins.
 
@@ -111,7 +93,7 @@ Done before the revamp: blast peaks balanced and rapid kill tones grouped (round
 - [ ] **7. Music, prompts and announcer.** Menu theme, round cues, crate, purchases, power-ups, hit and kill feedback and interface clicks. Reduce repetition and leave room for speech. Check transitions and mute.
 - [ ] **8. Final mix.** Play whole matches in every mode and ten minutes of late zombies rounds. Fix anything tiring, masked or too loud, check for stuck sounds after pausing, dying and leaving, and measure performance against the version before the revamp.
 
-## 7. Performance ideas
+## 6. Performance ideas
 
 Test these when profiling shows a bottleneck.
 
@@ -119,7 +101,7 @@ Test these when profiling shows a bottleneck.
 - **Simulation.** Index nearby colliders and skip redundant bot sight checks.
 - **Automatic quality.** Test weaker GPUs, starting with the airport (never tried on one), and late waves. Check whether lowering resolution actually improves frame pacing.
 
-## 8. New map and patch notes
+## 7. New map and patch notes
 
 - [ ] **Estação do Oriente map.** *(friends)* A new map at Lisbon's Oriente station. Agree the layout, size and modes first, then split the build into steps.
 - [x] **Patch notes.** *(friends)* Show players what changed in each update, based on the git history. Decide where they appear, and turn the commits into short notes written for players. They must work offline too.
