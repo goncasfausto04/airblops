@@ -40,20 +40,6 @@ More realistic, no flickering, and as fast as before or faster. Keep LOW playabl
 - [ ] **2. Soldiers and zombies.** The zombies look blocky.
 - [ ] **3. Airport and office detail pass.**
 
-### Light effects
-
-Each must cost next to nothing. Show before/after pictures by day and at night.
-
-- [x] **1. Low mist at the airport.** Only a `MIST` in `maps/aeroporto/index.js`: thin over the far runway by day, low on the apron at night. Look inside the terminal, the hangar and the cabin too: the mist doesn't know about walls. Players across the apron must stay easy to see.
-- [x] **2. Glow on lights.** A soft halo on lit lamps, headlights, fires and zombies' eyes, mostly at night.
-  - One mesh per map for all the still halos (one draw call), its places taken from the parts already queued with `lamp`, plus one instanced mesh for the zombies' eyes. No new lights and no full-screen pass.
-  - Halos face the camera, hide behind walls, shrink close up so they never fill the screen, and use `fog: false` or fade with distance themselves. Fade them where they cut into a wall, or keep them just in front of the lamp.
-  - They must not give away a player or zombie that is out of sight. Decide what LOW gets: fewer or none.
-  - Try one street lamp and one car on the bridge first, then show it before the rest.
-- [ ] **3. Light through thin things.** Flags, bunting, awnings, leaves and tent canvas light up when the sun is behind them.
-  - A flag on the material that adds a share of the sun's light from the far side, in `world/light-shaders.js`, still blocked by the sun's shadow. Only those materials get the extra shader code. Today a surface turned away from the sun skips it completely, shadow lookup included, so these need their own path.
-  - Try the bunting and the awnings on the bridge first, then the airport's tent and flags, then the trees.
-
 Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflections, water caustics and rim light. They cost too much or wouldn't show here. The tone curve stays our own, not ACES, to keep shaded places readable.
 
 ## 3. Guns
