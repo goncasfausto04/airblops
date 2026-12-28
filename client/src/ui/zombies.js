@@ -5,6 +5,8 @@
  *   zombies(d)             per frame: round, zombies left, the team's points, perks, power-up
  *                          timers, the use prompt (with a progress bar while reviving), downed state
  *   zombiesPoints(n)       "+n" floating up from your points
+ *   spectate(d | null, dead)   the card while watching a teammate ({ name, down, hp, keys }) in place of the
+ *                          death card; null puts it away (dead: the death card comes back)
  *   records(data | null)   lobby: your kills, deaths and K/D, your best zombies run, leaderboards
  */
 import { U } from '../core/utils.js';
@@ -42,6 +44,18 @@ export function zombiesPoints(n) {
   el['zm-pops'].appendChild(s);
   setTimeout(() => s.remove(), 900);
   while (el['zm-pops'].children.length > 12) el['zm-pops'].firstChild.remove();
+}
+
+export function spectate(d, dead = false) {
+  show('spectate', !!d);
+  if (d || dead) show('death', !d);
+  el['fx-death'].style.opacity = !d && dead ? '1' : '0';
+  el.hud.classList.toggle('watching', !!d);
+  if (!d) return;
+  text('spectate-name', d.name);
+  text('spectate-state', d.down ? 'Down, needs a revive' : `${d.hp} health`);
+  el['spectate-state'].classList.toggle('down', d.down);
+  text('spectate-keys', d.keys);
 }
 
 /** Lobby records panel (hidden when there is nothing to show: local play or not logged in). */

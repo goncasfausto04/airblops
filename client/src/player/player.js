@@ -44,6 +44,7 @@ import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { placesFor } from '../zombies/places/index.js';
+import { Spectate } from '../zombies/spectate.js';
 import { OVERHAUL, ZM, maxReserve, zombieDamage } from '../zombies/rules.js';
 import { Weapons } from '../weapons/index.js';
 import { Viewmodel } from './viewmodel.js';
@@ -974,6 +975,7 @@ function updateFeedback(dt, wep, slot, move, aim) {
 
 /** Death camera: drop to the floor and turn toward the killer until respawn. */
 function updateDeathCam(dt) {
+  if (Spectate.target()) return;   // (watching a teammate: the camera is theirs)
   const cam = camera();
   P.respawnTimer -= dt;
   if (S.game.mode === 'ZM') UI.deathTimer(null, null, 'Waiting for a teammate or the next round');

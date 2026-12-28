@@ -38,6 +38,7 @@ import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
 import { Zombies } from '../zombies/index.js';
+import { Spectate } from '../zombies/spectate.js';
 import { adminAvailable, syncAdmin } from './admin.js';
 import { syncSettings } from './menu.js';
 import { onResize } from './renderer.js';
@@ -50,7 +51,10 @@ const TYPED_MAX = Math.max(...Object.keys(CHEATS).map((c) => c.length));
 
 export const inMatch = () => S.game.phase === 'playing' || S.game.phase === 'ending';
 /** Gameplay input is accepted only while the match is live and no overlay is open. */
-const canPlay = () => isLive() && !S.player.dead && !UI.isOpen('pause') && !UI.isOpen('loadout') && !UI.isOpen('admin');
+const canAct = () => isLive() && !UI.isOpen('pause') && !UI.isOpen('loadout') && !UI.isOpen('admin');
+const canPlay = () => canAct() && !S.player.dead;
+/** Dead in zombies and watching a teammate (zombies/spectate.js). */
+const watching = () => canAct() && !!Spectate.target();
 
 export function requestLock() {
   try {
@@ -119,6 +123,9 @@ const ACTIONS = {
   use: () => { if (!(Zombies.active() && Zombies.interact())) Player.quickKnife(); }
 };
 
+/** The same presses while watching a teammate. */
+const WATCHING = { fire: () => Spectate.cycle(1), aim: () => Spectate.cycle(-1) };
+
 /** What stops when an action's key or button is let go (unless its other key is still held). */
 function release(action) {
   if (!action || Input.held(action)) return;
@@ -151,12 +158,14 @@ function onKeyDown(e) {
     return;
   }
   if (e.code === 'Backquote' && adminAvailable() && !e.repeat) { setAdmin(!UI.isOpen('admin')); return; }
-  if (!canPlay()) return;
+  const watch = watching();
+  if (!watch && !canPlay()) return;
   // Ctrl is crouch: keep Ctrl+S / D / F / P ... from opening browser dialogs mid-fight
   // (browsers don't let a page block Ctrl+W, hence the beforeunload guard in bindInput)
   // and a bound key from its browser use (Firefox's quick find on / and ', Alt's menu bar, F1)
   if (e.ctrlKey || e.metaKey || action) e.preventDefault();
   if (e.repeat) return;
+  if (watch) { WATCHING[action]?.(); return; }
   if (e.key && /^[a-z0-9]$/i.test(e.key)) {
     typed = (typed + e.key.toLowerCase()).slice(-TYPED_MAX);
     const hit = Object.keys(CHEATS).find((c) => typed.endsWith(c));
@@ -175,7 +184,9 @@ function onMouseMove(e) {
   if (document.pointerLockElement === canvas) { dx = e.movementX || 0; dy = e.movementY || 0; }
   else if ((e.buttons & 3) && lastMouse) { dx = e.clientX - lastMouse.x; dy = e.clientY - lastMouse.y; }
   lastMouse = { x: e.clientX, y: e.clientY };
-  if (!canPlay() || Math.abs(dx) > 400 || Math.abs(dy) > 400) return;   // ignore pointer-lock jump glitches
+  if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return;   // ignore pointer-lock jump glitches
+  if (watching()) { Spectate.look(dx, dy); return; }
+  if (!canPlay()) return;
   Player.look(dx, dy);
 }
 
@@ -199,10 +210,11 @@ export function bindInput(target) {
     if (e.button) e.preventDefault();   // middle: autoscroll; side buttons: back and forward
     const code = Keybinds.codeOf(e), action = Keybinds.actionFor(code);
     Input.keys[code] = true;
-    if (showScores(action) || !canPlay()) return;
+    const watch = watching();
+    if (showScores(action) || (!watch && !canPlay())) return;
     Sfx.unlock();
     if (document.pointerLockElement !== canvas) requestLock();
-    ACTIONS[action]?.();
+    (watch ? WATCHING : ACTIONS)[action]?.();
   });
   addEventListener('mouseup', (e) => {
     if (inMatch() && e.button > 2) e.preventDefault();
@@ -214,11 +226,13 @@ export function bindInput(target) {
   // One weapon per wheel notch: trackpads and free-spinning wheels send bursts of events
   let lastWheel = 0;
   addEventListener('wheel', (e) => {
-    if (!canPlay() || Math.abs(e.deltaY) < 1) return;
+    const watch = watching();
+    if ((!watch && !canPlay()) || Math.abs(e.deltaY) < 1) return;
     const t = performance.now();
     if (t - lastWheel < 120) return;
     lastWheel = t;
-    Player.cycleSlot(e.deltaY > 0 ? 1 : -1);
+    if (watch) Spectate.cycle(e.deltaY > 0 ? 1 : -1);
+    else Player.cycleSlot(e.deltaY > 0 ? 1 : -1);
   }, { passive: true });
   // Crouch is also on Ctrl, and Ctrl+W (or a stray F5) would end the match without a word: ask first
   addEventListener('beforeunload', (e) => {

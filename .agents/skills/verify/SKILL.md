@@ -27,6 +27,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Zombies perk machines | `match/perks.mjs <map> <quality> <perk>` on both maps (price, effect, flicker; look at the pictures) |
 | The overhaul machine | `match/overhaul.mjs <map> <quality> <gun>` on both maps, with a long and a short gun (price, time, flicker; look at the pictures) |
 | Buying back a dead teammate, zombies events | `match/buyback.mjs` (two browsers, its own server) |
+| Watching teammates while dead (`zombies/spectate.js`) | `match/spectate.mjs` (three browsers, its own server) |
 | Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Melee, walls, swipes | `match/melee.mjs` |

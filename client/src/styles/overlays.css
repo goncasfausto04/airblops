@@ -30,6 +30,13 @@
 .death .card { background: rgba(12, 14, 17, 0.88); border: 1px solid var(--line); border-top: 2px solid var(--danger); border-radius: 0; padding: 14px 22px; min-width: 280px; }
 .death .who { font: 700 28px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; margin: 2px 0; }
 
+/* Watching a teammate: the same card, lower and calmer; our own health and ammo mean nothing meanwhile */
+.spectate { bottom: 16px; }
+.spectate .card { border-top-color: #b8ff4d; padding: 7px 16px; }
+.spectate .who { font-size: 20px; margin: 0 6px; }
+.spectate .down { color: var(--danger); }
+#hud.watching .hud-bl, #hud.watching .hud-br { display: none; }
+
 #pointer-hint { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 30; font-size: 13px; background: rgba(12, 14, 17, 0.88); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 12px; pointer-events: none; }
 
 .result-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }

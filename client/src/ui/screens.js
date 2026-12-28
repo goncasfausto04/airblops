@@ -14,7 +14,8 @@ export function setScreen(name) {
   show('hud', name === 'hud');
   show('results', name === 'results');
   if (name !== 'hud') {
-    ['scope', 'death', 'scoreboard', 'pause', 'loadout', 'admin', 'pointer-hint'].forEach((id) => show(id, false));
+    ['scope', 'death', 'spectate', 'scoreboard', 'pause', 'loadout', 'admin', 'pointer-hint'].forEach((id) => show(id, false));
+    el.hud.classList.remove('watching');
     el['fx-death'].style.opacity = '0';
     el['fx-lowhp'].style.opacity = '0';
     shown.lowHp = false;

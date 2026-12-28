@@ -59,6 +59,7 @@ import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
+import { Spectate } from '../zombies/spectate.js';
 import { ARENA } from './arena-rules.js';
 import { Arena } from './arena.js';
 import { Progress } from './progress.js';
@@ -541,8 +542,9 @@ function updateZombies(dt) {
   Zombies.update(dt);
   Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
   Net.update(dt);
+  Spectate.update(dt);
   UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot());
-  UI.minimap(P, G, Bots.list, Net.peers, false, Zombies.minimapDots());
+  UI.minimap(Spectate.view() || P, G, Bots.list, Net.peers, false, Zombies.minimapDots());
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
 }
 

@@ -11,7 +11,8 @@
  * bridge; the jet bridge and the A350 at the airport). Zombies sometimes drop
  * power-ups for the whole team: Max Ammo, Insta-Kill, Kaboom, Double Points.
  * A player who goes down can be revived by a teammate before bleeding out;
- * after that a teammate can pay to bring them back where they fell (bodies.js marks it);
+ * after that they watch the others play (spectate.js), and a teammate can pay to bring them
+ * back where they fell (bodies.js marks it);
  * alone, Second Wind gets you back up once. When nobody is left standing the
  * game is over, and the run is saved to the account's records.
  *
@@ -72,6 +73,7 @@ import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from '
 import { placesFor } from './places/index.js';
 import { PERKS, POWERUPS, POWERUP_KINDS, ZM, spawnDelay, zombiesInRound } from './rules.js';
 import { hideBodies, initBodies, markBodies } from './bodies.js';
+import { Spectate } from './spectate.js';
 import * as St from './stations.js';
 
 let P = null, scene = null;
@@ -141,6 +143,7 @@ function leave() {
   if (Z.phase !== 'over' && (Z.round >= 2 || Z.kills > 0)) report();
   Z.on = false; Z.phase = 'idle'; Z.host = null;
   if (P.down) Player.setDowned(false);
+  Spectate.stop();
   Horde.reset(); hideAll(); clearDrops(); hideBodies();
   St.setActive(false);
   Announcer.stop();
@@ -264,7 +267,8 @@ function update(dt) {
   }
   draw(Horde.list);
   updateScreams(dt, Z.phase === 'over');
-  Ambience.update(dt, P.down || P.dead ? 1 : 1 - P.hp / Math.max(1, P.maxHp));
+  const seen = Spectate.target();   // (watching a teammate: their heartbeat, not ours)
+  Ambience.update(dt, seen ? (seen.down ? 1 : 1 - seen.hp / ZM.playerHp) : P.down || P.dead ? 1 : 1 - P.hp / Math.max(1, P.maxHp));
   if (Z.phase === 'over') { hideBodies(); return; }
   updateLocal(dt, players);
   settlePaid(players);

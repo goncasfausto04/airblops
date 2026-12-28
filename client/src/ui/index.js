@@ -19,7 +19,8 @@
  *   scoreboard(visible, data), results(data), resultsNote(text), overlay(name, visible), isOpen(name)
  *   pointerHint(visible), adminTag(labels)   (admin switches in use, testing)
  *   fps(ms, on, extra)                 the FPS counter (a setting; call every frame), extra() after it
- *   Zombies (ui/zombies.js): zombiesMode(on), zombies(data), zombiesPoints(n)
+ *   Zombies (ui/zombies.js): zombiesMode(on), zombies(data), zombiesPoints(n),
+ *                              spectate({ name, down, hp, keys } | null)   the card while watching a teammate
  *   Lobby: records(data | null)
  * ========================================================================== */
 import { initDom } from './dom.js';
@@ -28,7 +29,7 @@ import { drawMapPreview, initMap, minimap } from './map.js';
 import { renderClasses, results, resultsNote, scoreboard } from './menus.js';
 import { matchProgress, progressCard } from './progress.js';
 import { adminTag, isOpen, overlay, pointerHint, setScreen } from './screens.js';
-import { records, zombies, zombiesMode, zombiesPoints } from './zombies.js';
+import { records, spectate, zombies, zombiesMode, zombiesPoints } from './zombies.js';
 
 /** Cache DOM elements and create the HUD and minimap resources. */
 function init() {
@@ -40,5 +41,5 @@ function init() {
 export const UI = {
   init, setScreen, overlay, isOpen, renderClasses, hud, fps, banner, toast, killfeed, hitmarker, damage, flash,
   progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, matchProgress, progressCard, pointerHint, minimap, drawMapPreview,
-  zombiesMode, zombies, zombiesPoints, records, adminTag
+  zombiesMode, zombies, zombiesPoints, spectate, records, adminTag
 };
