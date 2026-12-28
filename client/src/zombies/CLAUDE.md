@@ -1,11 +1,12 @@
 # Zombies — rules for this area
 
-Files: `rules.js` (every number: health, horde, speeds, kinds, perks, damage, `ZM`), `places/` (where everything goes on each map), `horde.js` (AI, climbing, host and mirror lists), `model.js` (instanced bodies, hit spheres), `stations.js` (doors, racks, perks, crate), `machines.js` (the perk machines' cabinets and how they dispense), `overhaul.js` (the overhaul machine), `bodies.js` (marks over dead teammates), `powerups.js`, `index.js` (`Zombies`: rounds, points, network, sounds, admin tools). History: rounds 10 and 24 (the mode), 40 (balance, Zephyr), 41–46 (screams, kinds, bloaters), 111 (buying back, perk machines).
+Files: `rules.js` (every number: health, horde, speeds, kinds, perks, damage, `ZM`), `places/` (where everything goes on each map), `horde.js` (AI, climbing, host and mirror lists), `model.js` (instanced bodies, hit spheres), `stations.js` (doors, racks, perks, crate), `machines.js` (the perk machines' cabinets and how they dispense), `overhaul.js` (the overhaul machine), `bodies.js` (marks over dead teammates), `spectate.js` (watching the living while out), `powerups.js`, `index.js` (`Zombies`: rounds, points, network, sounds, admin tools). History: rounds 10 and 24 (the mode), 40 (balance, Zephyr), 41–46 (screams, kinds, bloaters), 111 (buying back, perk machines).
 
 ## Network
 - **One host simulates the horde** (`Z.host === 'self'`); the others mirror `zstate` snapshots and send hits as `zevent` `hit` + `to`. The host decides kills (`die` with the killer's id). Lower peer id wins a host clash; the lowest remaining id takes over after `ZM.hostTimeout`. Points, perks and weapons are each player's own.
 - Keep new shared state (doors, crate) as events, and sync it to newcomers in `syncNewcomers`.
 - **Buying back a dead teammate (round 111):** the dead player's client decides (`buyback`: `pay`, then `ok` or `late`). The payer is charged at once, so every way it can fail must give the points back (`refund`, `settlePaid`). Check with `tools/match/buyback.mjs`.
+- **Watching teammates while out:** only the camera moves (`Spectate`). `S.player.pos` stays where the player fell: a teammate pays there and the others see the body there. It runs after `Net.update`, which places the avatars and sets their visibility again each frame. Check with `tools/match/spectate.mjs`.
 - The state flags carry a zombie's kind in two bits (tier 0–3): a fifth kind needs a protocol change.
 
 ## Kinds (round 44)

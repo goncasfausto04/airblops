@@ -59,7 +59,7 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 ### Co-op and inventory
 
 - [x] **Buy back dead teammates.** *(playtest)* Let players pay to bring back a teammate who has died. Today they wait for the next round.
-- [ ] **Spectator mode for dead players.** *(friends)* While they wait to come back in zombies, let them watch their living teammates and switch between them.
+- [x] **Spectator mode for dead players.** *(friends)* While they wait to come back in zombies, let them watch their living teammates and switch between them.
 - [ ] **Drop weapons.** *(playtest)* Let players drop their guns in zombies, and let teammates pick them up. Both sides need a new event, so bump `PROTOCOL_VERSION`.
 - [ ] **Mini inventory.** *(playtest)* Let players change which slot each weapon is in.
 

@@ -73,3 +73,9 @@ NOT CHECKED (may be fine)
    What:  "the bot comes up the stairs after a player on the gallery" failed once (99.0 m) and passed on the
           rerun.
    See:   from tools/ with Vite running, node match/arena.mjs
+
+4. Aeroporto: watching a teammate was never tried there (2026-12-28)
+   What:  the camera behind a teammate was only checked on the bridge. Narrow places such as the A350's aisles
+          may bring it too close.
+   See:   co-op zombies at the airport: bleed out while a teammate walks through the cabin.
+   Where: client/src/zombies/spectate.js (reach)
