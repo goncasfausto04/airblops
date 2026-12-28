@@ -1131,6 +1131,14 @@ explains them). Add a round here after each piece of work.
    - No patch note: nothing changes in the game.
    - Checked: `reports.test.js` (8, now part of `npm test`); the function in Deno against a throwaway Postgres with signed requests (a bad signature refused, SQL in the text kept as text, the sixth report in an hour refused, the private message removed or kept by channel); on the real Discord, one `/bug` and one `/pedido` saved, posted and confirmed (both since marked `dismissed`).
    - Not checked: the removed confirmation on the real Discord (deployed after those two).
+130. **Round 129.** "Eu quero apenas um bot e que apareça na lista de guests do server": the two webhooks (round 126 and 128) became one bot, Blopino, which posts the patch notes and the reports and takes the commands.
+   - A webhook is always a sender of its own on Discord and never a member, so sharing a name and picture with the app was not enough. The same app now also has a bot user, added to the server with the link `scripts/register-discord-commands.js` prints (view channels, send messages, embed links).
+   - `scripts/post-patch-notes.js` and `supabase/functions/discord/index.js` post to `/channels/<id>/messages` with the bot's token. Secrets: `DISCORD_BOT_TOKEN` on both GitHub and Supabase, `DISCORD_PATCH_NOTES_CHANNEL` on GitHub, `DISCORD_REPORTS_CHANNEL` on Supabase. `DISCORD_PATCH_NOTES_WEBHOOK` and `DISCORD_REPORTS_WEBHOOK` are no longer read.
+   - Blopino always shows as offline: Discord calls the function over HTTP, and appearing online needs a program connected all the time, which the free hosting can't keep up.
+   - The app's name and the bot's username are separate settings in the Developer Portal; the member list shows the bot's.
+   - No patch note: nothing changes in the game.
+   - Checked: `npm run check` (83 + 8 pass, 4 skipped, build ok); the patch notes script against a faked Discord (right channel and token, a refusal fails the run, missing secrets named); the function in Deno against a throwaway Postgres and a faked Discord; deployed, and a real `/bug` saved and posted by Blopino with no errors logged.
+   - Not checked: patch notes posted by Blopino on the real Discord (the workflow changes with the next push).
 
 ## Verified, by round
 
