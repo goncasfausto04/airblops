@@ -17,6 +17,9 @@ export function initMaterials() {
   mats = makeMaterials(makeTextures());
 }
 
+/** Switch the lamps that only burn at night. */
+export function lampMood(name) { mats.nightLamp.emissiveIntensity = name === 'night' ? 1.6 : 0; }
+
 function makeMaterials(T) {
   const S = (o) => new THREE.MeshStandardMaterial(Object.assign({ vertexColors: true }, o));
   const withUV = (m, uv) => { m.userData.uv = uv; return m; };
@@ -45,11 +48,13 @@ function makeMaterials(T) {
     // Clear glass, no texture: a light blue tint and the sky's reflection. One face only, so a pane tints once
     glass:     new THREE.MeshStandardMaterial({ color: 0x5d9ab5, roughness: 0.05, metalness: 0.5, transparent: true, opacity: 0.32, depthWrite: false, envMapIntensity: 1.2 }),
     water:     new THREE.MeshStandardMaterial({ color: 0x1f5468, roughness: 0.3, metalness: 0.1, ...Assets.relief(T.waves, 2.4, { rough: 0 }) }),
+    nightLamp: S({ color: 0xb4bac0, emissive: 0xffe6bd, emissiveIntensity: 0, roughness: 0.25, metalness: 0.4 }),   // (lit at night: lampMood)
     deadLamp:  S({ color: 0x2a2c2e, roughness: 0.3, metalness: 0.6 }),
     net:       new THREE.MeshStandardMaterial({ map: T.net, transparent: true, alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.9 }),
     wing:      new THREE.MeshStandardMaterial({ map: T.metal, color: 0xe6e9ee, roughness: 0.35, metalness: 0.25, side: THREE.DoubleSide })
   };
   Object.values(m).forEach((x) => { if (x !== m.glass) x.envMapIntensity = x.metalness > 0.5 ? 0.75 : 0.5; });
+  m.nightLamp.userData.lamp = true;
   m.lightPanel.userData.lamp = true;   // (light-volume.js: a part made of it gives light if it says how much, `lamp`)
   m.water.envMapIntensity = 0.75;
   m.water.userData.uv = 24;

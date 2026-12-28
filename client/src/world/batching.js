@@ -15,10 +15,12 @@
  * any other (or lampTo: null) all round; a long one is several lamps in a row, o.lampGap (1.5) metres apart. One hung
  * close under a ceiling needs o.lampDrop, how far below the part its light starts (nearer than the volume's points are to
  * each other it leaves a blot), and o.lampSize, how wide it spreads there in metres. Its material has userData.lamp, so it
- * doesn't shade itself. addLight() is a light with no part (a fire).
+ * doesn't shade itself. addLight() is a light with no part (a fire). o.night: it is only lit at night. o.halo: the radius
+ * in metres of the glow drawn round it (halos.js) at night, o.haloColor its colour, o.haloDay: by day too.
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
+import { addHalo } from './halos.js';
 
 const batches = new Map();
 /** Dev builds opened by a harness: every part remembers the lines that queued it (mesh.userData.items, tools/lib/flicker.mjs). */
@@ -26,12 +28,17 @@ const TRACE = import.meta.env.DEV && !!globalThis.__traceGeometry;
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
 
 const lamps = [], _c = new THREE.Vector3(), _col = new THREE.Color();
-/** A light of `strength` and a hex colour, `size` metres across, that no part shows. */
-export function addLight(x, y, z, strength, color, size = 0.3) {
+/**
+ * A light of `strength` and a hex colour, `size` metres across, that no part shows. o: to (the way it shines, a unit
+ * vector; all round without), night (only then), halo (its glow's radius), haloDay (by day too).
+ */
+export function addLight(x, y, z, strength, color, size = 0.3, o = {}) {
   const c = _col.setHex(color), lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-  lamps.push({ at: new THREE.Vector3(x, y, z), to: null, light: [c.r, c.g, c.b].map((v) => (v / lum) * strength), size: size / 2 });
+  const at = new THREE.Vector3(x, y, z), to = o.to || null;
+  lamps.push({ at, to, light: [c.r, c.g, c.b].map((v) => (v / lum) * strength), size: size / 2, night: !!o.night });
+  if (o.halo) addHalo(at, color, o.halo, to, o.haloDay);
 }
-/** Note a part's lamps down: { at, to (null: all round), light: [r, g, b], size }. */
+/** Note a part's lamps down: { at, to (null: all round), light: [r, g, b], size, night (only then) }. */
 function addLamp(geo, mat, matrix, o) {
   if (!geo.boundingBox) geo.computeBoundingBox();
   const { boundingBox: box } = geo, centre = box.getCenter(new THREE.Vector3()).applyMatrix4(matrix), size = box.getSize(_c).toArray();
@@ -43,8 +50,9 @@ function addLamp(geo, mat, matrix, o) {
   for (let i = 0; i < n; i++) {
     const at = centre.clone().addScaledVector(long, (i + 0.5) / n - 0.5);
     if (to) at.addScaledVector(to, thin.length() / 2 + 0.04);
+    if (o.halo) addHalo(at, o.haloColor ?? o.lampColor ?? 0xffffff, o.halo, to, o.haloDay);
     at.y -= o.lampDrop ?? 0;
-    lamps.push({ at, to, light, size: o.lampSize ? o.lampSize / 2 : Math.max(0.3, wide.length() / 2) });
+    lamps.push({ at, to, light, size: o.lampSize ? o.lampSize / 2 : Math.max(0.3, wide.length() / 2), night: !!o.night });
   }
 }
 

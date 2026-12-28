@@ -22,7 +22,7 @@ const OLIVE = 0x56603f;
 
 /**
  * Hatchback or saloon along local Z (front toward -Z). o: len, wid, burnt, roll (0 upright, PI/2 on
- * its side), saloon. The collider covers the body in its pose.
+ * its side), saloon, lit (its headlights are on at night). The collider covers the body in its pose.
  */
 export function car(B, M, x, z, ry, tint, o = {}) {
   const len = o.len || 4.1, wid = o.wid || 1.75, roll = o.roll || 0, burnt = !!o.burnt;
@@ -36,8 +36,9 @@ export function car(B, M, x, z, ry, tint, o = {}) {
   if (roll) body.position.y = -0.75;   // turn about the body's middle
   const cw = wid - 0.14, cabin = o.saloon ? len * 0.48 : len * 0.58, cz = o.saloon ? 0.05 : 0.25;
   const f = B.frame(x, z, ry);
-  carBody(groupFrame(body), M, { ground: roll ? null : f, len, wid, paint, burnt, c0: cz - cabin / 2, c1: cz + cabin / 2, saloon: !!o.saloon });
+  carBody(groupFrame(body), M, { ground: roll ? null : f, len, wid, paint, burnt, c0: cz - cabin / 2, c1: cz + cabin / 2, saloon: !!o.saloon, lit: !!o.lit });
   B.group(root);
+  if (o.lit) headlights(B, f, ry, len, wid);
   // Colliders in the pose: the body full length, the cabin only over its own length (one box to the
   // roof made an invisible wall over the bonnet and the boot). On its side the car's up is local
   // -sign(roll) X: the body slab lies against the wheels' side, the cabin beyond it
@@ -55,17 +56,26 @@ export function car(B, M, x, z, ry, tint, o = {}) {
   if (burnt) scorch(B, x, z, len * 0.9, ry);
 }
 
+/** The light and the glow of an upright car's two headlights. */
+function headlights(B, f, ry, len, wid) {
+  const to = new THREE.Vector3(-Math.sin(ry), 0, -Math.cos(ry));
+  [-1, 1].forEach((s) => {
+    const [x, z] = f.pt(s * (wid / 2 - 0.3), -len / 2 - 0.06);
+    B.light(x, 0.66, z, 9, 0xfff0d2, 0.3, { to, night: true, halo: 1.15 });
+  });
+}
+
 /**
  * The car itself: its skin (world/car-shell.js) with what stands off it: floor, axles, mirrors, handles, wipers,
  * plates. c0 and c1: where the cabin starts and ends. Burnt: soot, empty windows, bare rims.
  */
-function carBody(f, M, { ground, len, wid, paint, burnt, c0, c1, saloon }) {
+function carBody(f, M, { ground, len, wid, paint, burnt, c0, c1, saloon, lit }) {
   const h = len / 2, r = 0.31, R = 0.37, yb = 0.26, az = h - 0.72, key = `${len}_${wid}_${saloon ? 's' : 'h'}`, P = kitMats().paint, BLACK = 0x17191c;
   const skin = burnt ? ponteMats().burnt : kitMats().gloss, no = { cast: false };
   const { geos, side, doors } = carShell(key, { len, wid, c0, c1, saloon, az, R, r });
   const LOOK = {
     paint: [skin, { tint: paint }], trim: [P, { tint: burnt ? 0x1d1c1b : 0x24272b }], line: [P, { tint: burnt ? 0x141312 : 0x15171a, ...no }], under: [M.dark, {}],
-    glass: [burnt ? M.dark : kitMats().glass, {}], grille: [M.dark, no], head: [burnt ? M.deadLamp : kitMats().lens, { tint: burnt ? undefined : 0xc9d1d8, ...no }],
+    glass: [burnt ? M.dark : kitMats().glass, {}], grille: [M.dark, no], head: [burnt ? M.deadLamp : lit ? M.nightLamp : kitMats().lens, { tint: burnt ? undefined : 0xc9d1d8, ...no }],
     amber: [burnt ? M.deadLamp : kitMats().lens, { tint: burnt ? undefined : 0xe07a14, ...no }], red: [burnt ? M.deadLamp : kitMats().lens, { tint: burnt ? undefined : 0xa81410, ...no }]
   };
   Object.entries(geos).forEach(([name, geo]) => f.vis(geo, LOOK[name][0], 0, 0, 0, LOOK[name][1]));

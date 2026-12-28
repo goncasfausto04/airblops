@@ -32,8 +32,8 @@
  *   vis(geo, mat, x,y,z, o)       visual only. o: rx,ry,rz, sx,sy,sz, tint, uv (world-UV scale),
  *                                 keepUV, cast, ao, order, deck (a height: what lies below it can be hidden, see DECK),
  *                                 lamp, lampTo, lampColor, lampGap, lampDrop, lampSize (a lamp that lights the map, see
- *                                 batching.js)
- *   light(x, y, z, strength, hex, size)   a light with no part of its own (a fire)
+ *                                 batching.js), night (lit only then), halo, haloColor, haloDay (the glow round it, halos.js)
+ *   light(x, y, z, strength, hex, size, { to, night, halo, haloDay })   a light with no part of its own (a fire, a headlight)
  *   group(object3D, o)            batch every mesh of a posed three.js group (options per mesh
  *                                 in mesh.userData) — for large scenery pieces
  *   mesh(object3D)                add a ready-made mesh (own vertex colours, e.g. terrain) or a
@@ -97,9 +97,10 @@ import { addLight, addMesh, flush, vis } from './batching.js';
 import { box, boxMM, collider, decalMat, frame, group, line, markMat, plane, stairs, wall } from './builders.js';
 import { getEnv, getMood, getSun, initEnvironment, lightOf, setGraphics, setLight, setMood as setEnvMood, setShadowBox, update as updateEnvironment } from './environment.js';
 import { addPane, buildPanes, glassState, panesAlong, panesNear, resetPanes, setGlassState } from './glass.js';
+import { buildHalos, haloMood } from './halos.js';
 import { mistFrom } from './mist.js';
 import { lightDone, lightFrom, lightJob, readVolume, stepLight } from './light-volume.js';
-import { initMaterials, mats } from './materials.js';
+import { initMaterials, lampMood, mats } from './materials.js';
 import { buildNav, findPath, flowField, flowStep, navFree, navState, nearestFreePoint, randomFreePoint, setBlocked, setNavState } from './navigation.js';
 import { canRise, collideSphere, floorSurface, lineClear, raycast, resolveMovement, shotSpace, sunVisible } from './physics.js';
 import { props } from './props.js';
@@ -127,6 +128,7 @@ function finish(parent, map) {
   const batches = flush(parent, map.VIEW);
   map.bake?.(parent, colliders);  // static lighting on the merged, world-space vertices
   buildPanes(parent);
+  buildHalos(parent);
   buildNav();
   routes.forEach((r) => { r.vec = r.pts.map((p) => new THREE.Vector3(p[0], p[1], p[2])); });
   return batches;
@@ -210,6 +212,7 @@ function setWorldGraphics(q) {
 /** Day or night, for the sky and lights and for every built map (its own lights). */
 function setMood(name) {
   setEnvMood(name);
+  lampMood(getMood()); haloMood(getMood());
   slots.forEach((s) => s.map.setMood?.(name));
   readLight();
 }

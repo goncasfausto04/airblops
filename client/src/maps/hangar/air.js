@@ -1,7 +1,7 @@
 /**
  * The hangar's air: shafts of light under the holes in the roof, small fires with their glow on the floor, smoke
  * and embers. The fires' light on the room is part of its soft light (B.light): no real lights, whose number may not
- * change. The LOW preset has the flames only.
+ * change; its haze of glow is a halo (world/halos.js). The LOW preset has the flames only.
  *
  * API: air(B), updateAir(dt), setAir(on)
  */
@@ -23,7 +23,7 @@ export function air(B) {
   time = { value: 0 };
   shafts(); fires(); sparks();
   B.mesh(group); B.mesh(flames);
-  FIRES.forEach(([x, y, z, w, h]) => B.light(x, y + h * 0.35, z, w * 2.2, 0xff7a2a, w));
+  FIRES.forEach(([x, y, z, w, h]) => B.light(x, y + h * 0.35, z, w * 2.2, 0xff7a2a, w, { halo: h * 1.1, haloDay: true }));
 }
 
 export function setAir(on) { if (group) group.visible = on; }

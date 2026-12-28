@@ -43,7 +43,7 @@ export function midLanes(B, M) {
 export function convoyLane(B, M) {
   wingTrailer(B, M, 0, -21.2);
   [-1, 1].forEach((s) => {
-    car(B, M, s * 10.2, -18.4, Math.PI / 2 + s * 0.08, s < 0 ? 0x6b7a8a : 0xb8a07a);
+    car(B, M, s * 10.2, -18.4, Math.PI / 2 + s * 0.08, s < 0 ? 0x6b7a8a : 0xb8a07a, { lit: s > 0 });
     supplies(B, M, s * 15.0, -18.6, 2);
     car(B, M, s * 21.8, -22.6, Math.PI / 2 - s * 0.1, s < 0 ? 0x3a3f46 : 0x8c2f28, { len: 3.8, burnt: true });
     supplies(B, M, s * 29.5, -19.2, 1);
@@ -56,7 +56,7 @@ export function convoyLane(B, M) {
 export function wreckLane(B, M) {
   tank(B, M, 0, 18.6, Math.PI / 2, 0.5);
   [-1, 1].forEach((s) => {
-    car(B, M, s * 11.8, 21.2, Math.PI / 2, s < 0 ? 0xd8d4c8 : 0x2a2d33, { len: 4.4, saloon: true });
+    car(B, M, s * 11.8, 21.2, Math.PI / 2, s < 0 ? 0xd8d4c8 : 0x2a2d33, { len: 4.4, saloon: true, lit: s < 0 });
     rampTruck(B, M, s * 20.5, 15.2, 0);
     B.props.cone(s * 25.0, 13.4);
     car(B, M, s * 27.0, 20.2, Math.PI / 2, s < 0 ? 0xc49a2c : 0x5a6b7a, { len: 3.6, wid: 1.65 });

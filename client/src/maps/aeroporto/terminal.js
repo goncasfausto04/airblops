@@ -56,7 +56,7 @@ function facade(B, M, x0, x1, z, { near = false }) {
   let door = 0;
   for (let i = 0; i < n; i++) {
     const x = x0 + (i + 0.5) * bay, kind = [0, 1, 0, 2][i % 4];
-    B.vis(Assets.boxGeo(1.5, 0.1, 0.3), m.lamp, x, 4.33, z + 0.65, { ...c, tint: 0xffffff, lamp: 3 });   // under the canopy
+    B.vis(Assets.boxGeo(1.5, 0.1, 0.3), m.lamp, x, 4.33, z + 0.65, { ...c, tint: 0xffffff, lamp: 3, halo: 1.1, haloColor: 0xfff0dc });   // under the canopy
     if (near && Math.abs(x - JET.x) < 3.6) continue;                                            // the jet bridge's link
     if (kind === 2) offices(B, m, x, z); else baggageDoor(B, M, m, x, z, kind === 1, near ? `B${++door}` : null);
   }

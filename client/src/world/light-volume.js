@@ -622,7 +622,8 @@ function* bake(gl, k, job, points) {
     }
   };
   [lit, sumTarget, pairs[0].f].forEach((f) => { begin(k.pack, f, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); });
-  if (job.lamps.length && job.light.lamps > 0) yield* light(job.lamps);
+  const burning = job.lamps.filter((l) => !l.night || job.light.name === 'night');
+  if (burning.length && job.light.lamps > 0) yield* light(burning);
   store(lamplight, pairs[0].t[1]);   // (the first round's surfaces have the sun and the lamps)
 
   for (let round = 0, looked = 0; round < ROUNDS.length; round++) {

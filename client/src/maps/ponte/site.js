@@ -108,8 +108,8 @@ export function perimeter(B, M) {
       B.collider(x0 + 2, 0.39, sz * (HALF_Z - 0.82), 4, 0.78, 0.16, 0, { surface: 'metal', map: false });
     });
   });
-  // Lamp posts along both kerbs (the lamps are dead); the north and south runs are offset
-  [-1, 1].forEach((sz) => { for (let x = -32 + (sz > 0 ? 8 : 0); x <= 32; x += 16) lampPost(B, M, x, sz * (HALF_Z - 0.6), -sz, (x * 7 + sz * 3) % 5 === 0); });
+  // Lamp posts along both kerbs (all dead but three, LIT, at night); the north and south runs are offset
+  [-1, 1].forEach((sz) => { for (let x = -32 + (sz > 0 ? 8 : 0); x <= 32; x += 16) lampPost(B, M, x, sz * (HALF_Z - 0.6), -sz, (x * 7 + sz * 3) % 5 === 0, LIT[sz < 0 ? 'north' : 'south'].includes(x)); });
 
   ends(B, M);
   // Invisible walls so nothing leaves the play area (the railings are low: nobody jumps off the bridge)
@@ -118,12 +118,16 @@ export function perimeter(B, M) {
   [-1, 1].forEach((s) => B.collider(s * (HALF_X + 0.9), 6, 0, 1.2, 12, HALF_Z * 2 + 4, 0, { map: false }));
 }
 
-/** Street lamp: a tapered post with an arm reaching over the road; `tilt` leaves the head hanging askew. */
-function lampPost(B, M, x, z, dir, tilt) {
+/** The lamps that still burn (their x along each kerb), spread so no two light the same stretch. */
+const LIT = { north: [0], south: [-24, 24] };
+/** A burning street lamp: sodium orange, shining down. */
+const STREET = { lamp: 60, lampColor: 0xffb765, lampTo: [0, -1, 0], night: true, halo: 2.6 };
+/** Street lamp: a tapered post with an arm reaching over the road; `tilt` leaves the head hanging askew, `lit`: it still burns at night. */
+function lampPost(B, M, x, z, dir, tilt, lit) {
   const grey = { tint: 0x7d8288 };
   B.vis(Assets.cylGeo(0.07, 0.12, 8, 8), M.steel, x, 4, z, grey);
   B.vis(Assets.boxGeo(0.08, 0.08, 1.6), M.steel, x, 7.9, z + dir * 0.75, { ...grey, rx: dir * 0.12 });
-  B.vis(Assets.boxGeo(0.28, 0.12, 0.6), M.deadLamp, x, 7.95, z + dir * 1.55, { rx: tilt ? 0.9 : 0 });
+  B.vis(Assets.boxGeo(0.28, 0.12, 0.6), lit ? M.nightLamp : M.deadLamp, x, 7.95, z + dir * 1.55, { rx: tilt ? 0.9 : 0, ...(lit ? STREET : {}) });
   B.collider(x, 4, z, 0.22, 8, 0.22, 0, { surface: 'metal', map: false });
 }
 

@@ -25,6 +25,7 @@
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
+import { movingHalos } from '../world/halos.js';
 
 const MAX = 32;
 const SHIRTS = [0xe8661c, 0xd9cf26, 0x2b3a55, 0xd8d6cf, 0x6b7078, 0x2d6b6a, 0x6b2a2a, 0xe8661c, 0x2b3a55];
@@ -47,9 +48,12 @@ const BUILDS = [
 const SACS = [[0.16, 0.36, 0.22, 0.06], [-0.12, 0.22, 0.22, 0.075], [0.02, 0.47, 0.2, 0.05], [0.33, 0.3, 0.02, 0.055],
   [-0.33, 0.12, -0.05, 0.06], [0.14, 0.1, -0.4, 0.06], [-0.17, 0.27, -0.38, 0.05], [-0.25, 0.52, 0.1, 0.045]];
 
-let parts = null;
+/** The glow round an eye at night: small enough to stay within the shoulders, so it never shows round a corner before the body does. */
+const EYE_AT = [-0.05, 0.05].map((x) => new THREE.Vector3(x, 0.155, -0.127)), EYE_GLOW = 0.17;
+
+let parts = null, glows = null;
 const rig = {};
-const _c = new THREE.Color(), _v = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4();
+const _c = new THREE.Color(), _v = new THREE.Vector3(), _f = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Matrix4();
 
 function node(parent, x, y, z) { const o = new THREE.Object3D(); o.position.set(x, y, z); parent.add(o); return o; }
 
@@ -147,6 +151,7 @@ export function initModels(scene) {
     { geo: belly, mat: skin, nodes: ['spine'], color: 'skin', only: 3 },
     { geo: sacGeo, mat: sacs, nodes: ['spine'], color: 'sac', only: 3, cast: false }
   ];
+  glows = movingHalos(scene, MAX * EYE_AT.length);
   parts = defs.map((d) => {
     const mesh = new THREE.InstancedMesh(d.geo, d.mat, MAX * d.nodes.length);
     // The colour buffer is sized by the instance count when first written: create it before count drops to 0
@@ -233,6 +238,7 @@ export function draw(list) {
   if (!parts) return;
   const n = Math.min(list.length, MAX);
   for (const p of parts) p.n = 0;
+  glows.begin();
   for (let i = 0; i < n; i++) {
     const z = list[i], L = z.look, B = L.build;
     pose(z);
@@ -248,7 +254,13 @@ export function draw(list) {
         if (p.color) p.mesh.setColorAt(idx, L[p.color]);
       }
     }
+    if (!z.dead) {   // (only from in front: the back of the head hides them)
+      const m = rig.head.matrixWorld;
+      _f.setFromMatrixColumn(m, 2).normalize().negate();
+      for (const e of EYE_AT) glows.add(_v.copy(e).applyMatrix4(m), L.eye, EYE_GLOW * L.scale, _f);
+    }
   }
+  glows.end();
   for (const p of parts) {
     p.mesh.count = p.n;
     p.mesh.visible = p.n > 0;   // no draw call (nor shadow pass) for an empty part, such as the bellies with no bloater about
@@ -257,7 +269,11 @@ export function draw(list) {
   }
 }
 
-export function hideAll() { if (parts) parts.forEach((p) => { p.mesh.count = 0; }); }
+export function hideAll() {
+  if (!parts) return;
+  parts.forEach((p) => { p.mesh.count = 0; });
+  glows.begin(); glows.end();
+}
 
 /** Distance along the ray (origin, unit dir) to a sphere, or -1. */
 function raySphere(o, d, c, r) {
