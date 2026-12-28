@@ -1,0 +1,31 @@
+/**
+ * Estação do Oriente — three platforms under the station's steel trees, with trains to run through and a footbridge
+ * over them. Not finished: it is plain shapes so far (greybox.js), and only a dev build has it (DRAFTS in
+ * maps/index.js). The plan is in layout.js, the steps in todo.md (section 7).
+ *
+ * API: MapOriente.build(World.B), .NAME, .LABELS, the menu copy (SHORT, DESC) and the look: VIEW, SHADOW, ORBIT,
+ *      MENU_SPOT; see maps/index.js
+ */
+import { gameplayData } from './gameplay.js';
+import { edges, outside, solids } from './greybox.js';
+import { HX, HZ, NAME } from './layout.js';
+
+function* build(B) {
+  B.setBounds(-HX, HX, -HZ, HZ);
+  yield* solids(B); yield;
+  edges(B); yield;
+  outside(B); yield;
+  gameplayData(B); yield;
+}
+
+export const MapOriente = {
+  ID: 'oriente', NAME, SHORT: 'Oriente', build,
+  LABELS: [
+    { t: 'NORTH PLATFORM', x: -26, z: -17 }, { t: 'CENTRE PLATFORM', x: -26, z: 0 }, { t: 'SOUTH PLATFORM', x: 26, z: 17 },
+    { t: 'CAFÉ', x: 18, z: -17.3 }, { t: 'COMMAND POST', x: -18, z: 17.3 }
+  ],
+  DESC: 'Three platforms under the station\'s steel trees: two trains to fight through, a footbridge over the tracks, and wagons for cover.',
+  VIEW: [-HX - 8, HX + 8, 0, 27, -HZ - 8, HZ + 8],
+  SHADOW: [44, 36], ORBIT: { rx: 27, rz: 22, h: 19 },
+  MENU_SPOT: { x: -9, z: 10.6, yaw: Math.PI - 0.4 }
+};

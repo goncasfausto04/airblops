@@ -1,6 +1,6 @@
 /**
- * Oriente — the agreed plan of the Estação do Oriente map, as numbers in metres. Nothing imports it yet: step 1 of
- * the map in todo.md (section 7) builds the grey boxes from it.
+ * Oriente — the agreed plan of the Estação do Oriente map, as numbers in metres. greybox.js draws it as plain shapes
+ * until the real art replaces them, one step of todo.md (section 7) at a time.
  *
  * The fight is on the platforms, under the glass trees; the hall below is only seen, down the escalators. The rails
  * are at y = 0 and the platforms PLAT above them: a step that low still counts as one floor for navigation, and so do
@@ -29,9 +29,8 @@ export const ROOF = 3.9;                // the trains' roof
 export const DECK = 4.3;                // the footbridge's floor
 export const TREES = 17;                // the real grid of the steel trees, both ways
 
-/** Every solid of the plan: x0..x1, z0..z1, y0..y1 and what it is. */
-export const boxes = [];
-const add = (x0, z0, x1, z1, y0, y1, kind, more = {}) => boxes.push({
+const list = [];
+const add = (x0, z0, x1, z1, y0, y1, kind, more = {}) => list.push({
   x0: Math.min(x0, x1), x1: Math.max(x0, x1), z0: Math.min(z0, z1), z1: Math.max(z0, z1), y0, y1, kind, ...more,
 });
 
@@ -44,19 +43,20 @@ function half(s) {
   // the train beside the centre platform: two cars, four doors a side
   const T = { x0: -30, x1: 4, z0: -7.5, z1: -4.3 }, doors = [-25.5, -17.5, -8.5, -0.5], door = 0.8, wall = 0.12;
   b(T.x0, T.z0, T.x1, T.z1, 0, PLAT, 'trainfloor', { s });
+  const cab = 1.6, top = ROOF - 0.1;   // (everything ends under the roof, never level with it)
   for (const [z0, z1] of [[T.z0, T.z0 + wall], [T.z1 - wall, T.z1]]) {
-    let x = T.x0;
-    for (const d of doors) { b(x, z0, d - door, z1, PLAT, ROOF, 'trainwall'); x = d + door; }
-    b(x, z0, T.x1, z1, PLAT, ROOF, 'trainwall');
+    let x = T.x0 + cab;
+    for (const d of doors) { b(x, z0, d - door, z1, PLAT, top, 'trainwall'); x = d + door; }
+    b(x, z0, T.x1 - cab, z1, PLAT, top, 'trainwall');
   }
-  b(T.x0, T.z0, T.x0 + 1.6, T.z1, PLAT, ROOF, 'cab');
-  b(T.x1 - 1.6, T.z0, T.x1, T.z1, PLAT, ROOF, 'cab');
+  b(T.x0, T.z0, T.x0 + cab, T.z1, PLAT, top, 'cab');
+  b(T.x1 - cab, T.z0, T.x1, T.z1, PLAT, top, 'cab');
   for (const [x0, x1] of [[-23.9, -19.1], [-15.9, -14], [-12, -10.1], [-6.9, -2.1]]) {
     b(x0, T.z0 + wall, x1, T.z0 + 0.67, PLAT, 1.3, 'seat');
     b(x0, T.z1 - 0.67, x1, T.z1 - wall, PLAT, 1.3, 'seat');
   }
-  for (const z of [T.z0 + 0.5, T.z1 - 0.5]) b(-13.1, z - 0.4, -12.9, z + 0.4, PLAT, ROOF, 'cab');   // the gangway
-  b(T.x0, T.z0, T.x1, T.z1, ROOF - 0.1, ROOF, 'roof');
+  for (const z of [T.z0 + 0.5, T.z1 - 0.5]) b(-13.1, z - 0.4, -12.9, z + 0.4, PLAT, top, 'cab');   // the gangway
+  b(T.x0, T.z0, T.x1, T.z1, top, ROOF, 'roof');
   // the wagons that carry the row on: goods wagons (north), containers on wagons (south)
   for (const x of [8, 20]) b(x, -7.4, x + 10, -4.4, 0, s > 0 ? 2.6 : 3.5, 'wagon');
 
@@ -71,6 +71,8 @@ function half(s) {
   b(14, -15.25, 16.6, -15.1, PLAT, 3.4, 'room'); b(18.2, -15.25, 22, -15.1, PLAT, 3.4, 'room');
   b(14, -19.6, 14.15, -18.2, PLAT, 3.4, 'room'); b(14, -16.6, 14.15, -15.1, PLAT, 3.4, 'room');
   b(21.85, -19.6, 22, -15.1, PLAT, 3.4, 'room');
+  b(16.6, -15.25, 18.2, -15.1, 2.6, 3.4, 'room'); b(14, -18.2, 14.15, -16.6, 2.6, 3.4, 'room');     // over the doors
+  b(13.8, -19.8, 22.2, -14.9, 3.4, 3.6, 'roof');
   low(18.6, -18.4, 20.9, -17.8);                                                                   // its counter
   b(-18, -18.2, -15.6, -15.8, PLAT, 4, 'lift');
   b(0.9, -15.4, 6.6, -14.2, PLAT, DECK, 'stair');
@@ -82,26 +84,41 @@ function half(s) {
   low(4.6, 2, 7.2, 2.9); low(28.4, -2.9, 31, -2);
   board(-10.6, -3.9, -10.2, -1.5); board(10.6, -3.4, 11, -1); board(24, 1.2, 24.4, 3.9);
 }
-half(1);
-half(-1);
-for (const z of [-TREES, 0, TREES]) for (const x of [-1.5, -0.5, 0.5, 1.5]) {
-  add(x * TREES - 0.6, z - 0.6, x * TREES + 0.6, z + 0.6, PLAT, 16, 'tree');
+function plan() {
+  half(1);
+  half(-1);
+  for (const z of [-TREES, 0, TREES]) for (const x of [-1.5, -0.5, 0.5, 1.5]) {
+    add(x * TREES - 0.6, z - 0.6, x * TREES + 0.6, z + 0.6, PLAT, 16, 'tree');
+  }
+  add(-HX, -4.25, HX, 4.25, 0, PLAT, 'platform');
+  add(-1.4, -1.2, 1.4, 1.2, PLAT, 2.6, 'kiosk');
+  add(-0.9, -15.4, 0.9, 15.4, DECK - 0.2, DECK, 'bridge');
+  // the edges, the only part that isn't the same on both sides
+  add(-HX, 21.35, HX, 24.55, 0, ROOF, 'evac');
+  add(-14, -24.4, -4, -21.6, 0, 3.2, 'wagon'); add(12, -24.4, 22, -21.6, 0, 3.2, 'wagon');
+  for (const x of [-22, 4, 28]) add(x - 1.4, -24.2, x + 1.4, -23.2, 0, 1.1, 'low');
+  add(-HX - 0.4, -HZ, -HX, HZ, 0, ROOF, 'edge');
+  add(HX, -HZ, HX + 0.4, HZ, 0, 1.2, 'edge');
+  add(-HX, -HZ - 0.4, HX, -HZ, 0, 1.2, 'edge');
+  return list;
 }
-add(-HX, -4.25, HX, 4.25, 0, PLAT, 'platform');
-add(-1.4, -1.2, 1.4, 1.2, PLAT, 2.6, 'kiosk');
-add(-0.9, -15.4, 0.9, 15.4, DECK - 0.2, DECK, 'bridge');
-// the edges, the only part that isn't the same on both sides
-add(-HX, 21.35, HX, 24.55, 0, ROOF, 'evac');
-add(-14, -24.4, -4, -21.6, 0, 3.2, 'wagon'); add(12, -24.4, 22, -21.6, 0, 3.2, 'wagon');
-for (const x of [-22, 4, 28]) add(x - 1.4, -24.2, x + 1.4, -23.2, 0, 1.1, 'low');
-add(-HX - 0.4, -HZ, -HX, HZ, 0, ROOF, 'edge');
-add(HX, -HZ, HX + 0.4, HZ, 0, 1.2, 'edge');
+/** Every solid of the plan: x0..x1, z0..z1, y0..y1 and what it is. (PURE: a build that doesn't use the map drops it.) */
+export const boxes = /* @__PURE__ */ plan();
 
+/**
+ * Where players appear: spots little of the map can see, well apart, with a clear way ahead (measured with
+ * tools/world/spawns.mjs). In turned pairs, but for the two on the outer track, which only the north side has.
+ */
 export const spawns = [
-  [-32, -17], [32, -17], [-32, 17], [32, 17], [-32, 0], [32, 0], [-32, -10], [32, 10], [32, -10], [-32, 10],
-  [-27, -23], [31.5, -22.6], [18, -17.2], [-18, 17.2], [-21, -2.6], [21, 2.6],
+  ...[
+    [-27, -5.9], [17, -18.5], [29, -9.5], [15, -2.6],      // a train's end, the room, the lane's end, beside the escalators
+    [-32, -1], [-25, -19.5], [-10, -16.5], [32, -17],      // the platforms' ends, behind the lift
+  ].flatMap(([x, z]) => [[x, z], [-x, -z]]),
+  [25, -23.5], [-17, -23.4],
 ];
 
+/** The street round the station, below the rails: a guess from photos. */
+export const STREET = -9;
 /**
  * The real Airbus office, seen from the station over the low wall at x = 34, down the tracks and to the right: the
  * LUMNIA building, where it really stands (outlines from OpenStreetMap, ODbL). Its corner nearest the station is
@@ -110,9 +127,20 @@ export const spawns = [
  * the tall ones. A glass ground floor with an open passage to the courtyard, bronze vertical slats 0.5 m deep, 1.5 m
  * apart, over green-blue glass. No sign on it in the photos from when it opened.
  * AURA, 11 storeys of red-brown slats, stands in front and hides its right-hand side, as it really does.
+ * parts: the building cut up by height, each { storeys, outline }.
  */
 export const AIRBUS = {
+  storey: 3.9,
   outline: [[202.9, 90.6], [280.4, 90.4], [291.1, 159.5], [203.2, 173.1]],
   courtyard: [[227, 112.6], [259.6, 112.5], [263.6, 138.5], [227.1, 144.1]],
+  parts: [
+    { storeys: 6, outline: [[202.9, 90.6], [227, 90.54], [227, 112.6], [203, 112.6]] },
+    { storeys: 3, outline: [[227, 90.54], [259.6, 90.45], [259.6, 112.5], [227, 112.6]] },
+    { storeys: 8, outline: [[259.6, 90.45], [280.4, 90.4], [291.1, 159.5], [266.8, 163.3], [263.6, 138.5], [259.6, 112.5]] },
+    { storeys: 7, outline: [[203, 112.6], [227, 112.6], [227.1, 144.1], [263.6, 138.5], [266.8, 163.3], [203.2, 173.1]] },
+  ],
 };
-export const AURA = { storeys: 11, outline: [[129.1, 90.8], [153.6, 90.8], [153.9, 180.8], [138.4, 183.1], [129.2, 123]] };
+export const AURA = {
+  storey: 3.3,
+  parts: [{ storeys: 11, outline: [[129.1, 90.8], [153.6, 90.8], [153.9, 180.8], [138.4, 183.1], [129.2, 123]] }],
+};

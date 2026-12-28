@@ -41,8 +41,8 @@ import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
-import { MAP_IDS, mapFor } from '../maps/index.js';
-import { placesFor } from '../zombies/places/index.js';
+import { DRAFTS, MAP_IDS, mapFor } from '../maps/index.js';
+import { ZOMBIES_MAPS, placesFor } from '../zombies/places/index.js';
 import { Match } from '../match/match.js';
 import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
@@ -206,7 +206,9 @@ function syncCopy() {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The map the deploy bar is about: the arena's own, the server's, or (singleplayer) the profile's. */
-const chosenMap = () => (mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : Config.profile.map);
+const chosenMap = () => (mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? zombiesMap(Config.profile.map) : Config.profile.map);
+/** The map zombies plays on when `id` is chosen: a draft has no places for them, and match.js takes the bridge. */
+const zombiesMap = (id) => (ZOMBIES_MAPS.includes(id) ? id : 'ponte');
 let cardMap = null;
 
 /** The deploy bar's map card: plan, name, description and credit of the chosen map. */
@@ -461,11 +463,12 @@ function pickClass(c) {
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
   // One map choice for both modes (the class screen's and the briefing's pickers stay in step)
-  const maps = MAP_IDS.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
-  U.$('opt-map').innerHTML = maps; U.$('opt-zmap').innerHTML = maps;
+  const buttons = (ids) => ids.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
+  U.$('opt-map').innerHTML = buttons([...MAP_IDS, ...DRAFTS]); U.$('opt-zmap').innerHTML = buttons(MAP_IDS);
   const syncs = [];
   const pickMap = (v) => { prof.map = v; save(); syncs.forEach((f) => f(v)); showRoom(); };
-  syncs.push(segmented('opt-map', prof.map, pickMap), segmented('opt-zmap', prof.map, pickMap));
+  const syncZm = segmented('opt-zmap', zombiesMap(prof.map), pickMap);
+  syncs.push(segmented('opt-map', prof.map, pickMap), (v) => syncZm(zombiesMap(v)));
   segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
   // the bots' skill is one choice too (the class screen's and the arena briefing's)
   const skills = [];

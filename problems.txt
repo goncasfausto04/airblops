@@ -91,6 +91,13 @@ OPEN
    Notes: it never goes through a wall. The jet bridge and most of the cross-aisles are fine.
    Where: client/src/zombies/spectate.js (reach, SIDE, TOO_CLOSE)
 
+10. The match/botmatch.mjs harness reports 0 kills from its second match on (seen 2026-12-28)
+   What:  with restarts (its 4th argument) the first match is fine and every later one ends with 0 kills, on Ponte and
+          Oriente alike. A guess: the restarted match stays paused, since a headless browser can't hold the mouse.
+          Its frame rate for those matches is also doubled (it counts frames twice).
+   How:   node match/botmatch.mjs ponte 30 8 2
+   Where: tools/match/botmatch.mjs (the restart, at the top of the loop)
+
 
 NOT CHECKED (may be fine)
 

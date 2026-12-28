@@ -10,6 +10,7 @@
  *                   optional: update(dt) while active, setGraphics(preset), setMood('day' | 'night') on a mood change)
  *                   LIGHT: an indoor map's own light (world/environment.js setLight)
  *   MAP_IDS         ids in menu order (the same list as the protocol's SERVER_MAPS; not the arena's)
+ *   DRAFTS          ids of the maps still being made: only a dev build has them, for singleplayer free-for-all
  *   mapFor(id)      the map module (unknown ids: the bridge)
  *   MENU_MAP        the menu's own room (in MAPS so World can build it; never offered to play)
  */
@@ -17,9 +18,13 @@ import { SERVER_MAPS } from '@shared/protocol.js';
 import { MapAeroporto } from './aeroporto/index.js';
 import { MapEscritorio } from './escritorio/index.js';
 import { MapHangar } from './hangar/index.js';
+import { MapOriente } from './oriente/index.js';
 import { MapPonte } from './ponte/index.js';
 
-export const MAPS = { ponte: MapPonte, aeroporto: MapAeroporto, escritorio: MapEscritorio, hangar: MapHangar };
+// (a production build leaves the drafts' code out altogether)
+const drafts = import.meta.env.DEV ? { oriente: MapOriente } : {};
+export const DRAFTS = Object.keys(drafts);
+export const MAPS = { ponte: MapPonte, aeroporto: MapAeroporto, escritorio: MapEscritorio, hangar: MapHangar, ...drafts };
 export const MAP_IDS = SERVER_MAPS.filter((id) => MAPS[id]);
 export const MENU_MAP = 'hangar';
 export const mapFor = (id) => MAPS[id] || MapPonte;

@@ -98,10 +98,14 @@ export function line(x0, z0, x1, z1, width, mat, y = 0.012) {
  * can walk (or crouch) under the high end and shoot through underneath. Visual treads/risers, sloped
  * stringers, and optional handrails with shot-through side guards, one guard per step from the
  * slab's underside to 1.2 m above the tread (no wall below the stairs). sides = [-X, +X] flags in
- * the stair's local frame (local +Z points up the stairs).
+ * the stair's local frame (local +Z points up the stairs). base: the height the stair stands on.
  */
-export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 1]) {
-  const ry = Math.atan2(dx, dz), f = frame(x, z, ry), h = rise / steps;
+export function stairs(x, z, dx, dz, width, rise, steps, run, tint, sides = [1, 1], base = 0) {
+  const ry = Math.atan2(dx, dz), F = frame(x, z, ry), h = rise / steps;
+  const f = {
+    vis: (geo, mat, lx, ly, lz, o) => F.vis(geo, mat, lx, base + ly, lz, o),
+    col: (lx, ly, lz, sx, sy, sz, o) => F.col(lx, base + ly, lz, sx, sy, sz, o)
+  };
   for (let i = 0; i < steps; i++) {
     const top = h * (i + 1), lz = (i + 0.5) * run;
     f.col(0, top - h / 2, lz, width, h, run, { surface: 'metal' });
