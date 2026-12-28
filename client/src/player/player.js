@@ -11,13 +11,13 @@
  * Zombies mode (zombies/index.js drives it): guns carry a reserve
  * (slot.reserve; multiplayer slots have none and reload forever), may be
  * overhauled (slot.up: double damage, a bigger magazine in slot.size), perks
- * live in P.perks, and P.down is the downed state (crawl, pistol only). Bullets,
- * the knife and shurikens also hit zombies (Zombies.raycast / meleeTarget).
+ * live in P.perks, and P.down is the downed state (crawl, pistol only). Bullets
+ * and the knife also hit zombies (Zombies.raycast / meleeTarget).
  *
  * API
  *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
  *   switchSlot(n), cycleSlot(dir), toggleProne(), spawnAt(spawn), update(dt)
- *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (cheat: shuriken in slot 4)
+ *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (free-for-all cheat: shuriken in slot 4)
  *   setGod(on), setNoclip(on), setInfiniteAmmo(on), adminGive(id, up)
  *                               admin panel (testing); each marks the match P.cheated
  *   Lean: Q / E held (read here through Input); P.leanAmt is what the walls allowed
@@ -543,13 +543,6 @@ function throwStar(wep) {
     raycaster.set(a, seg); raycaster.far = len;
     const body = targets.length ? raycaster.intersectObjects(targets, false)[0] : null;
     const w = World.raycast(a, seg, len, true);
-    const zh = isLive() && zombies() ? Zombies.raycast(a, seg, len) : null;
-    if (zh && (!w || zh.dist < w.dist) && (!body || zh.dist < body.distance)) {
-      P.shotsHit++;
-      Effects.bodyHit(zh.point, seg, zh.zone === 'head');
-      Zombies.damage(zh.zombie, wep.damage * 1000, zh.zone, wep.id);
-      return { point: zh.point.clone(), body: true };
-    }
     if (body && (!w || body.distance < w.dist)) { starHit(body, wep, seg); return { point: body.point.clone(), body: true }; }
     if (w) {
       const point = w.point.clone(), normal = w.normal.clone();
@@ -579,9 +572,9 @@ function starHit(hit, wep, dir) {
   if (BotSync.hit(owner, wep.damage, dir.clone(), head ? 'head' : 'body', wep.name, P.pos)) Match.onPlayerKill(owner, wep.name, head);
 }
 
-/** Cheat: typing "ninja" during a match gives a shuriken in slot 4 until the match ends. */
+/** Cheat: typing "ninja" in free-for-all (no other mode) gives a shuriken in slot 4 until the match ends. */
 function ninja() {
-  if (P.dead || S.game.mode === 'AR') return;   // (a duel is the same gun for both)
+  if (P.dead || S.game.mode !== 'FFA') return;
   const fresh = !P.slots[4];
   P.slots[4] = { id: 'shuriken', mag: 0 };
   if (P.activeSlot !== 4) switchSlot(4);

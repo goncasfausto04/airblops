@@ -103,7 +103,7 @@ await page.keyboard.up('Tab'); await sleep(150);
 check('Tab shows and hides the scores', shown && await hidden('scoreboard'));
 for (const c of 'ninja') { await page.keyboard.press(c); await sleep(40); }
 await sleep(200);
-check('typing ninja still works', await page.evaluate(() => !!window.airblops.S.player.slots[4]));
+check('typing ninja still works in free-for-all', await page.evaluate(() => !!window.airblops.S.player.slots[4]));
 await page.keyboard.press('Escape'); await sleep(700);
 await page.click('#btn-pause-keys'); await sleep(200);
 await page.screenshot({ path: `${dir}/pause.png` });
@@ -140,6 +140,9 @@ await page.keyboard.press('KeyF'); await sleep(200);
 const early = await owns();
 await page.keyboard.press('KeyH'); await sleep(200);
 check('the new key buys, the old one does not', !early && await owns());
+for (const c of 'ninja') { await page.keyboard.press(c); await sleep(40); }
+await sleep(200);
+check('typing ninja does nothing in zombies', await page.evaluate(() => window.airblops.S.game.mode === 'ZM' && !window.airblops.S.player.slots[4]));
 
 // Damaged or hostile saved keys: nothing breaks, the rest keep their defaults
 await page.evaluate(() => window.airblops.Match.leave()); await sleep(1500);   // (a reload mid-match asks first)

@@ -1,5 +1,5 @@
 /**
- * Shuriken (cheat weapon: type "ninja" during a match). A flat four-point star
+ * Shuriken (cheat weapon: type "ninja" in free-for-all). A flat four-point star
  * with a hole in the middle, one point pinched between the right thumb and index
  * finger (pose starR, fitted to the star: moving the star or the hand on their own
  * puts it through the glove). The same geometry is used for the thrown stars

@@ -133,7 +133,7 @@ const WEAPONS = {
     adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.125, -0.108, -0.33], adsZ: -0.3,
     stats: { damage: 70, rate: 50, range: 5, mobility: 100 }
   },
-  // Cheat weapon (type "ninja" during a match): thrown stars, one hit kills, never runs out
+  // Cheat weapon (type "ninja" in free-for-all): thrown stars, one hit kills, never runs out
   shuriken: {
     id: 'shuriken', name: 'Shuriken', slot: 4, category: 'Thrown', audio: 'knife', thrown: true, suppressed: true,
     damage: 999, speed: 46, fireRate: 0.26, magSize: 0, auto: true, moveMult: 1.1,

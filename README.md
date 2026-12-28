@@ -47,7 +47,7 @@ In zombies, the melee key (**F**) also buys and revives wherever a prompt shows.
 💻 **Older laptop?** Press Esc and look at **Graphics**. *Auto* picks a setting for your graphics card and lowers the resolution when a match runs slow. *Low* turns off people's shadows, the smoke on the horizon, the falling dust and the zombies flashlight (the night is a little brighter instead).
 
 ## 🥷 Psst…
-Type **`ninja`** during a match: unlimited shurikens on key 4, and each one kills in one hit.
+Type **`ninja`** during a free-for-all match: unlimited shurikens on key 4, and each one kills in one hit.
 
 ## 🛠️ Run it yourself
 You need Node.js 20.19+ or 22.13+.

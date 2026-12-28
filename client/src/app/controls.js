@@ -12,7 +12,7 @@
  * Ctrl is also crouch: while playing, Ctrl shortcuts are swallowed, and closing or
  * reloading the page mid-match (Ctrl+W can't be blocked) asks for confirmation.
  *
- * A cheat typed during a match: "ninja" gives the shuriken (Player.ninja).
+ * A cheat typed during a free-for-all match: "ninja" gives the shuriken (Player.ninja).
  * Admin accounts (a flag on the account in the database; see app/admin.js) open the
  * admin panel with ` or the pause menu's Admin button.
  *
