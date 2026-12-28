@@ -29,6 +29,7 @@ import { Armoury } from '../match/armoury.js';
 import { Reload } from './reload.js';
 import { poseArm } from '../weapons/hands.js';
 import { Weapons } from '../weapons/index.js';
+import { tickMk2 } from '../weapons/skins.js';
 import { World } from '../world/index.js';
 
 let scene = null, camera = null, root = null, key = null, rim = null;
@@ -156,6 +157,7 @@ function update(dt, pl, wep, speedH, cam) {
   const vmFov = U.lerp(58, wep.ironZ ? IRON_FOV : 50, U.smooth(pl.adsProgress));
   if (Math.abs(camera.fov - vmFov) > 0.01) { camera.fov = vmFov; camera.updateProjectionMatrix(); }
   updateLighting(dt, cam);
+  tickMk2(dt);
   animate(dt, pl, wep, speedH);
 }
 

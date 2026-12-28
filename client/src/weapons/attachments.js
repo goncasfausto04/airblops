@@ -127,14 +127,14 @@ function addSuppressor(K, R, gun, info) {
 
 export function lookKey(look) {
   if (!look) return '';
-  return [look.skin, look.sight, look.muzzle, look.mag, look.grip].map((v) => v || '').join('|').replace(/\|+$/, '');
+  return [look.skin, look.sight, look.muzzle, look.mag, look.grip, look.mk2 && 'mk2'].map((v) => v || '').join('|').replace(/\|+$/, '');
 }
 
 const statsCache = new Map();
 export function stats(gun, look) {
   const def = Config.WEAPONS[gun];
   if (!hasAttachments(look)) return def;
-  const key = `${gun}|${lookKey({ ...look, skin: null })}`;
+  const key = `${gun}|${lookKey({ ...look, skin: null, mk2: false })}`;
   let out = statsCache.get(key);
   if (!out) {
     out = applyAttachments(def, look);

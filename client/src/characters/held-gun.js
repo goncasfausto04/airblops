@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { Weapons } from '../weapons/index.js';
 import { cuffGeometry, gloveGeometry } from '../weapons/hands.js';
-import { setRest, skinMaterial } from '../weapons/skins.js';
+import { coatMaterial, setRest } from '../weapons/skins.js';
 import { BONE } from './body.js';
 
 const std = (o) => new THREE.MeshStandardMaterial(o);
@@ -44,7 +44,7 @@ const skinnedCache = new Map();
 function skinned(m) {
   if (m.skinning) return m;
   const s = m.userData.skin;   // (a weapon skin: cloning would lose its shader)
-  if (s) return skinMaterial(s.paint, s.skin, s.gun, true);
+  if (s) return coatMaterial(s.paint, s, s.gun, true);
   let c = skinnedCache.get(m);
   if (!c) { c = m.clone(); c.skinning = true; skinnedCache.set(m, c); }
   return c;

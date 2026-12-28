@@ -151,7 +151,8 @@ function chooseClass(classId) {
 function equipCurrent() {
   stopActions();
   const slot = currentSlot();
-  Viewmodel.equip(slot.id, slot.look || undefined);
+  // (an overhauled gun keeps the skin it had, with the Mk II engraving over it)
+  Viewmodel.equip(slot.id, slot.look || (slot.up ? { ...Armoury.look(slot.id), mk2: true } : undefined));
   P.drawDur = P.classId === 'scout' ? 0.24 : 0.38;
   P.drawTimer = P.drawDur;
   P.adsProgress = 0;

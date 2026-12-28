@@ -4,10 +4,13 @@
  *
  *   paintOf(gun, mesh)                        'hard' (metal) | 'soft' (polymer): this mesh takes the paint; null: it stays
  *                                             as it is (sights, bores, glass, rubber, fabric, small steel parts)
- *   skinMaterial(paint, skin, gun, skinned)   the shared material of a skin; its meshes need the rest attributes
+ *   coatMaterial(paint, look, gun, skinned)   the shared material of a look's skin, its Mk II engraving or both; its
+ *                                             meshes need the rest attributes
  *   setRest(geo, matrix?)                     gives a geometry `skP` / `skN`: where each vertex sits in the gun's frame
  *                                             with nothing moving (matrix: from the geometry to that frame)
- *   hasSkin(look)                             does this look ({ skin }) paint anything?
+ *   hasCoat(gun, look)                        does this look ({ skin, mk2 }) paint anything on this gun?
+ *   isMk2(gun, look)                          does it show the Mk II engraving (zombies' overhauled guns)?
+ *   tickMk2(dt)                               moves the light along the engraving
  *
  * The pattern is projected in the gun's frame at rest, so it runs on across parts, and a slide or a magazine carries its
  * own piece of it along. A part is left out by putting it in a group with userData.plain (optics.js does).
@@ -33,7 +36,18 @@ const GUNS = {
   m9: { not: [G.stainless], span: [-0.18, 0.02] }   // (the ground edge stays bright)
 };
 
-export const hasSkin = (look) => !!look?.skin && Object.hasOwn(SKINS, look.skin);
+/**
+ * Mk II, in metres: where the "II" is cut on both sides of a gun ([z, y, height]) and where the lines end ([back z, bottom
+ * y]: short of the magazine, a checkered grip and slide serrations, which break them up). A gun missing here keeps its plain look.
+ */
+const MK2 = {
+  m4a1: { mark: [-0.063, -0.0385, 0.016], ends: [0.31, -0.06] },
+  usp: { mark: [0.026, 0.005, 0.011], ends: [0.034, -0.026] }
+};
+
+const hasSkin = (look) => !!look?.skin && Object.hasOwn(SKINS, look.skin);
+export const isMk2 = (gun, look) => !!look?.mk2 && Object.hasOwn(MK2, gun);
+export const hasCoat = (gun, look) => hasSkin(look) || isMk2(gun, look);
 
 export function paintOf(gun, mesh) {
   const m = mesh.material, g = GUNS[gun];
@@ -187,6 +201,51 @@ skR = 0.1; skM = 0.35;
 ` }
 };
 
+/** A Mk II without a skin: near-black gunmetal with a breath of violet, only partly metal so it stays visible at night. */
+const DARK = {
+  colors: [0x37333f, 0x24212b], env: 1.1, glsl: /* glsl */`
+vec3 f = skTri(skP * 0.9, skW), g = skTri(skP * vec3(5.0, 5.0, 0.4), skW);
+skC = mix(uSkC[1], uSkC[0], 0.35 + 0.65 * smoothstep(0.35, 0.65, f.r)) * (0.86 + 0.28 * g.b);
+skR = 0.3 + 0.16 * g.b; skM = 0.7;
+` };
+
+/**
+ * The Mk II engraving, over the dark finish or a skin: wave lines like the paving of Lisbon's Rossio, cut along the
+ * gun's sides, violet light running through them towards the muzzle, and a "II". Nothing on top, where the eye aims.
+ */
+const ENGRAVE_PARS = /* glsl */`
+uniform float uMkT;
+uniform vec3 uMkAt;
+uniform vec2 uMkEnd;
+vec3 mkE = vec3(0.0);
+`;
+const ENGRAVE = /* glsl */`
+{
+  float px = max(length(dFdx(vSkP)), length(dFdy(vSkP))), z = skP.z;
+  float side = smoothstep(0.6, 0.85, abs(skN.x));
+  float slope = 0.37 * cos(z * 88.0) + 0.06 * cos(z * 37.0 + 1.3);
+  float row = (skP.y + 0.0042 * sin(z * 88.0) + 0.0016 * sin(z * 37.0 + 1.3)) / 0.0125, id = floor(row);
+  float d = abs(fract(row) - 0.5) * 0.0125 / sqrt(1.0 + slope * slope);
+  float h = skHash(vec2(id, 4.0)).x * 6.2832;
+  float on = side * smoothstep(-0.35, -0.2, sin(z * 23.0 + h) + 0.5 * sin(z * 51.0 + h * 2.0));   // each line starts and stops
+  on *= smoothstep(0.0, 0.004, uMkEnd.x - z) * smoothstep(0.0, 0.004, skP.y - uMkEnd.y);
+  // the mark: two bars and their feet, on a clear patch
+  vec2 q = abs((skP.zy - uMkAt.xy) / uMkAt.z);
+  on *= smoothstep(0.62, 0.72, max(q.x * 0.85, q.y));
+  float bars = max(abs(q.x - 0.24) - 0.085, q.y - 0.5), feet = max(q.x - 0.5, abs(q.y - 0.46) - 0.05);
+  float m = min(bars, feet) * uMkAt.z, w = 0.6 * px;
+  float mark = side * (1.0 - smoothstep(-w, w, m)), rim = side * (1.0 - smoothstep(0.0004, 0.0008 + w, m));
+  float core = on * (1.0 - smoothstep(0.00045 - w, 0.00045 + w, d)) * min(1.0, 0.0009 / px);
+  float cut = max(on * (1.0 - smoothstep(0.0009, 0.0014 + w, d)), rim);
+  float run = pow(0.5 + 0.5 * sin(z * 24.0 + uMkT * 1.7 + id * 1.9), 3.0);
+  skC *= 1.0 - 0.85 * cut; skR = mix(skR, 0.6, cut);
+  mkE = vec3(0.30, 0.055, 1.0) * (core * (0.55 + 1.5 * run) + on * exp(-d / 0.0016) * (0.05 + 0.22 * run) + mark * 1.3)
+      + vec3(0.5, 0.36, 0.5) * (core * run * 0.9 + mark * 0.35);
+}
+`;
+const mkTime = { value: 0 };
+export function tickMk2(dt) { mkTime.value = (mkTime.value + dt) % (Math.PI * 2000 / 1.7); }
+
 const COLOUR = (glsl) => /* glsl */`
 vec3 skC = vec3(1.0), skP = vSkP, skN = normalize(vSkN); float skR = 0.6, skM = 0.0;
 vec3 skW = pow(abs(skN), vec3(6.0)); skW /= skW.x + skW.y + skW.z;
@@ -198,30 +257,33 @@ diffuseColor.rgb *= skC;
 
 let noise = null;
 const cache = new Map();
-export function skinMaterial(paint, skin, gun, skinned = false) {
-  const key = `${paint}|${skin}|${gun}|${skinned}`;
+export function coatMaterial(paint, look, gun, skinned = false) {
+  const skin = hasSkin(look) ? look.skin : null, mk2 = isMk2(gun, look);
+  const key = `${paint}|${skin}|${mk2}|${gun}|${skinned}`;
   let mat = cache.get(key);
   if (mat) return mat;
   noise = noise || noiseTexture();
-  const { colors, env, glsl } = PATTERNS[skin], { span } = GUNS[gun], soft = paint === 'soft';
+  const { colors, env, glsl } = skin ? PATTERNS[skin] : DARK, { span } = GUNS[gun], soft = paint === 'soft';
   const pal = [0, 1, 2, 3, 4].map((i) => new THREE.Color(colors[i] ?? 0));
   // polymer takes the paint a little darker and duller than metal, so the gun's parts still read apart
   mat = new THREE.MeshStandardMaterial({ color: soft ? 0xe4e4e4 : 0xffffff, roughness: 1, metalness: 1, skinning: skinned });
   mat.envMapIntensity = env;
   mat.extensions = { derivatives: true };
-  mat.userData.skin = { paint, skin, gun };
+  mat.userData.skin = { paint, skin, mk2, gun };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uSkNoise: { value: noise }, uSkC: { value: pal }, uSkSpan: { value: new THREE.Vector2(...span) } });
+    if (mk2) Object.assign(sh.uniforms, { uMkT: mkTime, uMkAt: { value: new THREE.Vector3(...MK2[gun].mark) }, uMkEnd: { value: new THREE.Vector2(...MK2[gun].ends) } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 skP; attribute vec3 skN;\nvarying vec3 vSkP; varying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = skP; vSkN = skN;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', `#include <common>\n${PARS}`)
-      .replace('#include <color_fragment>', COLOUR(glsl))
+      .replace('#include <common>', `#include <common>\n${PARS}${mk2 ? ENGRAVE_PARS : ''}`)
+      .replace('#include <color_fragment>', COLOUR(mk2 ? `{${glsl}}${ENGRAVE}` : glsl))
       .replace('#include <roughnessmap_fragment>', `float roughnessFactor = roughness * min(1.0, skR${soft ? ' * 1.15' : ''});`)
       .replace('#include <metalnessmap_fragment>', 'float metalnessFactor = metalness * skM;');
+    if (mk2) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mkE;');
   };
-  mat.customProgramCacheKey = () => `skin-${skin}-${paint}`;
+  mat.customProgramCacheKey = () => `skin-${skin}-${paint}-${mk2}`;
   cache.set(key, mat);
   return mat;
 }

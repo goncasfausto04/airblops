@@ -19,7 +19,8 @@
  * API
  *   Weapons.build(id, firstPerson, look)   firstPerson = full detail + hands + flash;
  *                                    otherwise a merged low-detail world model.
- *                                    look: { skin, sight, muzzle, mag, grip } (shared/skins.js, shared/attachments.js),
+ *                                    look: { skin, sight, muzzle, mag, grip, mk2 } (shared/skins.js, shared/attachments.js; mk2: the
+ *                                    engraving of an overhauled gun, weapons/skins.js),
  *                                    any of them missing for the gun's own finish or part
  *   Weapons.display(id, look)        full detail without hands or flash, to look at (the Armoury)
  *   Weapons.info(id)                 standard weapon info including the optional foregrip hand spec
@@ -45,7 +46,7 @@ import { buildGlock } from './models/glock.js';
 import { buildUSP } from './models/usp.js';
 import { buildZephyr } from './models/zephyr.js';
 import { addFlash } from './muzzle-flash.js';
-import { hasSkin, paintOf, setRest, skinMaterial } from './skins.js';
+import { coatMaterial, hasCoat, paintOf, setRest } from './skins.js';
 
 const worldCache = new Map();
 
@@ -99,7 +100,7 @@ function createModel(id, vm, look, held = vm) {
 const staticCache = new Map();
 const BAKED_PARTS = ['mag', 'cover', 'charge', 'bolt', 'pump', 'slide', 'knifeRoot'];
 function bakeStatic(id, R, parts, look) {
-  const paint = hasSkin(look), key = `${id}|${paint}|${lookKey({ ...look, skin: null })}`;
+  const paint = hasCoat(id, look), key = `${id}|${paint}|${lookKey({ ...look, skin: null, mk2: false })}`;
   const moving = new Set(Object.values(parts).filter((o) => o && o.isObject3D));
   const baked = new Set(BAKED_PARTS.map((k) => parts[k]).filter(Boolean));
   R.updateMatrixWorld(true);
@@ -131,17 +132,17 @@ function bakeStatic(id, R, parts, look) {
     staticCache.set(key, merged);
   }
   found.forEach(({ o }) => o.parent.remove(o));
-  merged.forEach(({ as, part, geo }) => (part ? parts[part] : R).add(new THREE.Mesh(geo, typeof as === 'string' ? skinMaterial(as, look.skin, id) : as)));
+  merged.forEach(({ as, part, geo }) => (part ? parts[part] : R).add(new THREE.Mesh(geo, typeof as === 'string' ? coatMaterial(as, look, id) : as)));
 }
 
 /** The merged low-detail model, in its own finish or a skin. */
 function worldModel(id, look) {
   const model = createModel(id, false, look);
   if (!hasAttachments(look)) infoCache.set(id, model.userData.info);
-  if (!hasSkin(look)) return Assets.bakeGroup(model, true);
+  if (!hasCoat(id, look)) return Assets.bakeGroup(model, true);
   const meshes = [];
   model.traverse((o) => { if (o.isMesh) meshes.push([o, paintOf(id, o)]); });
-  meshes.forEach(([o, coat]) => { if (coat) o.material = skinMaterial(coat, look.skin, id); });
+  meshes.forEach(([o, coat]) => { if (coat) o.material = coatMaterial(coat, look, id); });
   const out = Assets.bakeGroup(model, true);
   out.children.forEach((o) => { if (o.isMesh && o.material.userData.skin) setRest(o.geometry); });
   return out;

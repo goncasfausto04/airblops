@@ -19,7 +19,7 @@ import * as THREE from 'three';
 import { SKINS } from '@shared/skins.js';
 import { Characters } from '../characters/characters.js';
 import { S } from '../core/state.js';
-import { setRest, skinMaterial } from '../weapons/skins.js';
+import { coatMaterial, setRest } from '../weapons/skins.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 
@@ -169,7 +169,7 @@ export function skinSwatches() {
       const [wide, z] = PLATE[skin] || [0.2, -0.1], k = wide / 1.8;
       // (the plate's face is the gun's right side: across it runs the gun's z, the muzzle to the right)
       const rest = new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, -k), new THREE.Vector3(0, k, 0), new THREE.Vector3(k, 0, 0)).setPosition(0.02, 0, z);
-      const plate = new THREE.Mesh(setRest(new THREE.PlaneGeometry(1.8, 1), rest), skinMaterial('hard', skin, 'm4a1'));
+      const plate = new THREE.Mesh(setRest(new THREE.PlaneGeometry(1.8, 1), rest), coatMaterial('hard', { skin }, 'm4a1'));
       scene.add(plate);
       out[skin] = snap(scene, camera, SWATCH.w, SWATCH.h).canvas.toDataURL('image/jpeg', 0.88);
       scene.remove(plate); plate.geometry.dispose();
