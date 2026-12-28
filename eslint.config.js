@@ -29,6 +29,11 @@ export default [
     languageOptions: { globals: globals['shared-node-browser'] }
   },
   {
+    // Supabase Edge Functions (Deno); their tests run in Node
+    files: ['supabase/**/*.js'],
+    languageOptions: { globals: { ...globals.node, Deno: 'readonly', EdgeRuntime: 'readonly' } }
+  },
+  {
     rules: {
       'no-unused-vars': ['warn', { args: 'none', caughtErrors: 'none' }],
       'no-empty': ['error', { allowEmptyCatch: true }],

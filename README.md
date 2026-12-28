@@ -91,6 +91,12 @@ Optional on Render:
 
 Optional on GitHub: `DISCORD_PATCH_NOTES_WEBHOOK` (**Settings → Secrets and variables → Actions**), a Discord channel's webhook URL. New patch notes are then posted there after each push ([`patch-notes.yml`](.github/workflows/patch-notes.yml)). Without it that workflow fails, and nothing else is affected.
 
+Optional, `/bug` and `/pedido` on Discord (a [Supabase Edge Function](supabase/functions/discord/)):
+1. Run [the reports table's SQL](supabase/migrations/20261228170000_airblops_reports.sql) and deploy the function as `discord`, with JWT verification off.
+2. Create an app in the [Discord Developer Portal](https://discord.com/developers/applications). In Supabase, under **Edge Functions → Secrets**, set `DISCORD_PUBLIC_KEY` (the app's Public Key) and `DISCORD_REPORTS_WEBHOOK` (the reports channel's webhook URL).
+3. Put the function's URL in the app's **Interactions Endpoint URL**.
+4. Run `node scripts/register-discord-commands.js`, and open the link it prints to install the app in your server.
+
 New secret variables on an existing Blueprint go in by hand, under **Environment**.
 
 | If you see… | Do this |

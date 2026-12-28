@@ -8,7 +8,7 @@
     "setup": "npm install && npm install --prefix client && npm install --prefix server",
     "dev": "node scripts/dev.js",
     "lint": "eslint .",
-    "test": "npm test --prefix server",
+    "test": "npm test --prefix server && node --test supabase/functions/discord/reports.test.js",
     "check": "npm run lint && npm test && npm run build --prefix client"
   },
   "devDependencies": {
