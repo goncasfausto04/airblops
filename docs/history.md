@@ -1096,6 +1096,13 @@ explains them). Add a round here after each piece of work.
    - No new harness: the two probes were temporary.
    - Checked: rays where a bullet stopped over 12 cm before anything seen, before and after: front 301 → 18, rear 44 → 1, from the aisle 557 → 117 and 513 → 98, from the sides 729 → 335 and 712 → 373 (over half of those left are the skirt's lowest 30 cm, with the dark chassis 13 cm behind). The flood fill reaches the same 3,671 places. `routes`, `slice` (0, 0, 0) and `flicker` (0 seen) on the bridge pass; free-for-all and zombies `botmatch` at 60 fps without errors; before/after pictures from four places on HIGH; `npm run check` clean (71 pass, 0 fail).
    - Not checked: a player shooting there by hand, LOW, and night.
+126. **Round 125.** The user asked to "remove the ninja from zombies and only leave it on ffa": the typed cheat that gives unlimited one-hit shurikens (round 8).
+   - `Player.ninja()` now returns unless `S.game.mode` is `'FFA'`. It used to refuse only the arena, so a new mode doesn't get the cheat by accident either.
+   - `throwStar` lost its branch that hit zombies (`Zombies.raycast`, then 1000 times the damage): nothing can reach it any more. The README's "Psst…" says free-for-all.
+   - `ui/keys.mjs` types "ninja" in zombies too and expects slot 4 to stay empty (29 checks).
+   - No patch note: the cheat is left out of those.
+   - Checked: `ui/keys.mjs` 29 of 29 (the cheat works in free-for-all, does nothing in zombies); `npm run check` (71 pass, 4 skipped, the build).
+   - Not checked: typing it in the arena (refused before and after), and throwing a shuriken at a bot since the zombie branch went.
 
 ## Verified, by round
 
