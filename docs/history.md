@@ -1121,6 +1121,16 @@ explains them). Add a round here after each piece of work.
    - What stays possible is in `problems.txt` (aimbots, false positions, made-up runs and bot matches after waiting long enough, hosts, traded kills). Closing it means simulating matches on the server.
    - Checked: `npm run check` (83 pass, 4 skipped, the build); the five Postgres store tests on PGlite, and a progress table made before the new column; `match/arena-online.mjs` (28 checks) and `match/buyback.mjs` (14); 330 real hits between two browsers with nine guns, none refused; a real solo run saved and a fake round 30 refused. `ui/progress.mjs` stops at a menu click, as it did on round 125's code; a scratch copy that clicks through the DOM passes (`problems.txt`, 6).
    - Not checked: a knife, grenade or airstrike hit from the real game through the referee (server tests only), a slow or unsteady connection, a long co-op run, and the live server and database.
+129. **Round 128.** The rest of the friends' Discord request (round 126): a way to send bugs and requests from there. The user chose an app over a bot ("não precisa de ser bot"), and asked for one message instead of two.
+   - `/bug` (what happened, where, mode, how to repeat it) and `/pedido` (one box) open a form. The Supabase Edge Function `discord` saves the answer in the new table `airblops_reports` and posts it in the reports channel through a webhook. An Edge Function because the free Render server sleeps and Discord waits 3 seconds; it answers at once and saves after.
+   - `supabase/functions/discord/reports.js` holds the forms and the logic, with no Deno or database, so Node tests it; `index.js` plugs in Postgres (the Data API is off) and Discord. Anyone can call the address, so nothing is read before Discord's Ed25519 signature is checked, and signed requests over 5 minutes old are refused.
+   - Limits: 5 reports an hour each, 60 in all. Over them, or if saving fails, the sender gets their text back.
+   - Only the sender sees "Obrigado! Bug #N recebido". Used in the reports channel itself, that message is removed, since the report shows right there. The app and the webhook are two senders to Discord: they look like one only if they have the same name and picture.
+   - The table keeps the sender's Discord id (for the limit) and name; row level security with no policy, like the others.
+   - `scripts/register-discord-commands.js` registers the commands with the app's Client Secret, since there is no bot token. New skill `discord-reports`: reports are strangers' text, and the user picks what goes into `problems.txt` or `todo.md`.
+   - No patch note: nothing changes in the game.
+   - Checked: `reports.test.js` (8, now part of `npm test`); the function in Deno against a throwaway Postgres with signed requests (a bad signature refused, SQL in the text kept as text, the sixth report in an hour refused, the private message removed or kept by channel); on the real Discord, one `/bug` and one `/pedido` saved, posted and confirmed (both since marked `dismissed`).
+   - Not checked: the removed confirmation on the real Discord (deployed after those two).
 
 ## Verified, by round
 
