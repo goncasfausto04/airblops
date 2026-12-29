@@ -100,7 +100,6 @@ function fire(wep) {
   if (wep.energy) Ion.fire();
   if (!wep.boltAction && !wep.pumpAction && !wep.isMelee && !wep.energy) {
     ejectShell(wep.pistol ? 'pistol' : 'rifle');
-    if (Math.random() < 0.35) Sfx.play('shell_drop', { delay: 0.35 });
   }
 }
 
@@ -109,6 +108,11 @@ function ejectShell(kind) {
   model.updateMatrixWorld(true);
   parts.ejector.getWorldPosition(_v);
   Effects.ejectShell(_v, kind);
+  // The brass flies in camera space. Approximate its landing with the floor
+  // under the player, thinning automatic fire so it doesn't bury footsteps.
+  if (kind !== 'rifle' || Math.random() < 0.35) {
+    Sfx.play('shell_drop', { kind, surface: World.floorSurface(S.player.pos), delay: 0.47 + Math.random() * 0.1 });
+  }
 }
 
 function rack() { springs.kz.v += 0.4; springs.kr.v -= 1.2; }

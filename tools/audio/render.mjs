@@ -1,5 +1,5 @@
 /**
- * Render the game's procedural sounds to files, to listen to them or look at them: a WAV each, and a
+ * Render the game's sound effects to files, to listen to them or look at them: a WAV each, and a
  * spectrogram PNG (time across, 0-8 kHz up, louder brighter) with its peak and loudness printed.
  *
  *   node audio/render.mjs [names] [outdir]      e.g. node audio/render.mjs scream,pu_instakill
@@ -32,9 +32,10 @@ for (const name of names) {
     window.AudioContext = function OfflineStandIn() { const c = new OfflineAudioContext(2, 44100 * (name.startsWith('scream') ? 6 : 3), 44100); made.push(c); return c; };
     try {
       const { Sfx } = await import(`/src/audio/sfx.js?render=${n}`);
-      Sfx.setListener({ x: 0, y: 1.6, z: 0 }, 0);
       const [type, kind, sup] = name.split(':');
-      const positional = /^(z_|shot)/.test(type);
+      Sfx.setWorld({ mapId: () => 'aeroporto', shotSpace: () => ({ indoor: sup === 'indoor', muffled: sup === 'muffled' }) });
+      Sfx.setListener({ x: 0, y: 1.6, z: 0 }, 0);
+      const positional = /^(z_|shot|ion_burst)/.test(type);
       if (type === 'scream') {   // the held scream: frames every 1/60 s for 5 s, then the frames stop and it fades by itself
         const h = Sfx.scream({ shrill: kind === 'shrill' });
         for (let s = 0; s < 5; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, 1, s);

@@ -42,6 +42,7 @@
 import * as THREE from 'three';
 import { ARENA_MAP, ARENA_PLAYERS, ZOMBIES_MAPS, mapIn } from '@shared/protocol.js';
 import { Sfx } from '../audio/sfx.js';
+import { Announcer } from '../audio/announcer.js';
 import { Config } from '../core/config.js';
 import { Keybinds } from '../core/keybinds.js';
 import { S } from '../core/state.js';
@@ -444,7 +445,9 @@ export function syncSettings() {
   U.$('btn-admin').hidden = !adminAvailable();
   U.$('set-sens').value = st.sensitivity; U.$('out-sens').textContent = `${st.sensitivity.toFixed(2)}×`;
   U.$('set-fov').value = st.fov; U.$('out-fov').textContent = `${st.fov}°`;
-  U.$('set-vol').value = st.volume; U.$('out-vol').textContent = `${Math.round(st.volume * 100)}%`;
+  for (const [id, key] of Object.entries(VOLUMES)) {
+    U.$('set-' + id).value = st[key]; U.$('out-' + id).textContent = percent(st[key]);
+  }
   if (syncQuality) { syncQuality(st.quality); syncInvert(String(st.invertY)); syncFps(String(st.showFps)); syncFull(String(st.fullscreen)); }
   syncQualityNote();
 }
@@ -469,6 +472,9 @@ function wireMusicToggle() {
   sync();
 }
 
+const VOLUMES = { vol: 'volume', ambience: 'ambience', announcer: 'announcer' };
+const percent = (v) => `${Math.round(v * 100)}%`;
+
 function wireSettings() {
   const st = Config.settings;
   const slider = (id, out, apply, fmt) => U.$(id).addEventListener('input', (e) => {
@@ -476,7 +482,14 @@ function wireSettings() {
   });
   slider('set-sens', 'out-sens', (v) => { st.sensitivity = v; }, () => `${st.sensitivity.toFixed(2)}×`);
   slider('set-fov', 'out-fov', (v) => { st.fov = v; }, () => `${st.fov}°`);
-  slider('set-vol', 'out-vol', (v) => { st.volume = v; Sfx.setVolume(v); }, () => `${Math.round(st.volume * 100)}%`);
+  for (const [id, key] of Object.entries(VOLUMES)) {
+    slider('set-' + id, 'out-' + id, (v) => {
+      st[key] = v;
+      if (key === 'volume') Sfx.setVolume(v);
+      if (key === 'ambience') Sfx.setAmbience(v);
+      if (key !== 'ambience' && v === 0) Announcer.stop();
+    }, () => percent(st[key]));
+  }
   syncQuality = segmented('set-quality', st.quality, (v) => { st.quality = v; applyQuality(); Config.saveSettings(); syncQualityNote(); });
   syncInvert = segmented('set-invert', String(st.invertY), (v) => { st.invertY = v === 'true'; Config.saveSettings(); });
   syncFps = segmented('set-fps', String(st.showFps), (v) => { st.showFps = v === 'true'; Config.saveSettings(); });

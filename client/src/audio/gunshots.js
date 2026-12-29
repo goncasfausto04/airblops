@@ -1,41 +1,24 @@
-/* ==========================================================================
- * Gunshots — the guns' reports, synthesised sample by sample
- * --------------------------------------------------------------------------
- * Pure maths (no Web Audio), so a shot can carry what live nodes can't: a blast wave
- * with a true instant attack, grit, echoes and a rolling tail. sfx.js renders a few
- * variants of each gun once and plays them as buffers.
- *
- * A shot is a sum of layers (GUNS holds each gun's; the suppressed ones, QUIET, have their own recipe):
- *   crack   broadband snap, 1-3 ms: what makes it sharp
- *   blast   the muzzle's pressure wave (a Friedlander pulse), its push in the low mids
- *   thump   a heavily damped knock at 65-120 Hz, a cycle or two long, felt in the chest (its pitch never
- *           slides: a falling tone is what made the old shots go "pew")
- *   gas     the burning powder: noise whose top falls away in a few hundredths of a second
- *   action  bolt or slide clacking back and home, quiet under the rest
- *   echo    a few muffled copies off the ground and walls
- *   tail    low noise rolling away outdoors
- * all driven into a soft clipper, which glues them.
- *
- * API
- *   GUN_KINDS                                  every [kind, suppressed] pair the game fires
- *   renderShot(kind, { suppressed, far, rate }) -> Float32Array, mono, peak 1
- *                                              far: as heard from 60 m (no crack, a dull boom and more tail)
- * ========================================================================== */
-
-// crack: [gain, decay s] · blast: [gain, positive phase s] · thump: [gain, Hz, decay s] · gas: [gain, decay s, top Hz at the start, at the end]
-// action: [gain, pitch Hz, back s, home s] · tail: [gain, decay s, top Hz] · drive: how hard it clips · len: s
+/**
+ * Gunshots — renderShot(kind, { suppressed, far, rate, clip, take }) makes
+ * one mono take at the playback rate. GUN_KINDS lists the banks sfx.js warms.
+ * Unsuppressed guns mix a short recorded core with individually varied pressure,
+ * mechanical motion and outdoor decay. The suppressed banks stay independent.
+ * clip(name) supplies a mono recording and its rate (recordings.js).
+ */
+// core, speed, recorded level, snap [gain, decay], thump [gain, Hz, decay],
+// action [gain, Hz, back, home], diffuse tail [near level, far level, decay, top Hz]. Times in seconds.
 const GUNS = {
-  rifle:   { crack: [1.04, 0.0016], blast: [1.0, 0.0006], thump: [0.71, 98, 0.015], gas: [0.64, 0.024, 4650, 700], action: [0.10, 2100, 0.020, 0.058], tail: [0.13, 0.22, 1500], drive: 1.5, len: 1.1 },
-  // the AUG: the same round from a longer barrel (a little less blast, a lower thump), its action by the shooter's cheek
-  bullpup: { crack: [1.0, 0.0016], blast: [0.95, 0.0006], thump: [0.74, 92, 0.016], gas: [0.6, 0.026, 4300, 650], action: [0.15, 1900, 0.022, 0.062], tail: [0.13, 0.22, 1450], drive: 1.5, len: 1.1 },
-  smg:     { crack: [0.83, 0.0013], blast: [0.9, 0.0005], thump: [0.53, 118, 0.011], gas: [0.56, 0.016, 4030, 800], action: [0.15, 2500, 0.015, 0.046], tail: [0.08, 0.14, 1400], drive: 1.4, len: 0.8 },
-  lmg:     { crack: [0.88, 0.0018], blast: [1.0, 0.0007], thump: [0.87, 84, 0.019], gas: [0.68, 0.03, 3844, 520], action: [0.16, 1500, 0.018, 0.052], tail: [0.14, 0.24, 1200], drive: 1.6, len: 1.1 },
-  sniper:  { crack: [1.38, 0.0026], blast: [1.1, 0.0009], thump: [1.05, 66, 0.034], gas: [0.76, 0.055, 4340, 380], action: null, tail: [0.24, 0.55, 1300], drive: 1.8, len: 2.4 },
-  shotgun: { crack: [0.77, 0.002], blast: [1.1, 0.0011], thump: [1.12, 70, 0.030], gas: [0.80, 0.05, 2852, 360], action: null, tail: [0.18, 0.36, 950], drive: 1.7, len: 1.6 },
-  glock:   { crack: [0.93, 0.0011], blast: [0.92, 0.00045], thump: [0.46, 138, 0.010], gas: [0.42, 0.013, 3700, 960], action: [0.16, 3000, 0.014, 0.043], tail: [0.075, 0.13, 1650], drive: 1.25, len: 0.72 },
-  pistol:  { crack: [0.88, 0.0013], blast: [0.95, 0.0005], thump: [0.50, 122, 0.011], gas: [0.48, 0.016, 4030, 900], action: [0.13, 2700, 0.016, 0.05], tail: [0.08, 0.15, 1500], drive: 1.3, len: 0.8 },
-  magnum:  { crack: [1.16, 0.002], blast: [1.15, 0.0008], thump: [0.90, 80, 0.022], gas: [0.72, 0.034, 4092, 520], action: [0.10, 1800, 0.026, 0.085], tail: [0.17, 0.32, 1300], drive: 1.6, len: 1.4 }
+  rifle:   { core: 'rifle',  speed: 1,    level: 1,    snap: [0.07, 0.0014], thump: [0.05, 98, 0.016], action: null,                        tail: [0.12, 0.27, 0.135, 1750], len: 0.75 },
+  bullpup: { core: 'rifle',  speed: 0.91, level: 0.88, snap: [0.26, 0.0021], thump: [0.19, 91, 0.018], action: [0.19, 1830, 0.021, 0.061], tail: [0.40, 0.48, 0.165, 1330], len: 0.92 },
+  smg:     { core: 'pistol', speed: 1.16, level: 0.55, snap: [0.63, 0.0012], thump: [0.43, 122, 0.012], action: [0.16, 2220, 0.014, 0.041], tail: [0.44, 0.37, 0.108, 1570], len: 0.60 },
+  lmg:     { core: 'rifle',  speed: 0.85, level: 0.8,  snap: [0.53, 0.0018], thump: [0.27, 85, 0.023], action: [0.21, 1430, 0.019, 0.051], tail: [0.75, 0.68, 0.172, 1290], len: 1.05 },
+  sniper:  { core: 'sniper', speed: 0.96, level: 0.88, snap: [0.77, 0.0022], thump: [0.60, 66, 0.04], action: null,                        tail: [1.92, 1.36, 0.425, 1380], len: 2.40 },
+  shotgun: { core: 'shotgun', speed: 0.94, level: 0.83, snap: [0.63, 0.0028], thump: [0.55, 71, 0.033], action: null,                       tail: [1.24, 1.02, 0.260, 1080], len: 1.60 },
+  glock:   { core: 'pistol', speed: 1.09, level: 0.56, snap: [0.72, 0.0011], thump: [0.39, 141, 0.011], action: [0.14, 2880, 0.014, 0.043], tail: [0.4, 0.31, 0.102, 1710], len: 0.56 },
+  pistol:  { core: 'pistol', speed: 0.95, level: 0.66, snap: [0.63, 0.0014], thump: [0.36, 119, 0.012], action: [0.13, 2530, 0.017, 0.051], tail: [0.39, 0.40, 0.124, 1450], len: 0.70 },
+  magnum:  { core: 'sniper', speed: 1.28, level: 0.68, snap: [0.67, 0.0019], thump: [0.58, 80, 0.025], action: [0.20, 1690, 0.026, 0.085], tail: [1.15, 0.78, 0.187, 1310], len: 1.22 }
 };
+
 // A suppressed gun is its own recipe (renderQuiet), fitted to recordings of real ones: a low thump and a bright
 // burst of venting gas (the user picked a short one for the M4A1-S, a longer one for the USP-S), with a hole
 // between 200 and 1000 Hz. Energy in that hole, or any ringing mode, is what made two earlier versions sound
@@ -56,7 +39,7 @@ const QUIET = {
   magnum:  { snap: [1.3, 0.003], thump: [0.85, 82, 0.018], gas: [0.8, 0.014, 0.024, 1500, 10000, 4000], action: [0.4, 0.036, 0.09], tail: [0.04, 0.15], len: 0.6 }
 };
 
-export const GUN_KINDS = [...Object.keys(GUNS).map((k) => [k, false]), ...Object.keys(QUIET).map((k) => [k, true])];
+export const GUN_KINDS = [['ion', false], ...Object.keys(GUNS).map((k) => [k, false]), ...Object.keys(QUIET).map((k) => [k, true])];
 
 const rnd = () => Math.random() * 2 - 1;
 const vary = (v, by) => v * (1 + rnd() * by);
@@ -144,53 +127,66 @@ function finish(out, rate) {
   return out;
 }
 
-export function renderShot(kind, { suppressed = false, far = false, rate = 44100 } = {}) {
+/** The Zephyr discharges between three electrodes. Air rushes through its
+ * accelerating turbine after the spark. Keep the pressure note fixed. */
+function ionShot(rate, far) {
+  const out = new Float32Array(Math.ceil(0.52 * rate));
+  knock(out, rate, 0.7, vary(112, 0.045), 0.033);
+  for (const at of [0, 0.008, 0.021]) {
+    hiss(out, rate, at, 0.055, 1.25, 1150, () => 8100, (t) => Math.exp(-t / 0.006));
+  }
+  const rotor = vary(375, 0.045);
+  hiss(out, rate, 0.012, 0.33, 1.1, 230, (t) => 660 + 3300 * t, (t) => Math.sin(Math.PI * t / 0.33) * Math.exp(-9 * t));
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / rate, speed = 1 - Math.exp(-t / 0.043);
+    phase += 2 * Math.PI * rotor * (1 + 1.36 * speed) / rate;
+    out[i] += (Math.sin(phase) + 0.45 * Math.sin(phase * 2.02)) * 0.18 * speed * Math.exp(-t / 0.104);
+    out[i] *= Math.min(1, t / 0.0001);
+  }
+  if (far) lowpass(out, rate, () => 1150);
+  return finish(out, rate);
+}
+
+export function renderShot(kind, { suppressed = false, far = false, rate = 44100, clip, take = 0 } = {}) {
   if (suppressed && QUIET[kind]) return renderQuiet(QUIET[kind], far, rate);
+  if (kind === 'ion') return ionShot(rate, far);
   const g = GUNS[kind] || GUNS.rifle;
   const n = Math.ceil((g.len + (far ? 0.3 : 0)) * rate);
   const out = new Float32Array(n);
 
-  // the report itself, all in the first tenth of a second or so
-  friedlander(out, rate, g.blast[0], vary(g.blast[1], 0.1));
-  knock(out, rate, g.thump[0], vary(g.thump[1], 0.06), g.thump[2]);
-  const gas = new Float32Array(n), gasTau = vary(g.gas[1], 0.12), top = vary(g.gas[2], 0.1);
-  for (let i = 0; i < n; i++) gas[i] = rnd() * Math.exp(-i / rate / gasTau);
-  lowpass(gas, rate, (t) => g.gas[3] + (top - g.gas[3]) * Math.exp(-t / (gasTau * 0.8)));
-  const snap = new Float32Array(Math.ceil(0.03 * rate)), snapTau = vary(g.crack[1], 0.15);
-  for (let i = 0; i < snap.length; i++) snap[i] = rnd() * Math.exp(-i / rate / snapTau);
-  highpass(snap, rate, 900); lowpass(snap, rate, () => 9000);
-  for (let i = 0; i < n; i++) out[i] += gas[i] * g.gas[0] * 2.2 + (i < snap.length ? snap[i] * g.crack[0] * 1.6 : 0);
-  // fade the first 0.1 ms in, so it is a crack and not a digital click
-  for (let i = 0, m = Math.max(2, Math.round(rate * 0.0001)); i < m; i++) out[i] *= i / m;
-  for (let i = 0; i < n; i++) out[i] = Math.tanh(out[i] * g.drive);
-
-  // its echoes: the ground first, then whatever stands around, each more muffled
-  const dry = lowpass(out.slice(), rate, () => 2200);
-  const echoes = [[0.009, 0.2], [0.023, 0.14], [0.047, 0.1], [0.11, 0.07], [0.19, 0.05], [0.31, 0.035]];
-  for (const [at, gain] of echoes) {
-    const d = Math.round(vary(at, 0.18) * rate), e = vary(gain, 0.25) * (far ? 1.8 : 1);
-    for (let i = d; i < n; i++) out[i] += dry[i - d] * e;
+  // The four C takes already contain the M4's action. The other guns have
+  // their own action below. Resample once per take, normally in the menu.
+  const source = clip(g.core === 'rifle' ? 'rifle' + (take % 4 + 1) : g.core);
+  const step = (source.rate / rate) * vary(g.speed, kind === 'rifle' ? 0.008 : 0.045);
+  for (let i = 0; i < n && i * step < source.data.length - 1; i++) {
+    const j = Math.floor(i * step), a = source.data[j];
+    out[i] = (a + (source.data[j + 1] - a) * (i * step - j)) * g.level;
   }
+  const snap = vary(g.snap[1], 0.13);
+  hiss(out, rate, 0, 0.03, g.snap[0] * 2.1, 1050, () => 11300, (t) => Math.exp(-t / snap));
+  friedlander(out, rate, g.snap[0] * 1.32, vary(0.0007, 0.15));
+  knock(out, rate, g.thump[0], vary(g.thump[1], 0.05), g.thump[2]);
+  const attack = Math.max(2, Math.round(rate * 0.0001));
+  for (let i = 0; i < attack; i++) out[i] *= i / attack;
 
-  // the tail: it swells for a few ms behind the report, then rolls (a slow random swell) as it darkens
-  const tail = new Float32Array(n);
-  let roll = 0, target = 0;
-  for (let i = 0; i < n; i++) {
-    const t = i / rate;
-    if (i % 2048 === 0) target = rnd() * 0.45;
-    roll += (target - roll) * 0.0007;
-    tail[i] = rnd() * (1 + roll) * (1 - Math.exp(-t / 0.012)) * Math.exp(-t / g.tail[1]);
-  }
-  lowpass(tail, rate, (t) => 220 + (g.tail[2] - 220) * Math.exp(-t / (g.tail[1] * 0.9)));
-  for (let i = 0; i < n; i++) out[i] += tail[i] * g.tail[0] * (far ? 11 : 6);
-
-  if (far) {   // the air takes the top off and rounds the attack
-    lowpass(out, rate, (t) => 420 + 700 * Math.exp(-t / 0.05));
+  // Distant reports lose the bolt and gain a scattered return. The listener's
+  // room is handled separately by space.js, including for suppressed shots.
+  if (far) {
+    const dry = lowpass(out.slice(0, Math.ceil(0.24 * rate)), rate, () => 1650);
+    for (const [at, gain] of [[0.021, 0.41], [0.076, 0.25], [0.158, 0.18], [0.29, 0.11]]) {
+      const d = Math.round(vary(at, 0.18) * rate);
+      for (let i = 0; i < dry.length; i++) out[i + d] += dry[i] * gain;
+    }
   } else if (g.action) {
     const [gain, hz, back, home] = g.action;
     clack(out, rate, vary(back, 0.1), gain, hz);
     clack(out, rate, vary(home, 0.1), gain * 0.8, hz * 0.86);
   }
-
+  const [nearGain, farGain, decay, top] = g.tail;
+  const tau = vary(decay, 0.10) * (far ? 1.5 : 1);
+  hiss(out, rate, 0, n / rate, far ? farGain : nearGain, 66,
+    (t) => 350 + (top - 350) * Math.exp(-t / tau), (t) => (1 - Math.exp(-t / 0.012)) * Math.exp(-t / tau));
+  if (far) lowpass(out, rate, (t) => 420 + 760 * Math.exp(-t / 0.06));
   return finish(out, rate);
 }

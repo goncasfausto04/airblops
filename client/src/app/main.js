@@ -147,6 +147,7 @@ async function boot() {
   await drawn();
   bindInput(canvas);
   // Audio: try right away (allowed if the browser trusts the site), else on the first gesture
+  Sfx.setWorld(World);
   Sfx.unlock();
   const unlockAudio = () => { Sfx.unlock(); syncMusic(); };
   ['pointerdown', 'pointerup', 'mousedown', 'keydown', 'touchend', 'click'].forEach((type) => addEventListener(type, unlockAudio, true));

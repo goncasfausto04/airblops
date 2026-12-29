@@ -269,6 +269,7 @@ function ionFlash(p) { swirl(p, 0.5, 0.09, -20, ION); lightFlash(p, 2, ION); }
 
 /** Where an ion bolt lands: a small swirl inside a wide one turning the other way, sparks and light. */
 function ionBurst(p, color = ION) {
+  Sfx.play('ion_burst', { pos: p });
   swirl(p, 2.6, 0.38, -7, color);
   swirl(p, 1.5, 0.24, 11, color);
   particles(sparkSys, p, 22, 6.5, color, 0.55, 1.0, 0.8);

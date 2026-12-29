@@ -9,6 +9,8 @@
   width: 100%; max-width: 560px;
 }
 .panel.narrow { max-width: 380px; }
+#settings .panel, #pause .panel { max-height: 100%; overflow-y: auto; }
+#settings-fields { gap: 10px; }
 .panel.wide { max-width: 760px; }
 .panel h2 { margin-bottom: 16px; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
@@ -16,6 +18,12 @@
 /* the pause menu's: pairs between Resume and Leave, so it fits 720 pixels */
 #pause .actions { display: grid; grid-template-columns: 1fr 1fr; }
 #btn-resume, #btn-leave { grid-column: 1 / -1; }
+@media (max-height: 760px) {
+  #pause .panel { padding-block: 14px; }
+  #pause .panel h2 { margin-bottom: 8px; }
+  #pause .stack { gap: 8px; }
+  #pause .actions { margin-top: 0; gap: 6px; }
+}
 .actions.row { flex-direction: row; }
 .actions.row .btn { flex: 1; }
 

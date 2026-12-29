@@ -6,7 +6,7 @@
  *
  *   core/        utils (U), config (settings, weapon & class tables), shared
  *                state (S), keyboard state (Input), colour-management patch
- *   audio/       procedural Web Audio (gunshots, footsteps, UI, zombies), the menu music,
+ *   audio/       Web Audio and bundled gun recordings, footsteps, UI, zombies, the menu music,
  *                the zombies night's ambience, the zombies announcer (speech synthesis)
  *   assets/      geometry kit, procedural textures, gun materials, effect sprites
  *   weapons/     gun models (one file per gun in models/), optics, hands, flash, skins
@@ -55,6 +55,8 @@ import './core/color.js';
 import './styles/main.css';
 import './ui/fonts.js';
 import { Main } from './app/main.js';
+import { Announcer } from './audio/announcer.js';
+import { Sfx } from './audio/sfx.js';
 import { Bots } from './bots/bots.js';
 import { BotSync } from './bots/sync.js';
 import { Config } from './core/config.js';
@@ -71,6 +73,6 @@ import { Zombies } from './zombies/index.js';
 Main.boot().then(() => {
   // Debug handle for the browser console and automated tests, there once the menu is: open the page with ?debug
   if (new URLSearchParams(location.search).has('debug')) {
-    window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Progress, Zombies, Horde };
+    window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Progress, Zombies, Horde, Sfx, Announcer };
   }
 });

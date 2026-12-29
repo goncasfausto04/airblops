@@ -560,7 +560,11 @@ function update(dt, ctx) {
       const dist = b.pos.distanceTo(tp);
       const facing = Math.abs(angDiff(Math.atan2(-(tp.x - b.pos.x), -(tp.z - b.pos.z)), b.yaw)) < 0.2;
       if (b.reaction <= 0 && facing && b.fireCd <= 0 && (!wep.isSniper || b.aimTime > 0.75)) {
-        if (b.mag <= 0) { b.reloadT = Math.max(1.6, wep.reloadTime) * 1.1; Sfx.play('mag_out', { pos: b.pos }); continue; }
+        if (b.mag <= 0) {
+          b.reloadT = Math.max(1.6, wep.reloadTime) * 1.1;
+          Sfx.play(wep.shellReload ? 'shell_in' : 'mag_out', { pos: b.pos, kind: wep.audio });
+          continue;
+        }
         b.mag--; b.kick = 1;
         fireAt(b, ctx, now, dist);
         if (b.burst <= 0) b.burst = wep.auto ? 3 + Math.floor(Math.random() * 4) : 1;

@@ -6,7 +6,7 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-29', title: 'Estação do Oriente, faster loading, kill rewards on screen, and crouch only on C', notes: [
+  { date: '2026-12-29', title: 'Estação do Oriente, faster loading, kill rewards, directional sound and new controls', notes: [
     'New map for free-for-all and zombies, alone or with friends: Estação do Oriente. Fight on three platforms under the steel trees, through two trains, over a footbridge, and round a café and a command post.',
     'Lisbon around the station now looks like the real one: the Vasco da Gama mall and its twin towers, the buildings beside them, colourful flats, jacarandas, and traffic on the avenue.',
     'Zombies in the station, at night: you start shut in on the south platform. Pay to open the centre platform, then the north one, where the café has the overhaul machine. Zombies only come in from the areas you have opened.',
@@ -15,6 +15,8 @@ export const PATCH_NOTES = [
     'No more waiting in the menu: change maps, modes and classes as much as you like. A map now loads only once, when you press Deploy, with its picture, a tip and a bar that shows how far it is. If it is already ready, you go straight in.',
     'Crouch is now only on C. Ctrl no longer crouches, because Ctrl+W made the browser try to close the game. You can still put it back in Controls.',
     'New setting: Full screen. In Chrome and Edge it also keeps Ctrl+W from closing the game.',
+    'Sounds behind you are softer and walls muffle footsteps and zombie voices. Nearby warnings cut through debris. You can adjust ambience and the announcer separately in Settings.',
+    'Unsuppressed guns have new reports and reloads follow the moving parts. Spent casings sound different on each floor. The Zephyr spins up when you seat a cell and crackles where its bolt lands.',
   ] },
   { date: '2026-12-28', title: 'Fairer records, no more freezing menu and a new Zephyr', notes: [
     'Online matches and records are harder to cheat: the server now refuses hits, kills and zombies runs that nobody could really have made.',

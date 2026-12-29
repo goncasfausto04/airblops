@@ -388,7 +388,7 @@ function fire(carry = 0) {
     return;
   }
   if (P.action || P.fireCooldown > 0) return;
-  if (slot.mag <= 0) { Sfx.play('dry'); P.fireCooldown = 0.25; startReload(); return; }
+  if (slot.mag <= 0) { Sfx.play('dry', { kind: wep.audio }); P.fireCooldown = 0.25; startReload(); return; }
 
   if (!P.infAmmo) slot.mag--;
   P.shotsFired++;
@@ -881,9 +881,24 @@ function updateWeapon(dt, cls, wep, slot, shiftKey) {
 function updateMagReload(dt, wep, slot) {
   P.reloadTimer -= dt;
   const p = 1 - P.reloadTimer / P.reloadDuration, F = P.reloadFlags;
-  if (p > 0.2 && !F.out) { F.out = true; Sfx.play('mag_out'); }
-  if (p > 0.58 && !F.in) { F.in = true; Sfx.play('mag_in'); }
-  if (P.reloadEmpty && p > (wep.id === 'm249' ? 0.827 : 0.74) && !F.rack) { F.rack = true; Sfx.play(wep.pistol ? 'slide_rel' : 'charge'); Viewmodel.rack(); }
+  const belt = wep.id === 'm249';
+  const cue = (at, sound) => {
+    if (p > at && !F[sound]) { F[sound] = true; Sfx.play(sound, { kind: wep.audio }); }
+  };
+  if (belt) cue(0.08, 'cover_up');
+  cue(0.2, 'mag_out');
+  cue(0.58, 'mag_in');
+  if (belt) cue(0.71, 'cover_down');
+  if (P.reloadEmpty) {
+    const at = belt ? 0.827 : 0.74;
+    if (wep.boltAction) {
+      // The AWP repeats cycleBolt from reload.js over the last part of the reload.
+      cue(0.716 + 0.279 * 0.12, 'bolt_up');
+      cue(0.716 + 0.279 * 0.27, 'bolt_back');
+      cue(0.716 + 0.279 * 0.5, 'bolt_fwd');
+    } else if (!wep.energy) cue(at, wep.pistol ? 'slide_rel' : 'charge');
+    if (p > at && !F.rack) { F.rack = true; Viewmodel.rack(); }
+  }
   if (P.reloadTimer <= 0) {
     const want = slotSize(slot) - slot.mag;
     const got = slot.reserve === undefined ? want : Math.min(want, slot.reserve);

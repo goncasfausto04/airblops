@@ -1,44 +1,50 @@
 /* ==========================================================================
- * Sfx — procedural Web Audio
- * --------------------------------------------------------------------------
- * Every sound is synthesised from noise bursts and oscillators (the gunshots in
- * gunshots.js, played here as buffers), so no audio files are needed. Sounds with a world position are attenuated, low-passed
+ * Sfx — Web Audio
+ * Blends bundled recordings and procedural sounds. Shots are rendered to
+ * buffers in gunshots.js. Sounds with a world position are attenuated, low-passed
  * and panned relative to the listener (set every frame from the camera).
  *
  * API
  *   Sfx.unlock()                  create/resume the AudioContext (only runs after a user gesture, unless the browser allows autoplay)
  *   Sfx.play(name, opts)          opts: { pos, volume, kind, suppressed, surface, delay, important }
+ *   Sfx.setWorld(World)           enable map acoustics (optional for offline renders)
  *   Sfx.setListener(pos, yaw)     listener position & heading
  *   Sfx.setVolume(v)              master volume 0..1
+ *   Sfx.setAmbience(v)            outdoor ambience volume under master, 0..1
  *   Sfx.scream(o)                 a runner's or sprinter's cry, held while wanted (o.shrill: the sprinter's): { set(pos, level) every frame, stop() } (or null)
- *   Sfx.bus()                     { ctx, out, reverb } once unlocked, else null (used by Music)
+ *   Sfx.bus()                     { ctx, out, reverb, outside } once unlocked, else null
  *
  * Zombies mode adds: z_groan, z_gurgle (a bloater's), z_snarl, z_swipe, z_die, z_burst (a bloater
  * bursting), z_climb, z_rise (positional),
  * round_start, round_end, game_over, buy, deny, perk, overhaul, crate_open,
  * crate_tick, crate_ready, crate_leave, door, pu_spawn, pu_maxammo, pu_instakill,
- * pu_kaboom, pu_double, down, revive. All original, synthesised like the rest.
+ * pu_kaboom, pu_double, down, revive. These cues use synthesis.
  * ========================================================================== */
 import { Config } from '../core/config.js';
 import { GUN_KINDS, renderShot } from './gunshots.js';
+import { clip } from './recordings.js';
+import { createSpace } from './space.js';
 
 let ctx = null, master = null, reverbIn = null, noiseBuffer = null;
+let space, world, details, detailSend, ambience;
 let voices = 0, lastKill = -Infinity;
 const L = { x: 0, y: 1.6, z: 0, yaw: 0 };
 
-// Each gun's level, and how much of it goes to the shared reverb (its own tail is in the sound: gunshots.js)
+// Levels for a loud report, its reverb send and the original suppressed mix.
+// Keep suppressor gains independent when balancing the recorded cores.
 const SHOT = {
-  rifle:   { vol: 0.53, rev: 0.12 },
-  bullpup: { vol: 0.53, rev: 0.12 },
-  smg:     { vol: 0.46, rev: 0.08 },
-  lmg:     { vol: 0.56, rev: 0.12 },
-  sniper:  { vol: 0.75, rev: 0.26 },
-  shotgun: { vol: 0.70, rev: 0.20 },
-  glock:   { vol: 0.44, rev: 0.075 },
-  pistol:  { vol: 0.44, rev: 0.08 },
-  magnum:  { vol: 0.65, rev: 0.17 }
+  rifle:   { vol: 0.84, rev: 0.12,  quiet: 0.53 },
+  bullpup: { vol: 0.84, rev: 0.12,  quiet: 0.53 },
+  smg:     { vol: 0.56, rev: 0.08,  quiet: 0.46 },
+  lmg:     { vol: 0.92, rev: 0.12,  quiet: 0.56 },
+  sniper:  { vol: 0.98, rev: 0.26,  quiet: 0.75 },
+  shotgun: { vol: 0.89, rev: 0.20,  quiet: 0.70 },
+  glock:   { vol: 0.46, rev: 0.075, quiet: 0.44 },
+  pistol:  { vol: 0.44, rev: 0.08,  quiet: 0.44 },
+  magnum:  { vol: 1.00, rev: 0.17,  quiet: 0.65 },
+  ion:     { vol: 0.59, rev: 0.25 }
 };
-const SUPPRESSED = 0.16;                  // a suppressed shot's level against its gun's
+const SUPPRESSED = 0.16;
 const SHOT_TAKES = 4, FAR_TAKES = 2;      // variants rendered of each gun, near and far
 const takes = new Map();                  // 'rifle', 'rifle/s', 'rifle/far'... -> AudioBuffers
 
@@ -77,6 +83,14 @@ function unlock() {
     reverbIn = ctx.createGain();
     reverbIn.connect(conv); conv.connect(revGain); revGain.connect(master);
 
+    space = createSpace(ctx, master, reverbIn);
+    space.listen(L, L.yaw, world);
+    ambience = ctx.createGain(); ambience.connect(space.outside);
+    ambience.gain.setValueAtTime(Config.settings.ambience, ctx.currentTime);
+    details = ctx.createGain(); detailSend = ctx.createGain();
+    details.connect(space.direct); detailSend.connect(reverbIn);
+    for (const g of [details, detailSend]) g.gain.setValueAtTime(1, ctx.currentTime);
+
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const nd = noiseBuffer.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
@@ -88,55 +102,60 @@ function unlock() {
 }
 
 function setVolume(v) { if (master) master.gain.value = v; }
-function bus() { return ctx ? { ctx, out: master, reverb: reverbIn } : null; }
-function setListener(pos, yaw) { L.x = pos.x; L.y = pos.y; L.z = pos.z; L.yaw = yaw; }
-
-/** Output chain for one sound: gain -> distance low-pass -> stereo pan -> master (+ reverb send). Returns the input node. */
-function chain(pos, vol, rev = 0.25, space = null) {
-  const g = ctx.createGain();
-  let node = g;
-  let outVol = vol;
-  if (pos) {
-    const dx = pos.x - L.x, dy = pos.y - L.y, dz = pos.z - L.z;
-    const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-    outVol = vol / (1 + Math.pow(dist / 10, 1.4));
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass'; lp.frequency.value = Math.max(700, 18000 / (1 + dist * 0.09));
-    if (space?.muffled) { lp.frequency.value = 780; outVol *= 0.42; }
-    g.connect(lp); node = lp;
-    if (ctx.createStereoPanner && dist > 0.05) {
-      const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw);
-      const pan = Math.max(-1, Math.min(1, (dx * rx + dz * rz) / dist));
-      const p = ctx.createStereoPanner(); p.pan.value = pan * 0.8;
-      node.connect(p); node = p;
-    }
-    rev = Math.min(0.9, rev + dist * 0.012);
-  }
-  if (space?.indoor) {
-    // A short first reflection before the diffuse tail. Keep it behind the direct crack.
-    const wall = ctx.createDelay(0.1), gain = ctx.createGain();
-    wall.delayTime.value = 0.032; gain.gain.value = 0.23;
-    node.connect(wall); wall.connect(gain); gain.connect(master);
-    rev = Math.min(0.9, rev + 0.28);
-    outVol *= 0.94;
-  }
-  g.gain.value = outVol;
-  node.connect(master);
-  if (rev > 0) { const s = ctx.createGain(); s.gain.value = rev; node.connect(s); s.connect(reverbIn); }
-  return g;
+function setAmbience(v) { if (ambience) ambience.gain.setTargetAtTime(v, ctx.currentTime, 0.015); }
+function bus() { return ctx ? { ctx, out: master, reverb: reverbIn, outside: ambience } : null; }
+function setWorld(scene) { world = scene; }
+function setListener(pos, yaw) {
+  L.x = pos.x; L.y = pos.y; L.z = pos.z; L.yaw = yaw;
+  space?.listen(L, yaw, world);
 }
 
-/** Distance gain, low-pass cutoff, pan and reverb send for a sound at `pos` (what chain() sets once; ref: the distance it starts to fade). */
-function placement(pos, vol, rev, ref = 10) {
-  const dx = pos.x - L.x, dy = pos.y - L.y, dz = pos.z - L.z;
-  const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
-  const rx = Math.cos(L.yaw), rz = -Math.sin(L.yaw);
-  return {
-    vol: vol / (1 + Math.pow(dist / ref, 1.4)),
-    cut: Math.max(700, 18000 / (1 + dist * 0.09)),
-    pan: dist > 0.05 ? Math.max(-1, Math.min(1, (dx * rx + dz * rz) / dist)) * 0.8 : 0,
-    rev: Math.min(0.9, rev + dist * 0.012)
-  };
+// Counts are live sources (one breaking pane alone uses eleven). Leave capacity
+// for immediate warnings before the usual 90-source limit. A local shot or
+// explosion explicitly marked important still plays as before.
+const DETAIL = new Set(['impact', 'glass', 'shell_drop', 'crate_tick']);
+const WARNING = new Set(['footstep', 'land', 'shot', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'nade_bounce', 'whiz']);
+const FEEDBACK = new Set(['hurt', 'down', 'revive', 'hit', 'headshot', 'kill']);
+const PROBE = new Set(['ion_burst', 'footstep', 'land', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'z_groan', 'z_gurgle', 'nade_bounce', 'explosion']);
+
+// A short dip in incidental sounds, including ones already playing. Keep their
+// reverb sends in step and never cancel the initial gain event in Firefox.
+function makeRoom(t) {
+  for (const node of [details, detailSend]) {
+    node.gain.cancelScheduledValues(t + 0.001);
+    node.gain.setTargetAtTime(0.35, t, 0.008);
+    node.gain.setTargetAtTime(1, t + 0.18, 0.095);
+  }
+}
+
+/** A one-shot source. Personal feedback and interface sounds bypass the room. */
+function output(pos, vol, rev, type, opts, detail) {
+  const g = ctx.createGain();
+  let node = g;
+  const shot = type === 'shot';
+  const physical = pos || shot || type === 'footstep' || type === 'land';
+  if (pos) {
+    // Gun sites already probed both paths. Only probe other significant sounds.
+    const lift = type === 'footstep' || type === 'land' ? 0.14 : type === 'z_swipe' || type === 'z_snarl' ? 1.2 : 0;
+    const source = shot ? opts : PROBE.has(type) ? space.probe(pos, lift) : null;
+    const p = space.place(pos, vol, rev, source);
+    vol = p.vol; rev = p.rev;
+    const lp = ctx.createBiquadFilter();
+    lp.type = 'lowpass'; lp.frequency.value = p.cut;
+    g.connect(lp); node = lp;
+    // Keep the equal-power centre gain when a source is exactly ahead or behind.
+    if (ctx.createStereoPanner) {
+      const pan = ctx.createStereoPanner(); pan.pan.value = p.pan;
+      node.connect(pan); node = pan;
+    }
+  } else if (shot && opts.indoor) {
+    rev = Math.min(0.9, rev + 0.14);
+    vol *= 0.94;
+  }
+  g.gain.value = vol;
+  node.connect(detail ? details : physical ? space.direct : master);
+  if (rev > 0) { const s = ctx.createGain(); s.gain.value = rev; node.connect(s); s.connect(detail ? detailSend : reverbIn); }
+  return g;
 }
 
 /**
@@ -166,7 +185,7 @@ function scream(o = {}) {
   if (pan) pan.pan.setValueAtTime(0, t0);
   amp.connect(lp);
   const tail = pan ? (lp.connect(pan), pan) : lp;
-  tail.connect(master); tail.connect(send); send.connect(reverbIn);
+  tail.connect(space.direct); tail.connect(send); send.connect(reverbIn);
 
   // the throat: the breath gaps duck this, then a rasp
   const throat = c.createGain(); throat.gain.setValueAtTime(1, t0);
@@ -213,13 +232,15 @@ function scream(o = {}) {
   srcs.forEach((s) => s.start(t0, s.buffer ? Math.random() * 1.5 : undefined));
   voices++;
 
+  let acoustic, probeAt = -Infinity;
   let nextBend = t0 + 0.6, nextGasp = t0 + 1.6 + Math.random() * 2.5, done = false;
   const after = (at) => Math.max(at, t0 + 1e-3);   // never cancel the first events (see above)
   const ramp = (param, v, at, tc) => { param.cancelScheduledValues(after(at)); param.setTargetAtTime(v, at, tc); };
   return {
     set(pos, level = 1, now = c.currentTime) {   // (a time ahead lets tools/audio/render.mjs play frames offline)
       if (done) return;
-      const p = placement(pos, 0.16 * level, 0.4);
+      if (now >= probeAt) { acoustic = space.probe(pos); probeAt = now + 0.10; }
+      const p = space.place(pos, 0.16 * level, 0.4, acoustic);
       // to its level now, then to nothing unless the next frame says otherwise
       amp.gain.cancelScheduledValues(after(now));
       amp.gain.setTargetAtTime(p.vol, now, 0.12);
@@ -290,7 +311,9 @@ function tone(dest, t, dur, o = {}) {
 /** One more take of a gun's report, rendered and kept. */
 function addTake(kind, sup, far) {
   const key = kind + (sup ? '/s' : '') + (far ? '/far' : '');
-  const data = renderShot(kind, { suppressed: sup, far, rate: ctx.sampleRate });
+  const take = takes.get(key)?.length || 0;
+  if (take >= (far ? FAR_TAKES : SHOT_TAKES)) return takes.get(key);
+  const data = renderShot(kind, { suppressed: sup, far, rate: ctx.sampleRate, clip, take });
   const buf = ctx.createBuffer(1, data.length, ctx.sampleRate);
   buf.getChannelData(0).set(data);
   if (!takes.has(key)) takes.set(key, []);
@@ -312,9 +335,11 @@ function warmShots() {
 /** Play one take of a gun's report, never the same twice running, at a slightly different speed. */
 function report(dest, t, kind, sup, far, vol) {
   const list = takes.get(kind + (sup ? '/s' : '') + (far ? '/far' : '')) || addTake(kind, sup, far);
-  const i = list.length > 1 ? ((list.last ?? -1) + 1 + Math.floor(Math.random() * (list.length - 1))) % list.length : 0;
-  list.last = i;
-  const src = ctx.createBufferSource(); src.buffer = list[i];
+  // Keep the last two out of a full bank so a long burst cannot alternate A-B-A-B.
+  const available = list.filter((buf) => (list.length < 2 || buf !== list.last) && (list.length < 4 || buf !== list.previous));
+  const buf = available[Math.floor(Math.random() * available.length)];
+  list.previous = list.last; list.last = buf;
+  const src = ctx.createBufferSource(); src.buffer = buf;
   src.playbackRate.value = 0.97 + Math.random() * 0.06;
   const g = ctx.createGain(); g.gain.value = vol;
   src.connect(g); g.connect(dest);
@@ -393,7 +418,7 @@ const CONTACT = {
   fabric: { grit: 520, body: 94, level: 0.65 }
 };
 
-function contact(t, pos, opts, land) {
+function contact(chain, t, pos, opts, land) {
   const mat = CONTACT[opts.surface] || CONTACT.concrete;
   const out = chain(pos, (opts.volume ?? (land ? 0.22 : 0.16)) * mat.level, 0.05);
   const k = 0.91 + Math.random() * 0.18;
@@ -405,35 +430,93 @@ function contact(t, pos, opts, land) {
   if (land || opts.crawl) noise(out, t + 0.04, 0.14, { freq: mat.grit * 1.4, vol: 0.42 });
 }
 
+// A heavy catch moves more slowly. Keep the two recordings at their native
+// rate and vary playback, leaving the action and its timing to the animation.
+const SPEED = { glock: 1.28, pistol: 1.15, magnum: 0.88, rifle: 1, bullpup: 0.91, smg: 1.09, lmg: 0.70, sniper: 0.81, ion: 1.17 };
+const parts = new Map();
+function part(out, t, name, rate, level) {
+  if (!parts.has(name)) {
+    const { data, rate } = clip(name);
+    const buf = ctx.createBuffer(1, data.length, rate);
+    buf.getChannelData(0).set(data);
+    parts.set(name, buf);
+  }
+  const src = ctx.createBufferSource(), gain = ctx.createGain();
+  src.buffer = parts.get(name); src.playbackRate.value = rate * (0.95 + Math.random() * 0.1);
+  // Both edits are peak-normalised. Tuck them under the lower mechanical layer.
+  gain.gain.value = level * 0.4;
+  src.connect(gain); gain.connect(out); src.start(t);
+  voices++; src.onended = () => { voices--; };
+}
+
+function magazine(out, t, kind, insert) {
+  const speed = SPEED[kind] || 1;
+  if (kind === 'ion') {
+    // Bleed off the old cell, spin up as the replacement docks.
+    part(out, t, 'latch', speed, 0.47);
+    noise(out, t + 0.01, 0.31, { type: 'bandpass', freq: insert ? 580 : 3200, freqEnd: insert ? 3400 : 810, vol: 0.55 });
+    if (insert) tone(out, t, 0.42, { f0: 360, f1: 860, attack: 0.075, vol: 0.21 });
+    return;
+  }
+  part(out, t, insert ? 'latch' : 'dry', speed, insert ? 0.89 : 0.68);
+  const polymer = kind === 'bullpup' || kind === 'glock';
+  const hz = speed * (polymer ? 790 : 1220);
+  noise(out, t, (insert ? 0.07 : 0.15) / speed, { type: 'bandpass', freq: hz, freqEnd: hz * (insert ? 1.6 : 0.53), vol: 0.48 });
+  if (insert) clack(out, t + 0.019 / speed, hz, polymer ? 0.58 : 0.81);
+  if (kind === 'lmg') {
+    for (let i = 0; i < 4; i++) part(out, t + 0.045 + i * 0.031, 'dry', 0.8 + Math.random() * 0.45, 0.41 - i * 0.07);
+  }
+}
+
+function casing(out, t, kind, surface) {
+  const hull = kind === 'shell', metal = surface === 'metal', wood = surface === 'wood', glass = surface === 'glass';
+  const f = (hull ? 1280 : kind === 'pistol' ? 4880 : kind === 'sniper' ? 3040 : 3900) * (0.88 + Math.random() * 0.24);
+  if (surface === 'fabric') {
+    noise(out, t, 0.073, { freq: 920, vol: 0.56 });
+    return;
+  }
+  const ring = hull ? 0.11 : wood ? 0.16 : 0.27;
+  noise(out, t, 0.038, { type: 'bandpass', freq: metal ? 3550 : wood ? 780 : 1800, vol: 0.69 });
+  tone(out, t, metal ? 0.115 : 0.065, { f0: f, vol: ring, attack: 0.0006 });
+  if (metal) tone(out, t, 0.13, { f0: f * 0.43, vol: 0.22 });
+  if (glass) tone(out, t, 0.086, { f0: 3150, vol: 0.17 });
+  const bounce = t + (hull ? 0.04 : 0.065) + Math.random() * 0.048;
+  noise(out, bounce, 0.024, { type: 'bandpass', freq: f * 0.66, vol: 0.48 });
+  tone(out, bounce, 0.048, { f0: f * 1.04, vol: ring * 0.62, attack: 0.0006 });
+}
+
 function play(type, opts = {}) {
   const c = unlock();
   if (!c) return;
-  if (voices > 90 && !opts.important) return;
   const t = c.currentTime + (opts.delay || 0);
   const pos = opts.pos || null;
+  const dist = pos ? Math.hypot(pos.x - L.x, pos.y - L.y, pos.z - L.z) : 0;
+  const detail = DETAIL.has(type) || (type === 'z_die' && dist > 6);
+  const warning = FEEDBACK.has(type) || (pos && dist <= 16 && WARNING.has(type));
+  if (!opts.important && voices >= (detail ? 52 : warning ? 90 : 74)) return;
+  if (warning && (type === 'hurt' || type === 'z_swipe' || type === 'z_snarl' || type === 'nade_bounce' || voices >= 40)) makeRoom(t);
+  const chain = (point, vol, rev) => output(point, vol, rev, type, opts, detail);
 
   switch (type) {
     case 'shot': {
-      if (opts.kind === 'ion') {   // the Zephyr: a falling zap and a crackle, a thump, the fan winding back up
-        const out = chain(pos, (opts.volume ?? 1) * 0.5, pos ? 0.3 : 0.25, opts), j = 0.94 + Math.random() * 0.12;
-        tone(out, t, 0.24, { type: 'sawtooth', f0: 1500 * j, f1: 170, vol: 0.32 });
-        tone(out, t, 0.13, { type: 'sine', f0: 2400 * j, f1: 640, vol: 0.34 });
-        noise(out, t, 0.16, { type: 'bandpass', freq: 3200, freqEnd: 900, q: 2.2, vol: 0.55 });
-        tone(out, t, 0.16, { type: 'sine', f0: 130, f1: 46, vol: 0.85 });
-        tone(out, t + 0.09, 0.2, { type: 'triangle', f0: 520, f1: 1750, vol: 0.07, attack: 0.08 });
-        break;
-      }
       const kind = SHOT[opts.kind] ? opts.kind : 'rifle', p = SHOT[kind];
-      const sup = !!opts.suppressed && GUN_KINDS.some(([k, s]) => s && k === kind);
-      const out = chain(pos, (opts.volume ?? 1) * p.vol * (sup ? SUPPRESSED : 1), sup ? 0.05 : p.rev, opts);
+      const sup = !!opts.suppressed && !!p.quiet;
+      const out = chain(pos, (opts.volume ?? 1) * (sup ? p.quiet * SUPPRESSED : p.vol), sup ? 0.05 : p.rev);
       // with distance the near take gives way to the far one: from 12 m, all of it by 60 m
-      const d = pos ? Math.hypot(pos.x - L.x, pos.y - L.y, pos.z - L.z) : 0;
-      const k = Math.max(0, Math.min(1, (d - 12) / 48));
+      const k = Math.max(0, Math.min(1, (dist - 12) / 48));
       if (k < 1) report(out, t, kind, sup, false, 1 - k);
       if (k > 0) report(out, t, kind, sup, true, k);
       break;
     }
-    case 'footstep': case 'land': contact(t, pos, opts, type === 'land'); break;
+    case 'ion_burst': {
+      if (dist > 35) break;
+      const out = chain(pos, 0.36, 0.28);
+      noise(out, t, 0.17, { type: 'bandpass', freq: 2100, q: 0.7, vol: 0.85 });
+      noise(out, t + 0.018, 0.29, { freq: 830, vol: 0.76 });
+      click(out, t + 0.046, 4300, 0.52, 0.055);
+      break;
+    }
+    case 'footstep': case 'land': contact(chain, t, pos, opts, type === 'land'); break;
     case 'explosion': {
       const out = chain(pos, 0.83, 0.65);
       noise(out, t, 1.4, { type: 'lowpass', freq: 1400, freqEnd: 120, vol: 1.0 });
@@ -442,30 +525,63 @@ function play(type, opts = {}) {
       for (let i = 0; i < 5; i++) click(out, t + 0.15 + Math.random() * 0.6, 1800 + Math.random() * 2500, 0.18, 0.04);
       break;
     }
-    // Handling: steel parts, so low broad knocks (clack) and dull scrapes rather than bright clicks
-    case 'mag_out': { const out = chain(pos, 0.23, 0.05); clack(out, t, 1300, 0.7); noise(out, t + 0.03, 0.1, { type: 'bandpass', freq: 900, freqEnd: 650, q: 1, vol: 0.4 }); break; }
-    case 'mag_in': { const out = chain(pos, 0.26, 0.05); noise(out, t, 0.06, { type: 'bandpass', freq: 750, q: 1, vol: 0.45 }); clack(out, t + 0.05, 1250, 1); clack(out, t + 0.078, 1700, 0.45); break; }
-    case 'charge': { const out = chain(pos, 0.26, 0.05); noise(out, t, 0.12, { type: 'bandpass', freq: 1100, freqEnd: 1700, q: 1.3, vol: 0.5 }); clack(out, t + 0.11, 1500, 0.5); clack(out, t + 0.17, 1350, 1); break; }
-    case 'bolt_up': { const out = chain(pos, 0.25, 0.05); clack(out, t, 1900, 0.8); break; }
-    case 'bolt_back': { const out = chain(pos, 0.25, 0.05); noise(out, t, 0.1, { type: 'bandpass', freq: 1700, freqEnd: 1000, q: 1.4, vol: 0.6 }); clack(out, t + 0.09, 1200, 0.8); break; }
-    case 'bolt_fwd': { const out = chain(pos, 0.25, 0.05); noise(out, t, 0.08, { type: 'bandpass', freq: 1000, freqEnd: 1700, q: 1.4, vol: 0.6 }); clack(out, t + 0.09, 1400, 1); break; }
+    case 'mag_out': case 'mag_in': {
+      const insert = type === 'mag_in';
+      magazine(chain(pos, opts.kind === 'ion' ? 0.16 : insert ? 0.26 : 0.23, 0.05), t, opts.kind, insert);
+      break;
+    }
+    case 'cover_up': case 'cover_down': {
+      const out = chain(pos, 0.25, 0.05);
+      part(out, t, 'latch', 0.68, 0.86);
+      if (type === 'cover_up') noise(out, t, 0.25, { type: 'bandpass', freq: 830, freqEnd: 1600, vol: 0.63 });
+      else clack(out, t + 0.009, 820, 1.25);
+      break;
+    }
+    case 'charge': case 'slide_rel': {
+      const release = type === 'slide_rel' || opts.kind === 'rifle';
+      const out = chain(pos, release ? 0.26 : 0.22, 0.05), speed = SPEED[opts.kind] || 1;
+      const travel = (release ? 0.028 : 0.19) / speed;
+      part(out, t, 'dry', speed, 0.68);
+      noise(out, t, travel, { type: 'bandpass', freq: 990 * speed, freqEnd: 2200 * speed, q: 1.3, vol: 0.67 });
+      if (!release) clack(out, t + travel * 0.59, 1450 * speed, 0.58);
+      part(out, t + travel, 'latch', speed * 1.18, 0.74);
+      clack(out, t + travel, 1480 * speed, 0.88);
+      break;
+    }
+    case 'bolt_up': {
+      const out = chain(pos, 0.19, 0.05);
+      part(out, t, 'dry', 0.77, 0.87); clack(out, t, 1900, 0.6);
+      break;
+    }
+    case 'bolt_back': case 'bolt_fwd': {
+      const out = chain(pos, 0.19, 0.05), back = type === 'bolt_back';
+      noise(out, t, 0.12, { type: 'bandpass', freq: back ? 1700 : 1000, freqEnd: back ? 1000 : 1700, q: 1.4, vol: 0.69 });
+      part(out, t + 0.09, 'latch', back ? 0.74 : 0.9, 0.82);
+      clack(out, t + 0.09, back ? 1200 : 1400, back ? 0.65 : 0.94);
+      break;
+    }
     case 'pump': {
       const out = chain(pos, 0.31, 0.06);
-      noise(out, t, 0.08, { type: 'bandpass', freq: 950, freqEnd: 600, q: 1.3, vol: 0.8 }); clack(out, t + 0.08, 1000, 1);
-      noise(out, t + 0.16, 0.08, { type: 'bandpass', freq: 650, freqEnd: 1050, q: 1.3, vol: 0.8 }); clack(out, t + 0.24, 1250, 1.1);
+      noise(out, t, 0.1, { type: 'bandpass', freq: 950, freqEnd: 600, q: 1.3, vol: 0.8 });
+      part(out, t + 0.064, 'latch', 0.71, 0.75); clack(out, t + 0.08, 1000, 0.85);
+      noise(out, t + 0.16, 0.08, { type: 'bandpass', freq: 650, freqEnd: 1050, q: 1.3, vol: 0.8 });
+      part(out, t + 0.23, 'dry', 0.74, 0.82); clack(out, t + 0.24, 1250, 0.99);
       break;
     }
-    case 'shell_in': { const out = chain(pos, 0.23, 0.04); noise(out, t, 0.05, { type: 'bandpass', freq: 750, q: 1.3, vol: 0.6 }); clack(out, t + 0.05, 1300, 0.7); break; }
-    case 'slide_rel': { const out = chain(pos, 0.25, 0.05); noise(out, t, 0.04, { type: 'bandpass', freq: 1500, q: 1.3, vol: 0.4 }); clack(out, t + 0.025, 1600, 1); break; }
-    case 'dry': { const out = chain(null, 0.3, 0); click(out, t, 3400, 0.9, 0.02); break; }
+    case 'shell_in': {
+      const out = chain(pos, 0.23, 0.04);
+      noise(out, t, 0.07, { type: 'bandpass', freq: 750, q: 1.3, vol: 0.6 });
+      part(out, t + 0.036, 'dry', 1.17, 0.62); clack(out, t + 0.05, 1300, 0.53);
+      break;
+    }
+    case 'dry': {
+      const out = chain(null, 0.24, 0);
+      part(out, t, 'dry', SPEED[opts.kind] || 1, opts.kind === 'ion' ? 0.27 : 0.67);
+      if (opts.kind === 'ion') noise(out, t, 0.12, { type: 'bandpass', freq: 3500, q: 1.3, vol: 0.2 });
+      break;
+    }
     case 'switch': { const out = chain(null, 0.28, 0.02); noise(out, t, 0.12, { type: 'bandpass', freq: 900, q: 0.9, vol: 0.4 }); click(out, t + 0.1, 2600, 0.6); break; }
-    case 'shell_drop': {
-      const out = chain(pos, 0.12, 0.05);
-      const f = 4200 + Math.random() * 1800;
-      tone(out, t, 0.06, { type: 'triangle', f0: f, f1: f * 0.92, vol: 0.5 });
-      tone(out, t + 0.07 + Math.random() * 0.04, 0.05, { type: 'triangle', f0: f * 1.1, f1: f, vol: 0.3 });
-      break;
-    }
+    case 'shell_drop': casing(chain(pos, 0.12, 0.05), t, opts.kind, opts.surface); break;
     case 'hit': {
       const out = chain(null, 0.32, 0);
       tone(out, t, 0.05, { type: 'sine', f0: 1500, f1: 720, vol: 0.9 });
@@ -764,4 +880,4 @@ function play(type, opts = {}) {
   }
 }
 
-export const Sfx = { unlock, play, scream, setListener, setVolume, bus };
+export const Sfx = { unlock, play, scream, setListener, setWorld, mapId: () => world?.mapId(), setVolume, setAmbience, bus };

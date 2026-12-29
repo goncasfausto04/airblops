@@ -10,6 +10,8 @@
 import { Config } from '../core/config.js';
 
 let voice = null, picked = false;
+const timers = new Set();
+const level = () => Math.min(1, Config.settings.volume * 1.1) * Config.settings.announcer;
 
 /** A deep English voice if the system has one (names differ per OS). */
 function pickVoice() {
@@ -24,20 +26,25 @@ function pickVoice() {
 
 function say(text, { delay = 0 } = {}) {
   const synth = window.speechSynthesis;
-  if (!synth || !text || Config.settings.volume <= 0) return;
-  setTimeout(() => {
+  if (!synth || !text || !level()) return;
+  const timer = setTimeout(() => {
+    timers.delete(timer);
+    if (!level()) return;
     try {
       if (synth.pending) synth.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const v = pickVoice();
       if (v) u.voice = v;
-      u.pitch = 0.35; u.rate = 0.88; u.volume = Math.min(1, Config.settings.volume * 1.1);
+      u.pitch = 0.35; u.rate = 0.88; u.volume = level();
       synth.speak(u);
     } catch { /* speech blocked */ }
   }, delay * 1000);
+  timers.add(timer);
 }
 
 function stop() {
+  for (const t of timers) clearTimeout(t);
+  timers.clear();
   try { window.speechSynthesis?.cancel(); } catch { /* nothing to stop */ }
 }
 
