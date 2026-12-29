@@ -37,6 +37,21 @@
 .slots b { font-weight: 500; color: var(--faint); }
 .slots b.on { color: var(--text); }
 
+/* Killstreaks (ui/streaks.js): a gauge with a notch per kill, each reward level with the kill that earns it */
+.streaks { --notch: 22px; position: absolute; right: 20px; bottom: 124px; width: 104px; text-shadow: none; }
+.sk-gauge { display: flex; flex-direction: column-reverse; align-items: flex-end; }
+.sk-gauge i { box-sizing: border-box; width: 5px; height: var(--notch); border: solid transparent; border-width: 1px 0; background: rgba(10, 12, 15, 0.74) content-box; }
+.sk-gauge i.on { background-color: var(--accent); }
+/* (each covers two notches, edge to edge: its top is level with the top of its kill's notch) */
+.sk { position: absolute; right: 5px; bottom: calc(var(--notch) * (var(--at) - 2) + 1px); height: calc(var(--notch) * 2 - 2px); min-width: 76px; display: flex; align-items: center; justify-content: flex-end; gap: 7px; padding: 0 9px 0 8px; box-sizing: border-box;
+  background: rgba(10, 12, 15, 0.74); color: #c3c8ce; border-radius: 4px 0 0 4px; white-space: nowrap; }
+.sk svg { width: 26px; height: 26px; flex: none; order: 2; }
+.sk b { font: 700 18px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.sk.on { color: var(--text); box-shadow: inset 2px 0 0 var(--accent); }
+.sk.ready { background: var(--accent); color: var(--accent-ink); }
+.sk.ready b { min-width: 14px; padding: 3px 5px; text-align: center; background: var(--accent-ink); color: var(--accent); border-radius: 3px; }
+.sk.used { opacity: 0.45; }
+
 .crosshair { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
 .crosshair i { position: absolute; background: #fff; box-shadow: 0 0 1px 1px rgba(0, 0, 0, 0.55); }
 .crosshair .t, .crosshair .b { width: 2px; height: 9px; left: -1px; }

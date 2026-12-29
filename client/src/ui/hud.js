@@ -1,9 +1,11 @@
 /**
  * In-match HUD: health, ammo, score, banners, toasts, kill feed, hit markers,
  * damage indicators, screen flashes, progress bar, crosshair, scope and death card.
+ * The killstreak column is in streaks.js.
  */
 import { U } from '../core/utils.js';
 import { el, html, show, shown, text } from './dom.js';
+import { streaks } from './streaks.js';
 
 const arcs = [];
 let arcIdx = 0;
@@ -48,12 +50,8 @@ export function hud(player, game, cls, wep, slot, arena = null) {
   else text('hud-score', `${player.kills} / ${game.scoreLimit}`);
   if (!zm) text('hud-time', arena?.note ? '' : U.fmtTime(game.timeLeft));
 
-  const now = game.clock, tags = [];
-  if (now < player.uavUntil) tags.push(`AWACS ${Math.ceil(player.uavUntil - now)}s`);
-  if (now < player.overdriveUntil) tags.push(`Afterburner ${Math.ceil(player.overdriveUntil - now)}s`);
-  if (arena?.note) tags.push(arena.note);
-  if (player.airstrikeReady) tags.push('Airstrike ready · X');
-  html('hud-tags', tags.map((t) => `<span>${U.esc(t)}</span>`).join(''));
+  html('hud-tags', arena?.note ? `<span>${U.esc(arena.note)}</span>` : '');
+  streaks(player, game);
 }
 
 let fpsFrames = 0, fpsSince = 0;
