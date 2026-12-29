@@ -1257,6 +1257,15 @@ explains them). Add a round here after each piece of work.
    - New harness `ui/fullscreen.mjs` (`CHROME=<path>` for Chrome); two more checks in `ui/keys.mjs`.
    - Checked: `ui/fullscreen.mjs` 12 of 12 in Firefox and 13 of 13 in Chrome 159, `ui/keys.mjs` 31 of 31, pictures of the Settings panel and the pause menu, `npm run check` (84 and 8 tests pass). The real Ctrl+W, which a harness can't press: Chrome in a window on a virtual KWin display, with keys sent through XTEST. In full screen it crouch-walked with no prompt; in a window the same keys brought up the "leave the page?" prompt.
    - Not checked: Edge, Windows and macOS, and a person playing a match in full screen.
+142. **Round 141.** "Change attachments during a match" from `todo.md` (asked for on Discord). The first version put attachment chips in the pause menu's class picker. The user turned it down: "when you are alive you can change class on next rebirth (like now), when you die you can press for example m to change loadout, you go back into the match lobby but can change the loadout". Then: "make the m to change loadout more vivid".
+  - **Dead in free-for-all, the `loadout` key** (M, `core/keybinds.js`) opens the real class screen over the same match (`setRespawnLobby` in `app/menu.js`). Deploy, Enter, Esc or the key again goes back. Alive, the key does nothing and the pause menu's picker is as before.
+  - **`S.game.lobby`** marks it. The phase stays `'playing'` and `paused` is on, so a server's match goes on behind it and singleplayer stops, as in the pause menu. `match.js` holds the respawn while it is set; the countdown keeps running, in a singleplayer pause too (`app/main.js`), so a slow choice spawns at once and a quick one shows the rest of the death card. Results and leaving clear the flag.
+  - **The map must not change under a running match:** `syncBackdrop` skips `World.useMap`, `chosenMap` answers with the map being played, and `[data-live]` in `menu.css` hides the map and bot choices, the account buttons and Customize. The death camera is put back on closing.
+  - **Death card:** an amber bar with the key in a dark badge (`.dc-loadout` in `overlays.css`), instead of small grey text. Zombies and arena cards don't have it.
+  - Also fixed: locked attachments on the class card said "Lv 10" for what is a number of kills; now "10 kills". Found and left in `problems.txt`: that card's Customize link sits on a white box.
+  - `ui/attachments.mjs` and `ui/servers.mjs` cover it: alive, dead, the wait, a changed attachment and class, Esc, going back too early, and on a server the match going on and ending meanwhile.
+  - Checked: on the committed files alone (others' work was in the same folder), `ui/attachments.mjs` 54 of 54, `ui/servers.mjs` 21 of 21, `ui/keys.mjs` 31 of 31, `npm run check` (84 and 8 tests pass, build). Before the amber bar, `match/botmatch.mjs ponte` at 60 fps with no page errors. Pictures of the death card, the class screen alone and on a server, and the respawn.
+  - Not checked: two real players, a bot match at the airport, and pictures of the zombies and arena death cards.
 
 ## Verified, by round
 
