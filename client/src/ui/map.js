@@ -23,11 +23,14 @@ function drawShapes(ctx, b = World.bounds, footprints = World.footprints) {
   });
 }
 
-/** The menu's map card: a top-down plan of map `id` (any built map) with its labels. */
+/**
+ * The menu's map card: a top-down plan of map `id` with its labels. A map that isn't built yet leaves the card empty (its
+ * picture shows there) and returns false.
+ */
 export function drawMapPreview(id = World.mapId()) {
-  const info = World.mapInfo(id);
-  if (!info) return;
   const c = el['map-preview'], ctx = c.getContext('2d');
+  if (!World.stands(id)) { ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, c.width, c.height); return false; }
+  const info = World.mapInfo(id);
   const b = info.bounds, cx = (b.minX + b.maxX) / 2, cz = (b.minZ + b.maxZ) / 2;
   const scale = Math.min(c.width / (b.maxX - b.minX + 6), c.height / (b.maxZ - b.minZ + 6));
   ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -37,6 +40,7 @@ export function drawMapPreview(id = World.mapId()) {
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(236,238,240,0.85)';
   info.map.LABELS.forEach((l) => ctx.fillText(l.text, c.width / 2 + (l.x - cx) * scale, c.height / 2 + (l.z - cz) * scale + 4));
+  return true;
 }
 
 /**

@@ -8,9 +8,9 @@
  *
  * Shots are numbered in the order they're taken. The game is driven as a player would (clicks and
  * keys) where headless Firefox allows; the pause menu and the end of a match go through the game's
- * own functions (pointer lock isn't granted headless).
+ * own functions (pointer lock isn't granted headless). The loading screen after Deploy is last.
  */
-import { openGame, sleep, outDir } from '../lib/game.mjs';
+import { openGame, loaded, sleep, outDir } from '../lib/game.mjs';
 import fs from 'node:fs';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
@@ -19,22 +19,22 @@ fs.mkdirSync(dir, { recursive: true });
 const { browser, page, errors } = await openGame({ start: false, width: +w, height: +h });
 let n = 0;
 const shot = async (name) => { await page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}_${name}.png` }); };
-// (a map the menu hasn't got ready yet comes behind the loading screen)
-const loaded = () => page.waitForFunction(() => !document.getElementById('boot-status').offsetParent, { timeout: 20000 });
-const click = async (sel, wait = 900) => { await page.click(sel); await sleep(100); await loaded(); await sleep(wait); };
+const click = async (sel, wait = 900) => { await page.click(sel); await sleep(wait); };
+// (a screen that shows a map keeps the hangar behind it until the menu has got that map ready)
+const onMap = (id) => page.waitForFunction((id) => window.airblops.World.mapId() === id, { timeout: 60000 }, id).then(() => sleep(1200));
 const key = async (k, wait = 700) => { await page.keyboard.press(k); await sleep(wait); };
 
 await sleep(1500);
 await shot('start');
 await click('#play-sp'); await shot('modes');
-await click('#mode-mp', 1500); await shot('class');
-await click('#opt-map button[data-v="oriente"]', 2500); await shot('class_oriente');
+await click('#mode-mp'); await onMap('ponte'); await shot('class');
+await click('#opt-map button[data-v="oriente"]'); await onMap('oriente'); await shot('class_oriente');
 await click('#opt-map button[data-v="ponte"]', 1500);
-await key('Escape'); await click('#mode-zm', 1500); await shot('zombies_briefing');
+await key('Escape'); await click('#mode-zm'); await onMap('ponte'); await shot('zombies_briefing');
 // the briefing on the airport (its own backdrop, map name and lines), then back to the bridge
-await click('#opt-zmap button[data-v="aeroporto"]', 2500); await shot('zombies_briefing_airport');
+await click('#opt-zmap button[data-v="aeroporto"]'); await onMap('aeroporto'); await shot('zombies_briefing_airport');
 await click('#opt-zmap button[data-v="ponte"]', 1500);
-await key('Escape'); await click('#mode-ar', 2500); await shot('arena_briefing');
+await key('Escape'); await click('#mode-ar'); await onMap('escritorio'); await shot('arena_briefing');
 await key('Escape'); await key('Escape');
 await click('#btn-keys'); await shot('controls');
 await click('#btn-keys-close');
@@ -80,6 +80,17 @@ await sleep(12000); await shot('zombies_round');
 await page.evaluate(() => { const A = window.airblops; A.Match.leave(); A.Config.profile.mode = 'AR'; A.Match.start(); });
 await sleep(900); await page.evaluate(() => document.getElementById('btn-resume').click());   // (headless: no pointer lock, so it pauses)
 await sleep(700); await shot('arena_countdown');
+
+// The loading screen: Deploy at once on a map the menu hasn't got ready yet
+await page.evaluate(() => window.airblops.Match.leave());   // (in a match the page asks before it goes)
+await page.reload({ waitUntil: 'load' });
+await page.waitForFunction(() => window.airblops?.World, { timeout: 60000 });
+await loaded(page);
+for (const sel of ['#play-sp', '#mode-mp', '#opt-map button[data-v="aeroporto"]', '#btn-play']) await page.evaluate((s) => document.querySelector(s).click(), sel);
+await sleep(700); await shot('loading');
+await loaded(page); await sleep(1000); await shot('loaded');
+const started = await page.evaluate(() => { const { S, World } = window.airblops; return S.game.phase !== 'menu' && World.mapId() === 'aeroporto'; });
+if (!started) errors.push('Deploy on a map that was not ready did not start the match on it');
 
 fs.writeFileSync(`${dir}/errors.txt`, errors.join('\n'));
 console.log(`${n} shots in ${dir}`, errors.length ? { errors: errors.slice(0, 8) } : 'no page errors');

@@ -16,6 +16,8 @@
  *                                 is whole. It stays hidden and the active map stays active. useMap and mapInfo
  *                                 finish whatever is left
  *   World.built(id, mood?)        whether prepare() has nothing left to do for it: it can show at once
+ *   World.stands(id)              whether its geometry is whole: mapInfo costs nothing (it may not be ready to be drawn)
+ *   World.progress(id, mood?)     how much of prepare() is done, 0 to 1 (a loading bar's: about right, never backwards)
  *   World.useMap(id)              switch the active map: its group shows, the others hide, and
  *                                 the shared data (colliders, spawns, nav grid, glass) is swapped
  *   World.mapId(), World.map()    the active map's id and module
@@ -235,13 +237,13 @@ function build(id, until = Infinity) {
     group.name = `map-${id}`;
     group.visible = false;
     group.userData.stillGroup = true;   // (nothing in it moves and casts a shadow: sun-shadows.js)
-    p.half = { group, steps: steps(p.map, group), data: null };
+    p.half = { group, steps: steps(p.map, group), taken: 0, data: null };
   }
   const { map, half } = p, was = shared();
   let turn;
   putShared(half.data);
   try {
-    do turn = half.steps.next(); while (more(turn, until));
+    do { turn = half.steps.next(); half.taken++; } while (more(turn, until));
     half.data = shared();
   } finally { putShared(was); }
   if (!turn.done) return false;
@@ -269,13 +271,17 @@ function useMap(id) {
 
 /** Work on a map's soft light: a few directions (more on a preset that draws more anyway); true once it is done. */
 const moreLight = (light, n) => { const points = graphics.air || 2e6; return stepLight(renderer, light, n ?? Math.max(1, Math.round(points / 6e5)), points); };
-const warming = new Map();   // root -> what is left to do of it
+const warming = new Map();   // root -> what is left to do of it, and how much is done
 /** Get what stands under `root` ready to be drawn (warm.js) until the clock reads `until`; true once it is. */
 function warm(root, until = Infinity) {
-  if (!warming.has(root)) warming.set(root, warmSteps(renderer, scene, root));
-  const job = warming.get(root);
+  if (!warming.has(root)) {
+    const job = { part: 0 };
+    job.steps = warmSteps(renderer, scene, root, (part) => { job.part = part; });
+    warming.set(root, job);
+  }
+  const { steps } = warming.get(root);
   let step;
-  do step = job.next(); while (more(step, until));
+  do step = steps.next(); while (more(step, until));
   if (step.done) warming.delete(root);
   return step.done;
 }
@@ -352,6 +358,16 @@ function built(id, name = getMood()) {
   return !!s?.warm && (!light || lightDone(renderer, light));
 }
 
+const stands = (id) => slots.has(id);
+/** Where a loading bar stands when a map is built and when it can be drawn (the rest is its light), and the steps that take it most of the way through building. */
+const BUILT = 0.55, DRAWN = 0.9, STEPS = 60;
+function progress(id, name = getMood()) {
+  const s = slots.get(id);
+  if (!s) return BUILT * (1 - Math.exp(-(pending.get(id)?.half?.taken || 0) / STEPS));   // (nobody knows how many steps there are)
+  if (!s.warm) return BUILT + (DRAWN - BUILT) * (warming.get(s.group)?.part || 0);
+  return built(id, name) ? 1 : DRAWN + (1 - DRAWN) * (lightIn(s, name).part || 0);
+}
+
 /** Per frame: the sky, the ash, and the active map's moving scenery. */
 function update(dt, camera) {
   updateEnvironment(dt, camera);
@@ -372,7 +388,7 @@ const B = {
 };
 
 export const World = {
-  init, register, build, built, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
+  init, register, build, built, stands, progress, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
   resolveMovement, canRise, floorSurface, shotSpace, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes, staleShadows, warm, prepare, finishLight, lightFrom, sun: getSun,

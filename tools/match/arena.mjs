@@ -10,7 +10,7 @@
  * the tenth round ends the match, and leaving or playing again starts clean. Exits 1 on a failure or page error.
  */
 import fs from 'node:fs';
-import { openGame, outDir, sleep } from '../lib/game.mjs';
+import { loaded, openGame, outDir, sleep } from '../lib/game.mjs';
 
 const dir = outDir('arena', process.argv[2]);
 fs.mkdirSync(dir, { recursive: true });
@@ -46,8 +46,6 @@ const freeze = (on) => get((on) => { window.airblops.S.admin.freeze = on; }, on)
 // --- the menu
 await get(() => document.getElementById('play-sp').click());
 await sleep(800);
-// (the tiles' pictures are painted one by one after boot; this one is the last)
-await page.waitForFunction(() => document.querySelector('#mode-ar .mt-art').style.backgroundImage.startsWith('url('), { timeout: 25000 }).catch(() => {});
 check(await get(() => document.querySelector('#mode-ar .mt-art').style.backgroundImage.startsWith('url(')), 'the arena tile has its picture');
 await shot('1-modes');
 await page.keyboard.press('Digit3');
@@ -56,6 +54,7 @@ const brief = await get(() => ({ ar: !document.getElementById('scr-ar').hidden, 
 check(brief.ar && /Escrit/.test(brief.map) && /one bot/.test(brief.info), `key 3 opens the briefing on the office (${brief.map}; ${brief.info})`);
 await shot('2-briefing');
 await page.keyboard.press('Enter');
+await loaded(page);   // (the loading screen, if the menu hadn't got the office ready)
 
 // --- countdown
 let s = await until((x) => x.phase === 'playing' && x.frozen);

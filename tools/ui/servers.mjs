@@ -13,7 +13,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { ACCOUNT_PATHS, MSG, PROTOCOL_VERSION, WS_PATH } from '../../shared/protocol.js';
-import { openGame, outDir, sleep } from '../lib/game.mjs';
+import { loaded, openGame, outDir, sleep } from '../lib/game.mjs';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('servers', dirArg);
@@ -75,7 +75,7 @@ await click('#srv-modes [data-v="ar"]');
 check(await page.evaluate(() => document.querySelector('.srv-row')?.disabled && /2\/2Full/.test(document.querySelector('.srv-row').textContent)) && await createPrimary(), 'a full duel cannot be joined');
 await shot('arena_full');
 await click('#srv-modes [data-v="zm"]'); await shot('zombies');
-check(await maps() === 'ponte* aeroporto', `zombies offers only its own maps (${await maps()})`);
+check(await maps() === 'ponte aeroporto oriente*', `zombies offers only its own maps (${await maps()})`);
 
 // Join with one click; the labels while joining (read in the same tick) and once joined
 const joining = await page.evaluate(() => { document.querySelector('.srv-row').click(); const b = document.getElementById('btn-play'); return { label: b.textContent, off: b.disabled }; });
@@ -90,9 +90,10 @@ check(await at() === 'servers' && await text('btn-back-label') === 'Back' && !aw
 // A server of one's own, on the Oriente, played
 await click('#srv-modes [data-v="ffa"]'); await click('#srv-create', 2500);
 check(/Oriente/.test(await text('map-name')), `the server opened on the Oriente (${await text('map-name')})`);
-await page.waitForFunction(() => !document.getElementById('boot-status').offsetParent, { timeout: 40000 });
 await shot('oriente_class');
-await click('#btn-play', 5000);
+await click('#btn-play', 300);
+await loaded(page);   // (the loading screen, if the menu hadn't got the Oriente ready)
+await sleep(4000);
 const match = await page.evaluate(() => { const A = window.airblops; return { map: A.World.mapId(), phase: A.S.game.phase, mode: A.S.game.mode, bots: A.Bots.list?.length ?? null, server: A.Net.server()?.map }; });
 check(match.map === 'oriente' && match.server === 'oriente' && match.phase !== 'menu', `the match is on it (${JSON.stringify(match)})`);
 await shot('oriente_match');

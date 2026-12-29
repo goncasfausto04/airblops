@@ -33,15 +33,13 @@ const cost = await page.evaluate(async () => {
 });
 await page.evaluate(() => { document.getElementById('lobby').style.opacity = 1; });
 await page.click('#play-sp');
-// (the pictures come one by one, as the menu gets their maps ready)
-const since = Date.now();
-await page.waitForFunction(() => ['mode-mp', 'mode-zm', 'mode-ar'].every((id) => document.getElementById(id).querySelector('.mt-art').style.backgroundImage), { timeout: 30000 }).catch(() => {});
-const waited = Date.now() - since;
 await sleep(1500); await shot('modes');
 const tiles = await page.evaluate(() => ['mode-mp', 'mode-zm', 'mode-ar'].map((id) => !!document.getElementById(id).querySelector('.mt-art').style.backgroundImage));
 await page.click('#mode-mp');
-// (a map the menu hasn't got ready yet comes behind the loading screen)
-await page.waitForFunction(() => document.getElementById('brand-map').textContent, { timeout: 20000 }).catch(() => {});
+// (the hangar stays behind the screen until the menu has got the chosen map ready)
+const since = Date.now();
+await page.waitForFunction((hangar) => window.airblops.World.mapId() !== hangar, { timeout: 60000 }, start.map).catch(() => {});
+const waited = Date.now() - since;
 await sleep(2500); await shot('class');
 const chosen = await state();
 await browser.close();

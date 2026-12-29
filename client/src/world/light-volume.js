@@ -598,7 +598,8 @@ function* bake(gl, k, job, points) {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, list);
     gl.bindVertexArray(null);
     const points3 = [nx, ny, nz], o = from.toArray();
-    for (const { at, to, light: color, size } of lamps) {
+    for (const [i, { at, to, light: color, size }] of lamps.entries()) {
+      job.part = i / parts;
       const c = color.map((v) => v * job.light.lamps), reach = Math.min(REACH, Math.sqrt(Math.max(...c) / FAINT)), p = at.toArray();
       const lo = p.map((v, i) => Math.max(0, Math.floor((v - reach - o[i]) / pitch[i]))), hi = p.map((v, i) => Math.min(points3[i], Math.ceil((v + reach - o[i]) / pitch[i])));
       if (lo.some((v, i) => v >= hi[i])) continue;
@@ -623,6 +624,7 @@ function* bake(gl, k, job, points) {
   };
   [lit, sumTarget, pairs[0].f].forEach((f) => { begin(k.pack, f, W, H); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT); });
   const burning = job.lamps.filter((l) => !l.night || job.light.name === 'night');
+  const parts = burning.length + ALL;   // (how far it is, for a loading bar: job.part)
   if (burning.length && job.light.lamps > 0) yield* light(burning);
   store(lamplight, pairs[0].t[1]);   // (the first round's surfaces have the sun and the lamps)
 
@@ -654,6 +656,7 @@ function* bake(gl, k, job, points) {
       v3(at.from, from.toArray()); v3(at.pitch, pitch); v3(at.dir, d.toArray()); v3(at.under, ground);
       gl.uniform1f(at.deep, view.deep); gl.uniform1f(at.near, 0.8 * cell); gl.uniform2f(at.share, 0.5 / n, 0.5 / ALL); gl.uniform1f(at.size, SIZE);
       full();
+      job.part = (burning.length + looked + i) / parts;
       yield;
     }
     looked += n;

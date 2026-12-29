@@ -12,37 +12,47 @@
   <title>Airblops</title>
   <!-- Loading screen styles, inline so it shows before any script or stylesheet loads (src/app/loading.js) -->
   <style>
-    #boot { position: fixed; inset: 0; z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px;
-      background: #0a0b0d; color: #eceef0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-      transition: background 0.6s; }
-    #boot.ready { background: rgba(6, 7, 9, 0.55); }
-    #boot[hidden] { display: none; }
-    #boot .boot-card { width: 100%; max-width: 380px; background: #0e1013; border: 1px solid rgba(255, 255, 255, 0.08);
-      border-top: 3px solid #f2b33d; padding: 24px; box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55); }
-    #boot h1 { margin: 0 0 10px; padding-left: 14px; border-left: 4px solid #f2b33d; font: 700 40px/1 "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif;
-      letter-spacing: 0.1em; text-transform: uppercase; }
-    #boot p { margin: 0; }
-    #boot-status { color: #eceef0; }
-    #boot-hint { margin-top: 10px; font-size: 12px; color: #9ba1a8; }
-    #boot-hint:empty { display: none; }
-    #boot .boot-bar { position: relative; height: 4px; margin-top: 14px; background: #20252b; overflow: hidden; }
-    #boot .boot-bar i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: #f2b33d; transition: width 0.5s ease-out; }
-    #boot .boot-bar.busy i { width: 30%; animation: boot-slide 1.1s ease-in-out infinite; will-change: transform; }
-    #boot.error #boot-status { color: #ff9a9d; }
-    #boot.error .boot-bar { display: none; }
+    #boot { --mode: #f2b33d; position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; overflow: hidden;
+      background: #0a0b0d; color: #eceef0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+    #boot[data-mode="zm"] { --mode: #9be15d; }
+    #boot[data-mode="ar"] { --mode: #5cb8ff; }
+    /* (into a match it fades away; for scripts it is gone at once. Not to the menu: that costs its first frames) */
+    #boot[data-mode][hidden] { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.35s ease-out, visibility 0s 0.35s; }
+    #boot-pic { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.4s; }
+    #boot-pic.in { opacity: 1; animation: boot-drift 14s ease-out both; }
+    #boot .boot-foot { position: relative; width: 100%; padding: 160px clamp(20px, 4vw, 72px) clamp(20px, 4vh, 44px);
+      background: linear-gradient(transparent, rgba(6, 7, 9, 0.62) 45%, rgba(6, 7, 9, 0.92)); }
+    #boot .boot-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px 48px; flex-wrap: wrap; }
+    #boot p, #boot h1 { margin: 0; }
+    #boot-label { color: var(--mode); font: 500 20px/1.2 "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; }
+    #boot-title { font: 700 clamp(44px, 6.4vw, 104px)/0.95 "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
+    #boot-hint { max-width: 44ch; padding-bottom: 6px; font-size: 16px; }
+    #boot-progress { position: relative; height: 4px; margin-top: 22px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
+    #boot-bar { position: absolute; inset: 0; background: var(--mode); transform: scaleX(0); transform-origin: 0 0; transition: transform 0.25s ease-out; }
+    #boot-progress.busy #boot-bar { width: 30%; animation: boot-slide 1.1s ease-in-out infinite; }
+    #boot .boot-line { display: flex; justify-content: space-between; margin-top: 8px; color: #b4bac1; font-size: 13px; font-variant-numeric: tabular-nums; }
+    #boot[hidden] #boot-bar, #boot[hidden] #boot-pic { animation-play-state: paused; }
     /* (a transform keeps moving while a script is busy) */
     @keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
+    @keyframes boot-drift { from { transform: scale(1.07); } to { transform: none; } }
+    @media (prefers-reduced-motion: reduce) { #boot-pic.in { animation: none; } }
   </style>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='2' fill='%23121519'/%3E%3Cpath d='M6 19h20l-3-3H17l-5-7h-3l3 7H8l-2-2H4z' fill='%23f2b33d'/%3E%3C/svg%3E" />
 </head>
 <body>
-  <!-- Loading screen: shown until the menu is ready, and while a map chosen early is finished -->
+  <!-- Loading screen: until the menu is ready, and after Deploy when the map isn't ready yet (its picture, its name, a tip) -->
   <div id="boot">
-    <div class="boot-card" role="status" aria-live="polite">
-      <h1>Airblops</h1>
-      <p id="boot-status">Loading…</p>
-      <div id="boot-progress" class="boot-bar busy"><i id="boot-bar"></i></div>
-      <p id="boot-hint"></p>
+    <div id="boot-pic"></div>
+    <div class="boot-foot">
+      <div class="boot-head">
+        <div role="status">
+          <p id="boot-label"></p>
+          <h1 id="boot-title">Airblops</h1>
+        </div>
+        <p id="boot-hint"></p>
+      </div>
+      <div id="boot-progress" class="busy" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100"><i id="boot-bar"></i></div>
+      <p class="boot-line"><span id="boot-status">Loading…</span><span id="boot-part"></span></p>
     </div>
   </div>
 

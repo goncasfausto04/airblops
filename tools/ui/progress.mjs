@@ -11,7 +11,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openGame, outDir, sleep } from '../lib/game.mjs';
+import { loaded, openGame, outDir, sleep } from '../lib/game.mjs';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('progress', dirArg);
@@ -61,6 +61,7 @@ const toMenu = async () => { await click('#btn-menu', 1200); await home(); };
 await page.evaluate(() => { window.airblops.Config.profile.classId = 'heavy'; window.airblops.Config.saveProfile(); });
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 });
+await loaded(page);
 await sleep(2500);
 await shot('guest');
 check(await text('progress-card') === '', 'a guest sees no progress card');
@@ -118,6 +119,7 @@ await toMenu();
 // Reloading: the level is there at once; the in-match picker doesn't offer locked classes; leaving keeps the kills
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 });
+await loaded(page);
 await sleep(2500);
 check(await classId() === 'breacher' && /Level 3/i.test(await text('progress-card')), 'a reload keeps the level and the class');
 await classScreen();

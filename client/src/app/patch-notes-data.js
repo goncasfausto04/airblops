@@ -6,12 +6,13 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-29', title: 'Estação do Oriente, your kill rewards on screen, and crouch only on C', notes: [
+  { date: '2026-12-29', title: 'Estação do Oriente, faster loading, kill rewards on screen, and crouch only on C', notes: [
     'New map for free-for-all and zombies, alone or with friends: Estação do Oriente. Fight on three platforms under the steel trees, through two trains, over a footbridge, and round a café and a command post.',
     'Lisbon around the station now looks like the real one: the Vasco da Gama mall and its twin towers, the buildings beside them, colourful flats, jacarandas, and traffic on the avenue.',
     'Zombies in the station, at night: you start shut in on the south platform. Pay to open the centre platform, then the north one, where the café has the overhaul machine. Zombies only come in from the areas you have opened.',
     'Free-for-all: your rewards for kills in a row are now in a column on the right, with the kills left, the seconds they still last, and the key for the airstrike.',
     'Free-for-all: when you die, press M to change your loadout. You go back to the class screen, pick a class and its attachments, and Deploy puts you back in the same match.',
+    'No more waiting in the menu: change maps, modes and classes as much as you like. A map now loads only once, when you press Deploy, with its picture, a tip and a bar that shows how far it is. If it is already ready, you go straight in.',
     'Crouch is now only on C. Ctrl no longer crouches, because Ctrl+W made the browser try to close the game. You can still put it back in Controls.',
     'New setting: Full screen. In Chrome and Edge it also keeps Ctrl+W from closing the game.',
   ] },

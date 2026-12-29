@@ -3,9 +3,9 @@
  * and its triangles to the graphics card and compiles its shaders: for a whole map at once, that is a freeze of half
  * a second. Here each mesh is drawn on its own beforehand, into a picture of a few pixels that nobody sees.
  *
- *   warm(renderer, scene, root)   a generator, one small piece of work per step: everything under `root`, which may be
- *                                 hidden or not in the scene yet; what is hidden below it is left out, unless its
- *                                 userData.warm is set
+ *   warm(renderer, scene, root, tell)   a generator, one small piece of work per step: everything under `root`, which may
+ *                                 be hidden or not in the scene yet; what is hidden below it is left out, unless its
+ *                                 userData.warm is set. tell(part) says how much is done, 0 to 1
  *
  * A texture that a material hands to its shader itself (onBeforeCompile) must also be a property of the material (any
  * name), or it is painted all at once at the first draw.
@@ -58,12 +58,13 @@ function drawOne(renderer, scene, o) {
   }
 }
 
-export function* warm(renderer, scene, root) {
+export function* warm(renderer, scene, root, tell = nothing) {
   // (sRGB, as the canvas is: that is compiled in as well)
   target ||= new THREE.WebGLRenderTarget(4, 4, { encoding: THREE.sRGBEncoding });
   root.updateWorldMatrix(true, true);
-  const seen = new Set();
-  for (const o of gather(root, (x) => (x.isMesh || x.isPoints || x.isLine || x.isSprite) && x.material, [])) {
+  const seen = new Set(), all = gather(root, (x) => (x.isMesh || x.isPoints || x.isLine || x.isSprite) && x.material, []);
+  for (const [i, o] of all.entries()) {
+    tell(i / all.length);
     for (const m of [].concat(o.material)) {
       for (const tex of [...Object.values(m), ...Object.values(m.uniforms || {}).map((u) => u.value)]) {
         if (!tex?.isTexture || seen.has(tex)) continue;

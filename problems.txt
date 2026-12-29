@@ -119,20 +119,7 @@ OPEN
           that pulls it (mp5kAction, fit-hand skill).
    Where: client/src/weapons/models/mp5.js (the charge group), client/src/player/reload.js
 
-14. The class card's Customize link sits on a white box (seen 2026-12-29)
-   What:  on the class screen, the yellow "Customize" beside each gun has the browser's own light button behind it and
-          is hard to read. Seen in Firefox.
-   See:   Singleplayer, Free-for-all: the card on the right.
-   Where: client/src/styles/menu.css (.cd-custom sets no background or border)
-
 -- TEST TOOLS (nothing wrong in the game) --
-
-12. The ui/progress.mjs harness stops at its first click on a class (seen 2026-12-28)
-   What:  "Node is either not clickable": the class list has no size yet and the loading screen (#boot) is on top.
-          The same on the committed code of round 125. With clicks sent through the DOM the whole harness passes.
-   See:   from tools/ with Vite running, node ui/progress.mjs
-   Notes: a guess: the harness doesn't wait for the loading screen to go.
-   Where: tools/ui/progress.mjs (click), tools/lib/game.mjs (openGame)
 
 13. The match/botmatch.mjs harness reports 0 kills in its second match (seen 2026-12-28)
    What:  with restarts (its 4th argument) the second match ends with 0 kills on every map, and the later ones are

@@ -61,8 +61,8 @@ const watching = () => canAct() && !!Spectate.target();
 export function requestLock() {
   try {
     const r = canvas.requestPointerLock && canvas.requestPointerLock();
-    if (r && r.catch) r.catch(() => UI.pointerHint(true));
-  } catch { UI.pointerHint(true); }
+    if (r && r.catch) r.catch(() => UI.pointerHint(inMatch()));   // (Deploy asks before the map is ready: the match asks again)
+  } catch { UI.pointerHint(inMatch()); }
 }
 
 export function releaseLock() {

@@ -3,14 +3,14 @@
  * pause menu, and in the Settings panel the top bar opens, which borrows them).
  *
  *   start    Singleplayer or Multiplayer, plus the account (guest card or records)
- *   modes    Free-for-all, Zombies or Arena 1v1 (tile pictures from menu-art.js)
+ *   modes    Free-for-all, Zombies or Arena 1v1 (tile pictures from pictures.js)
  *   servers  multiplayer only: the open servers of that mode, or open one (servers.js)
  *   mp       free-for-all class screen (singleplayer: also the map, players and bot skill)
  *   zm       zombies briefing
  *   ar       arena 1v1 briefing (singleplayer: also the bot's skill); always in the office
  *   armoury  the player's guns and their skins (armoury.js), from the start screen or a class card's Customize
  * The class screen and the briefings end in the deploy bar (map, who you play
- * with, Deploy).
+ * with, Deploy). No screen waits for a map; Deploy does, behind the loading screen, when it isn't ready yet.
  *
  * Singleplayer needs no account and never touches the network. Multiplayer
  * needs one: picking it while logged out opens the login screen first. Joining
@@ -35,8 +35,7 @@
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
  *   setRespawnLobby(open)  dead in free-for-all: the class screen over the running match, and back into it (Deploy, Esc)
- *   paintNextTile()    one step of the next mode tile's picture, on its map (Main, after the menu shows); false when none are left
- *   nextTileMap(n)     that map, for Main to build first, or the one `n` tiles later
+ *   mapOrder()         { first, last }: the maps ([id, mood]) Main gets ready on the menu, the likeliest to be played first
  *   (the level, its class locks and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
@@ -47,30 +46,31 @@ import { Config } from '../core/config.js';
 import { Keybinds } from '../core/keybinds.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
-import { DRAFTS, MAP_IDS, mapFor } from '../maps/index.js';
+import { DRAFTS, MAPS, MAP_IDS, mapFor } from '../maps/index.js';
 import { placesFor } from '../zombies/places/index.js';
 import { Match } from '../match/match.js';
 import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { cutCamera, onEmptyMap, setBackdrop, setBackdropMap, syncBackdrop } from './backdrop.js';
+import { cutCamera, setBackdrop, setBackdropMap, syncBackdrop } from './backdrop.js';
 import { adminAvailable, wireAdmin } from './admin.js';
 import { loadoutParts, openArmoury, syncArmoury, wireArmoury, wireLoadout } from './armoury.js';
 import { dropInput, inMatch, releaseLock, requestLock, setLoadoutPicker, setPause } from './controls.js';
 import { canFullscreen, setFullscreen, wireFullscreen } from './fullscreen.js';
 import { openKeys, wireKeys } from './keys.js';
 import { World } from '../world/index.js';
-import { mapReady, serverWait } from './loading.js';
+import { loadMap, mapLoading, serverWait } from './loading.js';
 import { showLogin } from './login.js';
-import { MODE_ART, modeArt } from './menu-art.js';
 import { closePatchNotes, wirePatchNotes } from './patch-notes.js';
+import { fetchPicture, loadingPicture, picture } from './pictures.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
 const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar', 'armoury'];
 const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', armoury: 'gun' };
 const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR' };
+const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1' };
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
@@ -89,7 +89,6 @@ const onModeScreen = () => MODE_SCREENS.includes(screen);
 // ---------------------------------------------------------------------------
 /** Switch the menu screen. */
 function go(name, sound = true) {
-  if (MODE_SCREENS.includes(name) && !mapReady(chosenMap(), mapFor(chosenMap()).NAME, () => go(name, sound))) return;
   if (screen === 'servers' && name !== 'servers') closeServers();
   if (name !== 'armoury') armouryFrom = null;
   screen = name;
@@ -102,7 +101,7 @@ function go(name, sound = true) {
   syncCopy();
   if (name === 'servers') openServers(mode);
   if (name === 'armoury') { openArmoury(armouryGun ?? undefined); armouryGun = null; }   // (before the backdrop too: it says which gun hangs there)
-  if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not build or show another map first)
+  if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not show another map first)
   setBackdrop(BACKDROP[name]);
   if (viewedClass) { viewedClass = null; showClasses(); }
   showRoom();
@@ -148,9 +147,23 @@ function back() {
 
 const joined = () => !!Net.server() && Net.status().state === 'online';
 
-function deploy() {
+/** Into the match: at once when its map is ready, else behind the loading screen while the rest of it is done. */
+async function deploy() {
+  if (mapLoading()) return;
   if (S.game.lobby) { setRespawnLobby(false); return; }
   if (play === 'mp' && !joined()) { UI.toast('Still joining the server…'); return; }
+  const map = chosenMap(), mood = playMood();
+  if (!World.built(map, mood)) {
+    requestLock();   // (only a click or a key may ask for the mouse, so not after the wait)
+    const label = `${MODE_NAME[mode]} · ${play === 'mp' ? Net.server().name : 'Singleplayer'}`;
+    // (the server may be lost on the way)
+    if (!await loadMap({ map, mood, mode, label }, () => onModeScreen() && chosenMap() === map && (play === 'sp' || joined()))) {
+      releaseLock();
+      if (UI.isOpen('boot')) UI.setScreen('menu');
+      showRoom();
+      return;
+    }
+  }
   Match.start();
 }
 
@@ -244,19 +257,38 @@ function syncCopy() {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The map the deploy bar is about: the one being played (it must never change mid-match), the arena's own, the server's, or (singleplayer) the profile's. */
-const chosenMap = () => (S.game.lobby ? World.mapId() : mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? mapIn('zm', Config.profile.map) : Config.profile.map);
-let cardMap = null;
+const chosenMap = () => (S.game.lobby ? World.mapId() : mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || null : ownMap());
+/** The map the player picked last, or the mode's first when it isn't played there. */
+const ownMap = () => (mode === 'zm' ? mapIn('zm', Config.profile.map) : Config.profile.map);
+const playMood = () => (mode === 'zm' ? 'night' : 'day');
 
-/** The deploy bar's map card: plan, name, description and credit of the chosen map. */
+/**
+ * What Main gets ready on the menu, a turn at a time: the map Deploy would start on (at night too, for zombies), the
+ * player's own, the arena's and the others; `last`, once the textures are painted too, the nights.
+ */
+export function mapOrder() {
+  const next = chosenMap() || ownMap(), days = [Config.profile.map, ARENA_MAP, ...Object.keys(MAPS)];
+  return { first: [[next, 'day'], [next, playMood()], ...days.map((id) => [id, 'day'])], last: ZOMBIES_MAPS.map((id) => [id, 'night']) };
+}
+
+let cardMap, cardPicture = null, planned = false;   // what the map card shows, and whether its plan is drawn
+/** The deploy bar's map card: plan (its picture until the map stands), name, description and credit of the chosen map. */
 function syncMapCard() {
-  if (!onModeScreen()) return;   // (the card isn't showing, and its plan needs the map built)
-  const id = chosenMap();
-  if (!mapReady(id, mapFor(id).NAME, showRoom)) return;
+  if (!onModeScreen()) return;
+  const id = chosenMap(), url = id && loadingPicture(id, playMood());
   setBackdropMap(id);
-  if (id === cardMap) return;
-  cardMap = id;
+  if (url !== cardPicture) {
+    cardPicture = url;
+    U.$('map-preview').style.backgroundImage = url ? `url(${url})` : '';
+    fetchPicture(url);   // (the loading screen's too)
+  }
+  if (id !== cardMap) { cardMap = id; planned = false; describeMap(id); }
+  planned ||= UI.drawMapPreview(id);
+}
+
+function describeMap(id) {
+  if (!id) { ['map-name', 'map-desc', 'map-credit'].forEach((el) => { U.$(el).textContent = ''; }); return; }   // (still joining)
   const map = mapFor(id);
-  UI.drawMapPreview(id);
   U.$('map-name').textContent = map.NAME;
   U.$('map-desc').textContent = map.DESC;
   U.$('map-credit').textContent = map.CREDIT || '';
@@ -304,9 +336,9 @@ export function showRoom() {
   }
   const info = Net.server();
   const where = play === 'mp' ? (info ? info.name : 'Joining…') : 'Singleplayer';
-  U.$('mp-eyebrow').textContent = `${where} · Free-for-all`;
-  U.$('zm-eyebrow').textContent = `${where} · Zombies`;
-  U.$('ar-eyebrow').textContent = `${where} · Arena 1v1`;
+  U.$('mp-eyebrow').textContent = `${where} · ${MODE_NAME.ffa}`;
+  U.$('zm-eyebrow').textContent = `${where} · ${MODE_NAME.zm}`;
+  U.$('ar-eyebrow').textContent = `${where} · ${MODE_NAME.ar}`;
   U.$('deploy-info').innerHTML = deployInfo();
   syncMapCard();
   const wait = play === 'mp' && !joined() && !S.game.lobby;
@@ -314,22 +346,8 @@ export function showRoom() {
   U.$('btn-play-label').textContent = wait ? 'Joining…' : 'Deploy';
 }
 
-/**
- * Work on the next mode tile's picture, a small step (menu-art.js modeArt). Main calls it in turns on the menu, while the
- * picture's map is ready (World.prepare), until it returns false: none left.
- */
-const artLeft = [...MODE_ART];
-let art = null;   // the picture being taken
-export const nextTileMap = (after = 0) => artLeft[after]?.map;
-export function paintNextTile() {
-  const next = artLeft[0];
-  if (!next) return false;
-  art ||= modeArt(next.mode, (fn) => onEmptyMap(next.map, fn));
-  const { done, value: url } = art.next();
-  if (done) { artLeft.shift(); art = null; }
-  if (url) U.$(`mode-${next.mode}`).querySelector('.mt-art').style.backgroundImage = `url(${url})`;
-  return artLeft.length > 0;
-}
+/** The mode tiles and their pictures. */
+const TILES = { ffa: ['mode-mp', 'tile-ffa'], zm: ['mode-zm', 'tile-zm'], ar: ['mode-ar', 'tile-ar'] };
 
 // ---------------------------------------------------------------------------
 // Account: callsign, log in / out, the guest card, records
@@ -396,6 +414,7 @@ export function startMenu() {
   Net.restore();
   accountChanged();
   UI.setScreen('menu');
+  Object.values(TILES).forEach(([, art]) => fetchPicture(picture(art)));
   if (!online()) return;
   Net.wake().then(() => Net.resume()).then((r) => {
     if (r === 'expired') { UI.toast('Your login has expired. Log in again to play multiplayer.'); onSessionExpired(); } else accountChanged();
@@ -560,7 +579,7 @@ function wireButtons() {
   addEventListener('keydown', onMenuKey);
 }
 
-/** Wire every menu control and paint the mode tiles. Call once after UI.init() and Net.init(), before placeMenuOperators. */
+/** Wire every menu control and put the pictures on the mode tiles. Call once after UI.init() and Net.init(), before placeMenuOperators. */
 export function wireMenus() {
   wireMusicToggle();
   Progress.onChange(syncProgress);
@@ -569,6 +588,7 @@ export function wireMenus() {
   wireServers(() => go(modeScreen()), pickMode);
   wireButtons();
   wireSettings();
+  Object.values(TILES).forEach(([tile, art]) => { if (picture(art)) U.$(tile).querySelector('.mt-art').style.backgroundImage = `url(${picture(art)})`; });
   // Every second: the deploy bar's wake-up count while a server is being joined
   setInterval(() => { if (onModeScreen()) showRoom(); }, 1000);
   go('start', false);

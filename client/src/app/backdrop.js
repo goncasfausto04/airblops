@@ -18,15 +18,16 @@
  * The start, mode and server screens and the Armoury stand in the hangar (MENU_MAP), which is
  * no map to play: no name shows beside the logo. The results orbit the map just
  * played. The class screen and the briefings stand on the chosen map (round 40: the briefing
- * stayed on the bridge whatever the map, and so did the map name beside the logo).
+ * stayed on the bridge whatever the map, and so did the map name beside the logo), as soon as it is
+ * ready: until then they stay in the hangar, so no screen ever waits for a map. Another map fades in.
  *
  * API
  *   placeMenuOperators(scene)   once at boot: the hangar's squad;  squadGuns() -> the guns it carries
  *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gun'
  *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came)
  *   turnGun(radians)            the player turns it; it swings back slowly
- *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back
- *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)
+ *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back (photos.js)
+ *   setBackdropMap(id)          the map the class screen and the briefings show (the chosen map; null: not known yet)
  *   syncBackdrop()              show what the current backdrop needs (nothing in a match, but for the class screen
  *                               opened while dead, S.game.lobby)
  *   cutCamera()                 the next menuCamera starts at its place instead of gliding there
@@ -35,7 +36,7 @@
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
-import { MAPS, MENU_MAP } from '../maps/index.js';
+import { MAPS, MENU_MAP, mapFor } from '../maps/index.js';
 import { ARENA } from '../match/arena-rules.js';
 import { Armoury } from '../match/armoury.js';
 import { S } from '../core/state.js';
@@ -44,7 +45,8 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { inMatch } from './controls.js';
 
-let kind = 'home', backdropMap = MENU_MAP;
+let kind = 'home', backdropMap = null;
+let onSite = false;                  // the class screen or a briefing stands on its own map (not in the hangar, waiting for it)
 const menuOperators = [];
 let model = null, modelGun = '';     // the class screen's operator, and the gun it carries with its skin
 let shownGun = null, gunId = 'm4a1', gunLook = null, turned = 0;   // the Armoury's gun
@@ -161,7 +163,7 @@ export function setBackdropMap(id) {
   syncBackdrop();
 }
 
-/** Run fn with map `id` showing and nothing of the menu's on it (a tile's picture), then put everything back. */
+/** Run fn with map `id` showing and nothing of the menu's on it (a picture is taken), then put everything back. */
 export function onEmptyMap(id, fn) {
   menuOperators.forEach((o) => { o.visible = false; });
   if (model) model.visible = false;
@@ -173,15 +175,27 @@ export function onEmptyMap(id, fn) {
 /** The menu's screens show, the class screen over a running match too (menu.js setRespawnLobby). */
 const onMenu = () => S.game.phase === 'menu' || S.game.lobby;
 
+/** Another map stands behind the menu: the camera cuts there, and the picture fades in. */
+function changeMap(id) {
+  World.useMap(id);
+  cutCamera();
+  S.three.renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
+}
+
+/** Whether the class screen's or the briefing's own map can show (a match keeps its map). */
+const mapReady = () => S.game.lobby || (!!backdropMap && World.built(backdropMap));
+
 /** Show what the current backdrop needs (nothing of it in a match). */
 export function syncBackdrop() {
   const menu = onMenu();
-  if (menu && !S.game.lobby) {   // (a match keeps its map)
-    World.useMap(inHangar() ? MENU_MAP : backdropMap);
+  onSite = !inHangar() && mapReady();
+  if (menu && !S.game.lobby) {
+    const id = onSite ? backdropMap : MENU_MAP;
+    if (id !== World.mapId()) changeMap(id);
     const sub = document.getElementById('brand-map');
-    if (sub) sub.textContent = inHangar() ? '' : World.map().NAME;
+    if (sub) sub.textContent = inHangar() || !backdropMap ? '' : mapFor(backdropMap).NAME;
   }
-  menuOperators.forEach((o) => { o.visible = menu && kind === 'home'; });
+  menuOperators.forEach((o) => { o.visible = menu && (kind === 'home' || (kind === 'zm' && !onSite)); });
   if (menu && kind === 'gun') showGun();
   if (shownGun) {
     shownGun.visible = menu && kind === 'gun';
@@ -193,7 +207,7 @@ export function syncBackdrop() {
     const p = spot();
     model.position.set(p.x, p.y || 0, p.z);
   }
-  if (!(menu && kind === 'zm') && !Zombies.active()) Zombies.showcase(null);
+  if (!(menu && kind === 'zm' && onSite) && !Zombies.active()) Zombies.showcase(null);
   if (inMatch() && !S.game.lobby) {
     // Straight to the match's exposure and field of view (the menu's lens is narrower)
     const camera = S.three.camera;
@@ -212,7 +226,7 @@ function cameraTarget(t) {
     _look.set(-0.1, y + 0.95, -0.4);
     for (const v of [_pos, _look]) { v.applyAxisAngle(UP, p.turn || 0); v.x += p.x; v.z += p.z; }
     wantFov = 38;
-  } else if (menu && kind === 'zm') {
+  } else if (menu && kind === 'zm' && onSite) {
     const z = zmSpot();
     _pos.set(z.cam[0] + Math.sin(t * 0.2) * 0.3, z.cam[1], z.cam[2] + Math.sin(t * 0.2) * 0.3);
     _look.set(...z.look);
@@ -241,8 +255,10 @@ export function menuCamera(ms) {
   lastMs = ms;
   const t = ms / 1000;
   const camera = S.three.camera, renderer = S.three.renderer;
+  if (S.game.phase === 'menu' && !onSite && !inHangar() && mapReady()) syncBackdrop();   // (its map got ready while it waited in the hangar)
   cameraTarget(t);
-  if (!camReady) { camPos.copy(_pos); camLook.copy(_look); camFov = wantFov; camReady = true; }
+  const zm = S.game.phase === 'menu' && kind === 'zm' && onSite, exposure = zm ? ZM_EXPOSURE : 1;
+  if (!camReady) { camPos.copy(_pos); camLook.copy(_look); camFov = wantFov; camReady = true; renderer.toneMappingExposure = exposure; }
   const k = 1 - Math.exp(-dt * 2.4);
   camPos.lerp(_pos, k); camLook.lerp(_look, k);
   camFov += (wantFov - camFov) * k;
@@ -250,8 +266,6 @@ export function menuCamera(ms) {
   camera.lookAt(camLook);
   if (Math.abs(camera.fov - camFov) > 0.01) { camera.fov = camFov; camera.updateProjectionMatrix(); }
 
-  const zm = S.game.phase === 'menu' && kind === 'zm';
-  const exposure = zm ? ZM_EXPOSURE : 1;
   renderer.toneMappingExposure += (exposure - renderer.toneMappingExposure) * Math.min(1, dt * 2.5);
 
   menuOperators.forEach((o, i) => {

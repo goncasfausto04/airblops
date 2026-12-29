@@ -6,9 +6,10 @@
  * squad, everything on screen drawn once unseen -> input -> loop -> the menu
  * (app/menu.js startMenu: a saved login counts at once and is checked in the
  * background). It stops for breath between the parts, so the loading screen moves.
- * On the menu, in small turns: the mode tiles' maps and pictures, the other maps, the
- * textures nothing has needed yet, the nights' light. Choosing a map that isn't
- * ready brings the loading screen back for the rest of it (loading.js mapReady).
+ * On the menu, in small turns: the map Deploy would start on, the other maps, the
+ * textures nothing has needed yet, the nights' light (menu.js mapOrder). The menu never
+ * waits for them; Deploy brings the loading screen back for the rest of a map that
+ * isn't ready, and until it is nothing is drawn behind it (loading.js loadMap).
  * Singleplayer never waits for the server; the wake-up request goes out first
  * so a sleeping server is usually up by the time someone opens multiplayer.
  *
@@ -23,7 +24,6 @@
  *
  * API (used by Match): onMatchStart(), onMatchEnd()
  * ========================================================================== */
-import { ZOMBIES_MAPS } from '@shared/protocol.js';
 import { Assets } from '../assets/index.js';
 import { Music } from '../audio/music.js';
 import { Sfx } from '../audio/sfx.js';
@@ -43,8 +43,8 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { menuCamera, placeMenuOperators, squadGuns, syncBackdrop } from './backdrop.js';
-import { breathe, drawn } from './loading.js';
-import { nextTileMap, paintNextTile, afterMatch, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
+import { bootProgress, breathe, drawn, mapLoading } from './loading.js';
+import { afterMatch, mapOrder, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
 import { adaptResolution, applyQuality, createRenderer, frameInfo, render, warmUp } from './renderer.js';
 
 function onMatchStart() {
@@ -89,6 +89,7 @@ function adminStats() {
 }
 
 function frame(ms, last) {
+  if (mapLoading()) { syncMusic(); return; }   // (the loading screen covers everything, and the map is wanted soon)
   const dt = Math.min(0.05, Math.max(0.0001, (ms - last) / 1000));
   // (the admin panel's slow motion is for singleplayer: on a server the others' time doesn't slow)
   if (isLive() || sharedPause()) Match.update(Net.inServer() ? dt : dt * S.admin.timeScale);
@@ -114,7 +115,8 @@ async function boot() {
   Object.entries(MAPS).forEach(([id, map]) => World.register(id, map));
   applyQuality();
   Effects.init(scene);   // (its lights too: the shaders are compiled for how many there are)
-  do await breathe(); while (!World.prepare(MENU_MAP, 'day', 30));
+  bootProgress(0.1);
+  do { await breathe(); bootProgress(0.1 + 0.5 * World.progress(MENU_MAP, 'day')); } while (!World.prepare(MENU_MAP, 'day', 30));
   World.useMap(MENU_MAP);
   await breathe();
   Viewmodel.init(vmScene, vmCamera);
@@ -131,14 +133,17 @@ async function boot() {
     onSessionExpired
   });
   wireMenus();
+  bootProgress(0.7);
   await squad;
   placeMenuOperators(scene);
   do await breathe(); while (!World.warm(scene, performance.now() + 30));
   Zombies.init(scene);
+  bootProgress(0.9);
   // (the menu's first frame costs more than those after it, the page's part too: behind the loading screen)
   UI.overlay('lobby', true);
   menuCamera(performance.now());
   render(false);
+  bootProgress(1);
   await drawn();
   bindInput(canvas);
   // Audio: try right away (allowed if the browser trusts the site), else on the first gesture
@@ -160,24 +165,23 @@ async function boot() {
     last = now;
   }, 250);
   startMenu();
-  // One map at a time, in small turns and never in the middle of a match: first the mode tiles' maps, with each tile's
-  // picture taken on its own. Then the maps no tile shows, the textures left to paint, and last the nights' light, for zombies.
-  let tiles = true;
-  const days = Object.keys(MAPS), nights = [...ZOMBIES_MAPS];
+  // One map at a time, in small turns and never in the middle of a match or behind a loading screen (it does its own).
+  // The order can change at any moment: a map half done waits as it is
   const buildNext = () => {
-    if (S.game.phase !== 'menu') { setTimeout(buildNext, 1200); return; }
-    if (tiles) {
-      if (World.prepare(nextTileMap(), 'day', undefined, nextTileMap(1))) tiles = paintNextTile();
-    } else if (days.length) {
-      if (World.prepare(days[0], 'day')) days.shift();
-    } else if (Assets.paint(performance.now() + 6)) {
-      if (!nights.length) return;
-      if (World.prepare(nights[0], 'night')) nights.shift();
+    if (S.game.phase !== 'menu' || mapLoading()) { setTimeout(buildNext, 400); return; }
+    const { first, last } = mapOrder(), left = (list) => list.filter(([id, mood]) => !World.built(id, mood));
+    const [now, ...then] = left(first);
+    if (now) World.prepare(...now, undefined, then.find(([id]) => !World.stands(id))?.[0]);
+    else if (Assets.paint(performance.now() + 6)) {
+      const [night] = left(last);
+      if (!night) { setTimeout(buildNext, 1000); return; }   // (all ready; other graphics settings may ask for more)
+      World.prepare(...night);
     }
     // (one turn a frame, right after it is drawn; a hidden tab has no frames)
     if (document.hidden) setTimeout(buildNext, 15); else requestAnimationFrame(buildNext);
   };
   setTimeout(buildNext, 600);
+  if (import.meta.env.DEV) import('./photos.js');   // (takes the menu's pictures: tools/ui/pictures.mjs)
   Weapons.prewarm();          // the first-person gloves, in idle slices
   Characters.prewarm();       // the soldiers' distant meshes and every gun's gloves, one piece per idle moment
 }

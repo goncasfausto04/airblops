@@ -3,8 +3,9 @@
  *
  * The loading screen is the first thing on the page (markup and styles are
  * inline in index.html, so it shows before any script runs). It covers the boot
- * up to the menu, and later a map that is chosen before the menu has got it
- * ready. Singleplayer never waits for the server.
+ * up to the menu, and later only the way into a match whose map the menu hasn't
+ * got ready yet: the map's picture and name, how far it is, and a tip. The menu
+ * itself never waits for a map. Singleplayer never waits for the server.
  *
  * Multiplayer does: a free Render instance sleeps after about 15 minutes without
  * players and takes up to a minute to wake. Net.wake() starts at boot, so it is
@@ -15,14 +16,20 @@
  *
  * API
  *   serverWait() -> { text, hint } | null   null once the server has answered (or offline)
- *   mapReady(id, name, then) -> bool        whether a map can show at once; false: the rest is done behind the loading
- *                                           screen (which says `name`), then `then` runs, back on the menu
+ *   bootProgress(part)                      the boot's bar, 0 to 1
+ *   await loadMap({ map, mood, mode, label }, wanted)   the rest of what a map needs, behind the loading screen, which
+ *                                           still shows at the end; false if `wanted()` stopped being true on the way.
+ *                                           mode: 'ffa' | 'zm' | 'ar'; label: the line over the map's name
+ *   mapLoading()                            whether that is going on: nothing is drawn and no other map is worked on
  *   await breathe()                         let the page draw and answer between two pieces of work
  *   await drawn()                           wait until what was just put on the page is on the screen
  */
+import { mapFor } from '../maps/index.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
+import { fetchPicture, loadingPicture } from './pictures.js';
+import { tipFor } from './tips.js';
 
 /** Typical cold start. */
 const EXPECTED_S = 60;
@@ -50,20 +57,39 @@ export const breathe = () => new Promise((go) => { queue.push(go); channel.port2
 /** Wait until the page has drawn what was just put on it (a hidden tab never does: not for long). */
 export const drawn = () => new Promise((go) => { requestAnimationFrame(() => requestAnimationFrame(go)); setTimeout(go, 150); });
 
-let loading = false;
-/** Whether a map can show at once; if not, the loading screen covers what is left to do of it, and `then` runs after. */
-export function mapReady(id, name, then) {
-  if (!loading && World.built(id)) return true;
-  if (!loading) loadMap(id, name, then);
-  return false;
+const $ = (id) => document.getElementById(id);
+let shown = 0;
+/** The bar, 0 to 1: a transform, so it glides on while a script is busy. It never goes back. */
+function progress(part, from = shown) {
+  shown = Math.max(from, Math.min(1, part));
+  const box = $('boot-progress'), percent = Math.round(shown * 100);
+  box.classList.remove('busy');
+  box.setAttribute('aria-valuenow', percent);
+  $('boot-bar').style.transform = `scaleX(${shown.toFixed(3)})`;
+  $('boot-part').textContent = `${percent}%`;
 }
-async function loadMap(id, name, then) {
+export const bootProgress = (part) => progress(part);
+
+let loading = false;
+export const mapLoading = () => loading;
+
+/** How long a turn of the work lasts, in milliseconds: nothing else is drawn meanwhile, but the page still answers. */
+const TURN = 40;
+export async function loadMap({ map, mood, mode, label }, wanted) {
   loading = true;
-  document.getElementById('boot-status').textContent = `Loading ${name}…`;
+  const pic = $('boot-pic'), url = loadingPicture(map, mood);
+  $('boot').dataset.mode = mode;
+  $('boot-label').textContent = label;
+  $('boot-title').textContent = mapFor(map).NAME;
+  $('boot-status').textContent = 'Loading…';
+  $('boot-hint').textContent = tipFor(mode);
+  pic.classList.remove('in');
+  pic.style.backgroundImage = url ? `url(${url})` : '';
+  fetchPicture(url).then(() => pic.classList.toggle('in', !!url));
+  progress(World.progress(map, mood), 0);
   UI.setScreen('loading');
   await drawn();
-  while (!World.prepare(id, World.mood(), 40)) await breathe();
+  while (wanted() && !World.prepare(map, mood, TURN)) { progress(World.progress(map, mood)); await breathe(); }
   loading = false;
-  UI.setScreen('menu');
-  then();
+  return wanted();
 }

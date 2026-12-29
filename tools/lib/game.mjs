@@ -3,6 +3,7 @@
  *
  *   const { browser, page, errors, threeUrl } = await openGame({ map: 'aeroporto', players: 8 });
  *   await equip(page, 'awp');
+ *   await loaded(page);                 // after a click on Deploy: the loading screen has gone
  *
  * The game must already be served: AIRBLOPS_URL (default http://localhost:5173, `npm run dev`, or
  * `npx vite` in client/ for an offline build). The page is opened with ?debug (window.airblops) and
@@ -19,6 +20,9 @@ import puppeteer from 'puppeteer-core';
 
 export const GAME_URL = process.env.AIRBLOPS_URL || 'http://localhost:5173';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/** Wait until the opening or loading screen (#boot) has gone. */
+export const loaded = (page, timeout = 60000) => page.waitForFunction(() => document.getElementById('boot').hidden, { timeout });
 
 export async function openGame({ width = 1280, height = 720, map = 'ponte', mode = 'FFA', players = 1, quality = 'HIGH', start = true, server = '', admin = true, storage = null, trace = false } = {}) {
   const browser = await puppeteer.launch({ browser: 'firefox', executablePath: process.env.FIREFOX || '/usr/bin/firefox', headless: true });
@@ -38,6 +42,7 @@ export async function openGame({ width = 1280, height = 720, map = 'ponte', mode
   for (const t0 = Date.now(); !(await page.evaluate(() => !!(window.airblops && window.airblops.World))); await sleep(100)) {
     if (broken || Date.now() - t0 > 30000) { await browser.close(); throw new Error(`the game did not load: ${broken || 'nothing after 30 s'}`); }
   }
+  await loaded(page);
   const threeUrl = await page.evaluate(() => performance.getEntriesByType('resource').map((e) => e.name).find((n) => n.includes('/deps/three.js')));
   await sleep(2000);
   if (start) {
