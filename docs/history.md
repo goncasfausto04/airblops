@@ -1267,6 +1267,20 @@ explains them). Add a round here after each piece of work.
   - Checked: on the committed files alone (others' work was in the same folder), `ui/attachments.mjs` 54 of 54, `ui/servers.mjs` 21 of 21, `ui/keys.mjs` 31 of 31, `npm run check` (84 and 8 tests pass, build). Before the amber bar, `match/botmatch.mjs ponte` at 60 fps with no page errors. Pictures of the death card, the class screen alone and on a server, and the respawn.
   - Not checked: two real players, a bot match at the airport, and pictures of the zombies and arena death cards.
 
+143. **Round 142.** The last step of the Oriente in `todo.md`: zombies on the station. Section 3's zones didn't exist yet; asked about the order, the user chose "Oriente first, with zones".
+  - **Zones, for any map:** `zones` in a places file names the door that opens each area, and entries, racks, crate spots, perks and the bench carry `zone`. `pickEntry` (`horde.js`) and the crate use only open ones (`zoneOpen` in `stations.js`). Places also take `y`, since the platforms are 0.42 m up. The bridge and the airport have no zones yet.
+  - **The station** (`places/oriente.js`): start shut on the south platform; `centro` costs 1000, `norte` 1250; the overhaul machine is in the café. The rows of trains are the walls: piles in their doorways and gaps, `boards` over the windows, `fences` of mesh along the roofs. A fence's solid goes up to 12 m because the roofs can be climbed from the cover beside them; bullets pass. A fence must stand flush with the roof's edge: 2 cm in from it left a sliver to perch on where no zombie could follow.
+  - **Night:** `glassMood` (`oriente/tree.js`) darkens the unlit roof glass, and `oriente/night.js` adds lit windows, fires and red beacons in two draw calls, with no lights and no fog (night fog hides everything past about 60 m).
+  - **Footbridge routes** got a point at the head of the stairs (`gameplay.js`): zombies didn't reach the deck over the south platform without it.
+  - **Climbing, every map:** `climbSpot` missed a ledge when the player hung over its corner. It now measures from floor really under the player (`overLedge`) and looks for the ledge at 0.5, 0.75 and 1 m.
+  - **Flicker, every map:** a pile's crossed planks lay in one plane, which showed on the station's 4 m piles. They are staggered by 4 mm, and so are the boards of neighbouring windows.
+  - `ZOMBIES_MAPS` has `oriente`; `PROTOCOL_VERSION` 21 to 22, so Vercel and Render must both be redeployed. The briefing's zombies can stand on a floor off the ground (a fourth value in `ZM_MENU` poses).
+  - New: `match/zones.mjs [map]`, a flood fill of everywhere a player can get with the doors shut and then opened one by one.
+  - Also asked for on approval, as plans in `todo.md`: rebuildable barricades, and slower money. Today every bullet that hits pays 10, so an MP5K earns 280 for a round 10 zombie and an AWP 90.
+  - Checked: `zones.mjs` ok on all three maps. A player held on high spots: all 37 with the doors shut were reached or fixed (3 failed first: the corner and two slivers), and 60 of 60 sampled from 180 with both open. `botmatch.mjs` in zombies on the three maps and free-for-all on the station, `routes.mjs`, `melee.mjs`, `perks.mjs` for the four perks and `overhaul.mjs`: no failures or page errors. `flicker.mjs oriente` at night and 765 more views round the shut doors: 0 seen to flicker. Server tests pass (4 skipped), build. Pictures on HIGH and LOW, by day, and of the briefing.
+  - Two browsers running long zombies games at once made the horde stand still after about a minute; one alone never did. Run such harnesses one at a time.
+  - Not checked: co-op on this map with two real players, late rounds, and whether the prices feel right.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.

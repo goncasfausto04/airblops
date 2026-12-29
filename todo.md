@@ -8,11 +8,10 @@ Who asked: *(playtest)* friends, on 2026-12-22; *(friends)* friends, later, adde
 |---|---|---|
 | 1 | [Graphics](#1-graphics) | Vehicles, characters, maps and light effects. **Next up** |
 | 2 | [Guns](#2-guns) | Models, handling and wallbangs |
-| 3 | [Zombies](#3-zombies) | Co-op, new layouts, difficulty and looks |
+| 3 | [Zombies](#3-zombies) | Slower money, barricades, new layouts, difficulty and looks |
 | 4 | [Bots and multiplayer](#4-bots-and-multiplayer) | Smarter bots, smoother players |
 | 5 | [Sound](#5-sound) | Every sound redone, one family at a time |
 | 6 | [Performance ideas](#6-performance-ideas) | Only when a measurement shows the need |
-| 7 | [Estação do Oriente](#7-estação-do-oriente) | Zombies on the new map |
 | 8 | [Classes and killstreaks](#8-classes-and-killstreaks) | Your own loadouts, and better kill rewards |
 | 9 | [Gun game](#9-gun-game) | A new mode: every kill gives you the next gun |
 
@@ -42,19 +41,43 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 
 ## 3. Zombies
 
+### Slower money: kills pay, hits don't
+
+Asked for on 2026-12-29: money still comes too fast, and a weak gun earns much more than a strong one. Every bullet that hits pays 10 (`hitPoints` in `zombies/rules.js`) on top of the kill, so the more bullets a zombie takes, the more it pays, and it gets worse every round as their health grows. Worked out from the rules, with body shots only:
+
+| | One zombie, round 1 | Round 10 | Round 20 | Alone, earned by the end of round 10 |
+|---|---|---|---|---|
+| MP5K | 100 | 280 | 480 | 24,400 |
+| M4A1 | 100 | 250 | 410 | 21,600 |
+| AWP | 70 | 90 | 110 | 10,000 |
+
+Buying everything that matters in the station (both doors, the four perks, two overhauls, an M4A1) costs about 21,500. This needs no new layouts, so it can be done at any time, before the barricades if possible.
+
+- [ ] **1. Only kills pay.** Take out the points per hit. A kill pays the same with every gun and in every round: first try today's 60 for the body, 100 for the head, 130 for the knife and 50 for a blast. That gives about 7,600 by the end of round 10 with body shots and 12,300 with headshots, so aiming well is what earns more, not a weak gun. Damage without a kill shows the hit marker but no points.
+- [ ] **2. Co-op.** With only kills paying, whoever lands the last bullet takes it all. Decide with the user: nothing for the others (simplest), or a small assist, for example 20 for anyone who did at least a third of the damage. The host already knows who hit what, but an assist would need a message (bump `PROTOCOL_VERSION`).
+- [ ] **3. Make the prices make sense.** Set them by the round in which they should be affordable, not one by one. First idea: a first gun in rounds 1 to 2, the first door by round 4, the first perk by round 6 or 7, the first overhaul around round 10 to 12, and everything not before round 18 to 20. Check the starting 500, doors, wall guns, crate (950), perks, overhaul (5,000), buying back a teammate (2,000), Kaboom (400 for everyone) and Double Points against that. Bloaters have 2.5 times the health: they should pay a bit more than a walker.
+- [ ] **4. Check it.** Add a harness that prints points per zombie and per round for every gun, and fails if a weaker gun earns more. Lower the server's limit on a run's points to match (`pointsPerZombie` in `server/src/runs.js`, which still counts 10 a bullet) and its tests. Change the briefing's "Hits and kills pay" and the patch notes. Then play it alone and with friends. Old records keep their points: the table goes by round first.
+
 ### Start small and win ground
 
-Like the zombies in Call of Duty: start shut in a small place, hold and repair its barricades, and pay to open more of the map as the rounds go on. The airport starts inside the A350 and the bridge inside one of the houses. Use our own layouts, names and barricades, never a copy of an existing map.
+Like the zombies in Call of Duty: start shut in a small place, hold and repair its barricades, and pay to open more of the map as the rounds go on. The Oriente already works this way (round 142), except for the barricades. The airport will start inside the A350 and the bridge inside one of the houses. Use our own layouts, names and barricades, never a copy of an existing map.
 
-Today players start in the open with most of the map free, and the A350, the houses' upper floors and the bus's upper deck are the paid areas. The places are in `zombies/places/`; debris doors already exist in `zombies/stations.js`.
+On those two maps players still start in the open with most of the map free, and the A350, the houses' upper floors and the bus's upper deck are the paid areas. The places are in `zombies/places/`; debris doors already exist in `zombies/stations.js`.
 
 Do the steps in order, and leave the final balance ("Difficulty" below) until the new layouts can be played.
 
 - [ ] **1. Agree the zones.** Sketch both maps: start, zones, what opens what, prices, barricades, and where the guns, perks, crate and overhaul bench go. Decide whether this replaces the current zombies mode (suggested, so there is only one to balance) or sits beside it. First idea to discuss:
   - **Aeroporto:** A350 cabin → jet bridge → apron → hangar. The cabin's four open doors (jet bridge, slide, stairs truck, catering truck) become the first barricades. The bench and Armour Plating move out of the cabin, to somewhere players must earn.
   - **Ponte:** Casa Alfa's ground floor → its upper floor and the nearby deck → the middle of the bridge and the bus → Casa Bravo. The first house's windows and doors become the first barricades.
-- [ ] **2. Zones.** Give each map zones in its places file, opened by paid doors. Zombies come in only through entries that lead to open zones. Closed zones must be sealed: no jumping, squeezing or climbing round them, for players or zombies. Sync open zones to players who join late.
-- [ ] **3. Barricades.** Zombies stop at a barricade, tear it off piece by piece, then climb through. Players hold the use key to repair it for points, with a limit per round. The host decides the state; send it as events, sync newcomers and bump `PROTOCOL_VERSION`. Try it on one A350 door first.
+- [ ] **2. Zones.** Give each map zones in its places file, opened by paid doors. Zombies come in only through entries that lead to open zones. Closed zones must be sealed: no jumping, squeezing or climbing round them, for players or zombies. Sync open zones to players who join late. *The code is ready, made for the Oriente: `zones` in a places file, and `tools/match/zones.mjs` checks that they are sealed. What is left is the zones of these two maps.*
+- [ ] **3. Barricades you can rebuild.** Asked for again on 2026-12-29, "like in COD zombies": boarded windows that some of the zombies come through. On all three maps, with our own look and names. Before building, agree which windows on each map. In steps:
+  - **a. One window that works, in the Oriente,** since its zones exist. Look first at the command post on the south platform, and at the burnt intercity's boarded windows. A window has six planks. A zombie walks up to it outside, tears off a plank every second or two, and climbs in once they are all gone. A few can work at one window; the rest wait behind. Someone standing right against it can be hit through the gaps, and players can shoot out through them.
+  - **b. Only some come that way.** Give entries a new kind, `window`, beside `climb`, `walk` and `rise`, with `zone` like the others. Set their share (first try: about half the round), so the other ways in still matter and nobody can hold the map by watching windows. An open window lets zombies in without stopping.
+  - **c. Rebuilding.** Hold the use key near a window to put the planks back one at a time (about a second each), as long as no zombie is climbing through. Each plank pays 10, up to a limit per round (first try: 50, more in later rounds), so it helps when you are broke but can't be farmed. Do this after "Only kills pay", so the numbers are set once.
+  - **d. Online.** The host decides when a plank goes or comes back. Send each change as an event, give newcomers the state of every window (`syncNewcomers`), keep it when the host leaves, and bump `PROTOCOL_VERSION`. Two people repairing one window must not both be paid for the same plank.
+  - **e. Feel.** Planks that crack, fall and are nailed back, each with its sound, and a warning when a window behind you is being torn open. Perhaps a power-up that rebuilds every window. No new lights, and one draw call per map for the planks if possible.
+  - **f. The rest.** Windows for the Oriente's other platforms; the airport's and the bridge's come with their layouts (steps 4 and 5).
+  - **Check:** players never get out through a window, even with no planks (`match/zones.mjs`); a zombie never gets stuck outside; and a round always ends.
 - [ ] **4. Aeroporto.** Build the agreed layout, starting in the A350. Check that four players and a horde fit in the aisles.
 - [ ] **5. Ponte.** Build the agreed layout, starting in the house. Keep the houses' free-for-all cover and routes unchanged.
 - [ ] **6. Pacing and balance.** Tune prices, repair points, spawn rate and early rounds so the first door opens after a few rounds and the whole map isn't open too soon. Play it solo and with friends. Update the briefing and round 1 texts.
@@ -99,12 +122,6 @@ Test these when profiling shows a bottleneck.
 - **Rendering.** Try simpler shadow casters, skip unseen zombie geometry and hide idle effects. Preserve off-screen shadows and hit detection.
 - **Simulation.** Index nearby colliders and skip redundant bot sight checks.
 - **Automatic quality.** Test weaker GPUs, starting with the airport (never tried on one), and late waves. Check whether lowering resolution actually improves frame pacing.
-
-## 7. Estação do Oriente
-
-*(friends)* The map is out for free-for-all (rounds 131 to 138). The numbers are in `client/src/maps/oriente/layout.js`.
-
-- [ ] **Zombies.** After the zones and barricades in section 3, so it isn't built twice. South platform (start) → burnt intercity → centre platform → suburban train or footbridge → north platform, with the overhaul machine in the café. The roof's glass is unlit (`oriente/tree.js`), so give it a night colour. The city outside is a black outline at night: a few lit windows or fires would help (`oriente/city-kit.js`). Add the map to `ZOMBIES_MAPS` only once it has its places file: without one it silently becomes `ponte`.
 
 ## 8. Classes and killstreaks
 
