@@ -102,9 +102,9 @@ Test these when profiling shows a bottleneck.
 
 ## 7. Estação do Oriente
 
-*(friends)* The map is out for free-for-all (rounds 131 to 137). The numbers are in `client/src/maps/oriente/layout.js`.
+*(friends)* The map is out for free-for-all (rounds 131 to 138). The numbers are in `client/src/maps/oriente/layout.js`.
 
-- [ ] **Zombies.** After the zones and barricades in section 3, so it isn't built twice. South platform (start) → burnt intercity → centre platform → suburban train or footbridge → north platform, with the overhaul machine in the café. The roof's glass is unlit (`oriente/tree.js`), so give it a night colour. The city outside is a black outline at night: a few lit windows or fires would help (`oriente/city.js`). Add the map to `ZOMBIES_MAPS` only once it has its places file: without one it silently becomes `ponte`.
+- [ ] **Zombies.** After the zones and barricades in section 3, so it isn't built twice. South platform (start) → burnt intercity → centre platform → suburban train or footbridge → north platform, with the overhaul machine in the café. The roof's glass is unlit (`oriente/tree.js`), so give it a night colour. The city outside is a black outline at night: a few lit windows or fires would help (`oriente/city-kit.js`). Add the map to `ZOMBIES_MAPS` only once it has its places file: without one it silently becomes `ponte`.
 
 ## 8. Classes and killstreaks
 
