@@ -8,8 +8,9 @@ import js from '@eslint/js';
 import globals from 'globals';
 
 export default [
-  // .github holds other tools' scripts (git-ignored runtimes among them), not the game's code
-  { ignores: ['**/node_modules/**', '**/dist/**', '.github/**'] },
+  // .github holds other tools' scripts (git-ignored runtimes among them), not the game's code;
+  // .claude/worktrees holds agents' temporary copies of the repo
+  { ignores: ['**/node_modules/**', '**/dist/**', '.github/**', '.claude/worktrees/**'] },
   js.configs.recommended,
   {
     files: ['client/**/*.js'],
