@@ -1,10 +1,40 @@
 # Airblops sound review and plan
 
-22 December 2026 · Proposal only
+## Listening test
 
-The first listening test should put you inside the A350. The wind dulls as you step inside. A hand scrapes the stairs outside, then stops. A short breath and two uneven footfalls tell you something made it into the cabin. The swing should be audible even if you dodge. Every nearby sound in this sequence belongs to an actual zombie.
+On 29 December 2026 the user chose **C in all four rows**. A used the current sounds, B used new synthesis and C blended CC0 recordings with synthesis. These lossless mono references preserve what the user heard. The three versions in each row were matched by their loudest 400 ms. Set gameplay levels separately in the full mix.
 
-## What the review found
+| Selected reference | What to keep | CC0 recordings used in the test |
+|---|---|---|
+| [Zombie groan](audio/voice-c.flac) | A soft start, a low voice and a broken exhale. Keep the runner and sprinter cries low and occasional. | [Breviceps](https://freesound.org/people/Breviceps/sounds/445994/) and [PaulMorek](https://freesound.org/people/PaulMorek/sounds/196719/) |
+| [M4A1 single](audio/rifle-c.flac) and [eight shots](audio/burst-c.flac) | A recorded crack over a fixed-pitch thump, the mechanical action and short reflections. The burst spaces shots 82 ms apart. | [_Linus_Sebastian’s M16A1](https://freesound.org/people/_Linus_Sebastian/sounds/492731/) varied over the burst |
+| [Concrete footsteps](audio/walk-c.flac) | Recorded shoe contact with a separate heel, sole and scuff. Trigger each step with movement. | [FOSSarts](https://freesound.org/people/FOSSarts/sounds/740419/) |
+
+The game uses individual takes. The four reference files above stay outside the client bundle.
+
+## Gun sound sources
+
+The following CC0 recordings were edited for the game on 29 December 2026. Each link goes to the uploader and licence on Freesound. Only the short edited layers in [clips](../client/src/audio/clips) ship with the game.
+
+| Bundled WAVs | Source | Use |
+|---|---|---|
+| rifle1–4 | [_Linus_Sebastian, M16A1](https://freesound.org/people/_Linus_Sebastian/sounds/492731/) | Four variations from the C listening test. Each combines the same recorded shot with a different pressure wave, action, crack and short reflections. The AUG and M249 vary the speed, weight and action. |
+| pistol | [vabadus, M9](https://freesound.org/people/vabadus/sounds/151065/) | A short, filtered shot under the USP, Glock 17 and MP5K. |
+| sniper | [LeMudCrab, rifle](https://freesound.org/people/LeMudCrab/sounds/163460/) | The AWP and a shorter, faster Desert Eagle. |
+| shotgun | [Kobrakon47, Saiga](https://freesound.org/people/Kobrakon47/sounds/569309/) | The M870 report. Its pump and hull ejection follow the animation separately. |
+| dry, latch | [TampaJoey, trigger](https://freesound.org/people/TampaJoey/sounds/588733/) and [magazine](https://freesound.org/people/TampaJoey/sounds/588734/) | Short contacts mixed with the moving parts, empty trigger, feed cover and cell latch. |
+
+The nine 32 kHz mono PCM files total 161,622 bytes and add about 131 kB to the gzipped production script. Vite embeds them so singleplayer can play the first shot offline. The Zephyr discharge, turbine and landing crackle are synthesised. Suppressed shots still use their own synthesis.
+
+For review, run `audio/compare.mjs` from `tools/` against the previous version and try the M4A1 and MP5K bursts on headphones and laptop speakers. Compare a single AWP shot outside and in the cabin, then the M249 cover and Zephyr cell swap. The listening page matches each pair by its loudest 400 ms except the full-volume Mix rows. Check the printed levels for the actual gameplay balance.
+
+## Next listening test
+
+Follow [section 5 of the to-do list](../todo.md#5-sound) for the order. Start with the mix on the apron and inside the A350. The wind dulls as you step inside. A hand scrapes the stairs outside, then stops. A short breath and two uneven footfalls tell you something made it into the cabin. The swing should be audible even if you dodge. Every nearby sound in this sequence belongs to an actual zombie.
+
+## Original review · 22 December 2026
+
+The measurements below predate round 102, which balanced blasts, grouped kill tones, spaced out cries and groans and added climb and rise cues. See [the round history](history.md) for the changes.
 
 I traced the sound triggers and reviewed the procedural effects, spatial mix, music, night ambience and browser speech. Firefox offline renders provide measurements. I couldn't listen. Music, the changing night soundscape and speech were reviewed in code only. These are isolated samples of randomized sounds, so the numbers describe individual takes.
 
@@ -14,7 +44,7 @@ I traced the sound triggers and reviewed the procedural effects, spatial mix, mu
 - **Repetition.** In the rendered kill cue, about 76% of signal energy fell between 2 and 5 kHz. A bloater chain can play that same cue once per credited kill at the same instant. This is a stronger candidate for fatigue than a rare bright pin pull.
 - **Space.** One shared 1.9-second reverb serves all maps. Shots already have indoor reflections and muffling. Most other sounds use distance and stereo pan alone. A sound directly ahead and one directly behind can have identical pan.
 
-## Work in order
+## Design notes by family
 
 ### 1. Make room for warnings
 
@@ -48,7 +78,7 @@ Keep daytime backgrounds low enough for competitive footsteps. At night, let the
 
 | Family | First change to test |
 |---|---|
-| Guns and Zephyr | Keep generated reports, approved suppressors, near/far takes and Zephyr's electrical identity. Compare sustained SMG and M249 bursts for repeated tails. Check sniper, shotgun, rifles and pistols indoors and outside. |
+| Guns and Zephyr | Start with the selected M4A1 sound. Keep approved suppressors, near/far takes and Zephyr's electrical identity. Compare sustained SMG and M249 bursts for repeated tails. Check sniper, shotgun, rifles and pistols indoors and outside. |
 | Handling | Give pistol, rifle and belt-fed reloads different mass and latch sounds at existing animation events. Retain bolt, slide release, pump and shell timing. Soften repeated dry clicks and vary switch cloth and casing bounce by surface. |
 | Movement | Build on concrete, wood, glass, metal and fabric. Vary heel/toe spacing with pace. Carry material into slides and keep jump, crawl and landing proportional to effort. Verify the intended quiet-class advantage for remote listeners before changing balance. |
 | Impacts and projectiles | Keep the first strike clear. Thin repeated metal rings, ricochets and glass showers. Check near-miss whiz consistency for bot and human fire. Give grenade throws their own cloth release in place of the knife slash. Vary bounces by surface. Keep knife inspection, strikes and shuriken distinct. |
