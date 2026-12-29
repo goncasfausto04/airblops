@@ -1,6 +1,7 @@
 /**
  * Bakes what stands round Oriente station into client/src/maps/oriente/city-data.js: the real buildings (outline, height,
- * kind), the streets, grass and trees by the station, the river's bank and the land rising to the west. city.js draws it.
+ * kind), the streets, grass and trees by the station, the river's bank and the land rising to the west. city.js draws it
+ * (landmarks.js draws what has a shape of its own).
  *
  * Sources: OpenStreetMap via the Overpass API (© OpenStreetMap contributors, ODbL) and SRTM heights via Open Topo Data,
  * fetched once into a cache folder. Everything is at its real size and place (x along the tracks, +X the real south).
@@ -26,7 +27,7 @@ const COS = Math.cos(TURN), SIN = Math.sin(TURN);
 const project = ({ lat, lon }) => { const e = (lon - LON) * M_LON, s = (LAT - lat) * M_LAT; return [COS * e - SIN * s + AT[0], SIN * e + COS * s + AT[1]]; };
 const unproject = (x, z) => { const a = x - AT[0], b = z - AT[1]; return [LAT - (COS * b - SIN * a) / M_LAT, LON + (COS * a + SIN * b) / M_LON]; };
 
-const STREET = -9, STOREY = 3.4, REACH = 1400, PAINT = 320;   // PAINT: how far out the streets are painted (city.js PAINT)
+const STREET = -9, STOREY = 3.4, REACH = 1400, PAINT = 320;   // PAINT: how far out the streets are painted (city-kit.js PAINT)
 const VIADUCT = [-34, 46], NEAR_TRACKS = (x, z) => Math.abs(x) < 720 && z > -34 && z < 50;
 const { overpass, dem } = downloads(CACHE);
 const box = '(38.7538,-9.1130,38.7830,-9.0900)', ask = async (file, body) => JSON.parse(await overpass(file, `[timeout:120];(${body});out body geom;`)).elements;
@@ -62,9 +63,11 @@ const landAt = (x, z) => {
 
 // ---- The buildings ----
 /** Heights in metres that the map data lacks, by OpenStreetMap id: rough, from the buildings' storeys. */
-const TALL = { 1257356537: 52, 1257356538: 8, 817654090: 31, 215498387: 30, 215498384: 28, 174645301: 26, 174645304: 26, 241509475: 14, 39735035: 26, 821643074: 15, 821643075: 15, 821643076: 15, 821643077: 15, 821784762: 32, 1015870544: 24, 240816973: 19 };
-const KIND = { flats: 0, office: 1, glass: 2, plain: 3, tower: 4, vault: 5, arena: 6 };
-const SHAPED = { 1015870543: 'tower', 240817325: 'tower', 1015870544: 'vault', 821784762: 'arena', 1257356537: 'glass', 868218312: 'glass' };
+const TALL = { 1257356537: 52, 1257356538: 8, 817654090: 42, 215498387: 30, 215498384: 28, 174645301: 26, 174645304: 26, 241509475: 14, 39735035: 26, 821643074: 15, 821643075: 15, 821643076: 15, 821643077: 15, 821784762: 32, 1015870544: 22, 240816973: 14 };
+const KIND = { flats: 0, office: 1, glass: 2, plain: 3, tower: 4, vault: 5, arena: 6, mast: 7, mall: 8, tivoli: 9, vodafone: 10, ktower: 11, podium: 12, moxy: 13, mythos: 14, expo: 15, hotel: 16 };
+const BLOCK = 3;   // (kinds up to this are ordinary buildings, city.js; the rest are in landmarks.js)
+const SHAPED = { 1015870543: 'tower', 240817325: 'tower', 1015870544: 'vault', 821784762: 'arena', 868218312: 'glass', 1387098203: 'mast', 240816973: 'mall',
+  824043643: 'tivoli', 3257104: 'vodafone', 1257356537: 'ktower', 1257356538: 'podium', 817654090: 'moxy', 215498387: 'mythos', 215498386: 'expo', 826047814: 'hotel' };
 const OFFICE = new Set([868218315, 11855423]);
 const all = [];
 for (const el of await ask('buildings.json', `way["building"]${box};relation["building"]${box};way["building:part"]${box};`)) {
@@ -79,7 +82,7 @@ for (const el of await ask('buildings.json', `way["building"]${box};relation["bu
 }
 // A tower on a podium starts on its roof, and a part no taller than what it stands in isn't needed
 all.sort((a, b) => a.top - b.top);
-for (const b of all) for (const a of all) if (a !== b && a.size > b.size && b.kind < 4 && inside(a.p, [b.x, b.z])) { if (a.top >= b.top) b.gone = true; else b.foot = Math.max(b.foot, a.top); }
+for (const b of all) for (const a of all) if (a !== b && a.size > b.size && !(b.kind > BLOCK && b.kind <= KIND.mall) && inside(a.p, [b.x, b.z])) { if (a.top >= b.top) b.gone = true; else b.foot = Math.max(b.foot, a.top); }
 const town = all.filter((b) => !b.gone && b.d < REACH);
 [[AIRBUS.outline, 28], [AURA.outline, AURA.main]].forEach(([p, top]) => { const [x, z] = middle(p); town.push({ hides: true, p, x, z, d: Math.hypot(x, z), top }); });
 town.sort((a, b) => a.d - b.d);
@@ -104,7 +107,7 @@ for (const [ex, ey, ez] of EYES) {
     if (shows > 2 && !b.hides) seen.add(b);
   }
 }
-const BLOCKS = [...seen].map((b) => { const p = simple([...b.p, b.p[0]], b.kind > 3 ? 0.6 : b.d < 350 ? 1.2 : 3).slice(0, -1); return p.length < 3 ? [] : [b.kind, Math.round(b.foot), Math.round(b.top), p.length, ...whole(p)]; });
+const BLOCKS = [...seen].map((b) => { const p = simple([...b.p, b.p[0]], b.kind > BLOCK ? 0.6 : b.d < 350 ? 1.2 : 3).slice(0, -1); return p.length < 3 ? [] : [b.kind, Math.round(b.foot), Math.round(b.top), p.length, ...whole(p)]; });
 
 // ---- Streets, grass and trees by the station ----
 const near = (p) => p.some(([x, z]) => Math.abs(x) < PAINT && Math.abs(z) < PAINT), under = (t) => +t.layer < 0 || t.tunnel === 'yes';
@@ -120,7 +123,7 @@ const SHORE = coast.filter((q, i) => !i || Math.floor(q[0] / 300) !== Math.floor
 // ---- Checks, then the file ----
 const [cx, cz] = project({ lat: 38.76781332214606, lon: -9.098975560368006 });
 if (Math.hypot(cx, cz) > 0.5) fail(`the platforms' middle lands at ${cx.toFixed(1)}, ${cz.toFixed(1)}`);
-if (['tower', 'tower', 'vault'].some((k) => !BLOCKS.some((b) => b[0] === KIND[k])) || BLOCKS.length < 60) fail('the towers, the mall or most of the town is missing');
+if (['tower', 'vault', 'mall', 'tivoli', 'vodafone', 'ktower'].some((k) => !BLOCKS.some((b) => b[0] === KIND[k])) || BLOCKS.length < 60) fail('the towers, the mall or most of the town is missing');
 if (SHORE.length < 6 || ROADS.length < 20) fail('no river bank or no streets');
 const out = Object.entries({ BLOCKS, ROADS, GRASS }).map(([k, v]) => [k, v.flat()]).concat([['TREES', whole(TREES)], ['SHORE', whole(SHORE)], ['LAND', LAND]]);
 const text = `/**

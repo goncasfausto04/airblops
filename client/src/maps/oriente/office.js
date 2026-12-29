@@ -5,7 +5,8 @@
  * Nobody comes nearer than 100 m and everybody looks from the same side, so the slats are painted as they show from the
  * station: each one's side, its front edge, then the glass that is left. Real ones would be a pixel wide and shimmer.
  * One picture holds every kind of wall (a row each, going round sideways), so both buildings are one material.
- * Only the walls the station can see exist. No colliders, no shadows.
+ * Only the walls the station can see exist. No colliders, no shadows. The office's sign is a picture of its own,
+ * standing off the fins as the real letters do, and bigger than they are so that it can be read from the platforms.
  *
  * API: office(B)
  */
@@ -163,6 +164,41 @@ function plant(B, outline, h0, h1, round) {
   solid(B, outline, h0 + 0.8, h1, CREAM, round);
 }
 
+/**
+ * The sign's letters, 1 high and standing at y = 1: the width and the drawing of each, in plain strokes (no font, which
+ * may be missing). `T` is a stroke's thickness.
+ */
+const T = 0.21, LETTERS = {
+  A: [1.06, (c) => { c.moveTo(0.02, 1.02); c.lineTo(0.53, 0.02); c.lineTo(1.04, 1.02); c.moveTo(0.24, 0.72); c.lineTo(0.82, 0.72); }],
+  I: [T, (c) => { c.moveTo(T / 2, 0); c.lineTo(T / 2, 1); }],
+  R: [0.78, (c) => { c.moveTo(T / 2, 1); c.lineTo(T / 2, T / 2); c.lineTo(0.42, T / 2); c.arc(0.42, 0.335, 0.23, -Math.PI / 2, Math.PI / 2); c.lineTo(T / 2, 0.565); c.moveTo(0.38, 0.565); c.lineTo(0.68, 1.02); }],
+  B: [0.76, (c) => { c.moveTo(0.4, T / 2); c.arc(0.4, 0.295, 0.19, -Math.PI / 2, Math.PI / 2); c.lineTo(T / 2, 0.485); c.moveTo(0.4, 0.485); c.arc(0.445, 0.69, 0.205, -Math.PI / 2, Math.PI / 2); c.lineTo(T / 2, 0.895); c.lineTo(T / 2, T / 2); c.lineTo(0.42, T / 2); }],
+  U: [0.82, (c) => { c.moveTo(T / 2, 0); c.lineTo(T / 2, 0.59); c.arc(0.41, 0.59, 0.305, Math.PI, 0, true); c.lineTo(0.82 - T / 2, 0); }],
+  S: [0.72, (c) => { c.moveTo(0.64, 0.2); c.bezierCurveTo(0.5, 0.07, 0.13, 0.05, 0.13, 0.29); c.bezierCurveTo(0.13, 0.54, 0.61, 0.44, 0.61, 0.71); c.bezierCurveTo(0.61, 0.96, 0.2, 0.94, 0.05, 0.77); }]
+};
+/** A word in white letters `h` high on the wall facing the station at x, from z on, its foot at y. */
+function sign(B, word, x, y, z, h) {
+  const W = 1024, H = 256, gap = 0.2, m = 0.14, wide = [...word].reduce((s, c) => s + LETTERS[c][0] + gap, -gap), k = Math.min(W / (wide + m * 2), H / (1 + m * 2));
+  const map = Assets.canvasTex(W, (ctx) => {
+    // (the clear part is white too, or the letters' edges would turn dark in the small sizes)
+    ctx.fillStyle = 'rgba(255,255,255,0.004)'; ctx.fillRect(0, 0, W, H);
+    ctx.setTransform(k, 0, 0, k, k * m, k * m); ctx.lineWidth = T; ctx.lineJoin = 'miter';
+    for (const [side, fill] of [[0.045, '#5f5a4c'], [0, '#ffffff']]) {   // (the letters' depth, then their faces)
+      let at = 0;
+      for (const c of word) {
+        ctx.save(); ctx.translate(at + side, side); ctx.beginPath(); ctx.rect(-0.05, 0, LETTERS[c][0] + 0.1, 1); ctx.clip();
+        ctx.beginPath(); LETTERS[c][1](ctx); ctx.strokeStyle = fill; ctx.stroke(); ctx.restore();
+        at += LETTERS[c][0] + gap;
+      }
+    }
+  }, { height: H, clamp: true });
+  const mat = new THREE.MeshStandardMaterial({ map, transparent: true, depthWrite: false, roughness: 0.5, emissive: 0xffffff, emissiveMap: map, emissiveIntensity: 0.32 }), w = W / k * h, t = H / k * h;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, t), mat);
+  face.position.set(x, y + h + m * h - t / 2, z - m * h + w / 2); face.rotation.y = -Math.PI / 2;
+  face.userData.noLight = true;
+  B.mesh(face);
+}
+
 function airbus(B) {
   const { glass, terrace, corner, west, tower } = AIRBUS, [x0, z0] = corner.outline[0], x1 = corner.outline[1][0], x2 = AIRBUS.outline[1][0], back = corner.outline[2][1];
   // The street floor: glass set back under the slats, and the open way through to the courtyard with its one column
@@ -187,6 +223,7 @@ function airbus(B) {
   solid(B, grown(corner.outline, 0.22), corner.top, corner.top + 0.45, BRONZE);
   plain(B, new THREE.BoxGeometry(0.6, corner.top - glass, 0.6), BRONZE, x0 + 0.12, STREET + (corner.top + glass) / 2, z0 + 0.12);
   plant(B, [[210.5, 104], [227, 104], [227, 134], [210.5, 134]], corner.top + 0.45, 30.9, 5);
+  sign(B, 'AIRBUS', x0 - 0.35, STREET + AIRBUS.sign.foot, z0 + AIRBUS.sign.from, AIRBUS.sign.high);
   // The terrace: a pale edge, its planting
   solid(B, [[x1, z0 - 0.15], [x2 + 0.1, z0 - 0.15], [x2 + 3, tower.outline[0][1]], [x1, tower.outline[0][1]]], terrace, terrace + 0.35, 0x8f8870);
   for (let i = 0; i < 16; i++) {

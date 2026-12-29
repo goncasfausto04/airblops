@@ -194,13 +194,14 @@ export const STREET = -9;
  * photos, good to a metre. Its corner nearest the station is (203, 90.5). A glass street floor with an open way through
  * to the courtyard; two floors of close bronze slats along the whole street side, with a planted terrace on top; on them
  * three floors of wider fins at that corner (`corner`), six at the far end (`tower`); `west` is the block behind. Cream
- * plant rooms with round corners on the roofs. No sign on it in the photos from when it opened.
+ * plant rooms with round corners on the roofs. `sign` is AIRBUS in white letters on the corner's side facing the station,
+ * placed from a photo and made 1.7 times as big: its foot over the street, its start from the corner, its height.
  * AURA, dark red-brown slats over green glass, stands in front and hides its right-hand side, as it really does: a low
  * wing by the tracks (`wing`), and the tower behind it, whose top floor stands back from the far side by `setback`.
  */
 export const AIRBUS = {
   outline: [[203.1, 90.5], [280.7, 90.4], [291.3, 159.6], [203.3, 173.1]],
-  glass: 5.9, terrace: 16,
+  glass: 5.9, terrace: 16, sign: { foot: 17.2, from: 3.4, high: 2.4 },
   corner: { top: 28.5, outline: [[203.1, 90.5], [228.2, 90.5], [227.2, 139], [203.2, 139]] },
   west: { top: 31.7, outline: [[203.3, 148], [227.2, 144.2], [263.8, 138.5], [267, 163.4], [203.3, 173.1]] },
   tower: { top: 40.4, outline: [[259.8, 112.5], [284.1, 112.5], [291.3, 159.6], [267, 163.4], [263.8, 138.5]] },

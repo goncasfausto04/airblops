@@ -22,8 +22,10 @@ import { post } from './post.js';
 import { regional } from './regional.js';
 import { suburban } from './suburban.js';
 import { tracks } from './track.js';
+import { traffic } from './traffic.js';
 import { wagons } from './wagons.js';
 
+let moving = () => {};
 function* build(B) {
   B.setBounds(-HX, HX, -HZ, HZ);
   yield* solids(B); yield;
@@ -43,11 +45,13 @@ function* build(B) {
   outside(B); yield;
   yield* office(B); yield;
   yield* city(B); yield;
+  moving = traffic(B); yield;
   gameplayData(B); yield;
 }
 
 export const MapOriente = {
   ID: 'oriente', NAME, SHORT: 'Oriente', build,
+  update: (dt) => moving(dt),   // (what moves in the city outside)
   LABELS: [
     { text: 'Café', x: 18, z: -17.3 }, { text: 'Trains', x: -13, z: -5.9 }, { text: 'Escalators', x: 17, z: -2.9 },
     { text: 'Command post', x: -18, z: 13.6 }
