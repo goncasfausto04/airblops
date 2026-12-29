@@ -108,14 +108,15 @@
  * not simulate the match, so a clever cheat inside those limits still works.
  */
 
-/** v21: the Oriente station, for free-for-all servers.
+/** v22: zombies in the Oriente station.
+ * v21: the Oriente station, for free-for-all servers.
  * v20: `/account/run` and the ticket a zombies run is reported with; the server refuses impossible hits.
  * v19: guns dropped and picked up in co-op zombies (`gundrop`, `guntake`, `guntaken`).
  * v18: `buyback` in co-op zombies.
  * v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 21;
+export const PROTOCOL_VERSION = 22;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -233,7 +234,7 @@ export const SERVER_NAME_MAX_LENGTH = 24;
 /** Maps a free-for-all server can run, in menu order: the bridge, the airport and the Oriente station. */
 export const SERVER_MAPS = Object.freeze(['ponte', 'aeroporto', 'oriente']);
 /** Those zombies can be played on too (each needs its places: client/src/zombies/places/). */
-export const ZOMBIES_MAPS = Object.freeze(['ponte', 'aeroporto']);
+export const ZOMBIES_MAPS = Object.freeze(['ponte', 'aeroporto', 'oriente']);
 /** Arena 1v1 is always played in the office, by exactly two people (no bots on a server). */
 export const ARENA_MAP = 'escritorio';
 export const ARENA_PLAYERS = 2;

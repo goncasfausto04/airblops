@@ -38,6 +38,7 @@ import { World } from '../world/index.js';
 import { newLook } from './model.js';
 import { placesFor } from './places/index.js';
 import { CLIMB_SPEEDS, SPEEDS, ZM, speedTier, zombieHealth } from './rules.js';
+import * as St from './stations.js';
 
 const list = [];
 const index = new Map();       // id -> zombie
@@ -104,18 +105,20 @@ function entryPoints() {
   let e = entries.get(id);
   if (e) return e;
   e = placesFor(id).entries.map((p) => {
-    if (p.kind === 'rise') { const q = World.nearestFreePoint(p.x, p.z) || new THREE.Vector3(p.x, 0, p.z); return { kind: 'rise', x: q.x, z: q.z }; }
+    const { y = 0, zone } = p;
+    if (p.kind === 'rise') { const q = World.nearestFreePoint(p.x, p.z) || new THREE.Vector3(p.x, 0, p.z); return { kind: 'rise', x: q.x, y, z: q.z, zone }; }
     const land = World.nearestFreePoint(p.x1, p.z1) || new THREE.Vector3(p.x1, 0, p.z1);
-    return { kind: p.kind, x: p.x0, z: p.z0, land, top: p.top || 0, yaw: Math.atan2(-(land.x - p.x0), -(land.z - p.z0)) };
+    land.y = y;
+    return { kind: p.kind, x: p.x0, y: p.y0 ?? y, z: p.z0, land, zone, top: p.top || 0, yaw: Math.atan2(-(land.x - p.x0), -(land.z - p.z0)) };
   });
   entries.set(id, e);
   return e;
 }
 
-/** Pick an entry near the players, but not right next to one. */
+/** Pick an entry near the players, but not right next to one, in an area that is open (St.zoneOpen). */
 function pickEntry(players) {
   const standing = players.filter((p) => p.standing);
-  const all = entryPoints();
+  const all = entryPoints().filter((e) => St.zoneOpen(e.zone));
   const weights = all.map((e) => {
     const x = e.land ? e.land.x : e.x, z = e.land ? e.land.z : e.z;
     const d = standing.reduce((m, p) => Math.min(m, Math.hypot(p.pos.x - x, p.pos.z - z)), 99);
@@ -134,13 +137,13 @@ function spawn(round, players) {
   if (e.land) {          // over something (climb), or out of a door (walk)
     z.state = 'climb';
     const walk = e.kind === 'walk', dist = Math.hypot(e.land.x - e.x, e.land.z - e.z);
-    z.climb = { walk, x0: e.x, z0: e.z, x1: e.land.x, z1: e.land.z, top: e.top, t: 0, dur: walk ? dist / 1.1 + Math.random() * 0.6 : 1.8 + Math.random() * 0.5 };
-    z.pos.set(e.x, 0, e.z);
+    z.climb = { walk, x0: e.x, y0: e.y, z0: e.z, x1: e.land.x, y1: e.land.y, z1: e.land.z, top: e.top, t: 0, dur: walk ? dist / 1.1 + Math.random() * 0.6 : 1.8 + Math.random() * 0.5 };
+    z.pos.set(e.x, e.y, e.z);
     z.yaw = e.yaw;
   } else {
     z.state = 'rise';
     z.riseT = 0;
-    z.pos.set(e.x, 0, e.z);
+    z.pos.set(e.x, e.y, e.z);
     z.yaw = Math.random() * Math.PI * 2;
     z.anim.yOff = -1.7;
   }
@@ -269,13 +272,14 @@ function climbSpot(p) {
   climbBudget--;
   let found = null;
   if (p.y <= ZM.climbMax) {
+    const c = overLedge(p);
     for (const [r, n] of RINGS) {
       for (let i = 0; i < n && !found; i++) {
-        const a = i * Math.PI * 2 / n + r * 0.7, ux = Math.cos(a), uz = Math.sin(a), x = p.x + ux * r, z = p.z + uz * r;
+        const a = i * Math.PI * 2 / n + r * 0.7, ux = Math.cos(a), uz = Math.sin(a), x = c.x + ux * r, z = c.z + uz * r;
         if (!World.navFree(x, z)) continue;
         // the ledge: a surface just inside the column, toward p, within a metre of p's height
-        let top = ledgeAt(x - ux * 0.5, z - uz * 0.5, p.y);
-        if (top === null && r > 1.2) top = ledgeAt(x - ux * 1.0, z - uz * 1.0, p.y);
+        let top = null;
+        for (let k = 0.5; top === null && k <= Math.min(1, r); k += 0.25) top = ledgeAt(x - ux * k, z - uz * k, p.y);
         if (top === null || top < 1.0 || Math.abs(top - p.y) > 1.0) continue;
         // the column it climbs: nothing in the way from the knees to above its head on the ledge
         if ([[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([ox, oz]) => !walkClear(x + ox, 0.5, z + oz, x + ox, top + 1.9, z + oz))) continue;
@@ -288,6 +292,16 @@ function climbSpot(p) {
   if (climbs.size > 400) climbs.clear();
   climbs.set(key, found);
   return found;
+}
+
+/** p, or the nearest point with floor under it when p hangs over an edge or a corner. */
+function overLedge(p) {
+  if (ledgeAt(p.x, p.z, p.y) !== null) return p;
+  for (let i = 0; i < 16; i++) {
+    const r = i < 8 ? 0.2 : 0.35, a = i * Math.PI / 4, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r, y = ledgeAt(x, z, p.y);
+    if (y !== null && Math.abs(y - p.y) < 0.3) return { x, z };
+  }
+  return p;
 }
 
 /** Height of the surface something can stand on at (x, z), within 1.2 m of y; null if none. */
@@ -485,11 +499,11 @@ function update(dt, ctx) {
     if (z.state === 'climb') {
       const c = z.climb;
       c.t = Math.min(1, c.t + dt / c.dur);
-      z.pos.set(c.x0 + (c.x1 - c.x0) * c.t, c.top * 4 * c.t * (1 - c.t), c.z0 + (c.z1 - c.z0) * c.t);
+      z.pos.set(c.x0 + (c.x1 - c.x0) * c.t, c.y0 + (c.y1 - c.y0) * c.t + c.top * 4 * c.t * (1 - c.t), c.z0 + (c.z1 - c.z0) * c.t);
       a.climb = !c.walk && c.t < 0.75;
       a.speed = c.walk ? 1.1 : 1;
       a.phase += dt * (c.walk ? 3.4 : 5);
-      if (c.t >= 1) { z.state = 'chase'; z.pos.y = 0; z.velY = 0; a.climb = false; }
+      if (c.t >= 1) { z.state = 'chase'; z.pos.y = c.y1; z.velY = 0; a.climb = false; }
       continue;
     }
     if (z.state === 'rise') {

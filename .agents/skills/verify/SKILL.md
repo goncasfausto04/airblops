@@ -24,6 +24,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Anything in a match | `match/botmatch.mjs ponte` and `aeroporto` (no page errors; draw calls); `MODE=ZM` for zombies |
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
+| Zombies zones, doors, racks, crate spots, entries, or cover near them | `match/zones.mjs <map>` (every area sealed until its door is bought; exits 1 on a wrong place) |
 | Zombies perk machines | `match/perks.mjs <map> <quality> <perk>` on both maps (price, effect, flicker; look at the pictures) |
 | The overhaul machine | `match/overhaul.mjs <map> <quality> <gun>` on both maps, with a long and a short gun (price, time, flicker; look at the pictures) |
 | Buying back a dead teammate, zombies events | `match/buyback.mjs` (two browsers, its own server) |

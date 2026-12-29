@@ -10,6 +10,7 @@
  * API: tree(B, x, z, sides)      sides: which edge beams it brings ('+x', '-x', '+z', '-z'); trees side by side share one
  *      farTree(B, x, z, sides)   the same for scenery: a third of the triangles, its bars painted on the glass (thin
  *                                bars far away would shimmer), no shadow. For trees whose shadow misses the map.
+ *      glassMood(name)           the glass's colour by day and at night
  */
 import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
@@ -157,6 +158,8 @@ const milky = (bars) => {
   return new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, side: THREE.DoubleSide });
 };
 const glassMat = () => (glass ||= milky(false)), barredMat = () => (barred ||= milky(true));
+/** The glass has no light on it, so its colour is the sky's: white by day, a dark blue at night. */
+export function glassMood(name) { for (const m of [glassMat(), barredMat()]) m.color.setHex(name === 'night' ? 0x2b3646 : 0xffffff); }
 
 const TURN = { '+x': 0, '-z': Math.PI / 2, '-x': Math.PI, '+z': -Math.PI / 2 };
 function place(B, x, z, sides, far) {

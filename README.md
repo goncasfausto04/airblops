@@ -19,12 +19,12 @@ Nothing to install: open the link and go.
 ## 🗺️ Three maps
 - 🌉 **Ponte 25 de Abril:** fight on the bridge, 35 m over the Tagus, round a burnt-out double-decker bus. Real Lisbon is all around (built from OpenStreetMap), with Cristo Rei past the end and an A380 ditched in the river.
 - 🛫 **Aeroporto de Lisboa:** gate 21, round and *inside* an A350. Walk the aisles, hide in business class, slide down the evacuation slide, visit the flight deck. Round it are the terminal, the TAP hangar, a helicopter and a ramp full of airport trucks. A321neos in five liveries park, taxi and take off beyond the fence, on the airport's real layout with the real Lisbon around it (from OpenStreetMap, distances squeezed).
-- 🚆 **Estação do Oriente:** three platforms under the station's steel trees, for free-for-all. Run through two trains, cross the tracks on a footbridge, and take cover behind wagons, a café and a command post. The mall, the towers and the offices round the real station stand outside.
+- 🚆 **Estação do Oriente:** three platforms under the station's steel trees. Run through two trains, cross the tracks on a footbridge, and take cover behind wagons, a café and a command post. The mall, the towers and the offices round the real station stand outside.
 
 ## 🎮 What you can play
 - 🎯 **Free-for-all** against bots and friends: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, and an A400M airstrike at 7 kills.
 - 🥊 **Arena 1v1** in a two-level fifth-floor office over Lisbon: one life a round, the same random gun for both, first to 10. Against a friend online, or a bot.
-- 🧟 **Zombies**, on the bridge or at the airport, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Walkers come first, then runners, screaming sprinters and bloaters that burst when they die. Buy guns off the wall, roll the loot crate (it may hold the Zephyr, an ion pistol you won't find anywhere else), grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge or the A350, and revive your mates.
+- 🧟 **Zombies**, on any of the three maps, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Walkers come first, then runners, screaming sprinters and bloaters that burst when they die. Buy guns off the wall, roll the loot crate (it may hold the Zephyr, an ion pistol you won't find anywhere else), grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge, the A350 or the station's other platforms, and revive your mates.
 - 🏆 **Records:** your best zombies run and your K/D, with leaderboards. Only real players count.
 - 🎵 An original menu tune made live in your browser, and windows you can shoot out.
 

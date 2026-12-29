@@ -69,7 +69,7 @@ function solid(cx, cy, cz, sx, sy, sz, rotY = 0, surface = 'metal') {
 function enable(s, on) {
   if (!s || s.on === on) return;
   s.on = on;
-  s.c.move = s.c.shot = on;
+  s.c.move = on; s.c.shot = on && !s.mesh;   // (bullets go through a mesh)
   if (s.nav) World.setBlocked(s.nav[0], s.nav[1], s.nav[2], s.nav[3], on);
 }
 
@@ -80,7 +80,7 @@ function buildRack(scene, set, w) {
   const wep = Config.WEAPONS[w.id];
   const g = new THREE.Group();
   const yaw = Math.atan2(-w.nx, -w.nz);    // local -Z (the front) along the wall normal, toward the player
-  g.position.set(w.x, 0, w.z); g.rotation.y = yaw;
+  g.position.set(w.x, w.y || 0, w.z); g.rotation.y = yaw;
   const board = std({ color: 0x6b737d, roughness: 0.85 }), brass = std({ color: 0xc9a227, metalness: 0.4 });
   add(g, Assets.boxGeo(1.3, 0.62, 0.04), board, 0, 1.5, -0.02);
   add(g, Assets.boxGeo(1.38, 0.05, 0.06), brass, 0, 1.83, -0.03);
@@ -97,7 +97,7 @@ function buildRack(scene, set, w) {
   scene.add(g);
   g.visible = false;
   const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
-  set.racks.push({ ...w, group: g, use: new THREE.Vector3(w.x + fx * 0.4, 1.0, w.z + fz * 0.4) });
+  set.racks.push({ ...w, group: g, use: new THREE.Vector3(w.x + fx * 0.4, (w.y || 0) + 1.0, w.z + fz * 0.4) });
 }
 
 function buildMachine(scene, set, spot) {
@@ -178,8 +178,8 @@ function buildDoor(scene, set, d) {
     const L = along ? sx : sz;
     const n = Math.max(3, Math.round((h - 0.3) / 0.44) + 1);
     for (let i = 0; i < n; i++) {   // planks and sheets wedged across, crooked
-      const y = y0 + 0.25 + i * (h - 0.4) / (n - 1), tilt = (Assets.hash(i, k, 7) - 0.5) * 0.5;
-      add(g, Assets.boxGeo(along ? L + 0.1 : 0.06, 0.22, along ? 0.06 : L + 0.1), i % 2 ? plate : wood, cx, y, cz, { rx: along ? 0 : tilt, rz: along ? tilt : 0 });
+      const y = y0 + 0.25 + i * (h - 0.4) / (n - 1), tilt = (Assets.hash(i, k, 7) - 0.5) * 0.5, out = (i - (n - 1) / 2) * 0.004;   // (they cross: never two in one plane)
+      add(g, Assets.boxGeo(along ? L + 0.1 : 0.06, 0.22, along ? 0.06 : L + 0.1), i % 2 ? plate : wood, cx + (along ? 0 : out), y, cz + (along ? out : 0), { rx: along ? 0 : tilt, rz: along ? tilt : 0 });
     }
     add(g, Assets.boxGeo(along ? 0.5 : 0.36, 0.5, along ? 0.36 : 0.5), wood, cx + (along ? -L * 0.25 : 0), y0 + 0.25, cz + (along ? 0 : L * 0.25));
     // The price board, in front of the planks on the side it is bought from
@@ -194,10 +194,43 @@ function buildDoor(scene, set, d) {
     const [x0, x1, z0, z1] = lid.box;
     solids.push(solid((x0 + x1) / 2, (lid.y0 + lid.y1) / 2, (z0 + z1) / 2, x1 - x0, lid.y1 - lid.y0, z1 - z0, 0, 'wood'));
   });
+  (d.boards || []).forEach(({ box: [x0, x1, z0, z1], y0, y1 }, k) => {   // planks nailed over a window
+    const along = x1 - x0 > z1 - z0, L = along ? x1 - x0 : z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, r = (j) => Assets.hash(k, j, 23);
+    for (let i = 0; i < 3; i++) {
+      const tilt = (r(i) - 0.5) * 0.28, y = y0 + (i + 0.5) * (y1 - y0) / 3, out = (i + (k % 2) * 3) * 0.004;   // (never two in one plane, the next window's included)
+      add(g, Assets.boxGeo(along ? L + 0.3 : 0.04, 0.2, along ? 0.04 : L + 0.3), r(i + 5) < 0.25 ? plate : wood, cx + (along ? 0 : out), y, cz + (along ? out : 0), along ? { rz: tilt } : { rx: tilt });
+    }
+    solids.push(solid(cx, (y0 + y1) / 2, cz, x1 - x0, y1 - y0, z1 - z0, 0, 'wood'));
+  });
+  (d.fences || []).forEach((f) => {
+    buildFence(g, f, plate);
+    const { box: [x0, x1, z0, z1], y0, capped } = f, y1 = capped ? f.y1 : SKY;   // (nobody jumps over it, whatever they stand on)
+    solids.push({ ...solid((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, x1 - x0, y1 - y0, z1 - z0), mesh: true });
+  });
   bakeDoor(g);
   scene.add(g);
   g.visible = false;
   set.doors.push({ ...d, group: g, solids, open: false, use: uses[0], uses });
+}
+
+const SKY = 12;   // how high a fence stops people, well over the mesh
+let wire = null;
+/** A mesh fence on something high (a roof), along x or z: posts, a rail along the top and see-through mesh. */
+function buildFence(g, { box: [x0, x1, z0, z1], y0, y1 }, steel) {
+  wire = wire || new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, map: Assets.canvasTex(128, (ctx, w, h) => {
+    ctx.clearRect(0, 0, w, h);
+    ctx.strokeStyle = 'rgba(92,99,104,0.9)'; ctx.lineWidth = 2;
+    for (let i = -4; i < 8; i++) for (const s of [1, -1]) { ctx.beginPath(); ctx.moveTo((i * w) / 4, s > 0 ? 0 : h); ctx.lineTo((i * w) / 4 + w, s > 0 ? h : 0); ctx.stroke(); }
+  }) });
+  const along = x1 - x0 > z1 - z0, L = along ? x1 - x0 : z1 - z0, H = y1 - y0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, n = Math.max(1, Math.round(L / 2.5));
+  const mesh = new THREE.PlaneGeometry(L, H - 0.05), uv = mesh.attributes.uv;
+  for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * L * 2, uv.getY(i) * H * 2);
+  add(g, mesh, wire, cx, y0 + H / 2 - 0.025, cz, { ry: along ? 0 : Math.PI / 2, cast: false });
+  add(g, Assets.boxGeo(along ? L : 0.04, 0.04, along ? 0.04 : L), steel, cx, y1 - 0.02, cz);
+  for (let i = 0; i <= n; i++) {
+    const u = (i / n - 0.5) * (L - 0.06);
+    add(g, Assets.boxGeo(0.045, H - 0.04, 0.045), steel, cx + (along ? u : 0), y0 + H / 2 - 0.02, cz + (along ? 0 : u));
+  }
 }
 
 /**
@@ -250,7 +283,7 @@ export function buildStations(scene, mapId, places) {
     set = { id: mapId, places, racks: [], machines: [], doors: [] };
     places.wallBuys.forEach((w) => buildRack(scene, set, w));
     places.perkSpots.forEach((p) => buildMachine(scene, set, p));
-    set.crateSolids = places.crateSpots.map((p) => solid(p.x, 0.4, p.z, 1.6, 0.8, 0.85, p.ry));
+    set.crateSolids = places.crateSpots.map((p) => solid(p.x, (p.y || 0) + 0.4, p.z, 1.6, 0.8, 0.85, p.ry));
     benchSpot(set);
     places.doors.forEach((d) => buildDoor(scene, set, d));
     sets.set(mapId, set);
@@ -267,10 +300,10 @@ export function buildStations(scene, mapId, places) {
 function placeCrate(spot) {
   crate.spot = spot;
   const s = cur.places.crateSpots[spot];
-  crate.group.position.set(s.x, 0, s.z);
+  crate.group.position.set(s.x, s.y || 0, s.z);
   crate.group.rotation.y = s.ry;
   cur.crateSolids.forEach((c, i) => enable(c, active && i === spot));
-  crate.use = new THREE.Vector3(s.x, 0.8, s.z);
+  crate.use = new THREE.Vector3(s.x, (s.y || 0) + 0.8, s.z);
 }
 
 /**
@@ -314,6 +347,8 @@ export function openDoor(id) {
   return true;
 }
 export const isDoorOpen = (id) => !!cur?.doors.find((x) => x.id === id)?.open;
+/** May zombies come from this area, and the crate go to it? A places file's `zones` names the door that opens each one. */
+export const zoneOpen = (zone) => !zone || isDoorOpen(cur?.places.zones?.[zone]);
 export const openDoorIds = () => (cur ? cur.doors.filter((d) => d.open).map((d) => d.id) : []);
 
 /** Put the idle crate at another spot straight away (syncing a player who joins mid-game). */
@@ -408,7 +443,7 @@ export function updateStations(dt) {
     if (c.t >= ZM.boxOffer) { clearDisplay(c); c.state = 'idle'; c.owner = null; c.glow.visible = false; }
   } else if (c.state === 'leaving') {
     c.t += dt;
-    c.group.position.y = Math.max(0, (c.t - 0.6) * (c.t - 0.6) * 3);
+    c.group.position.y = (cur.places.crateSpots[c.spot].y || 0) + (c.t - 0.6) * (c.t - 0.6) * 3;
     c.group.rotation.y += dt * c.t * 2;
     if (c.t > 3.2) { c.state = 'away'; c.t = 0; c.group.visible = false; cur.crateSolids.forEach((x) => enable(x, false)); }
   } else if (c.state === 'away') {
@@ -416,7 +451,7 @@ export function updateStations(dt) {
     if (c.t > 5) {
       Object.assign(c, { state: 'idle', owner: null, weaponId: null, t: 0, uses: 0, moveAfter: rollMoveAfter() });
       placeCrate(c.nextSpot);
-      c.group.visible = true; c.group.position.y = 0;
+      c.group.visible = true;
       c.glow.visible = false;
       event = 'crate-moved';
     }

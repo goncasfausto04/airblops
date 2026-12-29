@@ -22,9 +22,9 @@ export function gameplayData(B) {
   const poi = (x, z) => B.pois.push(new THREE.Vector3(x, 0, z));
   TRACK.forEach(([x, z]) => poi(x, z));
   for (const s of [1, -1]) POIS.forEach(([x, z]) => poi(s * x, s * z));
-  const foot = (s) => [s * 7.4, PLAT, s * -14.8], top = (s) => [0, DECK, s * -14.8];
-  B.routes.push({ name: 'PASSADICO', deadEnd: false, pts: [foot(1), top(1), top(-1), foot(-1)] });
+  const foot = (s) => [s * 7.4, PLAT, s * -14.8], head = (s) => [s * 0.8, DECK, s * -14.8], top = (s) => [0, DECK, s * -14.8];   // (head: the last step, so the line follows the stair)
+  B.routes.push({ name: 'PASSADICO', deadEnd: false, pts: [foot(1), head(1), top(1), top(-1), head(-1), foot(-1)] });
   // up to look along the platforms, and back down
-  B.routes.push({ name: 'VARANDA_NORTE', deadEnd: true, pts: [foot(1), top(1), [0, DECK, -8.6]] });
-  B.routes.push({ name: 'VARANDA_SUL', deadEnd: true, pts: [foot(-1), top(-1), [0, DECK, 8.6]] });
+  B.routes.push({ name: 'VARANDA_NORTE', deadEnd: true, pts: [foot(1), head(1), top(1), [0, DECK, -8.6]] });
+  B.routes.push({ name: 'VARANDA_SUL', deadEnd: true, pts: [foot(-1), head(-1), top(-1), [0, DECK, 8.6]] });
 }

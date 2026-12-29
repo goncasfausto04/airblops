@@ -886,7 +886,7 @@ function useCrate() {
   if (c.state !== 'idle' || !spend(ZM.boxPrice)) return;
   const move = St.crateShouldMove();
   const result = move ? 'move' : St.crateWeapon(Player.ownedWeapons());
-  const spots = places().crateSpots.map((_, i) => i).filter((i) => i !== c.spot);
+  const spots = places().crateSpots.map((_, i) => i).filter((i) => i !== c.spot && St.zoneOpen(places().crateSpots[i].zone));
   const next = move ? spots[Math.floor(Math.random() * spots.length)] : c.spot;
   St.rollCrate('self', result, next);
   Z.crateRefunded = false;
@@ -961,9 +961,10 @@ const admin = {
     send('drop', { id, kind, x, z, n: Math.round(y * 100) });
     return POWERUPS[kind].label;
   },
-  doors() {
+  /** Open every door, or only the one with this id. */
+  doors(only = null) {
     P.cheated = true;
-    const shut = places().doors.filter((d) => !St.isDoorOpen(d.id));
+    const shut = places().doors.filter((d) => !St.isDoorOpen(d.id) && (!only || d.id === only));
     shut.forEach((d) => openDoor(d.id, true));
     return shut.length ? `${shut.length} door${shut.length === 1 ? '' : 's'} opened` : 'Every door was open';
   },

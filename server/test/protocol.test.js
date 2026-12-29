@@ -44,7 +44,8 @@ test('arena servers are always two people in the office', () => {
   assert.deepEqual([s.mode, s.map, s.players], ['ar', ARENA_MAP, 2]);
   assert.equal(cleanServerSpec({ mode: 'ffa', map: ARENA_MAP }).map, 'ponte', 'the office is for the arena only');
   assert.equal(cleanServerSpec({ mode: 'ffa', map: 'oriente' }).map, 'oriente');
-  assert.equal(cleanServerSpec({ mode: 'zm', map: 'oriente' }).map, 'ponte', 'no zombies in the station yet');
+  assert.equal(cleanServerSpec({ mode: 'zm', map: 'oriente' }).map, 'oriente');
+  assert.equal(cleanServerSpec({ mode: 'zm', map: 'escritorio' }).map, 'ponte', 'no zombies in the office');
 });
 
 test('arena events need a known name and keep only valid fields', () => {

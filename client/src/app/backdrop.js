@@ -64,7 +64,8 @@ const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
 const spot = () => World.map()?.MENU_SPOT || MODEL_SPOT;
 /**
  * The zombies screen on the bridge: a loose group in front of the Bravo post, swaying where they stand
- * (right of the briefing). Poses are [x, z, tier]. A map can set its own ZM_MENU { cam, look, poses }.
+ * (right of the briefing). Poses are [x, z, tier, the floor's height (0)]. A map can set its own
+ * ZM_MENU { cam, look, poses }.
  */
 const ZM_SPOT = { cam: [6.4, 1.5, 21.6], look: [10.9, 1.25, 14.7], poses: [[11.2, 17.4, 0], [12.8, 16.9, 1], [13.1, 14.6, 0], [14.6, 16.0, 0], [10.6, 15.2, 2], [15.6, 14.2, 0]] };
 const zmSpot = () => World.map()?.ZM_MENU || ZM_SPOT;
@@ -279,8 +280,8 @@ export function menuCamera(ms) {
     shownGun.rotation.set(0.1, -Math.PI / 2 + 0.2 + Math.sin(t * 0.4) * 0.3 + turned, 0);
   }
   if (zm) {
-    Zombies.showcase(zmSpot().poses.map(([x, z, tier], i) => ({
-      x, z, tier, speed: 0.15, phase: t * (1.3 + i * 0.17) + i * 1.7,
+    Zombies.showcase(zmSpot().poses.map(([x, z, tier, y = 0], i) => ({
+      x, y, z, tier, speed: 0.15, phase: t * (1.3 + i * 0.17) + i * 1.7,
       yaw: Math.atan2(-(camPos.x - x), -(camPos.z - z)) + Math.sin(t * 0.3 + i) * 0.3
     })));
   }
