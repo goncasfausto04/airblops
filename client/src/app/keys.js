@@ -42,7 +42,8 @@ function take(code) {
   const { id, slot } = waiting;
   const lost = Keybinds.bind(id, slot, code);
   const left = lost && Keybinds.keys(lost.id).length === 0 ? ', which has no key now' : '';
-  note(lost ? `${Keybinds.label(code)} was taken from “${lost.label}”${left}.` : 'Saved.');
+  const careful = Keybinds.warning(code);
+  note((lost ? `${Keybinds.label(code)} was taken from “${lost.label}”${left}.` : 'Saved.') + (careful ? ` ${careful}.` : ''));
   stop();
 }
 

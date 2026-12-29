@@ -20,6 +20,7 @@
  *   label(code)                a code's name
  *   codeOf(event)              the code of a keyboard or mouse event
  *   refused(code)              why a key can't be bound, or null
+ *   warning(code)              what to know about a key that can be bound, or null
  *   learnName(event)           remember what this key prints (saved with the next bind)
  *   bind(id, slot, code)       returns the action that lost the key, or null
  *   clear(id, slot), reset()
@@ -28,6 +29,7 @@ import { Config } from './config.js';
 
 const SLOTS = 2;
 
+// No default on Ctrl: with W held it is the browser's shortcut to close the tab, which a page can't block outside full screen
 const ACTIONS = [
   { id: 'forward', label: 'Move forward', keys: ['KeyW'] },
   { id: 'back', label: 'Move back', keys: ['KeyS'] },
@@ -35,7 +37,7 @@ const ACTIONS = [
   { id: 'right', label: 'Move right', keys: ['KeyD'] },
   { id: 'jump', label: 'Jump', keys: ['Space'] },
   { id: 'sprint', label: 'Sprint / steady scope', keys: ['Shift'] },
-  { id: 'crouch', label: 'Crouch / slide', keys: ['KeyC', 'Control'] },
+  { id: 'crouch', label: 'Crouch / slide', keys: ['KeyC'] },
   { id: 'prone', label: 'Toggle prone', keys: ['KeyZ'] },
   { id: 'leanLeft', label: 'Lean left', keys: ['KeyQ'] },
   { id: 'leanRight', label: 'Lean right', keys: ['KeyE'] },
@@ -71,6 +73,9 @@ const REFUSED = {
   F5: 'The browser uses F5', F11: 'The browser uses F11', F12: 'The browser uses F12',
   MetaLeft: 'The system uses that key', MetaRight: 'The system uses that key', OSLeft: 'The system uses that key', OSRight: 'The system uses that key'
 };
+
+/** Keys that can be bound, but with something to know first. */
+const WARNINGS = { Control: 'Careful: Ctrl+W closes the browser tab' };
 
 const st = Config.settings;
 const learned = { ...st.keyNames };
@@ -132,6 +137,7 @@ export const Keybinds = {
   name: (id) => (binds[id].length ? label(binds[id][0]) : '[no key set]'),
   codeOf: (e) => (e.type.startsWith('mouse') ? `Mouse${e.button}` : e.code.replace(/^(Shift|Control)(Left|Right)$/, '$1')),
   refused: (code) => REFUSED[code] || (validCode(code) ? null : "That key can't be used"),
+  warning: (code) => WARNINGS[code] || null,
   learnName: (e) => {
     if (/^(Numpad|Space)/.test(e.code)) return;
     if (e.key?.length === 1 && e.key.trim()) learned[e.code] = e.key.toUpperCase().slice(0, 2);

@@ -9,8 +9,9 @@
  * through Input.held. The keys named in comments are the defaults. Fixed: Esc, the mouse
  * wheel, ` and the typed cheat.
  *
- * Ctrl is also crouch: while playing, Ctrl shortcuts are swallowed, and closing or
- * reloading the page mid-match (Ctrl+W can't be blocked) asks for confirmation.
+ * Ctrl is on no default key (Ctrl+W closes the tab, and only app/fullscreen.js can stop that), but a player can
+ * bind it: while playing, the other Ctrl shortcuts are swallowed, and closing or reloading
+ * the page mid-match asks for confirmation.
  *
  * A cheat typed during a free-for-all match: "ninja" gives the shuriken (Player.ninja).
  * Admin accounts (a flag on the account in the database; see app/admin.js) open the
@@ -154,6 +155,7 @@ function onKeyDown(e) {
   if (e.code === 'Tab') e.preventDefault();   // it would move the focus out of the game
   if (showScores(action)) { e.preventDefault(); return; }
   if (e.code === 'Escape') {
+    if (e.repeat) return;   // held to leave full screen (app/fullscreen.js)
     if (performance.now() - lastUnlock < 450) return;   // this Esc just released pointer lock (already paused)
     const keys = document.getElementById('keys-help');
     if (!keys.hidden) keys.hidden = true;   // the controls card, opened from the pause menu
@@ -165,8 +167,8 @@ function onKeyDown(e) {
   if (e.code === 'Backquote' && adminAvailable() && !e.repeat) { setAdmin(!UI.isOpen('admin')); return; }
   const watch = watching();
   if (!watch && !canPlay()) return;
-  // Ctrl is crouch: keep Ctrl+S / D / F / P ... from opening browser dialogs mid-fight
-  // (browsers don't let a page block Ctrl+W, hence the beforeunload guard in bindInput)
+  // Ctrl may be a bound key: keep Ctrl+S / D / F / P ... from opening browser dialogs mid-fight
+  // (outside full screen browsers don't let a page block Ctrl+W, hence the beforeunload guard in bindInput)
   // and a bound key from its browser use (Firefox's quick find on / and ', Alt's menu bar, F1)
   if (e.ctrlKey || e.metaKey || action) e.preventDefault();
   if (e.repeat) return;
@@ -239,7 +241,7 @@ export function bindInput(target) {
     if (watch) Spectate.cycle(e.deltaY > 0 ? 1 : -1);
     else Player.cycleSlot(e.deltaY > 0 ? 1 : -1);
   }, { passive: true });
-  // Crouch is also on Ctrl, and Ctrl+W (or a stray F5) would end the match without a word: ask first
+  // Ctrl+W (for whoever bound Ctrl) or a stray F5 would end the match without a word: ask first
   addEventListener('beforeunload', (e) => {
     if (S.game.phase !== 'playing') return;
     e.preventDefault();

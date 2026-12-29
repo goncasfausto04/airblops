@@ -38,7 +38,8 @@ description: Use before calling an Airblops change done, or when asked to test o
 | The Zephyr's look, flash, bolt or burst | `viewmodel/zephyr.mjs`, on HIGH and LOW (look at the pictures) |
 | Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`); moved spawns or cover, `world/spawns.mjs`; after a change to the A350's flight deck or `world/physics.js`, `world/escape.mjs` |
 | Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures; `ui/servers.mjs` for the login, the server list or joining; `ui/progress.mjs` for levels, credits, class locks or anything that earns; `ui/armoury.mjs` for the Armoury, skins or buying |
-| Keys, mouse buttons, the Controls card | `ui/keys.mjs` (29 checks) |
+| Keys, mouse buttons, the Controls card | `ui/keys.mjs` (31 checks) |
+| Full screen, the keyboard lock | `ui/fullscreen.mjs` in Firefox (12 checks), and with `CHROME` set (13) |
 | The boot, the menu's background work, a map's `build`, a big texture | `ui/boot.mjs` on dev and on a production build, three times each (no menu frame over 50 ms; now and then one at 51 to 58) |
 | Performance | `match/profile.mjs` (time), `match/cost.mjs` (triangles and draw calls by direction), `match/gpu.mjs` (the graphics card's time: alone, old and new in turns) |
 | Light, surfaces, layered panels or decals | `world/flicker.mjs <map>` (0 seen to flicker; also `guns`, `soldiers`, `zombies`), `world/light.mjs` |

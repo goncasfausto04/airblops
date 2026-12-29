@@ -791,7 +791,7 @@ function updateMovement(dt, cls, wep) {
   return { sideIn: strafe, shiftKey, speed: walking ? speed : 0 };
 }
 
-/** Admin noclip: fly where you look, through everything (Space up, C / Ctrl down, Shift fast). */
+/** Admin noclip: fly where you look, through everything (Space up, C down, Shift fast). */
 function flyNoclip(dt, fwdIn, sideIn, downKey, fast) {
   const cp = Math.cos(P.pitch);
   _fwd.set(-Math.sin(P.yaw) * cp, Math.sin(P.pitch), -Math.cos(P.yaw) * cp);

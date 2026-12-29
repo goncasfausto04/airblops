@@ -41,7 +41,7 @@ const P = (f) => page.evaluate((k) => window.airblops.S.player[k], f);
 
 await open();
 await page.screenshot({ path: `${dir}/defaults.png` });
-check('defaults shown', await text(box('forward')) === 'W' && await text(box('crouch', 1)) === 'Ctrl' && await text(box('fire')) === 'Left mouse');
+check('defaults shown', await text(box('forward')) === 'W' && await text(box('crouch')) === 'C' && await text(box('crouch', 1)) === '–' && await text(box('fire')) === 'Left mouse');
 
 check('prone and last weapon defaults', await text(box('prone')) === 'Z' && await text(box('lastWeapon')) === 'B');
 await set('forward', 'KeyI');
@@ -49,6 +49,10 @@ check('a key is bound', await text(box('forward')) === 'I', await text(box('forw
 await page.click(box('jump')); await page.screenshot({ path: `${dir}/waiting.png` });
 await page.keyboard.press('Escape'); await sleep(60);
 check('Esc cancels and keeps the card open', await text(box('jump')) === 'Space' && !(await hidden('keys-help')));
+check('Ctrl is on no default key', !(await page.$$eval('#keys-list button', (l) => l.some((b) => b.textContent === 'Ctrl'))));
+await set('crouch', 'ControlLeft', 1);
+check('Ctrl binds, with a warning', await text(box('crouch', 1)) === 'Ctrl' && (await text('#keys-note')).includes('Ctrl+W'), await text('#keys-note'));
+await page.screenshot({ path: `${dir}/ctrl.png` });
 await set('crouch', 'Backspace', 1);
 check('Backspace clears', await text(box('crouch', 1)) === '–');
 await set('jump', 'F5');

@@ -13,6 +13,9 @@
 .panel h2 { margin-bottom: 16px; }
 .stack { display: flex; flex-direction: column; gap: 14px; }
 .actions { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+/* the pause menu's: pairs between Resume and Leave, so it fits 720 pixels */
+#pause .actions { display: grid; grid-template-columns: 1fr 1fr; }
+#btn-resume, #btn-leave { grid-column: 1 / -1; }
 .actions.row { flex-direction: row; }
 .actions.row .btn { flex: 1; }
 

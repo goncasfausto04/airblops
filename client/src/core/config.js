@@ -11,7 +11,7 @@ const OLD_SETTINGS_KEY = 'airblops_settings_v2';
 const QUALITIES = ['AUTO', 'HIGH', 'MEDIUM', 'LOW'];
 
 /** User settings (persisted). */
-const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true, invertY: false, showFps: false, keys: {}, keyNames: {} };   // keys, keyNames: core/keybinds.js
+const settings = { sensitivity: 1.0, fov: 80, volume: 0.8, quality: 'AUTO', music: true, invertY: false, showFps: false, fullscreen: false, keys: {}, keyNames: {} };   // keys, keyNames: core/keybinds.js
 /** Profile and last menu choices (persisted). mode: 'FFA' (free-for-all) | 'ZM' (zombies) | 'AR' (arena 1v1). */
 const profile = { name: 'Player_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
 
@@ -182,6 +182,7 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     if (typeof s.music === 'boolean') settings.music = s.music;
     if (typeof s.invertY === 'boolean') settings.invertY = s.invertY;
     if (typeof s.showFps === 'boolean') settings.showFps = s.showFps;
+    if (typeof s.fullscreen === 'boolean') settings.fullscreen = s.fullscreen;
     if (isObject(s.keys)) settings.keys = s.keys;   // (Keybinds checks each one)
     if (isObject(s.keyNames)) Object.entries(s.keyNames).forEach(([k, v]) => { if (typeof v === 'string' && v && v.length <= 2) settings.keyNames[k] = v; });
   }

@@ -41,6 +41,7 @@ input[type="range"] { width: 100%; accent-color: var(--accent); }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field > .label, .label { font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
 .field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.field-row.switches { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
 .range-head { display: flex; justify-content: space-between; font-size: 13px; }
 .range-head output { color: var(--muted); font-variant-numeric: tabular-nums; }
 

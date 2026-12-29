@@ -36,7 +36,7 @@ These are the defaults. To change them, open **Controls** (in the menu, or from 
 | | |
 |---|---|
 | **WASD** · Shift · Space | move · sprint · jump |
-| **C** / Ctrl | crouch (slide while sprinting) |
+| **C** | crouch (slide while sprinting) |
 | **Z** | toggle prone · sprint to get up or hold crouch to rise into a crouch |
 | **Mouse** | aim and fire · wheel switches weapon · Shift steadies the scope |
 | **Q · E** | lean |

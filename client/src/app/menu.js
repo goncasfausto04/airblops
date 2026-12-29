@@ -52,6 +52,7 @@ import { onEmptyMap, setBackdrop, setBackdropMap, syncBackdrop } from './backdro
 import { adminAvailable, wireAdmin } from './admin.js';
 import { loadoutParts, openArmoury, syncArmoury, wireArmoury, wireLoadout } from './armoury.js';
 import { inMatch, setLoadoutPicker, setPause } from './controls.js';
+import { canFullscreen, setFullscreen, wireFullscreen } from './fullscreen.js';
 import { openKeys, wireKeys } from './keys.js';
 import { mapReady, serverWait } from './loading.js';
 import { showLogin } from './login.js';
@@ -363,7 +364,7 @@ export function startMenu() {
 // ---------------------------------------------------------------------------
 // Settings (pause menu)
 // ---------------------------------------------------------------------------
-let syncQuality = null, syncInvert = null, syncFps = null;
+let syncQuality = null, syncInvert = null, syncFps = null, syncFull = null;
 
 /** Wire a segmented control; returns a function that syncs the highlighted option. */
 export function segmented(id, value, onPick) {
@@ -384,7 +385,7 @@ export function syncSettings() {
   U.$('set-sens').value = st.sensitivity; U.$('out-sens').textContent = `${st.sensitivity.toFixed(2)}×`;
   U.$('set-fov').value = st.fov; U.$('out-fov').textContent = `${st.fov}°`;
   U.$('set-vol').value = st.volume; U.$('out-vol').textContent = `${Math.round(st.volume * 100)}%`;
-  if (syncQuality) { syncQuality(st.quality); syncInvert(String(st.invertY)); syncFps(String(st.showFps)); }
+  if (syncQuality) { syncQuality(st.quality); syncInvert(String(st.invertY)); syncFps(String(st.showFps)); syncFull(String(st.fullscreen)); }
   syncQualityNote();
 }
 
@@ -419,6 +420,9 @@ function wireSettings() {
   syncQuality = segmented('set-quality', st.quality, (v) => { st.quality = v; applyQuality(); Config.saveSettings(); syncQualityNote(); });
   syncInvert = segmented('set-invert', String(st.invertY), (v) => { st.invertY = v === 'true'; Config.saveSettings(); });
   syncFps = segmented('set-fps', String(st.showFps), (v) => { st.showFps = v === 'true'; Config.saveSettings(); });
+  syncFull = segmented('set-full', String(st.fullscreen), (v) => setFullscreen(v === 'true'));
+  U.$('field-full').hidden = U.$('full-note').hidden = !canFullscreen();
+  wireFullscreen();
   syncSettings();
 }
 
