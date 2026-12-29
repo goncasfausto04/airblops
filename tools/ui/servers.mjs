@@ -6,7 +6,7 @@
  *
  * Checks the tabs' counts, switching mode, that a full server can't be joined, that one click joins, which button is
  * highlighted, the Back and Deploy labels (joining, joined), leaving, that each mode offers its own maps, and a match
- * on a server opened on the Oriente. Exits 1 on a failure or page error.
+ * on a server opened on the Oriente, with the class screen opened while dead (Deploy, and the match ending meanwhile). Exits 1 on a failure or page error.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -96,6 +96,26 @@ await click('#btn-play', 5000);
 const match = await page.evaluate(() => { const A = window.airblops; return { map: A.World.mapId(), phase: A.S.game.phase, mode: A.S.game.mode, bots: A.Bots.list?.length ?? null, server: A.Net.server()?.map }; });
 check(match.map === 'oriente' && match.server === 'oriente' && match.phase !== 'menu', `the match is on it (${JSON.stringify(match)})`);
 await shot('oriente_match');
+
+// Dead there, the loadout key: the class screen over the match, which goes on for everyone (ui/attachments.mjs has the rest)
+const live = () => page.evaluate(() => { const { S, World, Net } = window.airblops; return { lobby: S.game.lobby, dead: S.player.dead, phase: S.game.phase, map: World.mapId(), in: Net.inServer(), left: S.game.timeLeft, results: !document.getElementById('results').hidden, menu: !document.getElementById('lobby').hidden }; });
+const dieAndOpen = async () => { await page.evaluate(() => window.airblops.Match.suicide()); await sleep(400); await page.keyboard.press('m'); await sleep(1000); };
+await dieAndOpen();
+const opened = await live();
+await shot('respawn_lobby');
+await sleep(4000);
+const later = await live();
+check(opened.lobby && opened.menu && later.lobby && later.dead && later.in && later.map === 'oriente' && opened.left - later.left > 3, `dead, the class screen opens and the match goes on behind it (${JSON.stringify(later)})`);
+await click('#btn-play');
+const back = await live();
+check(!back.lobby && !back.dead && !back.menu && back.in && back.map === 'oriente', `Deploy spawns in the same match, still on the server (${JSON.stringify(back)})`);
+await dieAndOpen();
+await page.evaluate(() => { window.airblops.S.game.timeLeft = 0.2; }); await sleep(3500);
+const over = await live();
+check(over.results && !over.lobby && !over.menu && over.phase === 'results', `a match that ends meanwhile shows its results (${JSON.stringify(over)})`);
+await click('#btn-again', 3000);
+const again = await live();
+check(again.phase === 'playing' && !again.dead && !again.menu && await page.evaluate(() => !window.airblops.S.game.paused), `and Play again starts the next one (${JSON.stringify(again)})`);
 page.on('dialog', (d) => d.accept());   // "leave the page?", asked during a match
 await page.reload(); await sleep(4000);
 check(await page.evaluate(() => window.airblops.Config.profile.map) === 'oriente', 'the map picked is still picked after a reload');

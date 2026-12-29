@@ -159,7 +159,7 @@ function leave() {
   Arena.stop();
   UI.zombiesMode(false);
   BotSync.stop();
-  G.phase = 'menu'; G.paused = false;
+  G.phase = 'menu'; G.paused = G.lobby = false;
   P.firing = false; P.ads = false;
   Input.clear();
   Bots.clear();
@@ -204,7 +204,7 @@ function finish({ headline, sub = '', win = false, draw = false, delay = 1.8 }) 
 function showResults() {
   const { headline, sub, win, draw } = pendingResult;
   UI.matchProgress(Progress.last(), Progress.current());
-  G.phase = 'results';
+  G.phase = 'results'; G.lobby = false;
   P.firing = false; P.ads = false;
   BotSync.stop();
   Net.flushState();
@@ -524,7 +524,7 @@ function update(dt) {
   if (G.mode === 'AR') { updateArena(dt); return; }
   if (G.phase === 'playing') G.timeLeft = Math.max(0, G.timeLeft - dt);
   Player.update(dt);
-  if (P.dead && P.respawnTimer <= 0 && G.phase === 'playing') { Player.spawnAt(pickSpawn(P.team, P)); UI.death(null); }
+  if (P.dead && P.respawnTimer <= 0 && !G.lobby && G.phase === 'playing') { Player.spawnAt(pickSpawn(P.team, P)); UI.death(null); }
   BotSync.update(dt, botContext());
   Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
   updateFlights(dt);

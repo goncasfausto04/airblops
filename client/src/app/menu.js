@@ -21,6 +21,9 @@
  * After a match: singleplayer returns to the mode's screen; multiplayer leaves
  * the server and returns to the server list.
  *
+ * While dead in free-for-all a key (the `loadout` action) opens the class screen again, over the same
+ * match (S.game.lobby): Match holds the respawn, and Deploy spawns with the class and attachments picked.
+ *
  * Keys: 1 / 2 / 3 pick on the start and mode screens, Esc / Backspace go back (or
  * close the Settings, Controls or Patch notes panel), Enter deploys. The 3D backdrop behind
  * each screen lives in backdrop.js.
@@ -31,14 +34,17 @@
  *   showRoom()         Net's onRoomChange: the server, its players or the connection changed
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
+ *   setRespawnLobby(open)  dead in free-for-all: the class screen over the running match, and back into it (Deploy, Esc)
  *   paintNextTile()    one step of the next mode tile's picture, on its map (Main, after the menu shows); false when none are left
  *   nextTileMap(n)     that map, for Main to build first, or the one `n` tiles later
  *   (the level, its class locks and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
+import * as THREE from 'three';
 import { ARENA_MAP, ARENA_PLAYERS, ZOMBIES_MAPS, mapIn } from '@shared/protocol.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
+import { Keybinds } from '../core/keybinds.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { DRAFTS, MAP_IDS, mapFor } from '../maps/index.js';
@@ -48,12 +54,13 @@ import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { onEmptyMap, setBackdrop, setBackdropMap, syncBackdrop } from './backdrop.js';
+import { cutCamera, onEmptyMap, setBackdrop, setBackdropMap, syncBackdrop } from './backdrop.js';
 import { adminAvailable, wireAdmin } from './admin.js';
 import { loadoutParts, openArmoury, syncArmoury, wireArmoury, wireLoadout } from './armoury.js';
-import { inMatch, setLoadoutPicker, setPause } from './controls.js';
+import { dropInput, inMatch, releaseLock, requestLock, setLoadoutPicker, setPause } from './controls.js';
 import { canFullscreen, setFullscreen, wireFullscreen } from './fullscreen.js';
 import { openKeys, wireKeys } from './keys.js';
+import { World } from '../world/index.js';
 import { mapReady, serverWait } from './loading.js';
 import { showLogin } from './login.js';
 import { MODE_ART, modeArt } from './menu-art.js';
@@ -89,7 +96,8 @@ function go(name, sound = true) {
   const lobby = U.$('lobby');
   Object.assign(lobby.dataset, { screen: name, play, mode });
   SCREENS.forEach((n) => { U.$(`scr-${n}`).hidden = n !== name; });
-  U.$('btn-back').hidden = name === 'start';
+  lobby.toggleAttribute('data-live', S.game.lobby);
+  U.$('btn-back').hidden = name === 'start' || S.game.lobby;
   U.$('btn-back-label').textContent = play === 'mp' && onModeScreen() ? 'Leave server' : 'Back';
   syncCopy();
   if (name === 'servers') openServers(mode);
@@ -141,8 +149,32 @@ function back() {
 const joined = () => !!Net.server() && Net.status().state === 'online';
 
 function deploy() {
+  if (S.game.lobby) { setRespawnLobby(false); return; }
   if (play === 'mp' && !joined()) { UI.toast('Still joining the server…'); return; }
   Match.start();
+}
+
+const deathView = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };   // where the death camera was
+
+/** The class screen while dead in free-for-all. The match behind it pauses in singleplayer and goes on on a server, as in the pause menu. */
+export function setRespawnLobby(open) {
+  const G = S.game, P = S.player, camera = S.three.camera;
+  if (open === G.lobby || (open && !(G.phase === 'playing' && G.mode === 'FFA' && P.dead))) return;
+  dropInput();
+  G.lobby = G.paused = open;
+  if (open) {
+    deathView.pos.copy(camera.position); deathView.quat.copy(camera.quaternion);
+    releaseLock();
+    cutCamera();
+    go('mp', false);
+    UI.setScreen('menu');
+    return;
+  }
+  camera.position.copy(deathView.pos); camera.quaternion.copy(deathView.quat);
+  syncBackdrop();
+  UI.setScreen('hud');
+  UI.overlay('death', P.respawnTimer > 0);   // (too early: the rest of the countdown)
+  requestLock();
 }
 
 /** A match was left and the menu is back. */
@@ -155,7 +187,7 @@ export function afterMatch() {
   syncProgress();   // (a level gained, or a login that ended, during the match)
 }
 
-const menuOpen = () => S.game.phase === 'menu' && !U.$('lobby').hidden;
+const menuOpen = () => (S.game.phase === 'menu' || S.game.lobby) && !U.$('lobby').hidden;
 
 function onMenuKey(e) {
   if (!menuOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -165,6 +197,11 @@ function onMenuKey(e) {
   }
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
     if (e.code === 'Escape') e.target.blur();
+    return;
+  }
+  if (S.game.lobby) {
+    // (stopped here: back in the match, the same Esc would open the pause menu)
+    if (['Escape', 'Enter', 'NumpadEnter'].includes(e.code) || Keybinds.actionFor(Keybinds.codeOf(e)) === 'loadout') { e.preventDefault(); e.stopImmediatePropagation(); setRespawnLobby(false); }
     return;
   }
   if (e.code === 'Escape' || e.code === 'Backspace') {
@@ -206,8 +243,8 @@ function syncCopy() {
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The map the deploy bar is about: the arena's own, the server's, or (singleplayer) the profile's. */
-const chosenMap = () => (mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? mapIn('zm', Config.profile.map) : Config.profile.map);
+/** The map the deploy bar is about: the one being played (it must never change mid-match), the arena's own, the server's, or (singleplayer) the profile's. */
+const chosenMap = () => (S.game.lobby ? World.mapId() : mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? mapIn('zm', Config.profile.map) : Config.profile.map);
 let cardMap = null;
 
 /** The deploy bar's map card: plan, name, description and credit of the chosen map. */
@@ -231,6 +268,10 @@ function syncMapCard() {
 /** The deploy bar's line: who you play with. */
 function deployInfo() {
   const prof = Config.profile;
+  if (S.game.lobby) {
+    const left = Math.ceil(S.game.timeLeft), kills = S.player.kills;
+    return `<b>Match in progress</b><span>${plural(kills, 'kill')} of ${S.game.scoreLimit} · ${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')} left</span>`;
+  }
   if (play === 'sp') {
     return mode === 'zm' ? '<b>Singleplayer</b><span>Just you and the horde</span>'
       : mode === 'ar' ? `<b>Singleplayer</b><span>You against one bot · ${SKILL[prof.skill] || 'Normal'}</span>`
@@ -252,10 +293,10 @@ export function showRoom() {
   const inServer = Net.inServer();
   U.$('btn-leave').textContent = inServer ? 'Leave server' : 'Leave match';
   U.$('btn-menu').textContent = inServer ? 'Leave server' : 'Main menu';
-  if (S.game.phase !== 'menu') return;
+  if (S.game.phase !== 'menu' && !S.game.lobby) return;
 
   // Dropped off the server (it refused us, or the connection gave up): back to the list
-  if (play === 'mp' && onModeScreen() && !inServer) {
+  if (play === 'mp' && onModeScreen() && !inServer && !S.game.lobby) {
     const { state, detail } = Net.status();
     if (state === 'error') UI.toast(detail || 'Could not join that server.');
     go(Net.username() ? 'servers' : 'start', false);
@@ -268,7 +309,7 @@ export function showRoom() {
   U.$('ar-eyebrow').textContent = `${where} · Arena 1v1`;
   U.$('deploy-info').innerHTML = deployInfo();
   syncMapCard();
-  const wait = play === 'mp' && !joined();
+  const wait = play === 'mp' && !joined() && !S.game.lobby;
   U.$('btn-play').disabled = wait;
   U.$('btn-play-label').textContent = wait ? 'Joining…' : 'Deploy';
 }
@@ -454,9 +495,12 @@ function customize(gun) {
 function pickClass(c) {
   Sfx.play('ui');
   const locked = !Progress.unlocked(c.id);
-  if (locked && inMatch()) return;
+  if (locked && inMatch() && !S.game.lobby) return;
   viewedClass = locked ? c.id : null;
-  if (inMatch()) {
+  if (S.game.lobby) {
+    if (!locked) Player.chooseClass(c.id);
+    setBackdrop('mp');
+  } else if (inMatch()) {
     // Like the classic shooters: a new class only comes with the next spawn
     Player.chooseClass(c.id);
     setLoadoutPicker(false);

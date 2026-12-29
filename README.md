@@ -43,6 +43,7 @@ These are the defaults. To change them, open **Controls** (in the menu, or from 
 | **R · B · 1–3** | reload · last weapon · pick a weapon |
 | **F · G · X** | quick melee · grenade · airstrike |
 | **V · Tab · Esc** | inspect knife · scoreboard · pause / change class |
+| **M** (when dead, free-for-all) | change loadout: class and attachments |
 
 In zombies, the melee key (**F**) also buys and revives wherever a prompt shows. Esc and the mouse wheel can't be changed.
 

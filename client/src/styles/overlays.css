@@ -28,6 +28,9 @@
 /* Death card */
 .death { position: fixed; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 25; text-align: center; pointer-events: none; }
 .death .card { background: rgba(12, 14, 17, 0.88); border: 1px solid var(--line); border-top: 2px solid var(--danger); border-radius: 0; padding: 14px 22px; min-width: 280px; }
+.dc-loadout { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 12px -22px -14px; padding: 9px 22px; background: var(--accent); color: var(--accent-ink); font: 700 20px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; }
+.dc-loadout[hidden] { display: none; }
+.dc-loadout b { min-width: 30px; padding: 5px 8px; background: var(--accent-ink); color: var(--accent); border-radius: 3px; }
 .death .who { font: 700 28px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; margin: 2px 0; }
 
 /* Watching a teammate: the same card, lower and calmer; our own health and ammo mean nothing meanwhile */

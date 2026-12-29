@@ -240,7 +240,9 @@
 .cd-pick[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: rgba(242, 179, 61, 0.2); }
 .cd-pick[data-state="locked"], .cd-pick[data-state="guest"], .cd-pick[data-state="unknown"] { opacity: 0.5; }
 .cd-pick small { margin-left: 5px; font-size: 11px; color: var(--faint); }
-.cd-pick small::before { content: 'Lv '; }
+.cd-pick small::after { content: ' kills'; }
+/* Dead in a match, changing the loadout (menu.js setRespawnLobby): only the classes, their attachments and Deploy */
+.lobby[data-live] .match-opts, .lobby[data-live] .tb-right, .lobby[data-live] .cd-custom { display: none; }
 .cd-perk { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
 .cd-perk b { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 4px; }
 .cd-perk span:last-child { color: var(--muted); font-size: 13px; }

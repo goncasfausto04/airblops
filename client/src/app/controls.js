@@ -1,8 +1,9 @@
 /**
  * Player input: keyboard, mouse, pointer lock, and the in-match overlays they open
- * (pause menu, class picker, scoreboard). There is no key to change class: the
- * picker opens from the pause menu, and the class it picks is equipped at the
- * next spawn (Player.chooseClass).
+ * (pause menu, class picker, scoreboard). Alive, the class picker
+ * opens from the pause menu, and the class it picks is equipped at the next spawn
+ * (Player.chooseClass). Dead in free-for-all, M opens the class screen itself, with
+ * the attachments (setRespawnLobby in menu.js), which takes the keys while it is open.
  *
  * Which key does what is the player's choice (core/keybinds.js; changed in app/keys.js): this
  * file turns key and button presses into actions (ACTIONS), and Player reads the held ones
@@ -41,7 +42,7 @@ import { UI } from '../ui/index.js';
 import { Zombies } from '../zombies/index.js';
 import { Spectate } from '../zombies/spectate.js';
 import { adminAvailable, syncAdmin } from './admin.js';
-import { syncSettings } from './menu.js';
+import { setRespawnLobby, syncSettings } from './menu.js';
 import { onResize } from './renderer.js';
 
 let canvas = null;
@@ -69,7 +70,7 @@ export function releaseLock() {
 }
 
 /** Stop shooting/aiming and forget held keys (used whenever an overlay opens). */
-function dropInput() {
+export function dropInput() {
   S.player.firing = false; S.player.ads = false;
   Input.clear();
 }
@@ -150,7 +151,7 @@ function showScores(action) {
 function onKeyDown(e) {
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   Input.keys[e.code] = true;
-  if (!inMatch()) return;
+  if (!inMatch() || S.game.lobby) return;
   const action = Keybinds.actionFor(Keybinds.codeOf(e));
   if (e.code === 'Tab') e.preventDefault();   // it would move the focus out of the game
   if (showScores(action)) { e.preventDefault(); return; }
@@ -165,6 +166,7 @@ function onKeyDown(e) {
     return;
   }
   if (e.code === 'Backquote' && adminAvailable() && !e.repeat) { setAdmin(!UI.isOpen('admin')); return; }
+  if (action === 'loadout' && canAct() && S.player.dead && !e.repeat) { e.preventDefault(); setRespawnLobby(true); return; }
   const watch = watching();
   if (!watch && !canPlay()) return;
   // Ctrl may be a bound key: keep Ctrl+S / D / F / P ... from opening browser dialogs mid-fight

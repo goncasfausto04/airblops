@@ -27,8 +27,10 @@
  *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back
  *   setBackdropMap(id)          the map the class screen and the zombies briefing show (the chosen map)
- *   syncBackdrop()              show what the current backdrop needs (nothing in a match)
- *   menuCamera(ms)              per frame outside matches: move the camera, animate the subjects
+ *   syncBackdrop()              show what the current backdrop needs (nothing in a match, but for the class screen
+ *                               opened while dead, S.game.lobby)
+ *   cutCamera()                 the next menuCamera starts at its place instead of gliding there
+ *   menuCamera(ms)              per frame while a menu screen shows: move the camera, animate the subjects
  */
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
@@ -147,6 +149,8 @@ export function setBackdropGun(gun, look) {
   gunId = gun; gunLook = look;
   syncBackdrop();
 }
+/** The next menuCamera starts at its place instead of gliding there. */
+export function cutCamera() { camReady = false; }
 export function turnGun(radians) { turned += radians; }
 
 /** The map the class screen and the zombies briefing show. */
@@ -165,10 +169,13 @@ export function onEmptyMap(id, fn) {
   try { return fn(); } finally { syncBackdrop(); }
 }
 
+/** The menu's screens show, the class screen over a running match too (menu.js setRespawnLobby). */
+const onMenu = () => S.game.phase === 'menu' || S.game.lobby;
+
 /** Show what the current backdrop needs (nothing of it in a match). */
 export function syncBackdrop() {
-  const menu = S.game.phase === 'menu';
-  if (menu) {
+  const menu = onMenu();
+  if (menu && !S.game.lobby) {   // (a match keeps its map)
     World.useMap(inHangar() ? MENU_MAP : backdropMap);
     const sub = document.getElementById('brand-map');
     if (sub) sub.textContent = inHangar() ? '' : World.map().NAME;
@@ -186,7 +193,7 @@ export function syncBackdrop() {
     model.position.set(p.x, p.y || 0, p.z);
   }
   if (!(menu && kind === 'zm') && !Zombies.active()) Zombies.showcase(null);
-  if (inMatch()) {
+  if (inMatch() && !S.game.lobby) {
     // Straight to the match's exposure and field of view (the menu's lens is narrower)
     const camera = S.three.camera;
     S.three.renderer.toneMappingExposure = 1;
@@ -196,7 +203,7 @@ export function syncBackdrop() {
 
 /** Where the camera wants to be for the current backdrop at time t (seconds). */
 function cameraTarget(t) {
-  const menu = S.game.phase === 'menu';
+  const menu = onMenu();
   if (menu && posed()) {
     // In front of the operator, a little to its left, drifting slowly
     const s = Math.sin(t * 0.25), p = spot(), y = p.y || 0;

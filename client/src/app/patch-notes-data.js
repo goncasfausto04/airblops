@@ -10,6 +10,7 @@ export const PATCH_NOTES = [
     'New map for free-for-all, alone or with friends: Estação do Oriente. Fight on three platforms under the steel trees, through two trains, over a footbridge, and round a café and a command post.',
     'Lisbon around the station now looks like the real one: the Vasco da Gama mall and its twin towers, the buildings beside them, colourful flats, jacarandas, and traffic on the avenue.',
     'Free-for-all: your rewards for kills in a row are now in a column on the right, with the kills left, the seconds they still last, and the key for the airstrike.',
+    'Free-for-all: when you die, press M to change your loadout. You go back to the class screen, pick a class and its attachments, and Deploy puts you back in the same match.',
     'Crouch is now only on C. Ctrl no longer crouches, because Ctrl+W made the browser try to close the game. You can still put it back in Controls.',
     'New setting: Full screen. In Chrome and Edge it also keeps Ctrl+W from closing the game.',
   ] },

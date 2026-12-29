@@ -3,6 +3,7 @@
  * damage indicators, screen flashes, progress bar, crosshair, scope and death card.
  * The killstreak column is in streaks.js.
  */
+import { Keybinds } from '../core/keybinds.js';
 import { U } from '../core/utils.js';
 import { el, html, show, shown, text } from './dom.js';
 import { streaks } from './streaks.js';
@@ -166,9 +167,11 @@ export function death(info) {
   el['death-killer'].textContent = info.killer;
   el['death-detail'].textContent = info.detail;
 }
-/** Death card footer: the respawn countdown and next class, or (zombies) a note instead. */
+/** Death card footer: the respawn countdown, next class and the amber bar with the loadout key, or (zombies) a note instead. */
 export function deathTimer(t, nextClass, note = null) {
+  show('death-loadout', !note);
   if (note) { text('death-timer', note); text('death-next', ''); return; }
   text('death-timer', `Respawning in ${Math.max(0, t).toFixed(1)} s`);
-  text('death-next', nextClass ? `Next spawn: ${nextClass}` : 'Esc to change class');
+  text('death-next', nextClass ? `Next spawn: ${nextClass}` : '');
+  text('death-key', Keybinds.name('loadout'));
 }

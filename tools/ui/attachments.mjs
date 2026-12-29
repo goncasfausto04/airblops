@@ -2,7 +2,8 @@
  * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): a guest sees
  * them all locked, kills with a gun open them on that gun one by one, they show on the Armoury's gun and in hand, the class card's chips
  * change them (and its Customize opens the Armoury on that gun, Back returning there), a free-for-all match
- * carries their numbers (the ACOG's scope view, the extended magazine, the suppressor), zombies leave them off, and
+ * carries their numbers (the ACOG's scope view, the extended magazine, the suppressor), dying and pressing the
+ * loadout key opens the class screen over the same match to change them, zombies leave them off, and
  * logging out takes them away. It also takes a picture of every gun with everything that fits on it.
  *
  *   node ui/attachments.mjs [outdir] [width] [height]       defaults: tools/out/attachments 1280 720
@@ -186,6 +187,49 @@ wp = await wep();
 check(wp.id === 'usp' && wp.sup && wp.mag === 18 && !wp.scope && wp.sightY !== wp.base, `the USP has its suppressor, slide red dot and long magazine (${JSON.stringify(wp)})`);
 await page.evaluate(() => window.airblops.Player.setAds(true)); await sleep(700); await shot('match_pistol_ads');
 await page.evaluate(() => window.airblops.Player.setAds(false));
+
+// Alive: the loadout key does nothing, the pause menu's picker changes only the class, for the next spawn
+const gunInHand = () => page.evaluate(() => { const s = window.airblops.S.player.slots[1]; return { id: s.id, sight: s.look?.sight ?? null, mag: s.mag }; });
+const life = () => page.evaluate(() => { const { S, World } = window.airblops, hidden = (id) => document.getElementById(id).hidden; return { lobby: S.game.lobby, phase: S.game.phase, paused: S.game.paused, dead: S.player.dead, menu: !hidden('lobby'), hud: !hidden('hud'), card: !hidden('death'), pause: !hidden('pause'), map: World.mapId(), deaths: S.player.deaths, fov: S.three.camera.fov, wait: S.player.respawnTimer }; });
+const die = async () => { await page.evaluate(() => window.airblops.Match.suicide()); await sleep(400); };
+const pickClassOf = (gun) => page.evaluate((g) => { const { Config } = window.airblops, c = Config.CLASSES.find((k) => k.primary === g); [...document.querySelectorAll('#class-list .class-item')].find((b) => b.querySelector('.ci-name').textContent === c.name).click(); }, gun);
+await page.keyboard.press('m'); await sleep(300);
+let at = await life();
+check(!at.lobby && at.hud, 'alive, the loadout key does nothing');
+
+// Dead: the key opens the class screen over the same match, and Deploy spawns with what was picked
+const before = await life();
+await die();
+check(/^M\s*Change loadout$/i.test((await text('death-loadout')).trim()), `the death card names the key ("${await text('death-loadout')}")`);
+await shot('death_card');
+await page.keyboard.press('m'); await sleep(1200);
+at = await life();
+check(at.lobby && at.menu && !at.hud && at.phase === 'playing' && at.dead && at.map === before.map, `the key opens the class screen, in the same match (${JSON.stringify(at)})`);
+check(await page.evaluate(() => ['.match-opts', '.tb-right', '#btn-back', '.cd-custom'].every((q) => [...document.querySelectorAll(`#scr-mp ${q}, .topbar ${q}`)].every((e) => !e.getClientRects().length))), 'no map or bots choice, no account buttons, no link to the Armoury');
+await shot('respawn_lobby');
+await sleep(3500);
+check((await life()).dead, 'the respawn waits while it is open');
+await click(chip('sight', 'holo')); await click(chip('mag', '')); await shot('respawn_lobby_changed');
+await click('#btn-play', 900);
+at = await life();
+let held = await gunInHand();
+check(!at.lobby && !at.menu && at.hud && !at.card && !at.dead && !at.paused && at.fov === 80 && at.deaths === before.deaths + 1, `Deploy goes back into the match (${JSON.stringify(at)})`);
+check(held.sight === 'holo' && held.mag === 30, `with the new attachments (${JSON.stringify(held)})`);
+await shot('respawned');
+await die(); await page.keyboard.press('m'); await sleep(400); await pickClassOf('mp5k'); await sleep(700);
+await click(chip('sight', 'reddot', 'mp5k')); await shot('respawn_lobby_class');
+await page.keyboard.press('Escape'); await sleep(200);
+at = await life();
+check(!at.lobby && at.hud && !at.pause && at.dead === at.card, `Esc goes back to the match, not to the pause menu (${JSON.stringify(at)})`);
+await sleep(3500);
+held = await gunInHand();
+check(!(await life()).dead && held.id === 'mp5k' && held.sight === 'reddot', `the new class spawns with its attachments (${JSON.stringify(held)})`);
+await die(); await page.keyboard.press('m'); await sleep(300); await page.keyboard.press('m'); await sleep(150);
+at = await life();
+check(!at.lobby && at.card && at.dead && at.wait > 0, `back too early: the death card counts the rest down (${JSON.stringify(at)})`);
+await sleep(3500);
+check(!(await life()).dead, 'and then the spawn');
+await die(); await page.keyboard.press('m'); await sleep(300); await pickClassOf('m4a1'); await sleep(300);   // the M4A1's class again, for the checks below
 await page.evaluate(() => window.airblops.Match.leave()); await sleep(1200);
 
 // Zombies leaves them off

@@ -119,6 +119,12 @@ OPEN
           that pulls it (mp5kAction, fit-hand skill).
    Where: client/src/weapons/models/mp5.js (the charge group), client/src/player/reload.js
 
+14. The class card's Customize link sits on a white box (seen 2026-12-29)
+   What:  on the class screen, the yellow "Customize" beside each gun has the browser's own light button behind it and
+          is hard to read. Seen in Firefox.
+   See:   Singleplayer, Free-for-all: the card on the right.
+   Where: client/src/styles/menu.css (.cd-custom sets no background or border)
+
 -- TEST TOOLS (nothing wrong in the game) --
 
 12. The ui/progress.mjs harness stops at its first click on a class (seen 2026-12-28)
