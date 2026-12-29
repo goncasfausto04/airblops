@@ -60,13 +60,7 @@ OPEN
           (Chrome and Edge only).
    Where: client/src/core/keybinds.js (crouch), client/src/app/controls.js (beforeunload)
 
-5. The airstrike's reminder always says X, even with another key chosen (seen in the code, 2026-12-29)
-   What:  "Airstrike ready · X" is written by hand. The message when it is earned does show the chosen key.
-   See:   change the airstrike's key in Controls, then get 7 kills in a row in free-for-all.
-   Notes: goes away if the killstreak display is redone (todo.md, section 8).
-   Where: client/src/ui/hud.js (hud-tags)
-
-6. Class screen on a server, 1280 wide: the top bar runs out of room (seen in pictures, 2026-12-28)
+5. Class screen on a server, 1280 wide: the top bar runs out of room (seen in pictures, 2026-12-28)
    What:  "Leave server", "Log out", "Music on" and the map's name break onto two lines, and the patch notes' dot
           drops below its label. Nothing is covered and every button works.
    See:   join a server with an account, in a window 1280 pixels wide, on the airport or the Oriente.
@@ -74,7 +68,7 @@ OPEN
 
 -- ZOMBIES --
 
-7. Aeroporto: zombies can't reach a player on top of the A350's wings (seen in play, 2026-12-28)
+6. Aeroporto: zombies can't reach a player on top of the A350's wings (seen in play, 2026-12-28)
    What:  a safe place from round 1, with no door bought. Climbed with real keys and stood on the left wing:
           six zombies gathered underneath and never hit in 150 seconds.
    See:   zombies at the airport: jump onto the lower end of the slide at door 3 left (about -10.4, -8.8), up it,
@@ -85,7 +79,7 @@ OPEN
           their way.
    Where: client/src/zombies/horde.js (climbSpot, routePlan), client/src/maps/aeroporto/airframe.js (colliders)
 
-8. Aeroporto: watching a teammate in the A350's aisles loses sight of them (seen in pictures, 2026-12-28)
+7. Aeroporto: watching a teammate in the A350's aisles loses sight of them (seen in pictures, 2026-12-28)
    What:  the camera sits over the right shoulder, and in an aisle the seats or the wall are there, so it comes
           in to about 0.7 m and the teammate's body is hidden: it looks like first person. Walking aft down the
           left aisle it was hidden in 400 of 455 frames, with two sudden jumps of the camera. The same by the
@@ -96,21 +90,21 @@ OPEN
 
 -- HOW THE MAPS LOOK --
 
-9. Zombies at night: the stars look wrong, too many and lined up (reported on Discord, 2026-12-28)
+8. Zombies at night: the stars look wrong, too many and lined up (reported on Discord, 2026-12-28)
    What:  they stand in rows, so the sky looks like a grid instead of scattered stars.
    See:   zombies on the bridge or at the airport, on any graphics but LOW (LOW has no stars), looking up.
    Notes: from the code: the sky is cut into equal squares and each lit star fills its whole square, so all of them
           line up with the same grid. A fix gives each star its own place and size inside its square, and lights fewer.
    Where: client/src/world/environment.js (the sky shader, `star`)
 
-10. Aeroporto: small dark smudges on the A350 (seen in pictures, 2026-12-23)
+9. Aeroporto: small dark smudges on the A350 (seen in pictures, 2026-12-23)
    What:  at the wing's edge and on top of the engine nozzle.
    See:   by day, from the apron, looking up at the wing and the back of the engine.
    Notes: from the soft light of round 107: its points are wider apart than these parts are thick, so the dark
           inside them shows through.
    Where: client/src/world/light-volume.js (CLEAN_FS, GROW_FS)
 
-11. Ponte: the wooden crates are too dark at night (seen in pictures, 2026-12-23)
+10. Ponte: the wooden crates are too dark at night (seen in pictures, 2026-12-23)
    See:   zombies on the bridge, the stacks away from the lamps.
    Notes: checked 2026-12-27: by day they look right. At night any side turned from the moon goes nearly black,
           the trucks' too, so it is the night's light (its sky and ground), not the crate's picture.
@@ -118,7 +112,7 @@ OPEN
 
 -- HOW THE GUNS LOOK --
 
-12. USP, Glock 17 and Zephyr: a small fold on top of the grip's tail (seen on the bench, 2026-12-22)
+11. USP, Glock 17 and Zephyr: a small fold on top of the grip's tail (seen on the bench, 2026-12-22)
    What:  the thin tail over the web of the hand has a small crease and notch in its top edge. The hand hides
           most of it.
    See:   from tools/ with Vite running, node viewmodel/bench.mjs usp,glock, the rear views.
@@ -126,7 +120,7 @@ OPEN
           over itself. The glove rests on this surface: check the hand (fit-hand skill) after changing it.
    Where: client/src/weapons/models/pistol.js (the grip, usp_grip2)
 
-13. MP5K: the charging handle passes through the receiver when pulled back (seen on the bench, 2026-12-22)
+12. MP5K: the charging handle passes through the receiver when pulled back (seen on the bench, 2026-12-22)
    What:  on an empty reload the handle slides back past the end of its slot in the cocking tube and through the
           receiver's upper left side.
    See:   empty the magazine and reload, looking at the gun's left side as the handle comes back.
@@ -136,14 +130,14 @@ OPEN
 
 -- TEST TOOLS (nothing wrong in the game) --
 
-14. The ui/progress.mjs harness stops at its first click on a class (seen 2026-12-28)
+13. The ui/progress.mjs harness stops at its first click on a class (seen 2026-12-28)
    What:  "Node is either not clickable": the class list has no size yet and the loading screen (#boot) is on top.
           The same on the committed code of round 125. With clicks sent through the DOM the whole harness passes.
    See:   from tools/ with Vite running, node ui/progress.mjs
    Notes: a guess: the harness doesn't wait for the loading screen to go.
    Where: tools/ui/progress.mjs (click), tools/lib/game.mjs (openGame)
 
-15. The match/botmatch.mjs harness reports 0 kills in its second match (seen 2026-12-28)
+14. The match/botmatch.mjs harness reports 0 kills in its second match (seen 2026-12-28)
    What:  with restarts (its 4th argument) the second match ends with 0 kills on every map, and the later ones are
           mostly fine. The restart leaves the game paused (S.game.paused is true) and the harness finds no Resume button
           to click. Only the harness: leaving a match and pressing Deploy plays on as it should.
