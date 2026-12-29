@@ -41,7 +41,7 @@
  * ('ffa' free-for-all or 'zm' zombies) and, for free-for-all, how many slots the
  * bots fill and how good they are. Its id is a 4-character code.
  *   SERVER_INFO  { id, name, mode, map, players, skill, owner, count, max }
- *                map: one of SERVER_MAPS (ARENA_MAP in arena 1v1),
+ *                map: one its mode can be played on (mapsFor),
  *                players: slots filled with bots (free-for-all), count: people in it now
  *
  * Control messages
@@ -108,13 +108,14 @@
  * not simulate the match, so a clever cheat inside those limits still works.
  */
 
-/** v20: `/account/run` and the ticket a zombies run is reported with; the server refuses impossible hits.
+/** v21: the Oriente station, for free-for-all servers.
+ * v20: `/account/run` and the ticket a zombies run is reported with; the server refuses impossible hits.
  * v19: guns dropped and picked up in co-op zombies (`gundrop`, `guntake`, `guntaken`).
  * v18: `buyback` in co-op zombies.
  * v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 20;
+export const PROTOCOL_VERSION = 21;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -229,11 +230,17 @@ export function randomRoomCode(random = Math.random) {
 /** Game server modes: free-for-all, zombies and arena 1v1. */
 export const SERVER_MODES = Object.freeze(['ffa', 'zm', 'ar']);
 export const SERVER_NAME_MAX_LENGTH = 24;
-/** Maps a free-for-all or zombies server can run: the bridge and the airport. */
-export const SERVER_MAPS = Object.freeze(['ponte', 'aeroporto']);
+/** Maps a free-for-all server can run, in menu order: the bridge, the airport and the Oriente station. */
+export const SERVER_MAPS = Object.freeze(['ponte', 'aeroporto', 'oriente']);
+/** Those zombies can be played on too (each needs its places: client/src/zombies/places/). */
+export const ZOMBIES_MAPS = Object.freeze(['ponte', 'aeroporto']);
 /** Arena 1v1 is always played in the office, by exactly two people (no bots on a server). */
 export const ARENA_MAP = 'escritorio';
 export const ARENA_PLAYERS = 2;
+/** The maps `mode` can be played on. */
+export const mapsFor = (mode) => (mode === 'ar' ? [ARENA_MAP] : mode === 'zm' ? ZOMBIES_MAPS : SERVER_MAPS);
+/** `map` if `mode` can be played on it, else that mode's first map. */
+export const mapIn = (mode, map) => (mapsFor(mode).includes(map) ? map : mapsFor(mode)[0]);
 /** Free-for-all slots the bots fill (people included), and their skill range. */
 const SERVER_SLOTS = { min: 2, max: MAX_PLAYERS_PER_ROOM, fallback: 6 };
 const BOT_SKILL = { min: 0.5, max: 1.5, fallback: 1 };
@@ -246,7 +253,7 @@ export function cleanServerSpec(spec, owner = 'Player') {
   return {
     name: name || `${owner}'s server`.slice(0, SERVER_NAME_MAX_LENGTH),
     mode,
-    map: arena ? ARENA_MAP : SERVER_MAPS.includes(s.map) ? s.map : 'ponte',
+    map: mapIn(mode, s.map),
     players: arena ? ARENA_PLAYERS : Number.isFinite(s.players) ? int(s.players, SERVER_SLOTS.min, SERVER_SLOTS.max) : SERVER_SLOTS.fallback,
     skill: Number.isFinite(s.skill) ? Math.round(num(s.skill, BOT_SKILL.min, BOT_SKILL.max) * 100) / 100 : BOT_SKILL.fallback
   };

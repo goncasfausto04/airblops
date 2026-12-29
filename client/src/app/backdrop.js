@@ -51,10 +51,14 @@ const frames = new Map();            // keep long guns steady as attachments cha
 let veil = null;                     // the dark sheet between that gun and the room, so the gun stands out
 let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
 
 /** The class screen's operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
 const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
-/** Where the class screen's operator stands on the active map. */
+/**
+ * Where the class screen's operator stands on the active map. A map's MENU_SPOT may add the floor's height (`y`) and
+ * `turn`: how far round the operator the camera goes, in radians (0: it looks along -Z).
+ */
 const spot = () => World.map()?.MENU_SPOT || MODEL_SPOT;
 /**
  * The zombies screen on the bridge: a loose group in front of the Bravo post, swaying where they stand
@@ -179,7 +183,7 @@ export function syncBackdrop() {
   if (model) {
     model.visible = menu && posed();
     const p = spot();
-    model.position.set(p.x, 0, p.z);
+    model.position.set(p.x, p.y || 0, p.z);
   }
   if (!(menu && kind === 'zm') && !Zombies.active()) Zombies.showcase(null);
   if (inMatch()) {
@@ -195,9 +199,10 @@ function cameraTarget(t) {
   const menu = S.game.phase === 'menu';
   if (menu && posed()) {
     // In front of the operator, a little to its left, drifting slowly
-    const s = Math.sin(t * 0.25), p = spot();
-    _pos.set(p.x - 0.6 + s * 0.2, 1.3 + Math.sin(t * 0.19) * 0.03, p.z + 4.8);
-    _look.set(p.x - 0.1, 0.95, p.z - 0.4);
+    const s = Math.sin(t * 0.25), p = spot(), y = p.y || 0;
+    _pos.set(-0.6 + s * 0.2, y + 1.3 + Math.sin(t * 0.19) * 0.03, 4.8);
+    _look.set(-0.1, y + 0.95, -0.4);
+    for (const v of [_pos, _look]) { v.applyAxisAngle(UP, p.turn || 0); v.x += p.x; v.z += p.z; }
     wantFov = 38;
   } else if (menu && kind === 'zm') {
     const z = zmSpot();
@@ -250,7 +255,7 @@ export function menuCamera(ms) {
   if (model && model.visible) {
     Characters.animate(model.userData.rig, dt, { speed: 0, pitch: -0.12 + Math.sin(t * 0.7) * 0.015 });
     model.userData.rig.head.rotation.y = Math.sin(t * 0.37) * 0.25;
-    model.rotation.y = spot().yaw + Math.sin(t * 0.21) * 0.06;
+    model.rotation.y = spot().yaw + (spot().turn || 0) + Math.sin(t * 0.21) * 0.06;
   }
   if (shownGun && shownGun.visible) {
     // Side on, the muzzle to the right; where it hangs depends only on GUN_SPOT, so it stays put while the camera glides

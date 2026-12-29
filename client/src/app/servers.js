@@ -21,13 +21,14 @@
  *   openServers(mode)      'ffa' | 'zm' | 'ar': show that mode's servers and keep them fresh
  *   closeServers()         stop refreshing
  */
+import { mapIn, mapsFor } from '@shared/protocol.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
-import { MAP_IDS, mapFor } from '../maps/index.js';
+import { mapFor } from '../maps/index.js';
 import { Net } from '../net/net.js';
 import { serverWait } from './loading.js';
-import { segmented } from './menu.js';
+import { mapButtons, segmented } from './menu.js';
 
 /** How often the open list refreshes itself (ms). */
 const REFRESH_MS = 4000;
@@ -35,7 +36,7 @@ const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1' };
 
 let mode = 'ffa', open = false, list = null, failed = false, fetching = false, lastFetch = 0, timer = 0;
-let onEnter = null, syncPlayers = null, syncSkill = null, syncMap = null;
+let onEnter = null, syncPlayers = null, syncSkill = null;
 let shownList = '', shownNote = '', shownTabs = '';
 
 const skillName = (v) => SKILL[v] || (v < 0.9 ? 'Easy' : v > 1.15 ? 'Hard' : 'Normal');
@@ -114,8 +115,6 @@ export function wireServers(after, onMode) {
   const prof = Config.profile, save = Config.saveProfile;
   syncPlayers = segmented('srv-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); });
   syncSkill = segmented('srv-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); });
-  U.$('srv-map').innerHTML = MAP_IDS.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
-  syncMap = segmented('srv-map', prof.map, (v) => { prof.map = v; save(); });
   U.$('srv-refresh').onclick = () => { Sfx.play('ui'); lastFetch = 0; fetchList(); };
   U.$('srv-create').onclick = create;
   U.$('srv-name').onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); create(); } };
@@ -137,7 +136,9 @@ export function openServers(next) {
   U.$('srv-name').placeholder = `${Net.username() || 'Player'}'s server`;
   syncPlayers?.(Config.profile.players);
   syncSkill?.(Config.profile.skill);
-  syncMap?.(Config.profile.map);
+  // (each mode has its own maps)
+  U.$('srv-map').innerHTML = mapButtons(mapsFor(mode));
+  segmented('srv-map', mapIn(mode, Config.profile.map), (v) => { Config.profile.map = v; Config.saveProfile(); });
   fetchList();
   clearInterval(timer);
   timer = setInterval(tick, 1000);

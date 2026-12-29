@@ -19,7 +19,7 @@ const MAX_REQUEST = 64 * 1024;
 const MAX_AGE_S = 300;   // an older signed request is a replay
 
 const option = (value) => ({ label: value, value });
-const PLACES = ['Ponte 25 de Abril', 'Aeroporto de Lisboa', 'Escritório (arena)', 'Menu', 'Outro sítio'];
+const PLACES = ['Ponte 25 de Abril', 'Aeroporto de Lisboa', 'Estação do Oriente', 'Escritório (arena)', 'Menu', 'Outro sítio'];
 const MODES = ['Free-for-all', 'Zombies', 'Arena 1v1', 'Não sei / não se aplica'];
 
 const text = (id, label, placeholder, required = true) => ({

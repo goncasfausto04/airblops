@@ -1,6 +1,7 @@
 /* --------------------------------------------------------------------------
  * Config — persisted settings and static game data
  * ------------------------------------------------------------------------ */
+import { SERVER_MAPS } from '../../../shared/protocol.js';   // (not @shared: the server's tests load this file in Node)
 import { U } from './utils.js';
 
 const PROFILE_KEY = 'airblops_profile_v1';
@@ -168,7 +169,7 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     if (p.mode === 'ZM' || p.mode === 'AR') profile.mode = p.mode;   // anything else (an old 'TDM' too) is free-for-all
     if ([4, 6, 8].includes(p.players)) profile.players = p.players;
     if ([0.75, 1, 1.3].includes(p.skill)) profile.skill = p.skill;
-    if (p.map === 'aeroporto') profile.map = p.map;   // free-for-all map in singleplayer
+    if (SERVER_MAPS.includes(p.map)) profile.map = p.map;   // the last map picked
   }
   // (v2 had only HIGH, the default, and PERF: a v2 PERF was a choice, a v2 HIGH most likely not)
   const old = load(SETTINGS_KEY) ? null : load(OLD_SETTINGS_KEY);

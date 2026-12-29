@@ -5,7 +5,8 @@
  *   node ui/servers.mjs [outdir] [width] [height]       defaults: tools/out/servers 1280 720
  *
  * Checks the tabs' counts, switching mode, that a full server can't be joined, that one click joins, which button is
- * highlighted, the Back and Deploy labels (joining, joined), and leaving. Exits 1 on a failure or page error.
+ * highlighted, the Back and Deploy labels (joining, joined), leaving, that each mode offers its own maps, and a match
+ * on a server opened on the Oriente. Exits 1 on a failure or page error.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
@@ -46,6 +47,7 @@ const shot = (name) => page.screenshot({ path: `${dir}/${String(++n).padStart(2,
 const click = async (sel, wait = 700) => { await page.click(sel); await sleep(wait); };
 const text = (id) => page.evaluate((id) => document.getElementById(id).textContent, id);
 const at = () => page.evaluate(() => document.getElementById('lobby').dataset.screen);
+const maps = () => page.evaluate(() => [...document.querySelectorAll('#srv-map button')].map((b) => b.dataset.v + (b.classList.contains('on') ? '*' : '')).join(' '));
 const createPrimary = () => page.evaluate(() => document.getElementById('srv-create').classList.contains('primary'));
 
 await click('#play-mp'); await shot('login');
@@ -56,6 +58,8 @@ check(await at() === 'modes', 'signing up leads to the modes');
 await shot('modes');
 await click('#mode-mp', 1500);
 check(/No Free-for-all servers open/.test(await text('srv-list')) && await createPrimary(), 'nothing open: the list says so and opening one is the highlighted button');
+await click('#srv-map [data-v="oriente"]', 300);
+check(await maps() === 'ponte aeroporto oriente*', `free-for-all offers every map (${await maps()})`);
 await shot('empty');
 
 await ghost('Rui_Teste', { create: { name: "Rui's bridge", mode: 'ffa', map: 'ponte', players: 6, skill: 1 } });
@@ -71,6 +75,7 @@ await click('#srv-modes [data-v="ar"]');
 check(await page.evaluate(() => document.querySelector('.srv-row')?.disabled && /2\/2Full/.test(document.querySelector('.srv-row').textContent)) && await createPrimary(), 'a full duel cannot be joined');
 await shot('arena_full');
 await click('#srv-modes [data-v="zm"]'); await shot('zombies');
+check(await maps() === 'ponte* aeroporto', `zombies offers only its own maps (${await maps()})`);
 
 // Join with one click; the labels while joining (read in the same tick) and once joined
 const joining = await page.evaluate(() => { document.querySelector('.srv-row').click(); const b = document.getElementById('btn-play'); return { label: b.textContent, off: b.disabled }; });
@@ -81,6 +86,22 @@ check(await text('btn-back-label') === 'Leave server', 'Back says it leaves the 
 await shot('joined');
 await click('#btn-back', 1500);
 check(await at() === 'servers' && await text('btn-back-label') === 'Back' && !await page.evaluate(() => window.airblops.Net.inServer()), 'leaving returns to the list');
+
+// A server of one's own, on the Oriente, played
+await click('#srv-modes [data-v="ffa"]'); await click('#srv-create', 2500);
+check(/Oriente/.test(await text('map-name')), `the server opened on the Oriente (${await text('map-name')})`);
+await page.waitForFunction(() => !document.getElementById('boot-status').offsetParent, { timeout: 40000 });
+await shot('oriente_class');
+await click('#btn-play', 5000);
+const match = await page.evaluate(() => { const A = window.airblops; return { map: A.World.mapId(), phase: A.S.game.phase, mode: A.S.game.mode, bots: A.Bots.list?.length ?? null, server: A.Net.server()?.map }; });
+check(match.map === 'oriente' && match.server === 'oriente' && match.phase !== 'menu', `the match is on it (${JSON.stringify(match)})`);
+await shot('oriente_match');
+page.on('dialog', (d) => d.accept());   // "leave the page?", asked during a match
+await page.reload(); await sleep(4000);
+check(await page.evaluate(() => window.airblops.Config.profile.map) === 'oriente', 'the map picked is still picked after a reload');
+await click('#play-mp', 1500); await click('#mode-mp', 1500);
+check(await maps() === 'ponte aeroporto oriente*', `and the list opens with it (${await maps()})`);
+
 await click('#btn-back'); await click('#btn-back'); await click('#play-sp'); await click('#mode-mp', 1200);
 check(await text('btn-back-label') === 'Back' && /Deploy/.test(await text('btn-play')) && !await page.evaluate(() => document.getElementById('btn-play').disabled), 'singleplayer keeps Back and Deploy');
 

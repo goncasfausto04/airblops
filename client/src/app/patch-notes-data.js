@@ -6,6 +6,9 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
+  { date: '2026-12-29', title: 'A new map: Estação do Oriente', notes: [
+    'New map for free-for-all, alone or with friends: Estação do Oriente. Fight on three platforms under the steel trees, through two trains, over a footbridge, and round a café and a command post.',
+  ] },
   { date: '2026-12-28', title: 'Fairer records, no more freezing menu and a new Zephyr', notes: [
     'Online matches and records are harder to cheat: the server now refuses hits, kills and zombies runs that nobody could really have made.',
     'On the bridge, shots through the bus now go where they look like they should: between the seats and out of the windows, and no longer through the window posts.',

@@ -368,7 +368,7 @@
   .class-item { padding-top: 5px; padding-bottom: 5px; }
   .class-item .ci-name { font-size: 19px; }
   .match-opts { margin-top: 0; padding: 10px 14px; gap: 6px; }
-  .match-opts .seg button { padding: 5px 10px; }
+  .match-opts .seg button { padding-top: 5px; padding-bottom: 5px; }
   .class-detail { gap: 10px; padding: 14px 16px; }
   .cd-head h3 { font-size: 30px; margin-top: 4px; }
   .cd-wname { font-size: 22px; }

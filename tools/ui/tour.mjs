@@ -28,6 +28,8 @@ await sleep(1500);
 await shot('start');
 await click('#play-sp'); await shot('modes');
 await click('#mode-mp', 1500); await shot('class');
+await click('#opt-map button[data-v="oriente"]', 2500); await shot('class_oriente');
+await click('#opt-map button[data-v="ponte"]', 1500);
 await key('Escape'); await click('#mode-zm', 1500); await shot('zombies_briefing');
 // the briefing on the airport (its own backdrop, map name and lines), then back to the bridge
 await click('#opt-zmap button[data-v="aeroporto"]', 2500); await shot('zombies_briefing_airport');

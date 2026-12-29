@@ -36,13 +36,13 @@
  *   (the level, its class locks and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
-import { ARENA_MAP, ARENA_PLAYERS } from '@shared/protocol.js';
+import { ARENA_MAP, ARENA_PLAYERS, ZOMBIES_MAPS, mapIn } from '@shared/protocol.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { DRAFTS, MAP_IDS, mapFor } from '../maps/index.js';
-import { ZOMBIES_MAPS, placesFor } from '../zombies/places/index.js';
+import { placesFor } from '../zombies/places/index.js';
 import { Match } from '../match/match.js';
 import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
@@ -183,7 +183,7 @@ function onMenuKey(e) {
 const MODE_COPY = {
   sp: {
     eyebrow: 'Singleplayer',
-    ffa: ['Against bots', 'Everyone for themselves, against bots, on the bridge or at the airport. First to 25 kills wins.'],
+    ffa: ['Against bots', 'Everyone for themselves, against bots, on the bridge, at the airport or in the Oriente station. First to 25 kills wins.'],
     zm: ['Solo', 'Hold out alone against the horde, round after round. Earn points, buy guns, perks and a better gun.'],
     ar: ['One bot', 'You against one bot in an office in Lisbon. The same random gun for both, a new one every round. First to 10.']
   },
@@ -206,9 +206,7 @@ function syncCopy() {
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 /** The map the deploy bar is about: the arena's own, the server's, or (singleplayer) the profile's. */
-const chosenMap = () => (mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? zombiesMap(Config.profile.map) : Config.profile.map);
-/** The map zombies plays on when `id` is chosen: a draft has no places for them, and match.js takes the bridge. */
-const zombiesMap = (id) => (ZOMBIES_MAPS.includes(id) ? id : 'ponte');
+const chosenMap = () => (mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || 'ponte' : mode === 'zm' ? mapIn('zm', Config.profile.map) : Config.profile.map);
 let cardMap = null;
 
 /** The deploy bar's map card: plan, name, description and credit of the chosen map. */
@@ -376,6 +374,9 @@ export function segmented(id, value, onPick) {
   return sync;
 }
 
+/** The buttons of a map picker. */
+export const mapButtons = (ids) => ids.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
+
 /** Copy the current settings into the pause-menu controls. */
 export function syncSettings() {
   const st = Config.settings;
@@ -463,12 +464,11 @@ function pickClass(c) {
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
   // One map choice for both modes (the class screen's and the briefing's pickers stay in step)
-  const buttons = (ids) => ids.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
-  U.$('opt-map').innerHTML = buttons([...MAP_IDS, ...DRAFTS]); U.$('opt-zmap').innerHTML = buttons(MAP_IDS);
+  U.$('opt-map').innerHTML = mapButtons([...MAP_IDS, ...DRAFTS]); U.$('opt-zmap').innerHTML = mapButtons(ZOMBIES_MAPS);
   const syncs = [];
   const pickMap = (v) => { prof.map = v; save(); syncs.forEach((f) => f(v)); showRoom(); };
-  const syncZm = segmented('opt-zmap', zombiesMap(prof.map), pickMap);
-  syncs.push(segmented('opt-map', prof.map, pickMap), (v) => syncZm(zombiesMap(v)));
+  const syncZm = segmented('opt-zmap', mapIn('zm', prof.map), pickMap);
+  syncs.push(segmented('opt-map', prof.map, pickMap), (v) => syncZm(mapIn('zm', v)));
   segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
   // the bots' skill is one choice too (the class screen's and the arena briefing's)
   const skills = [];

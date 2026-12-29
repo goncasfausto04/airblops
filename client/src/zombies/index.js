@@ -1,5 +1,5 @@
 /* ==========================================================================
- * Zombies — co-op survival against rounds of zombies, on either map (facade)
+ * Zombies — co-op survival against rounds of zombies, on the bridge or at the airport (facade)
  * --------------------------------------------------------------------------
  * The usual shape of the genre, in an original setting, at night: every round
  * more zombies climb over the railings or barriers, stagger out of doors or

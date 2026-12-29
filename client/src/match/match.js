@@ -12,7 +12,7 @@
  * starts, ends and frames it), or 'AR' arena 1v1 (rounds run by arena.js, in the office;
  * Match starts, ends and frames it too). Singleplayer takes the mode and bot settings
  * from the profile, a game server from its own settings (Net.server()); so does the map
- * (the bridge or the airport, in those two modes; zombies plays at night). The world
+ * (shared/protocol.js mapsFor has each mode's; zombies plays at night). The world
  * switches to the match's map at start and back to the menu's map on leaving (World.useMap).
  * (Team deathmatch was removed in round 22; an old profile's 'TDM' loads as free-for-all.)
  *
@@ -40,7 +40,7 @@
  *   scoreboard()                     data for UI.scoreboard
  * ========================================================================== */
 import * as THREE from 'three';
-import { ARENA_MAP, MSG } from '@shared/protocol.js';
+import { ARENA_MAP, MSG, mapIn } from '@shared/protocol.js';
 import { Main } from '../app/main.js';
 import { Sfx } from '../audio/sfx.js';
 import { Bots } from '../bots/bots.js';
@@ -52,7 +52,6 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { MENU_MAP } from '../maps/index.js';
-import { ZOMBIES_MAPS } from '../zombies/places/index.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { Viewmodel } from '../player/viewmodel.js';
@@ -110,9 +109,9 @@ function start() {
   Main.onMatchStart();
 }
 
-/** Zombies (on either map, at night): no bots, no timer; Zombies runs the rounds. */
+/** Zombies (on a map that has places for them, at night): no bots, no timer; Zombies runs the rounds. */
 function startZombies(mapId) {
-  World.useMap(ZOMBIES_MAPS.includes(mapId) ? mapId : 'ponte');
+  World.useMap(mapIn('zm', mapId));
   World.setMood('night');
   G.mode = 'ZM'; G.paused = false; G.timeLeft = 0;
   Input.clear();

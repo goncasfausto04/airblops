@@ -6,7 +6,7 @@
  * squad, everything on screen drawn once unseen -> input -> loop -> the menu
  * (app/menu.js startMenu: a saved login counts at once and is checked in the
  * background). It stops for breath between the parts, so the loading screen moves.
- * On the menu, in small turns: the maps to play and the mode tiles' pictures, the
+ * On the menu, in small turns: the mode tiles' maps and pictures, the other maps, the
  * textures nothing has needed yet, the nights' light. Choosing a map that isn't
  * ready brings the loading screen back for the rest of it (loading.js mapReady).
  * Singleplayer never waits for the server; the wake-up request goes out first
@@ -23,6 +23,7 @@
  *
  * API (used by Match): onMatchStart(), onMatchEnd()
  * ========================================================================== */
+import { ZOMBIES_MAPS } from '@shared/protocol.js';
 import { Assets } from '../assets/index.js';
 import { Music } from '../audio/music.js';
 import { Sfx } from '../audio/sfx.js';
@@ -157,13 +158,20 @@ async function boot() {
     last = now;
   }, 250);
   startMenu();
-  // The maps to play, one at a time in small turns and never in the middle of a match, and each mode tile's picture
-  // taken on one. Then the textures left to paint, and the nights' light last.
+  // One map at a time, in small turns and never in the middle of a match: first the mode tiles' maps, with each tile's
+  // picture taken on its own. Then the maps no tile shows, the textures left to paint, and last the nights' light, for zombies.
   let tiles = true;
+  const days = Object.keys(MAPS), nights = [...ZOMBIES_MAPS];
   const buildNext = () => {
     if (S.game.phase !== 'menu') { setTimeout(buildNext, 1200); return; }
-    if (!tiles && Assets.paint(performance.now() + 6) && Object.keys(MAPS).every((id) => World.prepare(id, 'night'))) return;
-    if (tiles && World.prepare(nextTileMap(), 'day', undefined, nextTileMap(1))) tiles = paintNextTile();
+    if (tiles) {
+      if (World.prepare(nextTileMap(), 'day', undefined, nextTileMap(1))) tiles = paintNextTile();
+    } else if (days.length) {
+      if (World.prepare(days[0], 'day')) days.shift();
+    } else if (Assets.paint(performance.now() + 6)) {
+      if (!nights.length) return;
+      if (World.prepare(nights[0], 'night')) nights.shift();
+    }
     // (one turn a frame, right after it is drawn; a hidden tab has no frames)
     if (document.hidden) setTimeout(buildNext, 15); else requestAnimationFrame(buildNext);
   };

@@ -1,5 +1,5 @@
 /**
- * Where zombies mode puts things on each map: placesFor(mapId) ->
+ * Where zombies mode puts things on each of its maps (ZOMBIES_MAPS in shared/protocol.js): placesFor(mapId) ->
  *   { brief: { bench, climb },                 the menu briefing's lines for this map
  *     intro,                                   the round 1 banner's line
  *     start: [{ x, z }],                       the players' start spots
@@ -14,5 +14,3 @@ import { PONTE } from './ponte.js';
 const PLACES = { ponte: PONTE, aeroporto: AEROPORTO };
 
 export const placesFor = (mapId) => PLACES[mapId] || PONTE;
-/** Maps zombies can be played on. */
-export const ZOMBIES_MAPS = Object.keys(PLACES);

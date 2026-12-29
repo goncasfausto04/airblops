@@ -46,7 +46,8 @@
  *   - New class:  add an entry to Config.CLASSES.
  *   - New map:    add a folder under maps/ that calls World.B helpers and fills
  *                 spawns / pois / routes (see maps/aeroporto/), list it in maps/index.js
- *                 and in SERVER_MAPS (shared/protocol.js; a protocol version bump).
+ *                 and in SERVER_MAPS (shared/protocol.js; a protocol version bump); for
+ *                 zombies also in ZOMBIES_MAPS there, with its places in zombies/places/.
  * ========================================================================== */
 
 // Must stay the first import: it patches THREE.Color before any colour is created.
