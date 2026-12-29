@@ -1,6 +1,8 @@
 # Airblops to do
 
-Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). *(playtest)* means friends asked for it on 2026-12-22; *(friends)* means they suggested it later, added on 2026-12-26.
+Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). Keep the section numbers, since the code's comments name them.
+
+Who asked: *(playtest)* friends, on 2026-12-22; *(friends)* friends, later, added on 2026-12-26; *(Discord)* sent with `/pedido`.
 
 | | Section | What it is |
 |---|---|---|
@@ -10,7 +12,9 @@ Start at the top unless told otherwise. Bugs go in [problems.txt](problems.txt),
 | 4 | [Bots and multiplayer](#4-bots-and-multiplayer) | Smarter bots, smoother players |
 | 5 | [Sound](#5-sound) | Every sound redone, one family at a time |
 | 6 | [Performance ideas](#6-performance-ideas) | Only when a measurement shows the need |
-| 7 | [New map and patch notes](#7-new-map-and-patch-notes) | Estação do Oriente, and what changed in each update |
+| 7 | [Estação do Oriente](#7-estação-do-oriente) | Zombies on the new map |
+| 8 | [Classes and killstreaks](#8-classes-and-killstreaks) | Your own loadouts, and better kill rewards |
+| 9 | [Gun game](#9-gun-game) | A new mode: every kill gives you the next gun |
 
 ## 1. Graphics
 
@@ -63,12 +67,7 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
 
 ### Looks
 
-- [x] **Perk machines.** Give each perk a distinctive cabinet, readable sign and recognizable dispensing mechanism. Show one example up close and from across the room at night before reworking the rest. Check both maps on LOW and keep prices and effects unchanged.
-- [ ] **Overhaul machine and Mk II guns.** Asked for on 2026-12-27: a real machine with a nice animation of the gun in it, and overhauled guns that look cooler, not only hit harder. One step per session. Price, time (3.2 s), offer (14 s) and effect stay the same.
-  - [x] **1. The machine.** Replace the plain bench (`buildBench` in `zombies/stations.js`) with a purple gunsmith's machine and a big lit OVERHAUL sign, readable across the room, built with the helpers in `zombies/machines.js`. The gun slides in, clamps close, tools work on it with sparks on the seven beats of the `overhaul` sound, then it rises out glowing. It must fit both spots (bus upper deck, A350 cabin) without blocking the way. No added lights. Check both maps on HIGH and LOW.
-  - [x] **2. Agree the Mk II look.** Today the gun model doesn't change: only the tracer is purple and the name gains "Mk II". Try one or two guns first. First idea: dark metal with engraved violet lines that glow and slowly move, and a small "II" mark. Show them in hand, aimed and at night, with a skin and attachments on.
-  - [x] **3. All the guns.** Roll out the agreed look (round 117: one row per gun in `MK2` in `weapons/skins.js`; the Zephyr takes no paint yet, so it needs a row in `GUNS` too), with a matching muzzle flash and a small touch when drawing the gun. Keep the sights readable and the frame rate unchanged. Then show the finished gun coming out of the machine.
-  - [ ] **4. Teammates see it.** Put the look on the soldiers' guns too. First confirm what is sent today; a new player-state field means bumping `PROTOCOL_VERSION`.
+- [ ] **Teammates see the Mk II look.** The last step of the overhaul work (rounds 113, 117 and 118). Put the look on the soldiers' guns too: one row per gun in `MK2` in `weapons/skins.js`. First confirm what is sent today; a new player-state field means bumping `PROTOCOL_VERSION`.
 - [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
 
 ## 4. Bots and multiplayer
@@ -101,16 +100,29 @@ Test these when profiling shows a bottleneck.
 - **Simulation.** Index nearby colliders and skip redundant bot sight checks.
 - **Automatic quality.** Test weaker GPUs, starting with the airport (never tried on one), and late waves. Check whether lowering resolution actually improves frame pacing.
 
-## 7. New map and patch notes
+## 7. Estação do Oriente
 
-- [ ] **Estação do Oriente map.** *(friends)* Agreed on 2026-12-28. The fight is on three platforms under the glass trees, with two trains you can run through, a footbridge 4.3 m up and a small room on each outer platform. The hall below is only seen. 68 × 51 m, for 4 to 8 players. Free-for-all first, zombies later, no arena. The numbers are in `client/src/maps/oriente/layout.js`. One step per session.
-  - [x] **1. Grey boxes.** The whole layout in plain shapes, playable with bots, to fix the size, cover and spawns before any art. Give the footbridge its route (`World.routes`). Put the Airbus office and AURA in as grey blocks too, so the view is right from the start. Keep the map out of the live menu until step 6: a saved map is only restored if it is `'aeroporto'` (`core/config.js`), and `MAP_IDS` also feeds the zombies pickers, where a map with no places silently becomes `ponte`.
-  - [x] **2. Roof and platforms.** One steel tree first, then the rest, with the light and shadow through the glass. The real roof is 23 m high.
-  - [x] **3. Trains.** One carriage first, then both trains (CP Lisbo:, regional, intercidades and alfa pendular), the evacuation train and the wagons. Simple liveries, no copied logos.
-  - [x] **4. Rooms and details.** Café, command post, footbridge, escalators with the hall below, boards and signs.
-  - [x] **5. Lisbon outside.** The mall, the twin towers, the river, the bus station and the blocks around, baked from map data like the other two maps.
-    - The real Airbus office must be visible, as it is from the real station: the LUMNIA building, about 220 m down the tracks and to the right, with the taller red-brown AURA partly in front. Position and look are in `AIRBUS` and `AURA` in `layout.js`. Build it in more detail than its neighbours and show it on its own first.
-    - The wall at that end of the map stays low, with mesh above it. A full-height one hides the office from most of the map. Check the view from the right-hand end of all three platforms and from the footbridge, on LOW too.
-  - [x] **6. Free-for-all release.** Menu picture and texts, speed on LOW, then the server list (`SERVER_MAPS`, `PROTOCOL_VERSION`) and out of `DRAFTS` (`maps/index.js`). Let `core/config.js` restore it as the saved map. Vercel and Render go out together.
-  - [ ] **7. Zombies.** After the zones and barricades in section 3, so it isn't built twice. South platform (start) → burnt intercity → centre platform → suburban train or footbridge → north platform, with the overhaul machine in the café. The roof's glass is unlit (`oriente/tree.js`), so give it a night colour. The city outside is a black outline at night: a few lit windows or fires would help (`oriente/city.js`).
-- [x] **Patch notes.** *(friends)* Show players what changed in each update, based on the git history. Decide where they appear, and turn the commits into short notes written for players. They must work offline too.
+*(friends)* The map is out for free-for-all (rounds 131 to 137). The numbers are in `client/src/maps/oriente/layout.js`.
+
+- [ ] **Zombies.** After the zones and barricades in section 3, so it isn't built twice. South platform (start) → burnt intercity → centre platform → suburban train or footbridge → north platform, with the overhaul machine in the café. The roof's glass is unlit (`oriente/tree.js`), so give it a night colour. The city outside is a black outline at night: a few lit windows or fires would help (`oriente/city.js`). Add the map to `ZOMBIES_MAPS` only once it has its places file: without one it silently becomes `ponte`.
+
+## 8. Classes and killstreaks
+
+For free-for-all, asked for on 2026-12-29. Today there are six fixed classes and three rewards for kills in a row: AWACS at 3, Afterburner at 5 and the airstrike at 7 (`CLASSES` and `MATCH.streaks` in `core/config.js`).
+
+- [ ] **Killstreak display.** *(Discord)* Today it is a line of small text (`hud-tags` in `ui/hud.js`). Put the rewards in a column at the side of the screen, each with its icon, how many kills are left, and its key once it is ready, in our own design. Show one example first. This also fixes the airstrike's key in `problems.txt`.
+- [ ] **Change attachments during a match.** *(Discord)* The pause menu already changes the class for the next spawn, but attachments can only be changed in the Armoury, outside the match. Add them to that screen, also from the next spawn.
+- [ ] **Bomb car.** *(Discord)* A new killstreak reward: a small remote-controlled car that you drive up to enemies and blow up. Decide how many kills it takes, how long it lasts, and whether it can be shot. Everyone on the server must see it, so it needs new messages (`PROTOCOL_VERSION`), and the server's hit limits must know it (`server/src/hit-limits.js`).
+- [ ] **Your own loadouts.** *(Discord)* Choose the primary, secondary, frags, perk and killstreak rewards instead of a fixed class. Do it after the bomb car, so there are rewards to choose from. One step per session.
+  - [ ] **1. Agree the rules.** Whether loadouts replace the classes or sit beside them, how many each player can save, what each level opens (today a level opens a whole class, `CLASS_LEVELS` in `shared/progress.js`), and what happens to each class's health and speed.
+  - [ ] **2. Split up the classes.** Perks, health and speed are tied to the class in the code (`P.classId`). Make each one a choice of its own, with today's classes as ready-made loadouts that play the same as before.
+  - [ ] **3. The loadout screen.** In the menu and in the pause menu, with the attachments, saved per account. Then balance it with friends.
+
+## 9. Gun game
+
+Asked for on 2026-12-29: a new mode where everyone starts with the same gun, every kill gives the next one, and the first to get a kill with the last one wins. For players and bots, on the free-for-all maps, one step per session. First fix the enemies' guns in `problems.txt`: here everyone must see which gun you have.
+
+- [ ] **1. Agree the rules.** The order of the guns (first idea: all the class guns, then the pistols, with the knife last), how many kills each one takes, whether a knife kill sends the victim back a gun, the time limit, and what a match pays. No classes, attachments or killstreaks, so everyone is equal.
+- [ ] **2. Against bots.** The mode in `match/`, with its rules in a file of their own that can be tested, like `arena-rules.js`. The new gun comes right after the kill. Bots climb the list too: today a bot keeps one gun all match, and has never used a knife. Show your gun, the next one and who is in the lead.
+- [ ] **3. Online.** Its own kind of server (`SERVER_MODES`, `mapsFor` and `PROTOCOL_VERSION` in `shared/protocol.js`), with everyone's place in the list kept the same for all, players who join late included. The server's checks and the pay must know the mode (`server/src/referee.js`, `shared/progress.js`). Vercel and Render go out together.
+- [ ] **4. Menu and balance.** Its button, picture and briefing on the mode screen. Then play it with friends and tune the order of the guns.
