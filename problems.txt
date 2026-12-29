@@ -91,12 +91,19 @@ OPEN
    Notes: it never goes through a wall. The jet bridge and most of the cross-aisles are fine.
    Where: client/src/zombies/spectate.js (reach, SIDE, TOO_CLOSE)
 
-10. The match/botmatch.mjs harness reports 0 kills from its second match on (seen 2026-12-28)
-   What:  with restarts (its 4th argument) the first match is fine and every later one ends with 0 kills, on Ponte and
-          Oriente alike. A guess: the restarted match stays paused, since a headless browser can't hold the mouse.
-          Its frame rate for those matches is also doubled (it counts frames twice).
+10. The match/botmatch.mjs harness reports 0 kills in its second match (seen 2026-12-28)
+   What:  with restarts (its 4th argument) the second match ends with 0 kills on every map, and the later ones are
+          mostly fine. The restart leaves the game paused (S.game.paused is true) and the harness finds no Resume button
+          to click. Only the harness: leaving a match and pressing Deploy plays on as it should.
+          Its frame rate for the later matches is also too high (it counts frames once more per match).
    How:   node match/botmatch.mjs ponte 30 8 2
    Where: tools/match/botmatch.mjs (the restart, at the top of the loop)
+
+11. Class screen on a server, 1280 wide: the top bar runs out of room (seen in pictures, 2026-12-28)
+   What:  "Leave server", "Log out", "Music on" and the map's name break onto two lines, and the patch notes' dot
+          drops below its label. Nothing is covered and every button works.
+   See:   join a server with an account, in a window 1280 pixels wide, on the airport or the Oriente.
+   Where: client/src/styles/menu.css (the top bar)
 
 
 NOT CHECKED (may be fine)
