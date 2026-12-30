@@ -92,6 +92,10 @@
  *   nade      grenades and the airstrike (see NADE_EVENTS): a throw (everyone flies
  *             the grenade), its explosion (the thrower decides where and whom it
  *             hurts), an airstrike flyover
+ *   car       a bomb car (free-for-all; see CAR_EVENTS): where its driver has it, 20 times a
+ *             second (the first one puts it on the others' screens, so a late joiner gets it too),
+ *             shot down, or gone. A `hit` on it has a `to`: its driver, who keeps its health.
+ *             Its blast is a `nade` boom and `hit`s, like the airstrike's bombs
  *   aevent    arena 1v1 (see AEVENTS; the lower peer id of the two runs the rounds):
  *             `ready` (waiting for a round: n, a, b say where our match stands), `round`
  *             (number n, the gun both get, the receiver's side, the score), `down` (the
@@ -111,7 +115,7 @@
  * not simulate the match, so a clever cheat inside those limits still works.
  */
 
-/** v23: gun game (the 'gg' mode, `gg` in `state`, places in the bots' roster, the weapon in `killed`).
+/** v23: the bomb car (`car`); gun game (the 'gg' mode, `gg` in `state`, places in the bots' roster, the weapon in `killed`).
  * v22: zombies in the Oriente station.
  * v21: the Oriente station, for free-for-all servers.
  * v20: `/account/run` and the ticket a zombies run is reported with; the server refuses impossible hits.
@@ -163,6 +167,7 @@ export const MSG = Object.freeze({
   BSTATE: 'bstate',
   BEVENT: 'bevent',
   NADE: 'nade',
+  CAR: 'car',
   AEVENT: 'aevent'
 });
 
@@ -186,6 +191,10 @@ export const SHOT_FLAGS = Object.freeze({ wall: 1, body: 2, head: 4 });
 export const BEVENTS = Object.freeze(['hit', 'dmg', 'die', 'killed', 'bye']);
 /** Grenades and the airstrike: thrown (flies on every screen), exploded, airstrike flyover. */
 export const NADE_EVENTS = Object.freeze(['throw', 'boom', 'jet']);
+/** The bomb car: driving, shot down (a harmless pop), gone without one (it blew up, or its driver died or left), hit. */
+export const CAR_EVENTS = Object.freeze(['move', 'pop', 'gone', 'hit']);
+/** Its health, and so the most that one hit on it takes. */
+export const CAR_HP = 100;
 
 /** Arena 1v1: ready for a match, a round begins, a player died, a round is over. */
 export const AEVENTS = Object.freeze(['ready', 'round', 'down', 'end']);
@@ -386,6 +395,16 @@ const GAME_MESSAGES = {
     r: num(m.r, 0, 12, 7),
     kind: m.kind === 'air' ? 'air' : 'frag'
   } : null),
+  [MSG.CAR]: (m) => {
+    if (!CAR_EVENTS.includes(m.ev)) return null;
+    const id = int(m.id, 0, 9999999);
+    if (m.ev === 'hit') return isPeerId(m.to) ? { ev: 'hit', id, dmg: int(m.dmg, 1, CAR_HP), to: m.to } : null;
+    return {
+      ev: m.ev, id,
+      x: coord(m.x), y: coord(m.y), z: coord(m.z),
+      yaw: num(m.yaw, -10, 10), v: num(m.v, -12, 12), st: num(m.st, -1, 1)
+    };
+  },
   [MSG.AEVENT]: (m) => (AEVENTS.includes(m.ev) ? {
     ev: m.ev,
     n: int(m.n, 0, 999),

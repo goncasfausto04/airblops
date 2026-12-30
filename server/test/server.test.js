@@ -379,6 +379,24 @@ test('bot snapshots reach everyone; bot hits and grenades relay as sent', async 
   [host, p1, p2].forEach((ws) => ws.close());
 });
 
+test('a bomb car is seen by the whole server, a hit on it only by its driver, and only in free-for-all', async () => {
+  const driver = await joined('CARS', 'dri'), p1 = await joined('CARS', 'pa'), p2 = await joined('CARS', 'pb');
+  send(driver, { type: 'car', ev: 'move', id: 3, x: 1, y: 0, z: -2, yaw: 0.5, v: 6, st: 1 });
+  for (const ws of [p1, p2]) assert.deepEqual({ ...await next(ws, ofType('car')) }, { type: 'car', ev: 'move', id: 3, x: 1, y: 0, z: -2, yaw: 0.5, v: 6, st: 1, from: driver.welcome.id });
+  send(p1, { type: 'car', ev: 'hit', id: 3, dmg: 30, to: driver.welcome.id });
+  assert.equal((await next(driver, ofType('car'))).dmg, 30);
+  await settle();
+  assert.equal(p2.inbox.some(ofType('car')), false, 'a hit reaches nobody else');
+  [driver, p1, p2].forEach((ws) => ws.close());
+
+  const zombies = { name: 'Night', mode: 'zm' }, z1 = await connect(), z2 = await connect();
+  for (const [ws, name] of [[z1, 'za'], [z2, 'zb']]) { join(ws, 'NCAR', await newAccount(name), zombies); await next(ws, ofType('welcome')); }
+  send(z1, { type: 'car', ev: 'move', id: 1, x: 0, y: 0, z: 0 });
+  await settle();
+  assert.equal(z2.inbox.some(ofType('car')), false, 'not in zombies');
+  [z1, z2].forEach((ws) => ws.close());
+});
+
 test('zombies runs keep the best per account and feed the leaderboard', async () => {
   const t1 = await newAccount('zed'), t2 = await newAccount('zoe');
   const run = (token, body) => post('/account/zombies', { token, ...body });

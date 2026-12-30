@@ -24,6 +24,8 @@
  *                               admin panel (testing); each marks the match P.cheated
  *   Lean: Q / E held (read here through Input); P.leanAmt is what the walls allowed
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
+ *   setDriving(on)              at the bomb car's controls (match/bomb-car.js): P.driving, the soldier stands
+ *                               still in the stance he had, and the camera and HUD are the car's
  *   currentWeapon(), currentSlot(), currentClass(), slotSize(slot)
  *   Zombies: setupZombies(), giveWeapon(id, up), removeWeapon(n), findWeapon(id), ownedWeapons(),
  *            ammoFull(slot), fillAmmo(slot), refillAmmo(), setDowned(on), fullSize(id, up),
@@ -45,6 +47,7 @@ import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { ARENA } from '../match/arena-rules.js';
 import { Armoury } from '../match/armoury.js';
+import { BombCar } from '../match/bomb-car.js';
 import { GUNGAME } from '../match/gungame-rules.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
@@ -92,7 +95,7 @@ function createState() {
     recoilPitch: 0, recoilYaw: 0, punchPitch: 0, punchYaw: 0, roll: 0, bobPhase: 0, stepCount: 0, landDip: 0, swayX: 0, swayY: 0,
     // scoring & streak rewards
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
-    uavUntil: 0, overdriveUntil: 0, airstrikeReady: false,
+    uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, carReady: false, carUntil: 0, driving: false,
     // zombies mode
     perks: new Set(), down: false,
     // gun game: { place, kills } on the list of guns (match/gungame.js); null in the other modes
@@ -120,7 +123,7 @@ const camera = () => S.three.camera;
 function reset() {
   Object.assign(P, {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
-    uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, dead: false, firing: false, ads: false, adsProgress: 0,
+    uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, carReady: false, carUntil: 0, driving: false, dead: false, firing: false, ads: false, adsProgress: 0,
     crouching: false, prone: false, wantProne: false, sliding: false, team: 'A', nextClass: null, down: false,
     lean: 0, leanAmt: 0, god: false, noclip: false, infAmmo: false, cheated: false, frozen: false, ceasefire: false
   });
@@ -201,6 +204,14 @@ function placeWeapon(pos) {
 function stopActions() {
   P.reloading = false; P.shellPhase = null; P.reloadFlags = {};
   P.action = null; P.inspectTimer = 0; P.meleeTimer = 0; P.meleePending = -1;
+}
+
+/** The bomb car's controls taken or put down: no shot, aim or stab goes on meanwhile (a reload does). */
+function setDriving(on) {
+  P.driving = on; P.firing = false; P.ads = false;
+  if (!on) return;
+  P.adsProgress = 0; P.sliding = false; P.inspectTimer = 0; P.meleeTimer = 0; P.meleePending = -1;
+  if (P.knifeBack) P.knifeBack.swung = true;   // (back to the gun without the stab)
 }
 
 /** Place the player at a spawn with full health and ammo. */
@@ -396,11 +407,12 @@ function startReload() {
   }
 }
 
-/** Hitboxes of everything the player may shoot (enemy bots + remote players). */
+/** Hitboxes of everything the player may shoot (enemy bots, remote players, their bomb cars). */
 function hitTargets() {
   const list = [];
   Bots.list.forEach((b) => { if (!b.dead) list.push(...b.hitMeshes); });
   if (S.game.mode !== 'ZM') Net.peers.forEach((p) => { if (!p.dead && p.group.visible) list.push(...p.hitMeshes); });
+  BombCar.others().forEach((c) => list.push(...c.hitMeshes));
   return list;
 }
 
@@ -495,6 +507,12 @@ function traceShots(wep, cam, muzzle, slot) {
       hits.set(zh.zombie, e);
       end = zh.point;
       Effects.bodyHit(zh.point, _dir, zh.zone === 'head');
+    } else if (hit?.object.userData.ownerCar) {
+      const car = hit.object.userData.ownerCar, e = hits.get(car) || { dmg: 0, car: true };
+      e.dmg += Config.damageAt(wep, hit.distance);
+      hits.set(car, e);
+      end = hit.point;
+      Effects.impact(end, _v3.copy(_dir).negate(), 'metal', { decal: false });
     } else if (hit) {
       const owner = hit.object.userData.ownerBot || hit.object.userData.ownerPeer;
       const zone = hit.object.userData.hitZone;
@@ -546,6 +564,7 @@ function applyHits(wep, hits) {
   hits.forEach((e, owner) => {
     const dmg = Math.round(e.dmg);
     if (e.zombie) { Zombies.damage(owner, dmg, e.zone, wep.id); return; }
+    if (e.car) { BombCar.hit(owner, dmg); return; }
     if (e.peer) {
       UI.hitmarker(e.head, false); Sfx.play(e.head ? 'headshot' : 'hit');
       Net.send({ type: 'hit', to: owner.id, dmg, weaponName: wep.name, head: e.head });
@@ -599,6 +618,12 @@ function throwStar(wep) {
 /** A shuriken reached a character: always lethal. */
 function starHit(hit, wep, dir) {
   const ud = hit.object.userData, owner = ud.ownerBot || ud.ownerPeer;
+  if (ud.ownerCar && isLive()) {
+    P.shotsHit++;
+    Effects.impact(hit.point, _v3.copy(dir).negate(), 'metal', { decal: false });
+    BombCar.hit(ud.ownerCar, wep.damage);
+    return;
+  }
   if (!owner || owner.dead || !isLive()) return;
   const head = ud.hitZone === 'head';
   P.shotsHit++;
@@ -666,7 +691,17 @@ function resolveMelee() {
   };
   Bots.list.forEach((b) => { if (!b.dead) consider(b); });
   Net.matchPeers().forEach((p) => { if (!p.dead) consider(p); });   // the other players in the match
-  if (!best) return;
+  if (!best) {   // nobody: a bomb car on the ground, if we look down at it
+    const car = BombCar.others().find((c) => {
+      _v3.copy(c.pos).y += 0.15;
+      const d = _v1.subVectors(_v3, cam.position).length();
+      return d < wep.range && _fwd.dot(_v1) > 0.6 * d && World.lineClear(cam.position, _v3);
+    });
+    if (!car) return;
+    Effects.impact(_v2.copy(car.pos).setY(car.pos.y + 0.2), _v1.copy(_fwd).negate(), 'metal', { decal: false });
+    BombCar.hit(car, P.meleeHeavy ? wep.heavyDamage : wep.damage);
+    return;
+  }
   _right.set(-Math.sin(best.yaw), 0, -Math.cos(best.yaw));   // the victim's forward
   const backstab = _fwd.x * _right.x + _fwd.z * _right.z > 0.45;
   const dmg = backstab ? wep.backstabDamage : P.meleeHeavy ? wep.heavyDamage : wep.damage;
@@ -713,11 +748,11 @@ function canStand() {
 }
 
 function updateMovement(dt, cls, wep) {
-  const go = !P.frozen;
+  const go = !P.frozen && !P.driving;
   const fwdIn = go ? (Input.held('forward') ? 1 : 0) - (Input.held('back') ? 1 : 0) : 0;
   const sideIn = go ? (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0) : 0;
-  const crouchKey = Input.held('crouch');
-  const shiftKey = Input.held('sprint');
+  const crouchKey = P.driving ? P.crouching && !P.prone : Input.held('crouch');   // (driving: the stance he had)
+  const shiftKey = !P.driving && Input.held('sprint');
   if (P.noclip) return flyNoclip(dt, fwdIn, sideIn, crouchKey, shiftKey);
   // Only a new sprint request cancels prone. Holding steady aim or going
   // prone mid-sprint should not immediately stand the player back up.
@@ -751,7 +786,7 @@ function updateMovement(dt, cls, wep) {
   else if (P.crouching && canStand()) P.crouching = false;
   P.sprinting = wantSprint && !P.sliding && !P.crouching;
   // Lean: Q left, E right (not while sprinting, sliding or down)
-  const leanIn = P.sprinting || P.sliding || P.down || P.prone ? 0 : (Input.held('leanRight') ? 1 : 0) - (Input.held('leanLeft') ? 1 : 0);
+  const leanIn = P.sprinting || P.sliding || P.down || P.prone || P.driving ? 0 : (Input.held('leanRight') ? 1 : 0) - (Input.held('leanLeft') ? 1 : 0);
   P.lean = U.lerp(P.lean, leanIn, Math.min(1, dt * 9));
   if (Math.abs(P.lean) < 1e-3) P.lean = 0;
   P.crouchAmt = U.lerp(P.crouchAmt, P.crouching ? 1 : 0, 1 - Math.exp(-12 * dt));
@@ -1077,13 +1112,18 @@ function update(dt) {
   const cls = currentClass(), slot = currentSlot(), wep = currentWeapon();
   const move = updateMovement(dt, cls, wep);
   const aim = updateWeapon(dt, cls, wep, slot, move.shiftKey);
+  if (P.driving) {   // (the camera is match/bomb-car.js's)
+    UI.scope(false); UI.crosshair(false); UI.progress(null); UI.hint(null);
+    Viewmodel.setVisible(false);
+    return;
+  }
   updateCamera(dt, cls, wep, move, aim);
   updateFeedback(dt, wep, slot, move, aim);
 }
 
 export const Player = {
   reset, loadout, chooseClass, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
-  look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
+  look, setAds, setFiring, stopActions, setDriving, currentWeapon, currentSlot, currentClass, slotSize,
   setupZombies, setupArena, setupGunGame, setStepGun, giveWeapon, fullSize, slotFor, takeWeapon, dropWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive
 };

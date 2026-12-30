@@ -40,6 +40,10 @@
 .spectate .down { color: var(--danger); }
 #hud.watching .hud-bl, #hud.watching .hud-br { display: none; }
 
+/* Driving the bomb car: the same card; the gun is out of reach, our own health is not */
+#drive .card { border-top-color: var(--accent); }
+#hud.driving .hud-br { display: none; }
+
 #pointer-hint { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 30; font-size: 13px; background: rgba(12, 14, 17, 0.88); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 12px; pointer-events: none; }
 
 .result-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }

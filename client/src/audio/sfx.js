@@ -12,6 +12,8 @@
  *   Sfx.setVolume(v)              master volume 0..1
  *   Sfx.setAmbience(v)            outdoor ambience volume under master, 0..1
  *   Sfx.scream(o)                 a runner's or sprinter's cry, held while wanted (o.shrill: the sprinter's): { set(pos, level) every frame, stop() } (or null)
+ *   Sfx.carMotor()                the bomb car's motor, held while it drives: { set(pos, speed) every frame (m/s), stop() }
+ *   Sfx.carPop(pos)               the bomb car shot down: a small pop and a fizzle, nothing like a blast
  *   Sfx.bus()                     { ctx, out, reverb, outside } once unlocked, else null
  *
  * Zombies mode adds: z_groan, z_gurgle (a bloater's), z_snarl, z_swipe, z_die, z_burst (a bloater
@@ -114,9 +116,9 @@ function setListener(pos, yaw) {
 // for immediate warnings before the usual 90-source limit. A local shot or
 // explosion explicitly marked important still plays as before.
 const DETAIL = new Set(['impact', 'glass', 'shell_drop', 'crate_tick']);
-const WARNING = new Set(['footstep', 'land', 'shot', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'nade_bounce', 'whiz']);
+const WARNING = new Set(['footstep', 'land', 'shot', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'nade_bounce', 'whiz', 'car_pop']);
 const FEEDBACK = new Set(['hurt', 'down', 'revive', 'hit', 'headshot', 'kill']);
-const PROBE = new Set(['ion_burst', 'footstep', 'land', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'z_groan', 'z_gurgle', 'nade_bounce', 'explosion']);
+const PROBE = new Set(['ion_burst', 'footstep', 'land', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'z_groan', 'z_gurgle', 'nade_bounce', 'explosion', 'car_pop']);
 
 // A short dip in incidental sounds, including ones already playing. Keep their
 // reverb sends in step and never cancel the initial gain event in Firefox.
@@ -274,6 +276,81 @@ function scream(o = {}) {
     }
   };
 }
+
+/**
+ * The bomb car's electric motor, held for as long as the car is out: a low gear whine whose pitch and
+ * level follow the speed, and the rattle of the gears and tyres over it (broad noise, which is what lets
+ * people hear where it comes from). Nothing above 3.4 kHz, and the pitch never holds still, so that it
+ * doesn't tire. Returns a handle:
+ *   set(pos, speed)   call every frame (m/s); if the calls stop (a pause), it fades out by itself
+ *   stop()            fade out and free it
+ */
+function carMotor() {
+  const c = unlock();
+  if (!c) return { set() {}, stop() {} };
+  const t0 = c.currentTime;
+  const first = (param, v) => { param.setValueAtTime(v, t0); return param; };   // (see scream() for why)
+  const gain = (v, ...to) => { const g = c.createGain(); first(g.gain, v); to.forEach((d) => g.connect(d)); return g; };
+  const filter = (type, f, q, to) => { const b = c.createBiquadFilter(); b.type = type; first(b.frequency, f); b.Q.value = q; b.connect(to); return b; };
+  const pan = c.createStereoPanner ? c.createStereoPanner() : c.createGain();
+  if (pan.pan) first(pan.pan, 0);
+  const send = gain(0.1, reverbIn);
+  pan.connect(space.direct); pan.connect(send);
+  const lp = filter('lowpass', 3400, 0.5, pan), amp = gain(0, lp);
+
+  // the whine: a rounded sawtooth, a second gear a fifth and a bit above, both off one pitch
+  const body = filter('lowpass', 900, 0.6, amp), whine = gain(0.42, body), mesh = gain(0.16, body);
+  const oscs = [['sawtooth', 1, whine], ['triangle', 2.53, mesh]].map(([type, mul, to]) => {
+    const o = c.createOscillator(); o.type = type; first(o.frequency, 95 * mul); o.connect(to);
+    return { o, mul };
+  });
+  // the load on it wanders: slow noise on the pitch and the level
+  const loop = (rate) => { const s = c.createBufferSource(); s.buffer = noiseBuffer; s.loop = true; s.playbackRate.value = rate; return s; };
+  const drift = loop(0.5), slow = filter('lowpass', 2.5, 0.5, gain(5000, ...oscs.map((v) => v.o.detune)));
+  drift.connect(slow); slow.connect(gain(6, whine.gain));
+  // gears and tyres: broad noise, chopped by the turning wheels
+  const rattle = loop(1), chop = gain(0.7, amp), rough = gain(0, chop);
+  const band = filter('bandpass', 1300, 0.55, rough); rattle.connect(band);
+  const tread = c.createOscillator(); tread.type = 'triangle'; first(tread.frequency, 8);
+  tread.connect(gain(0.3, chop.gain));
+
+  const srcs = [...oscs.map((v) => v.o), drift, rattle, tread];
+  srcs.forEach((s) => s.start(t0, s.buffer ? Math.random() * 1.5 : undefined));
+  voices++;
+
+  let acoustic, probeAt = -Infinity, done = false;
+  const after = (at) => Math.max(at, t0 + 1e-3);
+  const ramp = (param, v, at, tc) => { param.cancelScheduledValues(after(at)); param.setTargetAtTime(v, at, tc); };
+  return {
+    set(pos, speed = 0, now = c.currentTime) {   // (a time ahead lets a render play frames offline)
+      if (done) return;
+      const v = Math.min(1.2, Math.abs(speed) / 8);
+      if (now >= probeAt) { acoustic = space.probe(pos, 0.14); probeAt = now + 0.10; }
+      const p = space.place(pos, 0.036 + 0.056 * Math.sqrt(v), 0.1, acoustic);
+      amp.gain.cancelScheduledValues(after(now));
+      amp.gain.setTargetAtTime(p.vol, now, 0.06);
+      amp.gain.setTargetAtTime(0, now + 0.3, 0.1);
+      ramp(lp.frequency, Math.min(3400, p.cut), now, 0.05);
+      if (pan.pan) ramp(pan.pan, p.pan, now, 0.04);
+      ramp(send.gain, p.rev, now, 0.1);
+      const hz = 95 + 215 * v;
+      for (const { o, mul } of oscs) ramp(o.frequency, hz * mul, now, 0.09);
+      ramp(body.frequency, 520 + 900 * v, now, 0.09);
+      ramp(rough.gain, 0.06 + 0.75 * v, now, 0.07);
+      ramp(tread.frequency, 5 + 17 * v, now, 0.1);
+    },
+    stop(now = c.currentTime) {
+      if (done) return;
+      done = true;
+      amp.gain.cancelScheduledValues(after(now));
+      amp.gain.setTargetAtTime(0, now, 0.05);
+      srcs.forEach((s) => s.stop(now + 0.4));
+      srcs[0].onended = () => { voices--; amp.disconnect(); lp.disconnect(); pan.disconnect(); send.disconnect(); };
+    }
+  };
+}
+
+const carPop = (pos) => play('car_pop', { pos });
 
 /** Filtered white-noise burst with an exponential decay envelope. */
 function noise(dest, t, dur, o = {}) {
@@ -523,6 +600,14 @@ function play(type, opts = {}) {
       tone(out, t, 0.7, { type: 'sine', f0: 72, f1: 22, vol: 1.05 });
       noise(out, t + 0.03, 0.35, { type: 'highpass', freq: 2200, vol: 0.35 });
       for (let i = 0; i < 5; i++) click(out, t + 0.15 + Math.random() * 0.6, 1800 + Math.random() * 2500, 0.18, 0.04);
+      break;
+    }
+    case 'car_pop': {   // the bomb car shot down: a cork's pop, a crack of plastic, and the battery fizzling out
+      const out = chain(pos, 0.6, 0.08);
+      tone(out, t, 0.09, { type: 'sine', f0: 420, f1: 190, vol: 0.95 });
+      noise(out, t, 0.045, { type: 'bandpass', freq: 1500, q: 0.8, vol: 0.5 });
+      noise(out, t + 0.05, 0.75, { type: 'bandpass', freq: 2000, freqEnd: 900, q: 1.1, vol: 0.2, attack: 0.05 });
+      for (let i = 0; i < 6; i++) click(out, t + 0.1 + i * 0.09 + Math.random() * 0.05, 1500 + Math.random() * 900, 0.24 - i * 0.03, 0.03);
       break;
     }
     case 'mag_out': case 'mag_in': {
@@ -880,4 +965,4 @@ function play(type, opts = {}) {
   }
 }
 
-export const Sfx = { unlock, play, scream, setListener, setWorld, mapId: () => world?.mapId(), setVolume, setAmbience, bus };
+export const Sfx = { unlock, play, scream, carMotor, carPop, setListener, setWorld, mapId: () => world?.mapId(), setVolume, setAmbience, bus };

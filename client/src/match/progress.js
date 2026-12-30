@@ -45,7 +45,7 @@ const QUEUE_KEY = 'airblops.reports';     // [{ user, report, at }], not answere
 const KEEP_MS = 60 * 86_400_000;
 const RETRY_MS = 45_000, RETRY_MAX_MS = 600_000;
 const MODES = { FFA: 'ffa', GG: 'gg', AR: 'ar', ZM: 'zm' };
-const EXTRA_GUNS = { frag: 'Frag grenade', airstrike: 'A400M airstrike' };
+const EXTRA_GUNS = { frag: 'Frag grenade', bombcar: 'Bomb car', airstrike: 'A400M airstrike' };
 const COLUMN = { real: 0, bot: 2, zombie: 4 };   // in a report's row of a gun: kills here, headshots in the next
 
 const idByName = new Map([

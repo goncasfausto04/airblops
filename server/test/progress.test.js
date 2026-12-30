@@ -62,6 +62,12 @@ test('counts are cut to what the time allows, and kept in their mode', () => {
   assert.deepEqual(cleanReport(report({ guns: { m9: [-5, 2, 1.9, NaN, 0, 0] } })).guns, { m9: [0, 0, 1, 0, 0, 0] });
 });
 
+test('the bomb car pays like the airstrike, in free-for-all', () => {
+  const pay = (id) => rewardFor(cleanReport(report({ result: 'left', guns: { [id]: [3, 1, 0, 0, 0, 0] } })));
+  assert.deepEqual(cleanReport(report({ guns: { bombcar: [3, 1, 0, 0, 0, 0] } })).guns, { bombcar: [3, 1, 0, 0, 0, 0] });
+  assert.deepEqual(pay('bombcar'), pay('airstrike'));
+});
+
 test('what is not a report', () => {
   for (const bad of [null, 'x', {}, report({ id: 'short' }), report({ id: 'a'.repeat(50) }), report({ mode: 'toString' }), report({ result: 'won' }),
     report({ guns: null }), report({ seconds: '60' }), report({ seconds: -1 })]) assert.equal(cleanReport(bad), null);

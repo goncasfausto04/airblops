@@ -25,6 +25,7 @@
  *        onKillfeed(killer, victim, weaponName, head, killerId), onZombies(from, zstate | zevent)
  *        onBots(from, bstate | bevent)   multiplayer bots (bots/sync.js)
  *        onNade(from, nade, peer)        a grenade / airstrike from a player in our mode
+ *        onCar(from, car, peer)          a bomb car's place, end or a hit on ours (match/bomb-car.js)
  *        onArena(from, aevent)           arena 1v1 rounds (match/arena.js)
  *        onPeerShot(peer, from, suppressed)   someone in our mode fired (the bot host lets its bots hear it)
  *        onSessionExpired()   the server refused our login
@@ -175,6 +176,11 @@ const handlers = {
       case MSG.NADE: {
         const p = peers.get(from);
         if (p && p.inMatch && sameMode(p)) callbacks.onNade?.(from, msg, p);
+        break;
+      }
+      case MSG.CAR: {
+        const p = peers.get(from);
+        if (p && p.inMatch && sameMode(p)) callbacks.onCar?.(from, msg, p);
         break;
       }
     }

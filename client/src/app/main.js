@@ -33,6 +33,7 @@ import { S, isLive } from '../core/state.js';
 import { Effects } from '../effects/effects.js';
 import { MAPS, MENU_MAP } from '../maps/index.js';
 import { Arena } from '../match/arena.js';
+import { BombCar } from '../match/bomb-car.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Viewmodel } from '../player/viewmodel.js';
@@ -128,6 +129,7 @@ async function boot() {
     onZombies: (from, msg) => Zombies.onNet(from, msg),
     onBots: (from, msg) => BotSync.onNet(from, msg),
     onNade: Match.onNade,
+    onCar: BombCar.onNet,
     onArena: (from, msg) => Arena.onNet(from, msg),
     onPeerShot: (peer, from, suppressed) => BotSync.peerShot(peer, suppressed),
     onSessionExpired
@@ -136,6 +138,7 @@ async function boot() {
   bootProgress(0.7);
   await squad;
   placeMenuOperators(scene);
+  BombCar.init(scene);
   do await breathe(); while (!World.warm(scene, performance.now() + 30));
   Zombies.init(scene);
   bootProgress(0.9);

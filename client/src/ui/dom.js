@@ -22,7 +22,8 @@ const IDS = [
   'admin', 'admin-tag', 'zm-prompt-bar', 'zm-prompt-fill', 'zm-down', 'zm-down-text', 'records', 'rec-me', 'rec-zm', 'rec-mp',
   'progress-card', 'progress-body', 'res-progress',
   'zm-inv', 'zm-inv-list', 'zm-inv-note',
-  'spectate', 'spectate-name', 'spectate-state', 'spectate-keys'
+  'spectate', 'spectate-name', 'spectate-state', 'spectate-keys',
+  'drive', 'drive-left', 'drive-hp', 'drive-keys'
 ];
 
 /** Cache every element listed in IDS (call once after the DOM is ready). */

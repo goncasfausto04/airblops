@@ -57,7 +57,7 @@ test('gun game: any gun on the list at any moment, and nothing the mode does not
   for (const name of ['M4A1', 'USP', 'Glock 17', 'AWP', 'M870']) assert.ok(s.hit(s.a, s.b, { weaponName: name }), `${name}, one right after the other`);
   assert.equal(s.hit(s.a, s.b, { weaponName: 'Knife (backstab)', dmg: 200 }).dmg, 200);
   for (const name of ['Shuriken', 'Zephyr']) assert.equal(s.hit(s.a, s.b, { weaponName: name }), null, name);
-  for (const name of ['Frag grenade', 'A400M airstrike']) assert.equal(s.hit(s.a, s.b, { weaponName: name, blast: true }), null, name);
+  for (const name of ['Frag grenade', 'A400M airstrike', 'Bomb car']) assert.equal(s.hit(s.a, s.b, { weaponName: name, blast: true }), null, name);
   s.state(s.b, { mode: 'mp' });
   assert.equal(s.hit(s.a, s.b), null, 'somebody whose client plays another mode');
   const ar = scene('ar');
@@ -70,6 +70,13 @@ test('hits: damage is cut to the weapon, headshots only when it says so', () => 
   assert.equal(s.hit(s.a, s.b, { dmg: 300, head: true }).dmg, 54);
   assert.equal(s.hit(s.a, s.b, { dmg: 153, weaponName: 'M870' }).dmg, 153, 'all nine pellets');
   assert.equal(s.hit(s.a, s.b, { dmg: 300, weaponName: 'Frag grenade', blast: true }).dmg, 116);
+  const car = { dmg: 300, weaponName: 'Bomb car', blast: true };
+  assert.equal(s.hit(s.a, s.b, car).dmg, 145);
+  assert.equal(s.hit(s.a, s.b, { ...car, blast: false }), null, 'it only explodes');
+  s.hit(s.a, s.b, car);
+  assert.equal(s.hit(s.a, s.b, car), null, 'nobody has three at once');
+  const ar = scene('ar');
+  assert.equal(ar.hit(ar.a, ar.b, car), null, 'free-for-all only');
 });
 
 test('hits: honest fire gets through at full rate and after a network stall, a faster gun does not', () => {

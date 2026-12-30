@@ -9,7 +9,7 @@
  *   setScreen(name)                    'loading' | 'login' | 'menu' | 'hud' | 'results'
  *   renderClasses(onPick)              menu list + in-match picker (+ detail card)
  *   hud(player, game, cls, wep, slot, arena, gg)  per-frame HUD values (arena: Arena.score(), gg: GunGame.info(), or null)
- *   minimap(player, game, bots, peers, uav)
+ *   minimap(player, game, bots, peers, uav, dots)   centred on `player` (or whatever has a pos and a yaw)
  *   drawMapPreview(mapId?)           the menu's map card plan (default: the active map); false, and an empty card, if it isn't built
  *   banner(title, sub), toast(msg), killfeed(killer, victim, weapon, head, mine)
  *   hitmarker(head, kill, popText), damage(relAngle, strength), flash(strength)
@@ -22,9 +22,11 @@
  *   Zombies (ui/zombies.js): zombiesMode(on), zombies(data), zombiesPoints(n),
  *                              inventory({ rows, note } | null)   which weapon each number holds
  *                              spectate({ name, down, hp, keys } | null)   the card while watching a teammate
+ *   Bomb car (ui/drive.js): drive({ left, hp, keys } | null)   the card while driving it
  *   Lobby: records(data | null)
  * ========================================================================== */
 import { initDom } from './dom.js';
+import { drive } from './drive.js';
 import { banner, crosshair, damage, death, deathTimer, flash, fps, hint, hitmarker, hud, initHud, killfeed, progress, scope, toast } from './hud.js';
 import { drawMapPreview, initMap, minimap } from './map.js';
 import { renderClasses, results, resultsNote, scoreboard } from './menus.js';
@@ -42,5 +44,5 @@ function init() {
 export const UI = {
   init, setScreen, overlay, isOpen, renderClasses, hud, fps, banner, toast, killfeed, hitmarker, damage, flash,
   progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, matchProgress, progressCard, pointerHint, minimap, drawMapPreview,
-  zombiesMode, zombies, zombiesPoints, inventory, spectate, records, adminTag
+  zombiesMode, zombies, zombiesPoints, inventory, spectate, drive, records, adminTag
 };

@@ -29,5 +29,6 @@ export const HIT_LIMITS = Object.freeze({
   'Knife': { body: 100, head: 100, every: 0.42, melee: true },
   'Knife (backstab)': { body: 200, head: 200, every: 0.42, melee: true },
   'Frag grenade': { body: 116, head: 116, every: 2, burst: 6, blast: true, modes: ['ffa', 'ar'] },       // 160 x 0.72 at its centre
+  'Bomb car': { body: 145, head: 145, every: 5, burst: 2, blast: true, modes: ['ffa'] },   // 200 x 0.72; one blast each
   'A400M airstrike': { body: 173, head: 173, every: 3, burst: 8, blast: true, modes: ['ffa', 'ar'] }     // 240 x 0.72; six bombs in a second
 });

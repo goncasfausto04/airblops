@@ -23,6 +23,7 @@ const TIPS = {
     ...MOVES,
     () => `Stay out of trouble for ${regenDelay} seconds and your health comes back.`,
     () => `${streaks.uav} kills in a row bring AWACS: enemies show on the minimap.`,
+    () => `${streaks.bombcar} kills in a row earn a bomb car. Press ${key('bombcar')} to drive it, and shoot anyone else's.`,
     () => `${streaks.airstrike} kills in a row earn an airstrike. Press ${key('airstrike')} to call it in.`,
     () => 'With a suppressor, your shots don\'t show on the minimap.',
     () => `Looking through the AWP's scope, hold ${key('sprint')} to steady it.`,

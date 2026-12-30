@@ -62,6 +62,7 @@ import { BotSync } from './bots/sync.js';
 import { Config } from './core/config.js';
 import { S } from './core/state.js';
 import { Effects } from './effects/effects.js';
+import { BombCar } from './match/bomb-car.js';
 import { Match } from './match/match.js';
 import { Progress } from './match/progress.js';
 import { Net } from './net/net.js';
@@ -73,6 +74,6 @@ import { Zombies } from './zombies/index.js';
 Main.boot().then(() => {
   // Debug handle for the browser console and automated tests, there once the menu is: open the page with ?debug
   if (new URLSearchParams(location.search).has('debug')) {
-    window.airblops = { S, Config, World, Bots, BotSync, Effects, Net, Match, Player, Progress, Zombies, Horde, Sfx, Announcer };
+    window.airblops = { S, Config, World, Bots, BotSync, BombCar, Effects, Net, Match, Player, Progress, Zombies, Horde, Sfx, Announcer };
   }
 });

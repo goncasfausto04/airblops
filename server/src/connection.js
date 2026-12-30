@@ -106,6 +106,7 @@ export function handleConnection(socket, { rooms, config, sessions, referee, sta
     if (!client.room) { fail(ERROR.NOT_IN_ROOM, 'Join a room first.'); return; }
     let clean = sanitizeGameMessage(msg);
     if (clean?.type === MSG.HIT) clean = referee.hit(client, clean);
+    if (clean?.type === MSG.CAR && client.room.mode !== 'ffa') return;   // (the bomb car is a free-for-all reward)
     if (!clean) return;
     clean.from = client.id;
     if (clean.type === MSG.STATE) { clean.name = client.name; referee.state(client, clean); }

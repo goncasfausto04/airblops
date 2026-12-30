@@ -35,6 +35,7 @@ import { Sfx } from '../audio/sfx.js';
 import { Input } from '../core/input.js';
 import { Keybinds } from '../core/keybinds.js';
 import { S, isLive } from '../core/state.js';
+import { BombCar } from '../match/bomb-car.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
@@ -124,6 +125,7 @@ const ACTIONS = {
   reload: () => Player.startReload(),
   grenade: () => Player.throwGrenade(),
   airstrike: () => Match.callAirstrike(),
+  bombcar: () => BombCar.deploy(),
   inventory: () => { if (Zombies.active()) Zombies.toggleInventory(); },
   dropWeapon: () => { if (Zombies.active()) Zombies.dropWeapon(); },
   inspect: () => Player.inspect(),
@@ -132,6 +134,10 @@ const ACTIONS = {
 
 /** The same presses while watching a teammate. */
 const WATCHING = { fire: () => Spectate.cycle(1), aim: () => Spectate.cycle(-1) };
+
+/** And at the controls of the bomb car, which reads the held movement keys itself (a shot is never held over from here). */
+const DRIVING = { fire: () => BombCar.detonate(), bombcar: () => BombCar.detonate() };
+const actions = (watch) => (watch ? WATCHING : S.player.driving ? DRIVING : ACTIONS);
 
 /** What stops when an action's key or button is let go (unless its other key is still held). */
 function release(action) {
@@ -174,7 +180,7 @@ function onKeyDown(e) {
   // and a bound key from its browser use (Firefox's quick find on / and ', Alt's menu bar, F1)
   if (e.ctrlKey || e.metaKey || action) e.preventDefault();
   if (e.repeat) return;
-  if (watch) { WATCHING[action]?.(); return; }
+  if (watch || S.player.driving) { actions(watch)[action]?.(); return; }
   if (e.key && /^[a-z0-9]$/i.test(e.key)) {
     typed = (typed + e.key.toLowerCase()).slice(-TYPED_MAX);
     const hit = Object.keys(CHEATS).find((c) => typed.endsWith(c));
@@ -196,6 +202,7 @@ function onMouseMove(e) {
   if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return;   // ignore pointer-lock jump glitches
   if (watching()) { Spectate.look(dx, dy); return; }
   if (!canPlay()) return;
+  if (S.player.driving) { BombCar.look(dx, dy); return; }
   Player.look(dx, dy);
 }
 
@@ -223,7 +230,7 @@ export function bindInput(target) {
     if (showScores(action) || (!watch && !canPlay())) return;
     Sfx.unlock();
     if (document.pointerLockElement !== canvas) requestLock();
-    (watch ? WATCHING : ACTIONS)[action]?.();
+    actions(watch)[action]?.();
   });
   addEventListener('mouseup', (e) => {
     if (inMatch() && e.button > 2) e.preventDefault();
@@ -241,7 +248,7 @@ export function bindInput(target) {
     if (t - lastWheel < 120) return;
     lastWheel = t;
     if (watch) Spectate.cycle(e.deltaY > 0 ? 1 : -1);
-    else Player.cycleSlot(e.deltaY > 0 ? 1 : -1);
+    else if (!S.player.driving) Player.cycleSlot(e.deltaY > 0 ? 1 : -1);
   }, { passive: true });
   // Ctrl+W (for whoever bound Ctrl) or a stray F5 would end the match without a word: ask first
   addEventListener('beforeunload', (e) => {

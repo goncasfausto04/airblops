@@ -48,6 +48,7 @@ const ACTIONS = [
   { id: 'use', label: 'Melee / use (zombies)', keys: ['KeyF'] },
   { id: 'grenade', label: 'Grenade', keys: ['KeyG'] },
   { id: 'airstrike', label: 'Airstrike', keys: ['KeyX'] },
+  { id: 'bombcar', label: 'Bomb car', keys: ['KeyN'] },
   { id: 'lastWeapon', label: 'Last weapon', keys: ['KeyB'] },
   { id: 'slot1', label: 'Weapon 1', keys: ['Digit1'] },
   { id: 'slot2', label: 'Weapon 2', keys: ['Digit2'] },

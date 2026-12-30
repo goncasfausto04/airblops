@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BSHOT_STRIDE, BSTATE_STRIDE, MAX_BOT_SHOTS, MAX_SYNCED_BOTS, MAX_SYNCED_ZOMBIES, ROOM_CODE_ALPHABET, ZSTATE_STRIDE,
-  ARENA_MAP, cleanName, cleanServerSpec, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
+  ARENA_MAP, CAR_HP, cleanName, cleanServerSpec, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
 } from '../../shared/protocol.js';
 
 test('room codes are normalised and length-checked', () => {
@@ -146,6 +146,17 @@ test('grenade messages: known events, clamped velocity, fuse and radius', () => 
   assert.equal(b.r, 12);
   assert.equal(b.kind, 'air');
   assert.equal(sanitizeGameMessage({ type: 'nade', ev: 'boom', kind: 'nuke' }).kind, 'frag');
+});
+
+test('bomb car messages: where it is, how it ended, and a hit only for its driver', () => {
+  const at = { x: 1, y: 2, z: 3, yaw: 1.5 };
+  assert.deepEqual(sanitizeGameMessage({ type: 'car', ev: 'move', id: 7, ...at, v: 90, st: -4, to: 'abc', junk: 1 }), { type: 'car', ev: 'move', id: 7, ...at, v: 12, st: -1 });
+  assert.deepEqual(sanitizeGameMessage({ type: 'car', ev: 'pop', id: -5, x: 1e9, y: 'x', z: NaN }), { type: 'car', ev: 'pop', id: 0, x: 500, y: 0, z: 0, yaw: 0, v: 0, st: 0 });
+  assert.equal(sanitizeGameMessage({ type: 'car', ev: 'gone', id: 7, ...at }).ev, 'gone');
+  assert.equal(sanitizeGameMessage({ type: 'car', ev: 'fly', id: 7, ...at }), null);
+  assert.deepEqual(sanitizeGameMessage({ type: 'car', ev: 'hit', id: 7, dmg: 5000, to: 'abc', x: 1 }), { type: 'car', ev: 'hit', id: 7, dmg: CAR_HP, to: 'abc' });
+  assert.equal(sanitizeGameMessage({ type: 'car', ev: 'hit', id: 7, dmg: -5, to: 'abc' }).dmg, 1);
+  assert.equal(sanitizeGameMessage({ type: 'car', ev: 'hit', id: 7, dmg: 50 }), null, 'a hit on nobody');
 });
 
 test('shoot messages only allow known sound kinds', () => {

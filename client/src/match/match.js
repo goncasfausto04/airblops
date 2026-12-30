@@ -36,7 +36,8 @@
  *   peerHit(dmg, peer, weaponName, head, blast)   another player's hit on us (blast: { x, y, z } | null)
  *   launchGrenade(pos, vel, fuse)    the local player's throw (Player)
  *   onNade(from, msg)                another player's grenade, blast or airstrike flyover
- *   callAirstrike()                  7-kill streak reward (key X; not in zombies)
+ *   callAirstrike()                  9-kill streak reward (key X; free-for-all only, as the bomb car: bomb-car.js)
+ *   explosion(pos, opts)             a blast of ours: a grenade, an airstrike's bomb, the bomb car
  *   pickSpawn(team, who)             safest spawn for a team (furthest from enemies)
  *   scoreboard()                     data for UI.scoreboard
  * ========================================================================== */
@@ -62,6 +63,7 @@ import { Zombies } from '../zombies/index.js';
 import { Spectate } from '../zombies/spectate.js';
 import { ARENA } from './arena-rules.js';
 import { Arena } from './arena.js';
+import { BombCar } from './bomb-car.js';
 import { GUNGAME, START, compareStandings } from './gungame-rules.js';
 import { GunGame } from './gungame.js';
 import { Progress } from './progress.js';
@@ -223,6 +225,7 @@ function showResults() {
   G.phase = 'results'; G.lobby = false;
   P.firing = false; P.ads = false;
   BotSync.stop();
+  BombCar.clear();
   Net.flushState();
   if (G.mode === 'ZM') {
     UI.results({ title: headline, sub, win, ...Zombies.results() });
@@ -307,6 +310,7 @@ function rewardStreak() {
   const now = G.clock, ks = Config.MATCH.streaks;
   if (P.streak === ks.uav) { P.uavUntil = now + 20; UI.banner('AWACS online', 'Enemies show on the minimap'); Sfx.play('streak'); }
   else if (P.streak === ks.afterburner) { P.overdriveUntil = now + 15; UI.banner('Afterburner', 'Faster movement, handling and reloads'); Sfx.play('streak'); }
+  else if (P.streak === ks.bombcar) { P.carReady = true; UI.banner('Bomb car ready', `Press ${Keybinds.name('bombcar')} to drive it`); Sfx.play('streak'); }
   else if (P.streak === ks.airstrike) { P.airstrikeReady = true; UI.banner('A400M airstrike ready', `Press ${Keybinds.name('airstrike')} to call it in`); Sfx.play('streak'); }
 }
 
@@ -329,9 +333,9 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   P.punchYaw += (Math.random() - 0.5) * 0.03;
   let rel = 0;
   if (fromPos) {
-    const dx = fromPos.x - P.pos.x, dz = fromPos.z - P.pos.z;
-    const fwd = -dx * Math.sin(P.yaw) - dz * Math.cos(P.yaw);
-    const right = dx * Math.cos(P.yaw) - dz * Math.sin(P.yaw);
+    const dx = fromPos.x - P.pos.x, dz = fromPos.z - P.pos.z, yaw = BombCar.view()?.yaw ?? P.yaw;
+    const fwd = -dx * Math.sin(yaw) - dz * Math.cos(yaw);
+    const right = dx * Math.cos(yaw) - dz * Math.sin(yaw);
     rel = Math.atan2(right, fwd);
   }
   UI.damage(rel, amount / 40);
@@ -343,6 +347,7 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   const killerName = self ? P.name : attacker ? attacker.name : 'Unknown';
   P.dead = true; P.deaths++; P.streak = 0; P.respawnTimer = Config.MATCH.respawnPlayer;
   P.firing = false; P.ads = false;
+  BombCar.end();   // (nobody drives it now)
   Player.stopActions();
   GunGame.kill(attacker, P, weaponName);
   if (attacker && !self && Bots.list.includes(attacker)) {
@@ -423,6 +428,7 @@ function explosion(pos, opts = {}) {
       UI.hitmarker(false, false);
     });
   }
+  BombCar.blast(pos, radius, damage, opts.friendly);
   if (P.dead || opts.friendly) return;
   const d = reach(P);
   if (d >= 0) damagePlayer(Math.round(damage * 0.72 * Math.pow(1 - d / radius, 0.8) * flakJacket()), P, weaponName, pos);
@@ -520,7 +526,9 @@ function updateFlights(dt) {
   }
 }
 
+/** No plane in the air and no bomb car on the ground: a match starts or is left. */
 function clearFlights() {
+  BombCar.clear();
   flights.length = 0;
   planes.forEach((p) => { p.visible = false; });
 }
@@ -554,8 +562,9 @@ function update(dt) {
   Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
   updateFlights(dt);
   Net.update(dt);
+  BombCar.update(dt);   // (after Player: the camera is the car's while we drive it)
   UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot(), null, G.mode === 'GG' ? GunGame.info() : null);
-  UI.minimap(P, G, Bots.list, Net.peers, G.clock < P.uavUntil);
+  UI.minimap(BombCar.view() || P, G, Bots.list, Net.peers, G.clock < P.uavUntil, BombCar.dots());
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
   // A real player may reach the score limit too (their kills arrive with their state)
   if (G.timeLeft <= 0 || Net.peers.size || G.mode === 'GG') checkEnd();
@@ -602,5 +611,5 @@ function scoreboard() {
 }
 
 export const Match = {
-  start, leave, update, finish, onPlayerKill, onPeerKill, damagePlayer, suicide, peerHit, launchGrenade, onNade, callAirstrike, pickSpawn, scoreboard
+  start, leave, update, finish, onPlayerKill, onPeerKill, damagePlayer, suicide, peerHit, explosion, launchGrenade, onNade, callAirstrike, pickSpawn, scoreboard
 };

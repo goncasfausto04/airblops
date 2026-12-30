@@ -1,7 +1,8 @@
 /**
  * Physics queries against the analytic box colliders.
  *
- * resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
+ * resolveMovement(pos, radius, height, velY, stepH?) -> { velY, grounded, floorY }   (mutates pos)
+ *     stepH: the highest ledge taken as a step (default: a soldier's, lower when prone)
  * canRise(pos, radius, height), floorSurface(pos), shotSpace(source, listener?)
  * raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface, collider } | null
  *     shotOnly: true (what stops bullets), false (every collider), 'move' (what stops movement), 'sun' (opaque cover),
@@ -14,8 +15,8 @@ import * as THREE from 'three';
 import { Config } from '../core/config.js';
 import { SUN_DIR, colliders } from './state.js';
 
-export function resolveMovement(pos, radius, height, velY) {
-  const stepH = height === Config.PHYS.proneHeight ? 0.28 : Config.PHYS.stepHeight, rSq = radius * radius, n = colliders.length;
+export function resolveMovement(pos, radius, height, velY, stepH = height === Config.PHYS.proneHeight ? 0.28 : Config.PHYS.stepHeight) {
+  const rSq = radius * radius, n = colliders.length;
   for (let i = 0; i < n; i++) {
     const c = colliders[i];
     if (!c.move) continue;
