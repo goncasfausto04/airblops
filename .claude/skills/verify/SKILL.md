@@ -25,10 +25,12 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
 | Zombies zones, doors, racks, crate spots, entries, or cover near them | `match/zones.mjs <map>` (every area sealed until its door is bought; exits 1 on a wrong place) |
+| How zombies climb or follow a player up high (`climbSpot`, `routePlan`, `stepUp`, `leap`, routes), or something new players can stand on | `match/highspots.mjs <map>`, doors shut and `DOORS=open` (safe spots: only the ones `problems.txt` lists) |
 | Zombies perk machines | `match/perks.mjs <map> <quality> <perk>` on both maps (price, effect, flicker; look at the pictures) |
 | The overhaul machine | `match/overhaul.mjs <map> <quality> <gun>` on both maps, with a long and a short gun (price, time, flicker; look at the pictures) |
 | Buying back a dead teammate, zombies events | `match/buyback.mjs` (two browsers, its own server) |
-| Watching teammates while dead (`zombies/spectate.js`) | `match/spectate.mjs` (three browsers, its own server) |
+| Watching teammates while dead (`zombies/spectate.js`) | `match/spectate.mjs` (three browsers, its own server); `match/watchcam.mjs all` for where the camera sits |
+| What others see in a player's hands (`net/remote-players.js`, `sendState`) | `match/held.mjs` (and `MODE=ar`), `match/showoff.mjs` |
 | Dropped guns, the weapon-slot inventory | `match/guns.mjs` (two browsers, its own server) |
 | Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |

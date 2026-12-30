@@ -13,26 +13,6 @@ OPEN
 
 -- ONLINE AND ACCOUNTS --
 
-1. Free-for-all: enemies are always seen with their primary gun, even with the knife or pistol in hand
-    (reported on Discord and seen in play, 2026-12-29)
-   What:  another player who takes out the pistol or the knife still shows the primary. So you can be killed with a
-          knife by someone who seems to be holding a rifle.
-   See:   two players on a server: one takes out the knife or the pistol, the other looks at them.
-   Notes: the cause, from the code: outside zombies the game always sends the first slot's gun, whatever is in hand.
-          In zombies it sends the gun held, and the knife only when there is no gun left. The knife's swing isn't
-          sent either, so showing the knife may not be enough. Check a quick stab (F), which lasts under half a
-          second: the other player's soldier is rebuilt at each change of weapon.
-   Where: client/src/net/net.js (shownSlot, sendState), client/src/net/remote-players.js (buildAvatar)
-
-2. Accounts: the per-address limits (wrong logins, new accounts) can be dodged (tried on the live server, 2026-12-28)
-   What:  the server takes the first address in the X-Forwarded-For header, and Render passes on whatever the
-          visitor wrote there. After 20 wrong logins the 21st was refused (429), but the next one with another
-          made-up address went through. So passwords can be guessed without the limit.
-   Notes: new accounts use the same function, so the same must be true there (not tried, to make no accounts).
-          A fix is written (2026-12-28): the server reads CF-Connecting-IP, which Cloudflare writes and a visitor
-          can't. Delete this once it is on Render and the same attack is refused there.
-   Where: server/src/auth.js (clientAddress), its test in server/test/auth.test.js
-
 3. Multiplayer: a player can still cheat within what is possible (known from the start, 2026-12-17; narrowed 2026-12-28)
    What:  each player's own browser still decides its hits and reports its own matches. The server now refuses what
           no honest player could do (hits too strong, too fast, from the dead or in the wrong mode, kills without a
@@ -49,87 +29,42 @@ OPEN
           it went past about round 4, or the server restarted and they joined a co-op game late.
    Where: server/src/referee.js, hit-limits.js, runs.js, stats.js, progress.js; shared/protocol.js
 
--- KEYS, MENUS AND HUD --
-
-4. Class screen on a server, 1280 wide: the top bar runs out of room (seen in pictures, 2026-12-28)
-   What:  "Leave server", "Log out", "Music on" and the map's name break onto two lines, and the patch notes' dot
-          drops below its label. Nothing is covered and every button works.
-   See:   join a server with an account, in a window 1280 pixels wide, on the airport or the Oriente.
-   Where: client/src/styles/menu.css (the top bar)
-
 -- ZOMBIES --
 
-5. Aeroporto: zombies can't reach a player on top of the A350's wings (seen in play, 2026-12-28)
-   What:  a safe place from round 1, with no door bought. Climbed with real keys and stood on the left wing:
-          six zombies gathered underneath and never hit in 150 seconds.
-   See:   zombies at the airport: jump onto the lower end of the slide at door 3 left (about -10.4, -8.8), up it,
-          and across to the wing (about -8.7, 4.6, -10.5).
-   Notes: a simulation of every jump also gets up both engines to both wings (not managed with keys: only the
-          first jump), and finds a few smaller safe spots, such as on the slide itself (-9.4, 2.6, -6.5) and at
-          (15, 2.6, 7), (-19, 2.5, 4) and (21, 3.5, 17). On the ground round the wings and engines zombies find
-          their way.
-   Where: client/src/zombies/horde.js (climbSpot, routePlan), client/src/maps/aeroporto/airframe.js (colliders)
+16. Ponte: safe spots from round 1, with no door bought (found by simulated jumps, 2026-12-29)
+   What:  zombies never hit a player standing in two places:
+          - the narrow ledge of the containers along the east edge, x 35.6: y 2.6 at z 22.6, 15.1, 3.9, -0.8, -1.9,
+            -6.8, -11.5 and -25.6, and y 1.7 at z -15.8;
+          - the tower stairs, behind the debris: (23.2, 1.4, -5.7) and (-24.0, 1.7, -5.7). With the doors open, also
+            the sill over the stairs, (-23.1, 4.4, -5.9).
+   See:   cd tools, then node match/highspots.mjs ponte (DOORS=open for the doors). Nobody has tried them with real keys.
+   Notes: on the ledge climbSpot finds a climb, but the zombies slip off it, and because there is a climb they
+          don't leap.
+   Where: client/src/zombies/horde.js (climbSpot, leap), client/src/zombies/places/ponte.js (routes)
 
-6. Aeroporto: watching a teammate in the A350's aisles loses sight of them (seen in pictures, 2026-12-28)
-   What:  the camera sits over the right shoulder, and in an aisle the seats or the wall are there, so it comes
-          in to about 0.7 m and the teammate's body is hidden: it looks like first person. Walking aft down the
-          left aisle it was hidden in 400 of 455 frames, with two sudden jumps of the camera. The same by the
-          cockpit door and on the flight deck, depending on which way they face.
-   See:   co-op zombies at the airport: bleed out while a teammate walks aft down the left aisle.
-   Notes: it never goes through a wall. The jet bridge and most of the cross-aisles are fine.
-   Where: client/src/zombies/spectate.js (reach, SIDE, TOO_CLOSE)
+17. Aeroporto and Oriente: a few small safe spots, most behind doors (found by simulated jumps, 2026-12-29)
+   What:  zombies never hit a player at:
+          - airport, doors open: lying on the A350's centre seats (2.3, 5.3, -0.4) and (1.0, 5.3, 0.4); on the
+            catering truck's box (8.4, 5.2, 6.9); and at (-22.5, 5.2, -0.5), (-20.3, 2.5, 2.4), (21.1, 4.2, -33.2);
+          - airport, no door bought: the edge of the tank (19.0, 3.5, 18.6), seen in one run but not in the last;
+          - Oriente, doors open: (0.5, 2.6, 0.1), (15.8, 2.2, -19.1), (-0.3, 3.3, 7.7).
+   See:   DOORS=open node match/highspots.mjs aeroporto (or oriente), in tools/. Nobody has tried them with real keys.
+   Notes: the truck needs a way up for the horde, which can be a route in client/src/zombies/places/aeroporto.js.
+   Where: client/src/zombies/horde.js (climbSpot, leap), client/src/zombies/places/
 
 -- HOW THE MAPS LOOK --
 
-7. Zombies at night: the stars look wrong, too many and lined up (reported on Discord, 2026-12-28)
-   What:  they stand in rows, so the sky looks like a grid instead of scattered stars.
-   See:   zombies on the bridge or at the airport, on any graphics but LOW (LOW has no stars), looking up.
-   Notes: from the code: the sky is cut into equal squares and each lit star fills its whole square, so all of them
-          line up with the same grid. A fix gives each star its own place and size inside its square, and lights fewer.
-   Where: client/src/world/environment.js (the sky shader, `star`)
-
-8. Aeroporto: small dark smudges on the A350 (seen in pictures, 2026-12-23)
-   What:  at the wing's edge and on top of the engine nozzle.
-   See:   by day, from the apron, looking up at the wing and the back of the engine.
-   Notes: from the soft light of round 107: its points are wider apart than these parts are thick, so the dark
-          inside them shows through.
-   Where: client/src/world/light-volume.js (CLEAN_FS, GROW_FS)
-
-9. Ponte: the wooden crates are too dark at night (seen in pictures, 2026-12-23)
-   See:   zombies on the bridge, the stacks away from the lamps.
-   Notes: checked 2026-12-27: by day they look right. At night any side turned from the moon goes nearly black,
-          the trucks' too, so it is the night's light (its sky and ground), not the crate's picture.
-   Where: client/src/world/textures.js (the crate), client/src/world/environment.js (MOODS.night)
-
--- HOW THE GUNS LOOK --
-
-10. USP, Glock 17 and Zephyr: a small fold on top of the grip's tail (seen on the bench, 2026-12-22)
-   What:  the thin tail over the web of the hand has a small crease and notch in its top edge. The hand hides
-          most of it.
-   See:   from tools/ with Vite running, node viewmodel/bench.mjs usp,glock, the rear views.
-   Notes: older than round 106. The rounded edge (0.0075) is wider than the tail is thick there, so it folds
-          over itself. The glove rests on this surface: check the hand (fit-hand skill) after changing it.
-   Where: client/src/weapons/models/pistol.js (the grip, usp_grip2)
-
-11. MP5K: the charging handle passes through the receiver when pulled back (seen on the bench, 2026-12-22)
-   What:  on an empty reload the handle slides back past the end of its slot in the cocking tube and through the
-          receiver's upper left side.
-   See:   empty the magazine and reload, looking at the gun's left side as the handle comes back.
-   Notes: older than the MP5K's new model. A fix means moving the handle's rest position and refitting the hand
-          that pulls it (mp5kAction, fit-hand skill).
-   Where: client/src/weapons/models/mp5.js (the charge group), client/src/player/reload.js
-
--- TEST TOOLS (nothing wrong in the game) --
-
-13. The match/botmatch.mjs harness reports 0 kills in its second match (seen 2026-12-28)
-   What:  with restarts (its 4th argument) the second match ends with 0 kills on every map, and the later ones are
-          mostly fine. The restart leaves the game paused (S.game.paused is true) and the harness finds no Resume button
-          to click. Only the harness: leaving a match and pressing Deploy plays on as it should.
-          Its frame rate for the later matches is also too high (it counts frames once more per match).
-   How:   node match/botmatch.mjs ponte 30 8 2
-   Where: tools/match/botmatch.mjs (the restart, at the top of the loop)
+8. Aeroporto: a soft dark spot under the A350's wing, on MEDIUM and LOW only (2026-12-29)
+   What:  where the wing meets the engine's pylon. On HIGH it is gone.
+   See:   by day, from the apron beside the engine, looking up.
+   Notes: the soft light's points are further apart on MEDIUM and LOW, so the light there is read about 0.84 m
+          below the wing, inside the engine, and that point takes its darkest neighbour. Making GROW_FS skip such
+          points was tried: it lights a strip under the wing and removes the shade at the foot of walls.
+   Where: client/src/world/light-volume.js (GROW_FS)
 
 
 NOT CHECKED (may be fine)
 
-Nothing at the moment.
+- Co-op zombies with two browsers: zombies leaping at a player on something they can't climb (added 2026-12-29). Only
+  seen in games with one player.
+- The gun other players are seen holding, when one of them still has the page from before that change open (2026-12-29).

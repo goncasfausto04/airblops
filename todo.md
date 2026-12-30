@@ -21,7 +21,7 @@ More realistic, no flickering, and as fast as before or faster. Keep LOW playabl
 
 ### Models and maps
 
-- [ ] **1. The rest of the vehicles and cover.** The bus, trucks and army truck are still boxy. First fix the A350's dark smudges and the dark crates at night (`problems.txt`).
+- [ ] **1. The rest of the vehicles and cover.** The bus, trucks and army truck are still boxy.
 - [ ] **2. Soldiers and zombies.** The zombies look blocky.
 - [ ] **3. Airport and office detail pass.**
 
@@ -32,7 +32,6 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 ### Looks
 
 - [ ] **Last pass on the M4A1, M249 and M9**, one per session, to the level of round 101. Compare them with the rebuilt guns and fix only what looks plain beside them. Start from `tools/viewmodel/bench.mjs` pictures, keep every surface a glove touches (or refit with `fit-hand`), and keep the soldiers' copies under about 1,900 triangles with no gaps at the joins.
-- [ ] **Two gun bugs from `problems.txt`:** the fold in the pistols' grip and the MP5K's charging handle.
 
 ### How they play
 
@@ -137,7 +136,7 @@ For free-for-all, asked for on 2026-12-29. Today there are six fixed classes and
 
 ## 9. Gun game
 
-Asked for on 2026-12-29: a new mode where everyone starts with the same gun, every kill gives the next one, and the first to get a kill with the last one wins. For players and bots, on the free-for-all maps, one step per session. First fix the enemies' guns in `problems.txt`: here everyone must see which gun you have.
+Asked for on 2026-12-29: a new mode where everyone starts with the same gun, every kill gives the next one, and the first to get a kill with the last one wins. For players and bots, on the free-for-all maps, one step per session. Everyone must see which gun you have; free-for-all already shows it (`net/net.js`).
 
 - [ ] **1. Agree the rules.** The order of the guns (first idea: all the class guns, then the pistols, with the knife last), how many kills each one takes, whether a knife kill sends the victim back a gun, the time limit, and what a match pays. No classes, attachments or killstreaks, so everyone is equal.
 - [ ] **2. Against bots.** The mode in `match/`, with its rules in a file of their own that can be tested, like `arena-rules.js`. The new gun comes right after the kill. Bots climb the list too: today a bot keeps one gun all match, and has never used a knife. Show your gun, the next one and who is in the lead.
