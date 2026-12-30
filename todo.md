@@ -13,7 +13,6 @@ Who asked: *(playtest)* friends, on 2026-12-22; *(friends)* friends, later, adde
 | 5 | [Sound](#5-sound) | Every sound redone, one family at a time |
 | 6 | [Performance ideas](#6-performance-ideas) | Only when a measurement shows the need |
 | 8 | [Classes and killstreaks](#8-classes-and-killstreaks) | Your own loadouts, and better kill rewards |
-| 9 | [Gun game](#9-gun-game) | A new mode: every kill gives you the next gun |
 
 ## 1. Graphics
 
@@ -124,22 +123,16 @@ Test these when profiling shows a bottleneck.
 
 ## 8. Classes and killstreaks
 
-For free-for-all, asked for on 2026-12-29. Today there are six fixed classes and three rewards for kills in a row: AWACS at 3, Afterburner at 5 and the airstrike at 7 (`CLASSES` and `MATCH.streaks` in `core/config.js`).
+For free-for-all, asked for on 2026-12-29. Today there are six fixed classes and three rewards for kills in a row: AWACS at 3, Afterburner at 5 and the airstrike at 7 (now `LOADOUTS` in `core/loadouts.js`, and `MATCH.streaks` in `core/config.js`).
 
 - [x] **Killstreak display.** Done in round 139. *(Discord)* Today it is a line of small text (`hud-tags` in `ui/hud.js`). Put the rewards in a column at the side of the screen, each with its icon, how many kills are left, and its key once it is ready, in our own design. Show one example first. This also fixes the airstrike's key in `problems.txt`.
 - [x] **Change attachments during a match.** Done in round 141. *(Discord)* When you die, M opens the class screen over the same match, with the attachments. Alive, the pause menu still changes only the class, from the next spawn.
 - [x] **Bomb car.** *(Discord)* Done in round 147. A small remote-controlled car, earned at 7 kills in a row (the airstrike moved to 9), in free-for-all only.
 - [ ] **Your own loadouts.** *(Discord)* Choose the primary, secondary, frags, perk and killstreak rewards instead of a fixed class. Do it after the bomb car, so there are rewards to choose from. One step per session.
-  - [x] **1. Agree the rules.** Whether loadouts replace the classes or sit beside them, how many each player can save, what each level opens (today a level opens a whole class, `CLASS_LEVELS` in `shared/progress.js`), and what happens to each class's health and speed. Agreed on 2026-12-30: loadouts replace the classes, and the six classes become editable starting templates; each loadout picks a body type that sets health and speed together, using today's pairs; every part is open to everyone, whatever their level (attachments still open by kills and skins are still bought); 5 saved loadouts per player, each with 3 killstreak rewards.
-  - [ ] **2. Split up the classes.** Perks, health and speed are tied to the class in the code (`P.classId`). Make each one a choice of its own, with today's classes as ready-made loadouts that play the same as before.
-  - [ ] **3. The loadout screen.** In the menu and in the pause menu, with the attachments, saved per account. Then balance it with friends.
-
-## 9. Gun game
-
-Asked for on 2026-12-29: a new mode where everyone starts with the same gun, every kill gives the next one, and the first to get a kill with the last one wins. For players and bots, on the free-for-all maps, one step per session. Everyone must see which gun you have; free-for-all already shows it (`net/net.js`).
-
-- [x] **1. Agree the rules.** The order of the guns (first idea: all the class guns, then the pistols, with the knife last), how many kills each one takes, whether a knife kill sends the victim back a gun, the time limit, and what a match pays. No classes, attachments or killstreaks, so everyone is equal.
-  Agreed on 2026-12-30: the 9 class guns and pistols (no Zephyr) shuffled once per match, the same order for everyone, then the knife. 2 kills per gun, 1 with the knife: 19 to win. Everyone can always use the knife: a knife kill sends the victim back one gun and doesn't move the killer up, except on the last step, where it wins. 8 minutes; if time runs out, whoever is furthest up the list wins. Pays the same XP as free-for-all.
-- [x] **2. Against bots.** Done in round 146. The mode in `match/`, with its rules in a file of their own that can be tested, like `arena-rules.js`. The new gun comes right after the kill. Bots climb the list too: today a bot keeps one gun all match, and has never used a knife. Show your gun, the next one and who is in the lead.
-- [x] **3. Online.** Done in round 146. Its own kind of server (`SERVER_MODES`, `mapsFor` and `PROTOCOL_VERSION` in `shared/protocol.js`), with everyone's place in the list kept the same for all, players who join late included. The server's checks and the pay must know the mode (`server/src/referee.js`, `shared/progress.js`). Vercel and Render go out together.
-- [ ] **4. Menu and balance.** The menu is done (round 146). Left: play it with friends, then tune the kills per gun and the bots with knives.
+  - [x] **1. Agree the rules.** Whether loadouts replace the classes or sit beside them, how many each player can save, what each level opens (today a level opens a whole class, `CLASS_LEVELS` in `shared/progress.js`), and what happens to each class's health and speed. Agreed on 2026-12-30: loadouts replace the classes, and the six classes become editable starting templates (changed later that day: only one default stays, see step 3); each loadout picks a body type that sets health and speed together, using today's pairs; every part is open to everyone, whatever their level (attachments still open by kills and skins are still bought); 5 saved loadouts per player, each with 3 killstreak rewards.
+  - [x] **2. Split up the classes.** Done in round 148. Perks, health and speed were tied to the class in the code (`P.classId`). Make each one a choice of its own, with today's classes as ready-made loadouts that play the same as before.
+  - [ ] **3. The loadout screen.** In the menu and in the pause menu, with the attachments, saved per account. Then balance it with friends. Agreed on 2026-12-30:
+    - The six ready-made loadouts go too. Everyone starts with one default (the A320 Striker's parts, unless we pick another) and makes the others themselves, up to 5. They can only go once the screen exists, or players would be left with one loadout. Bots, the menu's squad and anything else that reads `LOADOUTS` must be checked, and players whose saved class disappears get the default.
+    - The class locks (`CLASS_LEVELS`) go in this step. A level still pays 100 credits and shows beside the name, with a bigger payment every 5 levels (how much: to agree). The server pays, so `shared/progress.js` changes too.
+    - The limit of 3 rewards starts here; until then every loadout has all four. Decide which 3 the default has.
+    - To balance: some body types are plainly better than others (110 health at 0.97 speed beats 100 at 0.95; 100 at 0.99 beats 100 at 0.95 and 95 at 0.91), and whether anyone may take 3 frags (only the A330 Breacher has them today; the Danger close text promises them, but the perk itself only widens the blast).

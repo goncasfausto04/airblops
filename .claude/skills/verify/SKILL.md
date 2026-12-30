@@ -6,7 +6,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 # Verify a change
 
 ## Always
-- `npm run check` from the repo root: ESLint, the server tests (69 pass, 4 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
+- `npm run check` from the repo root: ESLint, the server tests (94 pass, 4 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
 
 ## Running the browser harnesses
 - `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on 5181, unless the review server (5180) or the user's `npm run dev` (5173) is running. Vite refuses a second dev server for the same project ("Found another Vite dev process"): then point `AIRBLOPS_URL` at the running one (`http://127.0.0.1:5180`) and leave it running. Otherwise:
@@ -35,6 +35,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Gun game (`match/gungame*.js`), a bot changing gun, bots with the knife | `node --test match/gungame.test.mjs`; `match/gungame.mjs` (against bots); `match/gungame-online.mjs` if the places, the net code or the bot host changed |
+| Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`) | `match/loadouts.mjs` (40 checks: the ready-made ones as the old classes, each part alone, an edited copy); `ui/attachments.mjs` for the picker |
 | The bomb car, or how a drive takes over the camera and keys | `match/bomb-car.mjs` (alone, then two browsers on its own server) |
 | Melee, walls, swipes | `match/melee.mjs` |
 | A sound | the `check-sound` skill |
