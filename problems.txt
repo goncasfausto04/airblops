@@ -59,3 +59,8 @@ NOT CHECKED (may be fine)
 - Co-op zombies with two browsers: zombies leaping at a player on something they can't climb (added 2026-12-29). Only
   seen in games with one player.
 - The gun other players are seen holding, when one of them still has the page from before that change open (2026-12-29).
+- Gun game with friends (round 146, added 2026-12-30). Only tested alone and with three browsers on one computer:
+  - whether it feels fair and fun: 2 kills a gun may be too many or too few, and the bots with knives too strong or
+    too weak. The numbers are in client/src/match/gungame-rules.js and client/src/bots/knife.js;
+  - over the real internet, on Render;
+  - how the change of gun sounds.
