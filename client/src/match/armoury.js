@@ -136,7 +136,7 @@ function mastery(gun) {
 /** null when the gun is in a class open to this player (the knife always is), else { cls, level }: the first class with it. */
 function gunLock(gun) {
   if (gun === 'm9') return null;
-  const classes = Config.CLASSES.filter((c) => c.primary === gun || c.secondary === gun);
+  const classes = Config.LOADOUTS.filter((c) => c.primary === gun || c.secondary === gun);
   if (!classes.length || classes.some((c) => Progress.unlocked(c.id))) return null;
   const cls = classes.reduce((a, b) => (CLASS_LEVELS[b.id] < CLASS_LEVELS[a.id] ? b : a));
   return { cls, level: CLASS_LEVELS[cls.id] };

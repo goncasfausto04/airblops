@@ -202,7 +202,7 @@ export function syncBackdrop() {
     shownGun.visible = menu && kind === 'gun';
     if (veil.visible !== shownGun.visible) { veil.visible = shownGun.visible; veil.material.opacity = 0; }
   }
-  if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : kind === 'gg' ? 'm9' : Config.classById(Config.profile.classId).primary);
+  if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : kind === 'gg' ? 'm9' : Config.loadoutById(Config.profile.classId).primary);
   if (model) {
     model.visible = menu && posed();
     const p = spot();

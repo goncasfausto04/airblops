@@ -192,7 +192,7 @@ await page.evaluate(() => window.airblops.Player.setAds(false));
 const gunInHand = () => page.evaluate(() => { const s = window.airblops.S.player.slots[1]; return { id: s.id, sight: s.look?.sight ?? null, mag: s.mag }; });
 const life = () => page.evaluate(() => { const { S, World } = window.airblops, hidden = (id) => document.getElementById(id).hidden; return { lobby: S.game.lobby, phase: S.game.phase, paused: S.game.paused, dead: S.player.dead, menu: !hidden('lobby'), hud: !hidden('hud'), card: !hidden('death'), pause: !hidden('pause'), map: World.mapId(), deaths: S.player.deaths, fov: S.three.camera.fov, wait: S.player.respawnTimer }; });
 const die = async () => { await page.evaluate(() => window.airblops.Match.suicide()); await sleep(400); };
-const pickClassOf = (gun) => page.evaluate((g) => { const { Config } = window.airblops, c = Config.CLASSES.find((k) => k.primary === g); [...document.querySelectorAll('#class-list .class-item')].find((b) => b.querySelector('.ci-name').textContent === c.name).click(); }, gun);
+const pickClassOf = (gun) => page.evaluate((g) => { const { Config } = window.airblops, c = Config.LOADOUTS.find((k) => k.primary === g); [...document.querySelectorAll('#class-list .class-item')].find((b) => b.querySelector('.ci-name').textContent === c.name).click(); }, gun);
 await page.keyboard.press('m'); await sleep(300);
 let at = await life();
 check(!at.lobby && at.hud, 'alive, the loadout key does nothing');

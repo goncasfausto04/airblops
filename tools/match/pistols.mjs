@@ -21,9 +21,9 @@ try {
     Player.setGod(true);
     return {
       bot: Bots.list.some((b) => b.weaponId === 'glock'),
-      classes: Object.fromEntries(Config.CLASSES.map(({ id }) => {
-        Player.loadout(id);
-        return [id, Player.ownedWeapons()];
+      classes: Object.fromEntries(Config.LOADOUTS.map((l) => {
+        Player.loadout(l);
+        return [l.id, Player.ownedWeapons()];
       }))
     };
   });
@@ -34,8 +34,8 @@ try {
   });
   for (const [cls, gun, skin, rounds, stock] of [['soldier', 'usp', 'woodland', 18, 12], ['scout', 'glock', 'gold', 33, 17]]) {
     await page.evaluate((id) => {
-      const { Player } = window.airblops;
-      Player.loadout(id);
+      const { Config, Player } = window.airblops;
+      Player.loadout(Config.loadoutById(id));
       Player.switchSlot(2);
     }, cls);
     await page.waitForFunction(() => window.airblops.S.player.drawTimer <= 0);

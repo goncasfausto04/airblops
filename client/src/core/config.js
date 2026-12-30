@@ -2,6 +2,7 @@
  * Config — persisted settings and static game data
  * ------------------------------------------------------------------------ */
 import { SERVER_MAPS } from '../../../shared/protocol.js';   // (not @shared: the server's tests load this file in Node)
+import { LOADOUTS, loadoutById } from './loadouts.js';
 import { U } from './utils.js';
 
 const PROFILE_KEY = 'airblops_profile_v1';
@@ -147,16 +148,6 @@ const WEAPONS = {
   }
 };
 
-/** Player classes. `grenades` = frag count, `speed` = movement multiplier (free-for-all only: zombies and the arena have no class). */
-const CLASSES = [
-  { id: 'soldier',  name: 'A320 Striker',  role: 'Rifleman',    primary: 'm4a1',  secondary: 'usp',    hp: 100, speed: 0.95, grenades: 2, perk: 'Sleight of hand', perkDesc: 'Reloads 25% faster.' },
-  { id: 'sniper',   name: 'A350 Marksman', role: 'Sniper',      primary: 'awp',   secondary: 'glock',  hp: 95,  speed: 0.91, grenades: 2, perk: 'Steady aim',      perkDesc: 'Faster aiming, less scope sway, longer breath hold.' },
-  { id: 'scout',    name: 'A220 Recon',    role: 'Rusher',      primary: 'mp5k',  secondary: 'glock',  hp: 90,  speed: 1.01, grenades: 2, perk: 'Marathon',        perkDesc: 'Faster sprint, longer slides, quicker weapon swaps.' },
-  { id: 'heavy',    name: 'A380 Heavy',    role: 'Gunner',      primary: 'm249',  secondary: 'deagle', hp: 130, speed: 0.84, grenades: 2, perk: 'Flak jacket',     perkDesc: 'Takes 50% less explosive damage.' },
-  { id: 'breacher', name: 'A330 Breacher', role: 'Entry',       primary: 'm870',  secondary: 'deagle', hp: 110, speed: 0.97, grenades: 3, perk: 'Danger close',    perkDesc: 'Carries 3 frags with a larger blast radius.' },
-  { id: 'specops',  name: 'Beluga Ghost',  role: 'Infiltrator', primary: 'aug',   secondary: 'usp',    hp: 100, speed: 0.99, grenades: 2, perk: 'Dead silence',    perkDesc: 'Quiet footsteps that bots cannot hear.' }
-];
-
 const load = (key) => { try { return JSON.parse(localStorage.getItem(key) || 'null'); } catch (e) { return null; } };
 const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) { /* storage blocked */ } };
 
@@ -168,7 +159,7 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
     const name = typeof p.name === 'string' ? p.name : p.playerName;   // older saves used playerName
     if (typeof name === 'string' && name.trim()) profile.name = name.trim().slice(0, 16);
     const cid = p.classId || p.selectedClassId;
-    if (CLASSES.some((c) => c.id === cid)) profile.classId = cid;
+    if (LOADOUTS.some((l) => l.id === cid)) profile.classId = cid;
     if (['GG', 'ZM', 'AR'].includes(p.mode)) profile.mode = p.mode;   // anything else (an old 'TDM' too) is free-for-all
     if ([4, 6, 8].includes(p.players)) profile.players = p.players;
     if ([0.75, 1, 1.3].includes(p.skill)) profile.skill = p.skill;
@@ -201,8 +192,7 @@ function damageAt(wep, dist) {
 }
 
 export const Config = {
-  settings, profile, PHYS, MATCH, WEAPONS, CLASSES, damageAt,
-  classById: (id) => CLASSES.find((c) => c.id === id) || CLASSES[0],
+  settings, profile, PHYS, MATCH, WEAPONS, LOADOUTS, loadoutById, damageAt,
   saveProfile: () => save(PROFILE_KEY, profile),
   saveSettings: () => save(SETTINGS_KEY, settings)
 };

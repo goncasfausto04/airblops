@@ -389,7 +389,7 @@ function syncProgress() {
   UI.matchProgress(Progress.last(), Progress.current());
   // The saved class may be locked for this player (not while the account's level, or its admin flag, is still unknown)
   if (S.game.phase === 'menu' && (!user || (Progress.current() && Net.sessionChecked())) && !Progress.unlocked(prof.classId)) {
-    Player.loadout(Progress.classFor(prof.classId));
+    Player.loadout(Config.loadoutById(Progress.classFor(prof.classId)));
   }
   if (screen === 'armoury') syncArmoury();
   if (S.game.phase === 'menu') setBackdrop(BACKDROP[screen]);   // (the class screen's operator: its gun, and the skin on it)
@@ -539,13 +539,13 @@ function pickClass(c) {
   if (locked && inMatch() && !S.game.lobby) return;
   viewedClass = locked ? c.id : null;
   if (S.game.lobby) {
-    if (!locked) Player.chooseClass(c.id);
+    if (!locked) Player.chooseLoadout(c);
     setBackdrop('mp');
   } else if (inMatch()) {
     // Like the classic shooters: a new class only comes with the next spawn
-    Player.chooseClass(c.id);
+    Player.chooseLoadout(c);
     setLoadoutPicker(false);
-    UI.banner(c.name, S.player.nextClass ? 'Equipped on your next spawn' : 'Your current class');
+    UI.banner(c.name, S.player.nextLoadout ? 'Equipped on your next spawn' : 'Your current class');
   } else if (!locked) { Config.profile.classId = c.id; Config.saveProfile(); setBackdrop('mp'); }
   showClasses();
 }

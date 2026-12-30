@@ -102,7 +102,7 @@ function start() {
   P.name = prof.name;
   Player.reset();
   if (gun) GunGame.start();
-  else Player.loadout(Progress.classFor(prof.classId));   // (a class locked for this account: the first one)
+  else Player.loadout(Config.loadoutById(Progress.classFor(prof.classId)));   // (one locked for this account: the first)
   clearFlights();
   Effects.clear();
   World.resetGlass();
@@ -306,12 +306,12 @@ function onPeerKill(victimName, weaponName, head) {
 }
 
 function rewardStreak() {
-  if (G.mode === 'AR' || G.mode === 'GG') return;   // nothing but the gun
-  const now = G.clock, ks = Config.MATCH.streaks;
-  if (P.streak === ks.uav) { P.uavUntil = now + 20; UI.banner('AWACS online', 'Enemies show on the minimap'); Sfx.play('streak'); }
-  else if (P.streak === ks.afterburner) { P.overdriveUntil = now + 15; UI.banner('Afterburner', 'Faster movement, handling and reloads'); Sfx.play('streak'); }
-  else if (P.streak === ks.bombcar) { P.carReady = true; UI.banner('Bomb car ready', `Press ${Keybinds.name('bombcar')} to drive it`); Sfx.play('streak'); }
-  else if (P.streak === ks.airstrike) { P.airstrikeReady = true; UI.banner('A400M airstrike ready', `Press ${Keybinds.name('airstrike')} to call it in`); Sfx.play('streak'); }
+  if (!P.loadout) return;   // (free-for-all only: elsewhere nothing but the gun)
+  const now = G.clock, at = Config.MATCH.streaks, reward = P.loadout.streaks.find((id) => at[id] === P.streak);
+  if (reward === 'uav') { P.uavUntil = now + 20; UI.banner('AWACS online', 'Enemies show on the minimap'); Sfx.play('streak'); }
+  else if (reward === 'afterburner') { P.overdriveUntil = now + 15; UI.banner('Afterburner', 'Faster movement, handling and reloads'); Sfx.play('streak'); }
+  else if (reward === 'bombcar') { P.carReady = true; UI.banner('Bomb car ready', `Press ${Keybinds.name('bombcar')} to drive it`); Sfx.play('streak'); }
+  else if (reward === 'airstrike') { P.airstrikeReady = true; UI.banner('A400M airstrike ready', `Press ${Keybinds.name('airstrike')} to call it in`); Sfx.play('streak'); }
 }
 
 function onBotKill(killer, victim, weaponName, head) {
@@ -387,7 +387,7 @@ function blastEffects(pos, radius) {
   Bots.hearNoise(pos, 50);
 }
 
-const flakJacket = () => (P.classId === 'heavy' ? 0.5 : 1);
+const flakJacket = () => (Player.hasPerk('flak') ? 0.5 : 1);
 
 /**
  * The local player's grenade or airstrike bomb went off: effects for everyone
@@ -395,7 +395,7 @@ const flakJacket = () => (P.classId === 'heavy' ? 0.5 : 1);
  * friendly (spares us), id (our grenade's id), kind ('frag' | 'air') }.
  */
 function explosion(pos, opts = {}) {
-  const radius = opts.radius || (P.classId === 'breacher' ? 8.5 : 7);
+  const radius = opts.radius || (Player.hasPerk('danger') ? 8.5 : 7);
   const damage = opts.damage || 160;
   const weaponName = opts.weaponName || 'Frag grenade';
   blastEffects(pos, radius);
@@ -540,7 +540,7 @@ function botContext() {
   return {
     player: P, peers: G.mode === 'ZM' ? [] : Net.matchPeers(), mode: G.mode,
     damagePlayer, hitPeer: BotSync.hitPeer, onBotKill, onShot: BotSync.onShot, pickSpawn,
-    cameraPos: S.three.camera.position, playerLoud: P.sprinting && P.classId !== 'specops'
+    cameraPos: S.three.camera.position, playerLoud: P.sprinting && !Player.hasPerk('silence')
   };
 }
 
@@ -563,7 +563,7 @@ function update(dt) {
   updateFlights(dt);
   Net.update(dt);
   BombCar.update(dt);   // (after Player: the camera is the car's while we drive it)
-  UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot(), null, G.mode === 'GG' ? GunGame.info() : null);
+  UI.hud(P, G, Player.currentWeapon(), Player.currentSlot(), null, G.mode === 'GG' ? GunGame.info() : null);
   UI.minimap(BombCar.view() || P, G, Bots.list, Net.peers, G.clock < P.uavUntil, BombCar.dots());
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
   // A real player may reach the score limit too (their kills arrive with their state)
@@ -576,7 +576,7 @@ function updateZombies(dt) {
   Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
   Net.update(dt);
   Spectate.update(dt);
-  UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot());
+  UI.hud(P, G, Player.currentWeapon(), Player.currentSlot());
   UI.minimap(Spectate.view() || P, G, Bots.list, Net.peers, false, Zombies.minimapDots());
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
 }
@@ -586,7 +586,7 @@ function updateArena(dt) {
   Arena.update(dt, botContext());
   Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
   Net.update(dt);
-  UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot(), { ...Arena.score(), note: Arena.note() });
+  UI.hud(P, G, Player.currentWeapon(), Player.currentSlot(), { ...Arena.score(), note: Arena.note() });
   UI.minimap(P, G, Bots.list, Net.peers, false);
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
 }

@@ -2,7 +2,7 @@
  * Player input: keyboard, mouse, pointer lock, and the in-match overlays they open
  * (pause menu, class picker, scoreboard). Alive, the class picker
  * opens from the pause menu, and the class it picks is equipped at the next spawn
- * (Player.chooseClass). Dead in free-for-all, M opens the class screen itself, with
+ * (Player.chooseLoadout). Dead in free-for-all, M opens the class screen itself, with
  * the attachments (setRespawnLobby in menu.js), which takes the keys while it is open.
  *
  * Which key does what is the player's choice (core/keybinds.js; changed in app/keys.js): this

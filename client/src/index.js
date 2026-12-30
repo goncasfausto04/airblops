@@ -43,7 +43,7 @@
  *
  * Extending
  *   - New weapon: add an entry to Config.WEAPONS and a builder in weapons/models/.
- *   - New class:  add an entry to Config.CLASSES.
+ *   - New ready-made loadout: add an entry to LOADOUTS (core/loadouts.js) and its level to CLASS_LEVELS (shared/progress.js).
  *   - New map:    add a folder under maps/ that calls World.B helpers and fills
  *                 spawns / pois / routes (see maps/aeroporto/), list it in maps/index.js
  *                 and in SERVER_MAPS (shared/protocol.js; a protocol version bump); for

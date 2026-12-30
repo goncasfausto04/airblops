@@ -14,7 +14,7 @@ import { Progress } from '../match/progress.js';
 import { el, show } from './dom.js';
 
 const num = (n) => Math.round(n).toLocaleString();
-const className = (id) => Config.classById(id).name;
+const className = (id) => Config.loadoutById(id).name;
 
 /** Level, the bar to the next one, and the XP still missing. */
 function levelBar({ xp, level }) {

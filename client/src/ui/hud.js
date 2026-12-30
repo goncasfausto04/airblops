@@ -4,6 +4,7 @@
  * The killstreak column is in streaks.js, gun game's part in gungame.js.
  */
 import { Keybinds } from '../core/keybinds.js';
+import { PERKS } from '../core/loadouts.js';
 import { U } from '../core/utils.js';
 import { el, html, show, shown, text } from './dom.js';
 import { gunGame } from './gungame.js';
@@ -22,7 +23,7 @@ export function initHud() {
 }
 
 /** arena: { round, wins, foeWins, note } in arena 1v1 (Arena.score), else left out. gg: GunGame.info() in gun game, else null. */
-export function hud(player, game, cls, wep, slot, arena = null, gg = null) {
+export function hud(player, game, wep, slot, arena = null, gg = null) {
   text('hud-hp', String(Math.max(0, Math.ceil(player.hp))));
   const pct = `${Math.max(0, player.hp / player.maxHp * 100).toFixed(1)}%`;
   if (shown.hpPct !== pct) {
@@ -32,9 +33,9 @@ export function hud(player, game, cls, wep, slot, arena = null, gg = null) {
   }
   const lowHp = !player.dead && player.hp < player.maxHp * 0.35;
   if (shown.lowHp !== lowHp) { shown.lowHp = lowHp; el['fx-lowhp'].style.opacity = lowHp ? '1' : '0'; }
-  const zm = game.mode === 'ZM';
+  const zm = game.mode === 'ZM', own = player.loadout;
   document.body.classList.toggle('mode-ar', !!arena);   // (shades behind the text: the office is bright)
-  text('hud-class', zm || gg ? '' : arena ? (arena.round ? `Round ${arena.round} · first to ${game.scoreLimit}` : 'Arena 1v1') : `${cls.name} · ${cls.perk}`);
+  text('hud-class', zm || gg ? '' : arena ? (arena.round ? `Round ${arena.round} · first to ${game.scoreLimit}` : 'Arena 1v1') : own ? `${own.name} · ${PERKS[own.perk].name}` : '');
 
   // Magazine / magazine size in multiplayer (endless reserve), magazine / reserve in zombies
   const size = slot.size || wep.magSize;

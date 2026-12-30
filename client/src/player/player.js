@@ -17,7 +17,7 @@
  * Gun game: one gun in slot 1 (none on the last step) and the knife; match/gungame.js says which.
  *
  * API
- *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
+ *   reset(), loadout(l), chooseLoadout(l) (in a match: equipped at the next spawn; core/loadouts.js),
  *   switchSlot(n), cycleSlot(dir), toggleProne(), spawnAt(spawn), update(dt)
  *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (free-for-all cheat: shuriken in slot 4)
  *   setGod(on), setNoclip(on), setInfiniteAmmo(on), adminGive(id, up)
@@ -26,7 +26,8 @@
  *   look(dx, dy), setAds(on), setFiring(on), stopActions()
  *   setDriving(on)              at the bomb car's controls (match/bomb-car.js): P.driving, the soldier stands
  *                               still in the stance he had, and the camera and HUD are the car's
- *   currentWeapon(), currentSlot(), currentClass(), slotSize(slot)
+ *   currentWeapon(), currentSlot(), slotSize(slot)
+ *   hasPerk(id)                 the loadout's perk (free-for-all only: elsewhere P.loadout is null, so there is none)
  *   Zombies: setupZombies(), giveWeapon(id, up), removeWeapon(n), findWeapon(id), ownedWeapons(),
  *            ammoFull(slot), fillAmmo(slot), refillAmmo(), setDowned(on), fullSize(id, up),
  *            dropWeapon() -> the slot let go | null, slotFor(id) -> where a gun would go,
@@ -42,6 +43,7 @@ import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
 import { Keybinds } from '../core/keybinds.js';
+import { bodyOf, copyLoadout, sameLoadout } from '../core/loadouts.js';
 import { S, isLive } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
@@ -75,7 +77,9 @@ const STEP_DOWN = 0.3;
 function createState() {
   return {
     // identity
-    name: Config.profile.name, team: 'A', classId: Config.profile.classId, nextClass: null,
+    name: Config.profile.name, team: 'A',
+    // free-for-all: the loadout in use and the one the next spawn brings, copies of our own (core/loadouts.js); null in the other modes
+    loadout: null, nextLoadout: null,
     // body
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), yaw: 0, pitch: 0, smoothY: 0,
     hp: 100, maxHp: 100, lastDamageAt: -10, dead: false, respawnTimer: 0, killer: null,
@@ -110,7 +114,7 @@ function createState() {
 }
 const P = Object.assign(S.player, createState());
 
-const currentClass = () => Config.classById(P.classId);
+const hasPerk = (id) => P.loadout?.perk === id;
 const currentSlot = () => P.slots[P.activeSlot];
 const currentWeapon = () => { const s = currentSlot(); return s ? s.wep || Config.WEAPONS[s.id] : Config.WEAPONS.m4a1; };
 const overdrive = () => S.game.clock < P.overdriveUntil;
@@ -124,7 +128,7 @@ function reset() {
   Object.assign(P, {
     kills: 0, deaths: 0, streak: 0, bestStreak: 0, score: 0, shotsFired: 0, shotsHit: 0, headshots: 0,
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false, carReady: false, carUntil: 0, driving: false, dead: false, firing: false, ads: false, adsProgress: 0,
-    crouching: false, prone: false, wantProne: false, sliding: false, team: 'A', nextClass: null, down: false,
+    crouching: false, prone: false, wantProne: false, sliding: false, team: 'A', nextLoadout: null, down: false,
     lean: 0, leanAmt: 0, god: false, noclip: false, infAmmo: false, cheated: false, frozen: false, ceasefire: false
   });
   P.perks.clear();
@@ -134,7 +138,7 @@ function reset() {
 }
 
 /**
- * A class's gun for its slot. In free-for-all it carries the Armoury's attachments: `wep` is the numbers they give
+ * A loadout's gun for its slot. In free-for-all it carries the Armoury's attachments: `wep` is the numbers they give
  * (Weapons.stats; currentWeapon() reads it) and `look` how it is built. Elsewhere guns are as they came.
  */
 function armed(id) {
@@ -143,24 +147,23 @@ function armed(id) {
   return look ? { id, mag: wep.magSize, wep, look } : { id, mag: wep.magSize };
 }
 
-/** Equip a class: health, weapons, grenades, viewmodel. */
-function loadout(classId) {
-  P.classId = classId;
-  Config.profile.classId = classId; Config.saveProfile();
-  const cls = currentClass();
-  P.maxHp = cls.hp; P.hp = cls.hp;
-  P.slots[1] = armed(cls.primary);
-  P.slots[2] = armed(cls.secondary);
+/** Equip a loadout: health, weapons, grenades, viewmodel. */
+function loadout(l) {
+  P.loadout = copyLoadout(l);
+  Config.profile.classId = l.id; Config.saveProfile();
+  P.maxHp = bodyOf(l).hp; P.hp = P.maxHp;
+  P.slots[1] = armed(l.primary);
+  P.slots[2] = armed(l.secondary);
   P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 2;
-  P.maxGrenades = cls.grenades; P.grenades = cls.grenades;
+  P.maxGrenades = l.frags; P.grenades = l.frags;
   equipCurrent();
 }
 
-/** Pick a class during a match. It is not equipped on the spot: the next spawn brings it (spawnAt). */
-function chooseClass(classId) {
-  P.nextClass = classId === P.classId ? null : classId;
-  Config.profile.classId = classId; Config.saveProfile();
+/** Pick a loadout during a match. It is not equipped on the spot: the next spawn brings it (spawnAt), the one in use too if it was edited. */
+function chooseLoadout(l) {
+  P.nextLoadout = sameLoadout(l, P.loadout) ? null : copyLoadout(l);
+  Config.profile.classId = l.id; Config.saveProfile();
 }
 
 function equipCurrent() {
@@ -168,7 +171,7 @@ function equipCurrent() {
   const slot = currentSlot();
   // (an overhauled gun keeps the skin it had, with the Mk II engraving over it)
   Viewmodel.equip(slot.id, slot.look || (slot.up ? { ...Armoury.look(slot.id), mk2: true } : undefined));
-  P.drawDur = P.classId === 'scout' ? 0.24 : 0.38;
+  P.drawDur = hasPerk('marathon') ? 0.24 : 0.38;
   P.drawTimer = P.drawDur;
   P.adsProgress = 0;
   P.slideLocked = !!(currentWeapon().pistol && slot.mag === 0);
@@ -216,7 +219,7 @@ function setDriving(on) {
 
 /** Place the player at a spawn with full health and ammo. */
 function spawnAt(sp) {
-  if (P.nextClass) { const id = P.nextClass; P.nextClass = null; loadout(id); }
+  if (P.nextLoadout) { const next = P.nextLoadout; P.nextLoadout = null; loadout(next); }
   else if (S.game.mode === 'FFA') [1, 2].forEach((n) => { if (P.slots[n]) P.slots[n] = armed(P.slots[n].id); });   // the Armoury may have changed
   P.pos.set(sp.x, sp.y ?? 0.05, sp.z); P.vel.set(0, 0, 0); P.smoothY = P.pos.y;
   P.yaw = sp.yaw ?? 0; P.pitch = 0;
@@ -247,7 +250,7 @@ function zombieSlot(id, up = false) {
 
 /** Start of a zombies game (or back after bleeding out): a pistol and the knife, no perks. */
 function setupZombies() {
-  P.classId = 'zm'; P.nextClass = null;
+  P.loadout = P.nextLoadout = null;
   P.perks.clear(); P.down = false;
   P.maxHp = ZM.playerHp; P.hp = P.maxHp;
   P.slots[1] = zombieSlot('usp'); P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 };
@@ -256,9 +259,9 @@ function setupZombies() {
   equipCurrent();
 }
 
-/** Arena 1v1: the round's gun, the knife and the frags, the same for both players; no class, so no perk. */
+/** Arena 1v1: the round's gun, the knife and the frags, the same for both players; no loadout, so no perk. */
 function setupArena(gunId) {
-  P.classId = 'ar'; P.nextClass = null;
+  P.loadout = P.nextLoadout = null;
   P.maxHp = ARENA.hp; P.hp = P.maxHp;
   P.slots[1] = { id: gunId, mag: Config.WEAPONS[gunId].magSize }; P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 }; P.slots[4] = null;
   P.activeSlot = 1; P.lastSlot = 3;
@@ -266,9 +269,9 @@ function setupArena(gunId) {
   equipCurrent();
 }
 
-/** Gun game: the step's gun and the knife (only the knife on the last step); no class, no frags. */
+/** Gun game: the step's gun and the knife (only the knife on the last step); no loadout, no frags. */
 function setupGunGame(gunId) {
-  P.classId = 'gg'; P.nextClass = null;
+  P.loadout = P.nextLoadout = null;
   P.maxHp = GUNGAME.hp; P.hp = P.maxHp;
   P.maxGrenades = 0; P.grenades = 0;
   P.slots[4] = null;
@@ -397,7 +400,7 @@ function startReload() {
   const slot = currentSlot(), wep = currentWeapon();
   if (wep.isMelee || wep.thrown || slot.mag >= slotSize(slot) || slot.reserve === 0) return;
   P.inspectTimer = 0;
-  const mult = (P.classId === 'soldier' ? 0.75 : 1) * (overdrive() ? 0.78 : 1) * (P.perks.has('hands') ? 0.5 : 1);
+  const mult = (hasPerk('sleight') ? 0.75 : 1) * (overdrive() ? 0.78 : 1) * (P.perks.has('hands') ? 0.5 : 1);
   P.reloading = true; P.reloadFlags = {}; P.reloadEmpty = slot.mag === 0;
   if (wep.shellReload) {
     P.shellPhase = 'start'; P.shellTimer = 0.24; P.shellDur = wep.reloadTime * mult; P.shellWasEmpty = slot.mag === 0;
@@ -471,7 +474,7 @@ function fire(carry = 0) {
   if (wep.pistol) { P.slideKick = 1; if (slot.mag === 0) P.slideLocked = true; }
 
   // Bolt / pump cycle after the shot; auto-reload when empty
-  if (wep.boltAction) startAction('bolt', P.classId === 'sniper' ? 0.88 : 1.0);
+  if (wep.boltAction) startAction('bolt', hasPerk('steady') ? 0.88 : 1.0);
   else if (wep.pumpAction) startAction('pump', 0.56);
   if (slot.mag === 0 && !wep.boltAction && !wep.pumpAction) {
     setTimeout(() => { if (isLive() && currentSlot() === slot && slot.mag === 0) startReload(); }, 260);
@@ -747,7 +750,7 @@ function canStand() {
   return World.canRise(P.pos, PH.playerRadius, PH.standHeight);
 }
 
-function updateMovement(dt, cls, wep) {
+function updateMovement(dt, wep) {
   const go = !P.frozen && !P.driving;
   const fwdIn = go ? (Input.held('forward') ? 1 : 0) - (Input.held('back') ? 1 : 0) : 0;
   const sideIn = go ? (Input.held('right') ? 1 : 0) - (Input.held('left') ? 1 : 0) : 0;
@@ -771,7 +774,7 @@ function updateMovement(dt, cls, wep) {
   if (wantSprint && crouchKey && !P.sliding && P.sprinting && !P.crouchHeld) {
     const hs = Math.hypot(P.vel.x, P.vel.z) || 1;
     P.sliding = true;
-    P.slideTimer = cls.id === 'scout' ? 0.95 : 0.75;
+    P.slideTimer = hasPerk('marathon') ? 0.95 : 0.75;
     P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs);
     P.slideSpeed = Math.max(hs, 7 * (zombies() ? ZM.playerSpeed : 1)) * 1.35;
     Sfx.play('slide');
@@ -794,10 +797,10 @@ function updateMovement(dt, cls, wep) {
   P.proneAmt = U.lerp(P.proneAmt, P.prone ? 1 : 0, 1 - Math.exp(-9 * dt));
 
   // Target speed and acceleration
-  const classSpeed = cls.id === P.classId ? cls.speed : 1;   // zombies and the arena have no class (currentClass falls back to the first)
-  const base = PH.walkSpeed * classSpeed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1) * (zombies() ? ZM.playerSpeed : 1);
+  const bodySpeed = P.loadout ? bodyOf(P.loadout).speed : 1;   // (only free-for-all has loadouts)
+  const base = PH.walkSpeed * bodySpeed * (wep.moveMult || 1) * (overdrive() ? 1.2 : 1) * (zombies() ? ZM.playerSpeed : 1);
   let target = base;
-  if (P.sprinting) target = base * (cls.id === 'scout' ? PH.marathonMult : PH.sprintMult);
+  if (P.sprinting) target = base * (hasPerk('marathon') ? PH.marathonMult : PH.sprintMult);
   else if (P.crouching) target = base * (P.down ? 0.2 : P.prone ? PH.crawlMult : PH.crouchMult);
   if (P.adsProgress > 0.3) target *= U.lerp(1, 0.62, P.adsProgress);
   _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
@@ -857,7 +860,7 @@ function updateMovement(dt, cls, wep) {
     if (step !== P.stepCount) {
       P.stepCount = step;
       const volume = P.prone ? 0.038 : P.crouching ? 0.05 : P.sprinting ? 0.15 : 0.09;
-      Sfx.play('footstep', { surface: World.floorSurface(P.pos), crawl: P.prone, volume: volume * (P.classId === 'specops' ? 0.42 : 1) });
+      Sfx.play('footstep', { surface: World.floorSurface(P.pos), crawl: P.prone, volume: volume * (hasPerk('silence') ? 0.42 : 1) });
     }
   }
   const strafe = walking ? U.clamp((dx * _right.x + dz * _right.z) / (dt * base), -1, 1) : 0;
@@ -913,13 +916,13 @@ function setNoclip(on) {
   P.vel.set(0, 0, 0); P.smoothY = P.pos.y;
 }
 
-function updateWeapon(dt, cls, wep, slot, shiftKey) {
+function updateWeapon(dt, wep, slot, shiftKey) {
   const cooldownWas = P.fireCooldown;
   P.fireCooldown = Math.max(0, P.fireCooldown - dt);
   P.starT = Math.max(0, P.starT - dt);
   if (P.drawTimer > 0) P.drawTimer = Math.max(0, P.drawTimer - dt);
   const wantAds = P.ads && !P.sprinting && !P.reloading && P.action !== 'bolt' && !wep.isMelee && P.drawTimer <= 0.12 && P.throwT <= 0;
-  const adsRate = (1 / wep.adsTime) * (cls.id === 'sniper' ? 1.3 : 1) * (overdrive() ? 1.15 : 1);
+  const adsRate = (1 / wep.adsTime) * (hasPerk('steady') ? 1.3 : 1) * (overdrive() ? 1.15 : 1);
   P.adsProgress = U.clamp(P.adsProgress + (wantAds ? 1 : -1.4) * adsRate * dt, 0, 1);
   // Full auto keeps its real rate at any frame rate: the part of the frame after the shot came due
   // is taken off the next cooldown (otherwise a 30 fps player fires an M4 ~18% slower)
@@ -945,7 +948,7 @@ function updateWeapon(dt, cls, wep, slot, shiftKey) {
   const scoped = wep.isSniper && P.adsProgress > 0.8;
   const holding = scoped && shiftKey && P.breath > 0 && P.breathOut <= 0;
   if (holding) P.breath -= dt;
-  else P.breath = Math.min(cls.id === 'sniper' ? 6 : 4, P.breath + dt * 0.8);
+  else P.breath = Math.min(hasPerk('steady') ? 6 : 4, P.breath + dt * 0.8);
   if (scoped && shiftKey && P.breath <= 0 && P.breathOut <= 0) P.breathOut = 1.6;
   P.breathOut = Math.max(0, P.breathOut - dt);
   return { scoped, holding };
@@ -1017,7 +1020,7 @@ function updateAction(dt) {
   if (currentSlot().mag === 0) startReload();   // emptied: the others reload by themselves too (fire)
 }
 
-function updateCamera(dt, cls, wep, move, aim) {
+function updateCamera(dt, wep, move, aim) {
   const cam = camera(), now = U.now();
   const decay = now - P.lastShotT < 0.15 ? 5 : 10;
   P.recoilPitch *= 1 - Math.min(1, dt * decay);
@@ -1028,7 +1031,7 @@ function updateCamera(dt, cls, wep, move, aim) {
   // Scope sway (reduced by the Steady Aim perk, crouching and holding breath)
   let swayP = 0, swayY = 0;
   if (aim.scoped) {
-    const amp = (cls.id === 'sniper' ? 0.5 : 1) * (aim.holding ? 0.08 : P.breathOut > 0 ? 2.2 : 1) * (P.crouching ? 0.7 : 1);
+    const amp = (hasPerk('steady') ? 0.5 : 1) * (aim.holding ? 0.08 : P.breathOut > 0 ? 2.2 : 1) * (P.crouching ? 0.7 : 1);
     swayP = (Math.sin(now * 0.9) * 0.0032 + Math.sin(now * 2.3) * 0.0012) * amp;
     swayY = (Math.sin(now * 0.63 + 1) * 0.0038 + Math.cos(now * 1.7) * 0.0012) * amp;
   }
@@ -1095,8 +1098,8 @@ function updateDeathCam(dt) {
   P.respawnTimer -= dt;
   if (S.game.mode === 'ZM') UI.deathTimer(null, null, 'Waiting for a teammate or the next round');
   else if (S.game.mode === 'AR') UI.deathTimer(null, null, 'The next round is a moment away');
-  else if (S.game.mode === 'GG') UI.deathTimer(null, null, `Respawning in ${Math.max(0, P.respawnTimer).toFixed(1)} s`);   // (no class to change)
-  else UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
+  else if (S.game.mode === 'GG') UI.deathTimer(null, null, `Respawning in ${Math.max(0, P.respawnTimer).toFixed(1)} s`);   // (no loadout to change)
+  else UI.deathTimer(P.respawnTimer, P.nextLoadout?.name);
   cam.position.lerp(_v1.set(P.pos.x, P.smoothY + 0.35, P.pos.z), Math.min(1, dt * 4));
   if (P.killer && P.killer.pos) {
     _v2.set(P.killer.pos.x, P.killer.pos.y + (P.killer.prone ? PH.eyeProne : 1.3), P.killer.pos.z);
@@ -1109,21 +1112,21 @@ function update(dt) {
   if (P.dead) { updateDeathCam(dt); return; }
   if (P.god) P.hp = P.maxHp;
   if (!P.down && S.game.mode !== 'AR' && P.hp < P.maxHp && S.game.clock - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
-  const cls = currentClass(), slot = currentSlot(), wep = currentWeapon();
-  const move = updateMovement(dt, cls, wep);
-  const aim = updateWeapon(dt, cls, wep, slot, move.shiftKey);
+  const slot = currentSlot(), wep = currentWeapon();
+  const move = updateMovement(dt, wep);
+  const aim = updateWeapon(dt, wep, slot, move.shiftKey);
   if (P.driving) {   // (the camera is match/bomb-car.js's)
     UI.scope(false); UI.crosshair(false); UI.progress(null); UI.hint(null);
     Viewmodel.setVisible(false);
     return;
   }
-  updateCamera(dt, cls, wep, move, aim);
+  updateCamera(dt, wep, move, aim);
   updateFeedback(dt, wep, slot, move, aim);
 }
 
 export const Player = {
-  reset, loadout, chooseClass, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
-  look, setAds, setFiring, stopActions, setDriving, currentWeapon, currentSlot, currentClass, slotSize,
+  reset, loadout, chooseLoadout, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
+  look, setAds, setFiring, stopActions, setDriving, currentWeapon, currentSlot, hasPerk, slotSize,
   setupZombies, setupArena, setupGunGame, setStepGun, giveWeapon, fullSize, slotFor, takeWeapon, dropWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive
 };

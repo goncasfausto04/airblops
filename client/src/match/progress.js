@@ -148,7 +148,7 @@ const shownLevel = () => (Net.username() ? current()?.level ?? 0 : 0);
 
 /** A build without a server has no accounts, so nothing to unlock classes with: they are all open. */
 const unlocked = (classId) => Net.openAll() || classUnlocked(classId, level());
-const classFor = (classId) => (unlocked(classId) ? classId : Config.CLASSES[0].id);
+const classFor = (classId) => (unlocked(classId) ? classId : Config.LOADOUTS[0].id);
 const gunName = (id) => Config.WEAPONS[id]?.name ?? EXTRA_GUNS[id] ?? id;
 
 function changed() { listener?.(); }

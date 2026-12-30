@@ -1,11 +1,11 @@
 /**
  * The killstreak column (free-for-all): a gauge with one notch per kill in a row and, level with the
- * kill that earns it, each reward's icon with the kills left, the seconds it still runs, or its key
+ * kill that earns it, the icon of each reward the loadout has with the kills left, the seconds it still runs, or its key
  * once it is ready.
  *
  * streaks(player, game)   call every frame; it writes only what changed
  *
- * A new reward: its kills in Config.MATCH.streaks, and a line in REWARDS. Each box covers two notches,
+ * A new reward: its kills in Config.MATCH.streaks, a line in REWARDS, and the loadouts that have it (core/loadouts.js). Each box covers two notches,
  * so two rewards need at least two kills between them, and the first at least two kills.
  */
 import { Config } from '../core/config.js';
@@ -41,10 +41,11 @@ export function streaks(player, game) {
   const on = game.mode === 'FFA';
   show('hud-streaks', on);
   if (!on) return;
-  const top = Math.max(...REWARDS.map((r) => Config.MATCH.streaks[r.id]));
+  const own = REWARDS.filter((r) => player.loadout?.streaks.includes(r.id));
+  const top = Math.max(0, ...own.map((r) => Config.MATCH.streaks[r.id]));
   let notches = '';
   for (let i = 0; i < top; i++) notches += i < player.streak ? '<i class="on"></i>' : '<i></i>';
-  html('hud-streaks', `<div class="sk-gauge">${notches}</div>` + REWARDS.map((r) => {
+  html('hud-streaks', `<div class="sk-gauge">${notches}</div>` + own.map((r) => {
     const [state, label] = status(r, player, game.clock);
     return `<div class="sk ${state}" style="--at:${Config.MATCH.streaks[r.id]}"><svg viewBox="0 0 24 24" fill="currentColor">${r.icon}</svg>${label ? `<b>${U.esc(label)}</b>` : ''}</div>`;
   }).join(''));
