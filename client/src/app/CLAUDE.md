@@ -11,10 +11,10 @@ The player can change them (round 59): `core/keybinds.js` has the list of action
 
 Never give an action Ctrl by default: Ctrl+W closes the tab and a page can only block it in full screen, in Chromium browsers (`fullscreen.js`, the Full screen setting). Players can still bind it; the card warns them (`Keybinds.warning`).
 
-Defaults: C crouch, Q/E lean, Z toggle prone, B last weapon, F quick melee (in zombies, the use/revive key wherever a prompt shows: `Zombies.interact()` returns true), V knife inspect, ` the admin panel (admins only). Don't bind E to an action. The pause menu's "Kill and respawn" (`Match.suicide`, free-for-all only; it works in god mode) is a normal self-death: no kill credit, the score penalty.
+Defaults: C crouch, Q/E lean, Z toggle prone, B last weapon, F quick melee (in zombies, the use/revive key wherever a prompt shows: `Zombies.interact()` returns true), V knife inspect, ` the admin panel (admins only). Don't bind E to an action. The pause menu's "Kill and respawn" (`Match.suicide`, free-for-all and gun game; it works in god mode) is a normal self-death: no kill credit, the score penalty.
 
 ## Menu
-- The screens are `start` → `modes` → `servers` (multiplayer only) → `mp` (class), `zm` or `ar` (briefings); `armoury` opens from `start` (key 3). Keep anything new for a mode on its screen and account things on start; use the `.sp-only` / `.mp-only` / `.ffa-only` / `.zm-only` / `.ar-only` / `.no-ar` classes rather than new show/hide code.
+- The screens are `start` → `modes` → `servers` (multiplayer only) → `mp` (class), `zm`, `ar` or `gg` (briefings); `armoury` opens from `start` (key 3). Keep anything new for a mode on its screen and account things on start; use the `.sp-only` / `.mp-only` / `.ffa-only` / `.zm-only` / `.ar-only` / `.no-ar` classes rather than new show/hide code.
 - Server list (round 71): one click on a row joins (no select-then-join step), and only one button is highlighted: "Open and join" only when there is nothing to join. A control that disconnects says so ("Leave server"). `tools/ui/servers.mjs` checks it.
 - Singleplayer never needs an account or the network, and leaves any server (`pickPlay('sp')` calls `Net.leave()`), because `Match.start` reads `Net.server()`.
 - **Class locks (round 76):** ask `Progress.unlocked(id)`, never compare levels here. Guests have the level 1 classes; a build without a server has all. Don't change a saved class while a logged-in account's level is unknown (`syncProgress`).
