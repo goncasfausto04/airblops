@@ -9,9 +9,10 @@
  * player is in plain sight, and the map's elevated routes (stairs, the bus,
  * the jet bridge, the cabin) when a route serves the player's spot and no
  * closed debris lies on it. Anywhere else up high (a truck bed, a container,
- * a wing, a roof) they climb up beside the player, and when the player goes
- * back down they drop off the edge where they climbed. Zombies push each other
- * apart, and swing at players in reach.
+ * a wing, a roof) they climb up at the nearest edge, and when the player goes
+ * back down they drop off the edge where they climbed. Where there is no room to
+ * climb they leap at the player from below. Zombies push each other apart, and
+ * swing at players in reach.
  *
  * Clients rebuild the same list from the host's zstate snapshots and smooth it.
  * If the host leaves, adopt() turns the mirror into the simulation.
@@ -55,7 +56,7 @@ const _za = new THREE.Vector3(), _zb = new THREE.Vector3();
  * Nothing solid between a zombie and its target at chest height: a zombie pressed against the other
  * side of a wall or a closed debris pile (0.9 m away through a 20 cm wall) mustn't swipe through it.
  */
-const inReach = (z, t) => World.lineClear(_za.set(z.pos.x, z.pos.y + 1.2, z.pos.z), _zb.set(t.pos.x, t.pos.y + (t.prone ? Config.PHYS.chestProne : 1.1), t.pos.z));
+const inReach = (z, t, hop = 0) => World.lineClear(_za.set(z.pos.x, z.pos.y + hop + 1.2, z.pos.z), _zb.set(t.pos.x, t.pos.y + (t.prone ? Config.PHYS.chestProne : 1.1), t.pos.z));
 
 /** Small seeded random generator, so every screen gives zombie #id the same look. */
 function seeded(seed) {
@@ -185,9 +186,18 @@ function walkClear(ax, ay, az, bx, by, bz) {
 /** Can a zombie at a (feet) see b (feet) at chest height? */
 const sight = (a, b) => walkClear(a.x, a.y + 1.0, a.z, b.x, b.y + 1.0, b.z);
 
+/** The map's elevated routes and the horde's own (places/), with their points as vectors. */
+const ownRoutes = new Map();
+function elevated() {
+  const id = World.mapId();
+  if (!ownRoutes.has(id)) ownRoutes.set(id, (placesFor(id).routes || []).map((r) => ({ ...r, vec: r.pts.map((p) => new THREE.Vector3(...p)) })));
+  return [...World.routes, ...ownRoutes.get(id)];
+}
+
 /**
  * A route's segments that something blocks (closed debris on the stairs, a barricaded door),
- * checked along each segment at knee and chest height; refreshed every second or so.
+ * checked along each segment at knee and chest height (the knee's at 0.7 m: at 0.6 the bridge towers' own top
+ * step counted as a block); refreshed every second or so.
  */
 function blockedSegments(r) {
   let c = routeBlocks.get(r);
@@ -195,7 +205,7 @@ function blockedSegments(r) {
     const v = r.vec, b = [];
     for (let i = 0; i + 1 < v.length; i++) {
       const p = v[i], q = v[i + 1];
-      b.push(!walkClear(p.x, p.y + 0.6, p.z, q.x, q.y + 0.6, q.z) || !walkClear(p.x, p.y + 1.3, p.z, q.x, q.y + 1.3, q.z));
+      b.push(!walkClear(p.x, p.y + 0.7, p.z, q.x, q.y + 0.7, q.z) || !walkClear(p.x, p.y + 1.3, p.z, q.x, q.y + 1.3, q.z));
     }
     c = { t: now(), b };
     routeBlocks.set(r, c);
@@ -206,25 +216,25 @@ function blockedSegments(r) {
 /**
  * For a player up somewhere a route serves (stairs, the bus, a jet bridge, a cabin): the route,
  * the ground end to start from, and where to leave it (the point of the route nearest the player,
- * on their level and in sight of them). Cached briefly per spot. null: no route goes there.
+ * on their level or a little under it, and in sight of them). Cached briefly per spot. null: no route goes there.
  */
 function routePlan(t) {
   const key = spotKey(t), hit = plans.get(key);
   if (hit && now() - hit.t < 1) return hit.plan;
   let plan = null, bd = 1e9;
-  World.routes.forEach((r) => {
+  elevated().forEach((r) => {
     const v = r.vec, blocked = blockedSegments(r);
     for (let i = 0; i + 1 < v.length; i++) {
       const a = v[i], b = v[i + 1];
       _ab.subVectors(b, a);
       const L2 = _ab.lengthSq(), k = L2 > 0 ? Math.max(0, Math.min(1, _p.subVectors(t, a).dot(_ab) / L2)) : 0;
       const p = _p.copy(a).addScaledVector(_ab, k);   // (not _c: walkClear and ledgeAt use that)
-      if (p.y < 1 || Math.abs(p.y - t.y) > 1.2) continue;
+      if (p.y < 1 || p.y - t.y > 1.2 || t.y - p.y > ABOVE) continue;
       const d = p.distanceTo(t);
       if (d >= bd || d > 16 || !sight(p, t)) continue;
       // a ground end from which nothing blocks the way to segment i
       const ends = (r.deadEnd ? [0] : [0, v.length - 1]).filter((e) => v[e].y < 0.5 && (e <= i ? !blocked.slice(e, i).some(Boolean) : !blocked.slice(i + 1, e).some(Boolean)) && !blocked[i]);
-      if (!ends.length || !walkable(p, t)) continue;
+      if (!ends.length || (d > ZM.leapRange && !walkable(p, t))) continue;   // (on a seat right beside it: they reach that from the route)
       bd = d;
       plan = { r, seg: i, exit: p.clone(), ends };
     }
@@ -234,17 +244,24 @@ function routePlan(t) {
   return plan;
 }
 
-/** Floor all the way along a -> b (feet): no drop over 0.9 m, no step up over 0.6 m (probed every 0.5 m). */
+/** How far over a route's floor a player can stand and still be reached from it (a shelf, a window sill). */
+const ABOVE = 2.2;
+
+/**
+ * Floor all the way along a -> b (feet): no drop over 0.9 m, no step up over 0.6 m (probed every 0.5 m), but for one
+ * onto something up to 1.2 m high, a desk or a crate, which they climb (stepUp).
+ */
 function walkable(a, b) {
   const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.5);
-  let y = a.y;
+  let y = a.y, climbed = false;
   for (let i = 1; i <= n; i++) {
     const k = i / n, f = ledgeAt(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, y);
     const g = f === null ? (y < 1.2 ? 0 : null) : f;
-    if (g === null || g - y > 0.6 || y - g > 0.9) return false;
+    if (g === null || g - y > (climbed ? 0.6 : 1.2) || y - g > 0.9) return false;
+    if (g - y > 0.6) climbed = true;
     y = g;
   }
-  return Math.abs(b.y - y) < 0.7;
+  return b.y - y > -0.7 && b.y - y < (climbed ? 0.7 : ABOVE);   // (b may be the edge of something they climb or leap at from there)
 }
 
 /** Distance from p to the segment a-b. */
@@ -258,13 +275,13 @@ function segDist(p, a, b) {
 const spotKey = (p) => `${World.mapId()}:${Math.round(p.x * 2)},${Math.round(p.y * 4)},${Math.round(p.z * 2)}`;
 
 /**
- * Where to climb up beside an elevated spot p no route serves: free ground close by (out to
- * 6.4 m, for wide things like a wing), a ledge just inside it at about p's height, nothing
- * overhead up to above that ledge, and a clear way across to p. Each is worked out once per
- * spot, a few per frame, cheapest tests first. Returns { x, z, y } (y: the ledge's height) |
- * null (nowhere), or undefined (not worked out yet).
+ * Where to climb up beside an elevated spot p no route serves: from p out over whatever it stands
+ * on, in every direction at once, to the nearest edge with free ground below it, nothing overhead
+ * up to above that edge, and a clear way back across to p. Out to 12 m, for the middle of a wing.
+ * Each is worked out once per spot, a few per frame, cheapest tests first. Returns { x, z, y }
+ * (y: the edge's height) | null (nowhere), or undefined (not worked out yet).
  */
-const RINGS = [[0.75, 16], [1.1, 16], [1.5, 16], [2.0, 16], [2.6, 16], [3.3, 16], [4.2, 14], [5.2, 14], [6.4, 14]];
+const WAYS = 32;
 function climbSpot(p) {
   const key = spotKey(p);
   if (climbs.has(key)) return climbs.get(key);
@@ -272,21 +289,25 @@ function climbSpot(p) {
   climbBudget--;
   let found = null;
   if (p.y <= ZM.climbMax) {
-    const c = overLedge(p);
-    for (const [r, n] of RINGS) {
-      for (let i = 0; i < n && !found; i++) {
-        const a = i * Math.PI * 2 / n + r * 0.7, ux = Math.cos(a), uz = Math.sin(a), x = c.x + ux * r, z = c.z + uz * r;
-        if (!World.navFree(x, z)) continue;
-        // the ledge: a surface just inside the column, toward p, within a metre of p's height
-        let top = null;
-        for (let k = 0.5; top === null && k <= Math.min(1, r); k += 0.25) top = ledgeAt(x - ux * k, z - uz * k, p.y);
-        if (top === null || top < 1.0 || Math.abs(top - p.y) > 1.0) continue;
-        // the column it climbs: nothing in the way from the knees to above its head on the ledge
-        if ([[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([ox, oz]) => !walkClear(x + ox, 0.5, z + oz, x + ox, top + 1.9, z + oz))) continue;
-        if (!walkClear(x, top + 0.9, z, p.x, p.y + 0.9, p.z) || !walkClear(x, top + 1.5, z, p.x, p.y + 1.5, p.z)) continue;
-        found = { x, z, y: top };
+    const c = overLedge(p), ways = [];
+    for (let i = 0; i < WAYS; i++) { const a = i * Math.PI * 2 / WAYS; ways.push({ ux: Math.cos(a), uz: Math.sin(a), y: p.y }); }   // y: the floor's height that way, so far
+    for (let d = 0.5; d <= 12 && !found; d += 0.5) {
+      for (const w of ways) {
+        if (w.y === null) continue;
+        const f = ledgeAt(c.x + w.ux * d, c.z + w.uz * d, w.y), top = w.y;
+        if (f !== null && top - f <= 0.9) { w.y = f - top > 0.6 ? null : f; continue; }
+        w.y = null;               // the floor ends here
+        if (top < 1.0) continue;
+        for (let k = d; k <= d + 0.5 && !found; k += 0.25) {
+          const x = c.x + w.ux * k, z = c.z + w.uz * k;
+          if (!World.navFree(x, z)) continue;
+          // the column it climbs: nothing in the way from the knees to above its head on the ledge
+          if ([[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([ox, oz]) => !walkClear(x + ox, 0.5, z + oz, x + ox, top + 1.9, z + oz))) continue;
+          if (!walkClear(x, top + 0.9, z, p.x, p.y + 0.9, p.z) || !walkClear(x, top + HEIGHT, z, p.x, p.y + HEIGHT, p.z)) continue;
+          found = { x, z, y: top };
+        }
+        if (found) break;
       }
-      if (found) break;
     }
   }
   if (climbs.size > 400) climbs.clear();
@@ -323,7 +344,7 @@ function followRoute(z) {
   const R = z.route, pts = R.r.vec;
   if (R.idx === null) {           // past the last point: to the exit, then off the route
     if (steerTo(z, R.exit.x, R.exit.z) < 0.45) z.route = null;
-    if (z.pos.y < R.exit.y - 1.3) z.route = null;   // fell off
+    if (z.pos.y < Math.min(R.exit.y, pts[R.stop].y) - 1.3) z.route = null;   // fell off (this stretch may climb too: the slide)
     return true;
   }
   const p = pts[R.idx];
@@ -357,12 +378,30 @@ function stepUp(z, t) {
   const tp = t.pos, dy = tp.y - z.pos.y, dx = tp.x - z.pos.x, dz = tp.z - z.pos.z, d = Math.hypot(dx, dz);
   if (dy < 0.45 || dy > 3.2 || d > 4 || d < 0.1) return false;
   const ux = dx / d, uz = dz / d;
-  let top = ledgeAt(z.pos.x + ux * 0.55, z.pos.z + uz * 0.55, tp.y);
-  if (top === null) top = ledgeAt(z.pos.x + ux * 1.0, z.pos.z + uz * 1.0, tp.y);
-  if (top === null || top < z.pos.y + 0.4 || top > z.pos.y + 3.2) return false;
-  if (!walkClear(z.pos.x, z.pos.y + 1.0, z.pos.z, z.pos.x, top + 1.9, z.pos.z)) return false;
-  startScale(z, { x: z.pos.x, z: z.pos.z, y: top }, tp);
-  return true;
+  // a ledge at the target's height, or a lower one on the way there
+  for (const [k, y] of [[0.55, tp.y], [1, tp.y], [0.55, z.pos.y + 1], [1, z.pos.y + 1]]) {
+    const top = ledgeAt(z.pos.x + ux * k, z.pos.z + uz * k, y);
+    if (top === null || top < z.pos.y + 0.4 || top > z.pos.y + 3.2) continue;
+    if (!walkClear(z.pos.x, z.pos.y + 1.0, z.pos.z, z.pos.x, top + 1.9, z.pos.z)) continue;
+    startScale(z, { x: z.pos.x, z: z.pos.z, y: top }, tp);
+    return true;
+  }
+  return false;
+}
+
+/**
+ * A player standing just out of reach on something no zombie can climb onto (a wheel or a truck's roof
+ * under a wing, a ledge a foot wide): they leap and swing from below. Returns the upward speed that has
+ * them at the right height when the blow lands, or 0. Never at a player in mid-jump: jumping still
+ * dodges a swing.
+ */
+function leap(z, t, flat) {
+  const up = t.pos.y - z.pos.y, hop = up - 0.9;
+  if (flat > ZM.leapRange || up < 1.0 || up > ZM.leapUp || z.velY !== 0) return 0;
+  if (!World.resolveMovement(_p.copy(t.pos), Config.PHYS.playerRadius, 0.5, 0).grounded) return 0;
+  if (t.pos.y > 1.3 && (climbSpot(t.pos) !== null || (z.pos.y < 0.8 && routePlan(t.pos)))) return 0;
+  if (!walkClear(z.pos.x, z.pos.y + 1, z.pos.z, z.pos.x, z.pos.y + hop + HEIGHT, z.pos.z) || !inReach(z, t, hop)) return 0;
+  return hop / ZM.attackWindup + Config.PHYS.gravity * ZM.attackWindup / 2;
 }
 
 /** Climbing: up the column, then over the edge onto the ledge (vault: a hop off a ledge, down). */
@@ -392,7 +431,7 @@ function updateScale(z, dt) {
 function chaseDir(z) {
   const t = z.target.pos;
   const dy = t.y - z.pos.y;
-  if (z.route && z.route.exit && Math.abs(t.y - z.route.exit.y) > 1.3) z.route = null;   // they left that level
+  if (z.route && z.route.exit && (z.route.exit.y - t.y > 1.3 || t.y - z.route.exit.y > ABOVE + 0.1)) z.route = null;   // they left that level
   if (z.route) return followRoute(z);
   // Plain sight on the same level: run straight at them
   const flat = Math.hypot(t.x - z.pos.x, t.z - z.pos.z);
@@ -424,7 +463,7 @@ function chaseDir(z) {
     if (dy > -0.9) { z.descend = null; steerTo(z, t.x, t.z); return true; }
     // They are lower: back down the route we stand on, or off the edge where we climbed up
     let best = null, bd = 1.6;
-    World.routes.forEach((r) => {
+    elevated().forEach((r) => {
       for (let i = 0; i + 1 < r.vec.length; i++) { const d = segDist(z.pos, r.vec[i], r.vec[i + 1]); if (d < bd) { bd = d; best = { r, i }; } }
     });
     if (best) {
@@ -536,8 +575,10 @@ function update(dt, ctx) {
     } else if (z.target) {
       const t = z.target;
       const flat = Math.hypot(t.pos.x - z.pos.x, t.pos.z - z.pos.z);
-      if (flat < ZM.attackRange && Math.abs(t.pos.y - z.pos.y) < 1.0 && inReach(z, t)) {
+      const hop = leap(z, t, flat);
+      if (hop || (flat < ZM.attackRange && Math.abs(t.pos.y - z.pos.y) < 1.0 && inReach(z, t))) {
         z.state = 'attack'; z.attackT = 0; z.hitDone = false; z.vel.multiplyScalar(0.3);
+        if (hop) z.velY = hop;
         ctx.onSwing?.(z);
         continue;
       }

@@ -153,7 +153,7 @@ function hullColliders(B) {
     if (nose && top > cut) {
       const hw = Math.max(hwa, hwb), hh = Math.max(hha, hhb), cyMax = Math.max(cya, cyb), u = Math.max(0, cut - cyMax) / hh;
       const w = 2 * hw * Math.sqrt(Math.max(0, 1 - Math.min(1, u) ** 2)) + 0.04;
-      B.collider((xa + xb) / 2, (cut + top) / 2, 0, xb - xa, top - cut, w, 0, { ...metal, map: false, shot: false });
+      B.collider((xa + xb) / 2, (cut + top) / 2, 0, xb - xa, top - cut, w, 0, { ...metal, map: false, shot: false, view: true });
     }
   };
   for (let x = AC.cabin.fwd; x < AC.nose - 0.3; x += 0.5) solid(x, Math.min(AC.nose, x + 0.5));

@@ -101,11 +101,15 @@ check(full[0] === 'ar 2/2', `the server is full (${full})`);
 await live();
 const remoteHead = async (prone) => {
   await b.page.waitForFunction((wanted) => window.airblops.Net.matchPeers()[0]?.prone === wanted, { timeout: 5000 }, prone);
-  return b.get(() => {
+  const height = () => b.get(() => {
     const peer = window.airblops.Net.matchPeers()[0];
     const head = peer.hitMeshes.find((m) => m.userData.hitZone === 'head');
     return head.getWorldPosition(peer.pos.clone()).y - peer.pos.y;
   });
+  // the flag arrives a frame before the soldier is posed by it: give the head up to 2 s to get there
+  let y = await height();
+  for (let i = 0; i < 20 && (prone ? y > 0.65 : y < 1.4); i++) { await sleep(100); y = await height(); }
+  return y;
 };
 await a.page.keyboard.press('KeyZ');
 const low = await remoteHead(true);

@@ -9,7 +9,7 @@ import { mats } from './materials.js';
 import { addPane } from './glass.js';
 import { colliders } from './state.js';
 
-/** Oriented box collider. o: move (blocks players), shot (blocks bullets), surface, map (show on minimap). */
+/** Oriented box collider. o: move (blocks players), shot (blocks bullets), view (stops the spectator's camera even if bullets pass), surface, map (show on minimap). */
 export function collider(cx, cy, cz, sx, sy, sz, rotY = 0, o = {}) {
   const hx = sx / 2, hy = sy / 2, hz = sz / 2;
   const cos = Math.cos(rotY), sin = Math.sin(rotY);
@@ -17,7 +17,7 @@ export function collider(cx, cy, cz, sx, sy, sz, rotY = 0, o = {}) {
   const c = {
     cx, cy, cz, hx, hy, hz, cos, sin, rotY, minY: cy - hy, maxY: cy + hy,
     aabbMinX: cx - ex, aabbMaxX: cx + ex, aabbMinZ: cz - ez, aabbMaxZ: cz + ez,
-    move: o.move !== false, shot: o.shot !== false, surface: o.surface || 'concrete', topSurface: o.topSurface, map: o.map !== false,
+    move: o.move !== false, shot: o.shot !== false, view: !!o.view, surface: o.surface || 'concrete', topSurface: o.topSurface, map: o.map !== false,
     // (rails and guards: too thin to stand on, or players balance on them to climb where they shouldn't)
     thin: Math.min(hx, hz) < 0.05
   };

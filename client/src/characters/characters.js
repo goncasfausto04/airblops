@@ -34,7 +34,7 @@
  *   Characters.prewarm()           build every gun's gloves and distant model while the page idles
  *   Characters.animate(rig, dt, pose)
  *        pose: { speed, moveAng, crouch 0..1, prone, lean -1..1, pitch, flinch, kick, low 0..1 (gun lowered),
- *                dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
+ *                swing 0..1 (through a knife's stab), dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
  * ========================================================================== */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
@@ -156,7 +156,7 @@ function create(skinKey, weaponId, tone = 0, look = null) {
   hitbox(head, 0.25, 0.29, 0.27, 0, 0.13, -0.005, 'head');
 
   const rig = {
-    root, hips, spine, head, arms, L: legL, R: legR, gun, gunRest: gun.position.clone(), armList, headTilt: hold.headTilt, headRoll: hold.headRoll,
+    root, hips, spine, head, arms, L: legL, R: legR, gun, gunRest: gun.position.clone(), gunTilt: hold.tilt || 0, armList, headTilt: hold.headTilt, headRoll: hold.headRoll,
     phase: Math.random() * 6, time: Math.random() * 9, hipYaw: 0, move: 0, speed: 0, moveAng: 0, fresh: true, levels: [[], []], level: 0
   };
   move(rig, 0, {});

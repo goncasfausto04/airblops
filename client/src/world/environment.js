@@ -29,11 +29,13 @@ const _size = new THREE.Vector2(), _fwd = new THREE.Vector3(), _right = new THRE
 /**
  * Light, fog and sky for each mood (night: lowLit is the low preset's, with no flashlight). sky: the light the open sky
  * throws on a white surface facing up; ground: the light the ground round the map throws on one facing down (both linear,
- * a neutral grey: a brown one tinted every underside olive, the wings' above all). lamps: how much of the lamps' light (1).
+ * a neutral grey: a brown one tinted every underside olive, the wings' above all). At night these two are all that a side
+ * turned from the moon gets: less than this and it is a black shape, a bluer sky and wood looks like metal.
+ * lamps: how much of the lamps' light (1).
  */
 const MOODS = {
   day: { sky: [0.5, 0.63, 0.87], ground: [0.4, 0.385, 0.365], sun: 0xffefdb, sunI: 3.15, fog: 0xc3d1dc, fogD: 0.0009, night: 0 },
-  night: { sky: [0.022, 0.029, 0.056], ground: [0.005, 0.005, 0.007], sun: 0xa7b8dc, sunI: 0.32, fog: 0x06070a, fogD: 0.0175, night: 1, lamps: 0.32, lowLit: { sky: [0.04, 0.052, 0.098], sunI: 0.48 } }
+  night: { sky: [0.068, 0.074, 0.106], ground: [0.02, 0.02, 0.022], sun: 0xa7b8dc, sunI: 0.32, fog: 0x06070a, fogD: 0.0175, night: 1, lamps: 0.32, lowLit: { sky: [0.078, 0.086, 0.126], sunI: 0.48 } }
 };
 
 /** Horizontal direction of the mushroom cloud (south-west, beyond the river and the bridge). */
@@ -72,6 +74,9 @@ function makeSky() {
       uniform vec3 sunDir; uniform float time; uniform float sunBoost; uniform vec2 bombDir; uniform float night; uniform float dusk;
       varying vec3 vDir;
       float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      const float SQUARES = 34.0, STARS = 0.22;   // (the night's stars: how fine the sky is cut up, the share of it with one)
+      /** Three numbers of its own for each square of a grid. */
+      vec3 scatter(vec2 p) { vec3 q = fract(p.xyx * vec3(0.1031, 0.1030, 0.0973)); q += dot(q, q.yxz + 33.33); return fract((q.xxy + q.yzz) * q.zyx); }
       uniform sampler2D puffs;   // (r: billows, g: finer ones, b: streaks, a: wisps; seamless)
       float dense(vec2 p) { return texture2D(puffs, p * 0.11).r * 0.62 + texture2D(puffs, p * 0.37 + 0.3).g * 0.38; }
       /** Signed angle from direction a to b in the horizontal plane. */
@@ -128,6 +133,7 @@ function makeSky() {
         // Mushroom cloud: dark billowing stem and cap with a fiery core, lit on top
         float az = angleTo(bombDir, flat2);
         vec3 fire = vec3(0.0);
+        float smoked = 0.0;
         if (abs(az) < 0.45 && el > -0.02 && el < 0.45) {
           float n = texture2D(puffs, vec2(az * 4.2, el * 4.2 - time * 0.004)).r, n2 = texture2D(puffs, vec2(az * 9.0 + 0.4, el * 9.0 + time * 0.005)).g;
           const float capY = 0.28, capW = 0.15, capH = 0.075;
@@ -144,7 +150,8 @@ function makeSky() {
           smoke += fire;
           smoke = mix(smoke, horizon, 0.22);
           col = mix(col, smoke, clamp(m, 0.0, 1.0));
-          fire *= clamp(m, 0.0, 1.0);
+          smoked = clamp(m, 0.0, 1.0);
+          fire *= smoked;
         }
         // Night: the same sky, dark (clouds show as dim shapes), a reddish glow low on the horizon
         // from the fires, the moon where the sun was, stars between the clouds
@@ -156,9 +163,20 @@ function makeSky() {
           dark += vec3(0.75, 0.8, 0.95) * smoothstep(0.99955, 0.99975, sd) * (1.0 - cloudAmt * 0.8);
           dark += vec3(0.2, 0.24, 0.32) * pow(sd, 400.0) * 0.6;
           #ifndef LITE
-          vec2 sp = d.xz / (d.y + 0.35) * 220.0;
-          float star = d.y > 0.0 ? 1.0 : 0.0; star *= step(0.9965, hash(floor(sp))) * smoothstep(0.05, 0.35, d.y) * (1.0 - cloudAmt);
-          dark += vec3(0.55, 0.58, 0.65) * star * (1.0 - dusk * 0.75) * (0.5 + 0.5 * hash(floor(sp) + 7.0));
+          // Stars: the sky laid out flat (every square of it the same share of the sky), and in a few squares a star,
+          // with a place, a size and a brightness of its own: most faint, a few bright. One smaller than a pixel is drawn
+          // a pixel wide and that much fainter, or it would flicker as the player turns
+          float pixel = 0.5 * (dot(dFdx(d), dFdx(d)) + dot(dFdy(d), dFdy(d)));
+          vec2 square = floor(d.xz / sqrt(1.0 + h) * SQUARES);
+          vec3 own = scatter(square);
+          if (d.y > 0.05 && own.z < STARS) {
+            vec2 at = (square + 0.12 + 0.76 * own.xy) / SQUARES;
+            vec3 off = d - vec3(at * sqrt(2.0 - dot(at, at)), 1.0 - dot(at, at)).xzy;
+            float haze = 1.0 - smoothstep(0.05, 0.5, d.y), k = own.z / STARS, bright = 0.14 + 0.32 * k + 1.1 * pow(k, 10.0);
+            float size = 1.5e-6 * (0.5 + bright), wide = max(size, pixel), disc = max(1.0 - dot(off, off) / (4.0 * wide), 0.0);
+            dark += mix(vec3(1.0, 0.86, 0.72), vec3(0.76, 0.87, 1.0), own.x) * (max(bright - 0.25 * haze, 0.0) * (1.0 - haze) * disc * disc * size / wide
+              * (1.0 - cloudAmt) * (1.0 - smoked) * (1.0 - smoothstep(0.99, 0.999, sd)) * (1.0 - dusk * 0.75));
+          }
           #endif
           col = mix(col, dark, night);
         }
@@ -166,7 +184,7 @@ function makeSky() {
         #include <tonemapping_fragment>
         #include <encodings_fragment>
       }`,
-    side: THREE.BackSide, depthWrite: false, fog: false
+    side: THREE.BackSide, depthWrite: false, fog: false, extensions: { derivatives: true }
   });
   skyMesh = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), skyMat);
   // Far depth (p.xyww) lets opaque scenery reject covered sky pixels before shading the clouds.

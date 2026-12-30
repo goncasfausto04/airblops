@@ -14,6 +14,7 @@
  *   at         ...that goes to this weapon point (it sets where the hand sits; the palm's contact then
  *              slides it along the palm's normal)
  *   contact    the palm's gap to the weapon (m, default 0.0008)
+ *   slide      false: the palm stays where `at` puts it (a hand that holds a part by its fingers alone)
  *   clearance  keep fingers and thumb this far from the centre plane as a handle travels
  *   coupling   how the three joints of a finger close together (default [1, 1.1, 0.75])
  *   spread     finger spread (default 0)
@@ -96,8 +97,8 @@ function depth(segs, M, n = 7) {
 const pose = kept && !spec.refit ? JSON.parse(JSON.stringify(POSES[kept.pose])) : { f: [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]], thumb: [0.2, 0.2], thumbIn: 0, spread: spec.spread ?? 0 };
 if (!kept || spec.refit) {
 
-// 1. the palm: slide the open hand along the palm's normal until the palm touches. The palm's points
-// are on the open glove's real surface (marched out along -X), so the pads at the finger roots count.
+// 1. the palm: slide the open hand along the palm's normal until the palm touches (unless slide is false). The palm's
+// points are on the open glove's real surface (marched out along -X), so the pads at the finger roots count.
 const palmPts = [], open = glove(side, pose);
 for (let z = -0.088; z <= -0.012; z += 0.004) for (let y = -0.026; y <= 0.028; y += 0.004) {
   let x = 0;
@@ -107,9 +108,10 @@ for (let z = -0.088; z <= -0.012; z += 0.004) for (let y = -0.026; y <= 0.028; y
 }
 const palmDepth = () => { const M = frame(); return Math.max(...palmPts.map((p) => { const q = p.clone().applyMatrix4(M); return -gun.dist(q.x, q.y, q.z); })); };
 const normal = bx.clone().negate();   // toward the palm side
-let lo = -0.03, hi = 0.03;
+const range = spec.slide === false ? 0 : 0.03;
+let lo = -range, hi = range;
 const base = pos.clone();
-for (let i = 0; i < 40; i++) {
+for (let i = 0; range && i < 40; i++) {
   const mid = (lo + hi) / 2;
   pos.copy(base).addScaledVector(normal, mid);
   if (palmDepth() > -gap) hi = mid; else lo = mid;

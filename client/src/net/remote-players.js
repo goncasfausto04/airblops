@@ -9,7 +9,8 @@
  * has out (state.weaponId: primaries, pistols, the knife, the shuriken) as its owner
  * set it up in the Armoury (skin and attachments, from state; only what is real and
  * fits is shown); a switch of either rebuilds the character, since its arms are baked
- * round the gun's grips. The name tag carries the account's level (state.lvl).
+ * round the gun's grips (well under 1 ms: even a quick stab shows the knife). A knife's
+ * stab (`swingT` set to 0 by Net) moves the arm. The name tag carries the account's level (state.lvl).
  */
 import * as THREE from 'three';
 import { SLOTS, fits } from '@shared/attachments.js';
@@ -55,15 +56,20 @@ function avatarWeapon(id) {
   return Object.prototype.hasOwnProperty.call(Config.WEAPONS, id) ? id : 'm4a1';
 }
 
-/** Build (or rebuild) p's character holding p.weaponId, in place of the old one. */
+/** Build (or rebuild) p's character holding p.weaponId, in place of the old one and in its pose. */
 function buildAvatar(p, parent, sprite) {
   const old = p.group;
   const group = Characters.create('A', p.weaponId, 1, p.look);
   group.add(sprite);
   if (old) {
     group.position.copy(old.position); group.rotation.copy(old.rotation); group.visible = old.visible;
-    // carry the gait phase over, so a switch doesn't make the legs jump
-    group.userData.rig.phase = p.rig.phase; group.userData.rig.hipYaw = p.rig.hipYaw;
+    // carry the gait over, so a switch doesn't make the legs jump
+    const { phase, time, hipYaw, move, speed, moveAng, fresh, hips } = p.rig, rig = group.userData.rig;
+    Object.assign(rig, { phase, time, hipYaw, move, speed, moveAng, fresh });
+    rig.hips.rotation.copy(hips.rotation);
+    // and pose it now: the next frame's shots are tested against the hitboxes before the avatars move
+    Characters.animate(rig, 0, p.pose);
+    group.updateMatrixWorld(true);
     parent.remove(old);
     old.remove(sprite);
     Characters.dispose(old);
@@ -72,6 +78,9 @@ function buildAvatar(p, parent, sprite) {
   p.group = group; p.rig = group.userData.rig; p.hitMeshes = group.userData.hitMeshes;
   for (const hm of p.hitMeshes) hm.userData.ownerPeer = p;
 }
+
+/** How long a knife's stab takes, from the hit (seconds): done before a quick stab is back at the gun. */
+const SWING = 0.28;
 
 /** Create the avatar for peer `id` from its first state message and add it to `scene`. */
 export function createRemotePlayer(scene, id, state) {
@@ -82,7 +91,7 @@ export function createRemotePlayer(scene, id, state) {
     group: null, rig: null, hitMeshes: [], sprite: makeNameSprite(state.name, tagColor(state.mode), state.lvl),
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
     yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: state.crouch ? 1 : 0, prone: state.prone, step: state.step, lastStep: state.step, lean: 0, targetLean: 0,
-    dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
+    pose: {}, swingT: SWING, dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
     mode: state.mode, down: false, hp: state.hp, score: 0, inMatch: state.inMatch
   };
   buildAvatar(p, scene, p.sprite);
@@ -147,5 +156,7 @@ export function animateRemotePlayer(p, dt) {
     }
   }
   const moveAng = speed > 0.3 ? U.angDiff(Math.atan2(-p.vel.x, -p.vel.z), p.yaw) : 0;
-  Characters.animate(p.rig, dt, { speed, moveAng, crouch: p.crouch, prone: p.prone, lean: p.lean, pitch: p.pitch, dead: fallen, deathT: p.deathT, deathStyle: p.prone ? 1 : p.down ? 2 : 0 });
+  p.swingT = Math.min(SWING, p.swingT + dt);
+  p.pose = { speed, moveAng, crouch: p.crouch, prone: p.prone, lean: p.lean, pitch: p.pitch, swing: p.swingT / SWING, dead: fallen, deathT: p.deathT, deathStyle: p.prone ? 1 : p.down ? 2 : 0 };
+  Characters.animate(p.rig, dt, p.pose);
 }

@@ -11,6 +11,8 @@
  *       corner, default o.r) extruded across X to `thick`, its edges rounded by o.edge (o.seg steps),
  *       so a pistol grip or a stock is a soft moulding and a receiver a machined part with eased edges.
  *       o.x / o.y / o.z offset it, o.holes are outlines cut through it, o.rot = [rx, ry, rz].
+ *       o.slim = [z, y, reach, edge]: toward that point the rounding narrows to `edge`, starting `reach` away,
+ *       for an end thinner than twice o.edge (there the full rounding folds over itself).
  *   K.section(p, key, pts, length, mat, o) a cross-section [[x, y, r?], ...] extruded along Z (centred
  *       on o.z), edges rounded by o.edge: handguards, slides, barrels with flats.
  * Both keep their outline's exact size (the rounding is taken from inside it).
@@ -49,15 +51,23 @@ function outline(path, pts, r0) {
 }
 
 /** Extrusion of a filleted outline along +Z (centred), edges rounded by `edge` from inside the outline. */
-function roundedExtrude(key, pts, depth, edge, seg, r0, holes, curveSeg) {
+function roundedExtrude(key, pts, depth, edge, seg, r0, holes, curveSeg, slim) {
   return Assets.getGeo(key, () => {
     const s = new THREE.Shape();
     outline(s, pts, r0);
     if (holes) holes.forEach((h) => { const p = new THREE.Path(); outline(p, h, r0 * 0.5); s.holes.push(p); });
     const b = Math.max(0, Math.min(edge, depth * 0.45));
-    const g = new THREE.ExtrudeGeometry(s, b > 0
-      ? { depth: Math.max(0.0002, depth - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: b, bevelOffset: -b, bevelSegments: seg, curveSegments: curveSeg }
+    const extrude = (inset) => new THREE.ExtrudeGeometry(s, b > 0
+      ? { depth: Math.max(0.0002, depth - 2 * b), bevelEnabled: true, bevelThickness: b, bevelSize: inset, bevelOffset: -inset, bevelSegments: seg, curveSegments: curveSeg }
       : { depth, bevelEnabled: false, curveSegments: curveSeg });
+    const g = extrude(b);
+    if (slim && b > slim[3]) {   // the same mesh with no inset gives each vertex its place on the outline: pull it back toward that
+      const [z, y, reach, e] = slim, to = g.attributes.position, from = extrude(0).attributes.position;
+      for (let i = 0; i < to.count; i++) {
+        const u = from.getX(i), v = from.getY(i), k = THREE.MathUtils.lerp(e / b, 1, THREE.MathUtils.smoothstep(Math.hypot(u - z, v - y), 0, reach));
+        to.setXY(i, u + (to.getX(i) - u) * k, v + (to.getY(i) - v) * k);
+      }
+    }
     g.translate(0, 0, b > 0 ? -(depth - 2 * b) / 2 : -depth / 2);
     return Assets.creaseNormals(g, 50);
   });
@@ -115,7 +125,7 @@ export function makeKit(lod) {
     shape: (p, key, pts, thick, mat, o = {}) => {
       const edge = lod ? Math.min(o.edge ?? 0.0015, thick * 0.2) * (o.edge > 0.004 ? 1 : 0) : (o.edge ?? 0.0015);
       const geo = Assets.getGeo(`sh_${key}${lod ? '_l' : ''}`, () => {
-        const g = roundedExtrude(`she_${key}${lod ? '_l' : ''}`, pts, thick, edge, lod ? 1 : (o.seg ?? 2), lod ? (o.r ?? 0) * 0.5 : (o.r ?? 0), o.holes, lod ? 1 : (o.curve ?? 4)).clone();
+        const g = roundedExtrude(`she_${key}${lod ? '_l' : ''}`, pts, thick, edge, lod ? 1 : (o.seg ?? 2), lod ? (o.r ?? 0) * 0.5 : (o.r ?? 0), o.holes, lod ? 1 : (o.curve ?? 4), o.slim).clone();
         g.rotateY(-Math.PI / 2);   // outline x -> Z, extrusion -> X
         return g;
       });

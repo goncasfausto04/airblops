@@ -20,7 +20,7 @@ import * as THREE from 'three';
 import { Assets } from '../../assets/index.js';
 import { Config } from '../../core/config.js';
 import { M } from '../kit.js';
-import { GUARD_HOLE, USP_GUARD } from './pistol.js';
+import { GUARD_HOLE, USP_GUARD, pistolGrip } from './pistol.js';
 
 /** Bore axis height, the nacelle's back, the collar's back, and the claws' tips. */
 const YA = 0.042, BACK = 0.086, COLLAR = -0.1, TIP = -0.206;
@@ -68,14 +68,11 @@ export function buildZephyr(K, R, parts, look = null) {
   // ---- ahead of the guard the frame sweeps up into an arm that carries the collar ----
   K.shape(R, 'zep_frame3', [[0.08, -0.0035], [0.078, 0.014, 0.004], [-0.018, 0.016, 0.004], [-0.034, 0.0065, 0.014], [-0.088, 0.0085, 0.012], [-0.1, 0.0195, 0.003],
     [-0.123, 0.0195, 0.002], [-0.119, 0.007, 0.008], [-0.082, -0.01, 0.03], [-0.03, -0.0235, 0.012], [0.03, -0.022], [0.078, -0.022]], 0.02, enamel, { edge: 0.003 });
-  K.shape(R, 'zep_cheek', [[0.08, -0.0035], [-0.034, -0.0035, 0.004], [-0.046, -0.012, 0.004], [-0.03, -0.0235], [0.03, -0.022], [0.078, -0.022]], 0.027, M.steelDark, { edge: 0.0025 });
+  K.shape(R, 'zep_cheek2', [[0.08, -0.0035], [-0.034, -0.0035, 0.004], [-0.046, -0.012, 0.004], [-0.03, -0.0235], [0.03, -0.022], [0.066, -0.022]], 0.027, M.steelDark, { edge: 0.0025 });
   if (fine) [[0.02, 0.0026], [-0.034, 0.0026]].forEach(([z, r]) => K.cylX(R, r, r, 0.0278, M.brass, 0, -0.0125, z, 16));
   K.shape(R, 'usp_guard4', [...USP_GUARD, [-0.026, -0.054, 0.003], [0.034, -0.051, 0.007], [0.036, -0.018]], 0.0105, chrome, { edge: 0.002, holes: [GUARD_HOLE] });
   K.shape(R, 'usp_trig', [[-0.002, -0.012], [0.003, -0.012], [0.0038, -0.027, 0.004], [0.009, -0.0365, 0.002], [0.0058, -0.037], [-0.0012, -0.0275, 0.004]], 0.0058, M.brass, { edge: 0.0009 });
-  K.shape(R, 'usp_grip2', [
-    [0.031, -0.021], [0.041, -0.06, 0.02], [0.049, -0.1, 0.02], [0.054, -0.124, 0.004], [0.058, -0.13, 0.003],
-    [0.093, -0.125, 0.004], [0.096, -0.119, 0.003], [0.087, -0.08, 0.03], [0.076, -0.036, 0.02], [0.08, -0.019, 0.004], [0.09, -0.01, 0.004], [0.086, -0.0035], [0.07, -0.0035]
-  ], 0.0285, enamel, { edge: 0.0075, seg: 3 });
+  pistolGrip(K, R, enamel);
   // dark grip panels, ribbed across
   K.shape(R, 'zep_panel', [[0.044, -0.047, 0.003], [0.077, -0.041, 0.004], [0.0875, -0.1, 0.006], [0.0895, -0.114, 0.004], [0.06, -0.1195, 0.004], [0.053, -0.1, 0.01]], 0.0291, M.rubber, { edge: 0.0014 });
   if (fine) for (let i = 0; i < 9; i++) {

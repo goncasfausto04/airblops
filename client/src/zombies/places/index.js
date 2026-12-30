@@ -9,6 +9,7 @@
  *                                              y?: the floor's height where they land, y0?: where they set off (as y)
  *     wallBuys: [{ id, price, x, y?, z, nx, nz }], crateSpots: [{ x, y?, z, ry }],
  *     perkSpots: [{ id, x, y, z, ry }], bench: { x, y, z, ry },
+ *     routes?: [{ name, deadEnd, pts: [[x, y, z]] }],  ways up only the horde takes, beside the map's own (World.routes)
  *     doors: [{ id, name, price, piles: [{ box: [minX, maxX, minZ, maxZ], y0?, h?, use?, face? }], lids?: [{ box, y0, y1 }],
  *              boards?: [{ box, y0, y1 }], fences?: [{ box, y0, y1, capped? }] }] }
  *                                              boards: planks over windows; fences: mesh on roofs, which stops

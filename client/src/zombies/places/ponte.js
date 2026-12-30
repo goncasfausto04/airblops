@@ -77,9 +77,16 @@ const doors = [
   }
 ];
 
+/** Upstairs in both houses, round the console at the window to the players behind it (the bots' route stops in front). */
+const F = OPS.floor;
+const routes = [-1, 1].map((s) => ({
+  name: s < 0 ? 'ALPHA_DESK' : 'BRAVO_DESK', deadEnd: true,
+  pts: [[X(s, 2.4), 0, -5.55], [X(s, 9.9), F, -5.55], [X(s, 9.9), F, -3.9], [X(s, 8.6), F, -3.2], [X(s, 3), F, -0.6], [X(s, 3), F, 4.3], [X(s, 0.85), F, 4.3], [X(s, 0.85), F, -4]]
+}));
+
 const intro = 'They are climbing over the railings';   // the round 1 banner
 
 /** The briefing's lines for this map (menu): where the overhaul bench is, what zombies climb. */
 const brief = { bench: "on the bus's top deck", climb: 'Trucks, containers, the bus' };
 
-export const PONTE = { brief, intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };
+export const PONTE = { brief, intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors, routes };

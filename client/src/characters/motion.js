@@ -70,6 +70,14 @@ function poseArms(rig, loose = 0) {
   });
 }
 
+/** A knife's stab (swing 0-1): the fist goes out across the chest, the blade levels, and it comes back. */
+function stab(rig, swing = 1) {
+  if (!rig.gunTilt) return;   // (only the knife's hold is tilted)
+  const k = swing < 0.3 ? U.smooth(swing / 0.3) : 1 - U.smooth(U.seg(swing, 0.45, 1));
+  rig.gun.position.x -= 0.14 * k; rig.gun.position.y += 0.12 * k; rig.gun.position.z -= 0.17 * k;
+  rig.gun.rotation.set(rig.gunTilt * (1 - k), 0.35 * k, 0.5 * k);
+}
+
 // ---- legs ----------------------------------------------------------------------------------------
 
 const _hip = V(), _ankle = V(), _fwd = V();
@@ -151,6 +159,7 @@ export function animate(rig, dt, pose) {
     rig.head.rotation.set(1.19 + aim * 0.6, 0, rig.headRoll);
     rig.arms.rotation.set(1.34 + aim * 0.8, 0, 0);
     rig.gun.position.copy(rig.gunRest);
+    stab(rig, pose.swing);
     for (const leg of [rig.L, rig.R]) {
       const bend = 0.16 + 0.15 * leg.side * crawl;
       _ankle.set(leg.hip.x + leg.side * (0.15 + bend * 0.4), leg.hip.y - (THIGH + SHIN) + 0.025 + bend * 0.22, 0.015);
@@ -183,6 +192,7 @@ export function animate(rig, dt, pose) {
   // The gun breathes, sways with the steps and comes back into the shoulder when it fires
   rig.arms.rotation.set(breath * 0.006 - low * 0.62, Math.sin(rig.phase) * 0.028 * m * run, Math.sin(rig.phase) * 0.02 * m);
   rig.gun.position.set(rig.gunRest.x, rig.gunRest.y + breath * 0.0015 - step * 0.006 * m * run, rig.gunRest.z + kick * 0.05);
+  stab(rig, pose.swing);
   poseArms(rig);
 }
 

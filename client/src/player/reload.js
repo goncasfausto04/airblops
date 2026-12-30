@@ -8,6 +8,8 @@ import { RELOAD_GRIPS } from '../weapons/reload-grips.js';
 
 const ease = (t, a, b) => U.smooth(U.seg(t, a, b));
 const delta = new THREE.Vector3(), pivot = new THREE.Vector3();
+// How far the left hand pulls a charging handle back (m): no further than its slot on the model.
+const PULL = { aug: 0.065, mp5k: 0.055 };
 
 function grip(name, side) {
   const spec = RELOAD_GRIPS[name];
@@ -91,7 +93,7 @@ function magazine(P, pl, p, pistol) {
     if (p < 0.735) reach(P, 'left', load, action, ease(p, 0.6, 0.735), -0.085, 0);
     else {
       const pull = ease(p, 0.74, 0.797) - ease(p, 0.805, 0.85);
-      delta.set(0, 0, id === 'm4a1' ? 0 : pull * 0.065);
+      delta.set(0, 0, pull * (PULL[id] || 0));
       if (P.charge) P.charge.position.add(delta);
       reach(P, 'left', left, action, 1 - ease(p, id === 'm4a1' ? 0.765 : 0.85, 0.99), -0.08, -0.05, delta);
     }

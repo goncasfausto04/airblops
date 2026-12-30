@@ -132,12 +132,15 @@ export function buildMP5(K, R, parts, look = null) {
     K.box(R, 0.005, 0.0006, 0.0808, M.inset, -0.0068, 0.0223, -0.2055, 0);
   } else K.cylZ(R, TUBE, TUBE, 0.115, M.steelDark, 0, 0.022, -0.205, 18);
   K.lathe(R, 'mp5_tcap', [[0, 0], [0.0112, 0], [0.0112, 0.006], [0.009, 0.009], [0, 0.009]], M.steelDark, 0, 0.022, -0.262, 18);
-  // Short, ribbed cocking paddle angled back toward the shooter, clear of the aperture.
+  // Short, ribbed cocking paddle angled back toward the shooter, clear of the aperture. It lies outside the tube, on a
+  // stem in the slot, and rests at the slot's front: the open slot runs from the band (z -0.243) to the collar (-0.167),
+  // and the 55 mm pull (PULL in player/reload.js) has to end inside it.
   const handle = parts.charge = K.group(R, 'charge');
-  K.shape(handle, 'mp5_paddle', [[-0.184, 0.022], [-0.18, 0.029], [-0.165, 0.028], [-0.165, 0.021]],
-    0.021, M.polymer, { x: -0.018, edge: 0.0015, seg: 1 });
+  K.shape(handle, 'mp5_paddle2', [[-0.242, 0.022], [-0.238, 0.029], [-0.223, 0.028], [-0.223, 0.021]],
+    0.0173, M.polymer, { x: -0.01985, edge: 0.0015, seg: 1 });
   if (fine) {
-    for (let i = 0; i < 4; i++) K.box(handle, 0.0015, 0.007, 0.0015, M.inset, -0.028, 0.025, -0.179 + i * 0.0035, 0);
+    K.box(handle, 0.0085, 0.0044, 0.011, M.steel, -0.009, 0.0251, -0.231, 0.0004);                    // the stem
+    for (let i = 0; i < 4; i++) K.box(handle, 0.0015, 0.007, 0.0015, M.inset, -0.028, 0.025, -0.237 + i * 0.0035, 0);
     // the bolt, closed behind the port, with its extractor
     K.lathe(handle, 'mp5_bolt', [[0, 0], [0.0084, 0], [0.0092, 0.001], [0.0092, 0.017], [0.0084, 0.0178], [0.0084, 0.0198], [0.0092, 0.0206], [0.0092, 0.061], [0, 0.061]], M.steelBright, 0.005, 0.0121, 0.0165, 26);
     K.box(handle, 0.0022, 0.0036, 0.024, M.steel, 0.0134, 0.0135, -0.032, 0.0006);

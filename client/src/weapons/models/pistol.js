@@ -90,7 +90,8 @@ export function pistolFrame(K, R, parts, id, look, { tip, bore, flash, extra, ra
   const fine = !K.lod;
   // ---- frame over the guard and grip (the thumbs lie on its sides), dust cover with its rail ahead of it ----
   const low = rail.side[rail.side.length - 1][1];
-  K.shape(R, `${id}_frame4`, [[0.08, -0.0035], [-0.047, -0.0035], [-0.047, low], [-0.036, -0.0235], [-0.03, -0.0235], [0.03, -0.022], [0.078, -0.022]], 0.027, M.polymer, { edge: 0.0025 });
+  // (its lower rear corner stops inside the grip: further back it shows through the grip's rounded edge)
+  K.shape(R, `${id}_frame5`, [[0.08, -0.0035], [-0.047, -0.0035], [-0.047, low], [-0.036, -0.0235], [-0.03, -0.0235], [0.03, -0.022], [0.066, -0.022]], 0.027, M.polymer, { edge: 0.0025 });
   const dust = (z0, z1, key, side, edge) => K.section(R, `${id}_${key}`, mirror(side), z1 - z0, M.polymer, { z: (z0 + z1) / 2, edge });
   const [f, b] = rail.z, [s0, s1] = rail.slot;
   if (fine) {
@@ -102,10 +103,7 @@ export function pistolFrame(K, R, parts, id, look, { tip, bore, flash, extra, ra
   K.shape(R, `${id}_guard4`, [...guard, [-0.026, -0.054, 0.003], [0.034, -0.051, 0.007], [0.036, -0.018]], 0.0105, M.polymer, { edge: 0.002, holes: [GUARD_HOLE] });
   K.shape(R, 'usp_trig', [[-0.002, -0.012], [0.003, -0.012], [0.0038, -0.027, 0.004], [0.009, -0.0365, 0.002], [0.0058, -0.037], [-0.0012, -0.0275, 0.004]], 0.0058, M.polymer, { edge: 0.0009 });
   // ---- grip: beavertail, stippled side panels ----
-  K.shape(R, 'usp_grip2', [
-    [0.031, -0.021], [0.041, -0.06, 0.02], [0.049, -0.1, 0.02], [0.054, -0.124, 0.004], [0.058, -0.13, 0.003],
-    [0.093, -0.125, 0.004], [0.096, -0.119, 0.003], [0.087, -0.08, 0.03], [0.076, -0.036, 0.02], [0.08, -0.019, 0.004], [0.09, -0.01, 0.004], [0.086, -0.0035], [0.07, -0.0035]
-  ], 0.0285, M.polymer, { edge: 0.0075, seg: 3 });
+  pistolGrip(K, R, M.polymer);
   if (fine) K.shape(R, `${id}_panel`, panel, 0.0296, texture, { edge: 0.0018 });
 
   // The barrel stays back when the slide cycles. Recess the bore inside the crown.
@@ -131,6 +129,12 @@ export function pistolFrame(K, R, parts, id, look, { tip, bore, flash, extra, ra
     magWell: [0, -0.12, 0.075]
   };
 }
+
+/** The grip and its beavertail (the Zephyr's too). The tail is only 10 mm thick, so its edge is rounded by less. */
+export const pistolGrip = (K, R, mat) => K.shape(R, 'usp_grip3', [
+  [0.031, -0.021], [0.041, -0.06, 0.02], [0.049, -0.1, 0.02], [0.054, -0.124, 0.004], [0.058, -0.13, 0.003],
+  [0.093, -0.125, 0.004], [0.096, -0.119, 0.003], [0.087, -0.08, 0.03], [0.076, -0.036, 0.02], [0.08, -0.019, 0.004], [0.09, -0.01, 0.004], [0.086, -0.0035], [0.07, -0.0035]
+], 0.0285, mat, { edge: 0.0075, seg: 3, slim: [0.089, -0.007, 0.024, 0.0033] });
 
 /** The opening of the trigger guard, and the USP's front of it (the Zephyr has the same guard). */
 export const GUARD_HOLE = [[-0.022, -0.0245], [0.029, -0.0245], [0.029, -0.0455, 0.006], [-0.027, -0.0475, 0.003]];

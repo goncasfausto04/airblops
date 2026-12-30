@@ -382,7 +382,12 @@ const SMOOTH_FS = `${FLAT}
 		}
 		outBack /= n; outSky *= part / n;
 	}`;
-/** Points a wall's breadth from darker ones take after them (light must not leak through), and points inside things are marked (the sky's alpha -1). */
+/**
+ * Points a wall's breadth from darker ones take after them (light must not leak through), and points inside things are
+ * marked (the sky's alpha -1). Not after a point that looks into things in more than a tenth of its directions, though:
+ * it is no room behind a wall but a dark hollow in something thin (an engine's duct, where a wing meets its pylon), and
+ * would show outside as a smudge. (Clear air: up to about 0.07.)
+ */
 const CLEAN_FS = `${FLAT}
 	uniform highp sampler2D back, sky, walls;
 	uniform vec3 skyLight;
@@ -399,7 +404,7 @@ const CLEAN_FS = `${FLAT}
 		float l = length( w.xyz );
 		if ( l < 0.01 ) return;
 		ivec3 o = v + ivec3( round( w.xzy / l * 1.4 ) );
-		if ( ! inside( o ) || texelFetch( walls, flat2( o ), 0 ).a * wallsPart > 0.3 ) return;
+		if ( ! inside( o ) || texelFetch( walls, flat2( o ), 0 ).a * wallsPart > 0.1 ) return;
 		vec4 b = texelFetch( back, flat2( o ), 0 ), s = texelFetch( sky, flat2( o ), 0 );
 		if ( bright( b, s ) < bright( outBack, outSky ) ) { outBack = b; outSky = s; }
 	}`;

@@ -63,7 +63,7 @@
  *             'mp' | 'zm' | 'ar', downed flag, health, kills, deaths, points), the gun held and its
  *             look (skin and attachments), and the account's level
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
- *             (kind 'knife': a shuriken; 'slash': a knife swing that broke glass, from the eye to its reach)
+ *             (kind 'knife': a shuriken; 'slash': a knife's stab, from the eye to its reach: glass breaks along it)
  *   hit       damage dealt to one player (`to`)
  *   killfeed  kill notification. The victim sends it; `killerId` is set when the
  *             killer was another real player, and only then does the server count

@@ -128,8 +128,12 @@ const handlers = {
       }
       case MSG.SHOOT: {
         const a = new THREE.Vector3(msg.fx, msg.fy, msg.fz), b = new THREE.Vector3(msg.tx, msg.ty, msg.tz);
-        if (msg.kind === 'slash') { Effects.shatterAlong(a, b); break; }   // a knife broke glass: nothing else to show or hear
         const p = peers.get(from);
+        if (msg.kind === 'slash') {   // a knife's stab: the arm moves and glass breaks, nothing to hear
+          Effects.shatterAlong(a, b);
+          if (p) p.swingT = 0;
+          break;
+        }
         if (p && p.inMatch && sameMode(p)) callbacks.onPeerShot?.(p, a, msg.sup);
         if (msg.kind === 'knife') { remoteStar(a, b); break; }   // a shuriken (the "ninja" cheat)
         if (p && !msg.sup) p.lastFireT = U.now();   // shows on the minimap (ui/map.js)
@@ -294,30 +298,21 @@ function send(msg) {
   if (target) transport.send(msg);
 }
 
-/** What others see of us: the gun's look and the level, read again every 2 s or when the gun changes (not per snapshot). */
+/** What others see of us: the look of the weapon in `slot` and the level, read again every 2 s or when the weapon changes (not per snapshot). */
 let shown = null;
-function showing(id) {
-  const t = U.now();
+function showing(slot) {
+  const t = U.now(), id = slot ? slot.id : 'm4a1';
   if (!shown || shown.id !== id || t - shown.at > 2) {
-    const slot = S.player.slots[1], look = (slot?.id === id && slot.look) || Armoury.look(id);
+    const look = slot?.look || Armoury.look(id);
     shown = { id, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '', grip: look?.grip || '',
       lvl: session ? Progress.current()?.level ?? 0 : 0 };
   }
   return shown;
 }
 
-/**
- * The slot others see in our hands: the first, but in zombies the gun we hold (or held before the knife), as any of
- * them may be dropped; the knife when there is no gun left.
- */
-function shownSlot(player) {
-  if (modeKey() !== 'zm') return 1;
-  return [player.activeSlot, player.lastSlot, 1, 2].find((n) => n <= 2 && player.slots[n]) || 3;
-}
-
-/** Our state snapshot (position, aim, stance, mode, score, the gun's look, the level). */
+/** Our state snapshot (position, aim, stance, mode, score, the weapon in hand and its look, the level). */
 function sendState() {
-  const player = S.player, slot = player.slots[shownSlot(player)], weaponId = slot ? slot.id : 'm4a1', { skin, sight, muzzle, mag, grip, lvl } = showing(weaponId);
+  const player = S.player, { id: weaponId, skin, sight, muzzle, mag, grip, lvl } = showing(player.slots[player.activeSlot]);
   send({
     type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, lvl,
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,

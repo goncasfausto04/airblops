@@ -34,23 +34,25 @@
     radial-gradient(ellipse at 70% 55%, rgba(80, 140, 40, 0) 30%, rgba(10, 30, 8, 0.45) 100%); }
 
 /* ---- Top bar ---- */
+/* (fullest on a server with an account: 1341px with the longest map name, a little more with "Music off". Narrower, the buttons move closer, then the map's name gives way) */
 .topbar { position: absolute; top: 0; left: 0; right: 0; height: 72px; padding: 0 40px; display: flex; align-items: center; gap: 22px; }
-.wordmark { display: flex; align-items: baseline; gap: 14px; }
-.wordmark b { font: 700 34px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; padding-left: 14px; border-left: 4px solid var(--mode); }
-.wordmark span { font: 500 14px/1 var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted); }
-.tb-back { appearance: none; background: none; border: 0; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 8px;
+.wordmark { display: flex; align-items: baseline; gap: 14px; min-width: 0; }
+.wordmark b { flex: none; font: 700 34px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; padding-left: 14px; border-left: 4px solid var(--mode); }
+.wordmark span { font: 500 14px/1.4 var(--font-display); letter-spacing: 0.22em; text-transform: uppercase; color: var(--muted);
+  min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-back { appearance: none; background: none; border: 0; color: var(--text); cursor: pointer; display: flex; align-items: center; gap: 8px; flex: none; white-space: nowrap;
   font: 500 17px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; padding: 8px 14px 8px 0; margin-right: 6px; border-right: 1px solid var(--line-2); }
 .tb-back span:not(.tb-label) { font-size: 26px; line-height: 0.6; color: var(--mode); }
 .tb-back:hover { color: var(--mode); }
-.tb-right { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+.tb-right { margin-left: auto; display: flex; align-items: center; gap: 4px; flex: none; }
 .callsign { display: flex; flex-direction: column; align-items: flex-end; margin-right: 12px; }
 .callsign span { font: 500 11px/1 var(--font-display); letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); }
-.callsign input[type="text"] { width: 170px; padding: 2px 0 0; text-align: right; background: none; border: 0; border-bottom: 1px solid transparent;
-  border-radius: 0; font: 700 22px/1.1 var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; color: var(--text); }
+.callsign input[type="text"] { width: 188px; padding: 2px 0 0; text-align: right; background: none; border: 0; border-bottom: 1px solid transparent;
+  border-radius: 0; font: 700 22px/1.1 var(--font-display); letter-spacing: 0.05em; text-transform: uppercase; color: var(--text); text-overflow: ellipsis; }
 .callsign input[type="text"]:not([readonly]):hover, .callsign input[type="text"]:focus { border-bottom-color: var(--mode); }
 .callsign input[readonly] { color: var(--text); cursor: default; }
 .callsign input { user-select: text; -webkit-user-select: text; }
-.tb-btn { appearance: none; background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer;
+.tb-btn { appearance: none; background: none; border: 1px solid transparent; color: var(--muted); cursor: pointer; white-space: nowrap;
   font: 500 15px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; padding: 9px 12px; border-radius: var(--radius); }
 .tb-btn:hover { color: var(--text); border-color: var(--line-2); }
 #btn-music[aria-pressed="false"] { color: var(--faint); text-decoration: line-through; }
@@ -354,6 +356,10 @@
 .tb-btn.new::after { content: ''; display: inline-block; width: 7px; height: 7px; margin-left: 7px; border-radius: 50%; background: var(--accent); vertical-align: middle; }
 
 /* ---- Smaller windows ---- */
+@media (max-width: 1350px) {
+  .topbar { gap: 16px; }
+  .topbar .tb-btn { padding: 9px 8px; letter-spacing: 0.06em; }
+}
 @media (max-width: 1280px) {
   .col-left, .col-right { width: 320px; }
   .scr-zm .col-left, .scr-ar .col-left { width: 410px; }
@@ -422,9 +428,16 @@
   .as-art { height: 26px; }
   .as-name { font-size: 17px; }
 }
+@media (max-width: 1200px) {
+  .wordmark span { display: none; }   /* (the deploy bar has the map's name too) */
+}
+@media (max-width: 1100px) {
+  .callsign input[type="text"] { width: 110px; }
+  .topbar kbd { display: none; }
+}
 @media (max-width: 980px) {
   .topbar { padding: 0 20px; }
-  .wordmark span, .callsign { display: none; }
+  .callsign { display: none; }
   .scr { left: 20px; right: 20px; overflow-y: auto; }
   .scr-start { flex-direction: column; align-items: stretch; justify-content: flex-end; }
   .play-menu { width: auto; }

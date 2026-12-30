@@ -114,8 +114,11 @@ await dieAndOpen();
 await page.evaluate(() => { window.airblops.S.game.timeLeft = 0.2; }); await sleep(3500);
 const over = await live();
 check(over.results && !over.lobby && !over.menu && over.phase === 'results', `a match that ends meanwhile shows its results (${JSON.stringify(over)})`);
+// (god mode, or a bot could kill the player before the check; a new match turns it off, so it is kept on)
+const god = await page.evaluate(() => setInterval(() => { window.airblops.S.player.god = true; }, 50));
 await click('#btn-again', 3000);
 const again = await live();
+await page.evaluate((id) => { clearInterval(id); window.airblops.S.player.god = false; }, god);
 check(again.phase === 'playing' && !again.dead && !again.menu && await page.evaluate(() => !window.airblops.S.game.paused), `and Play again starts the next one (${JSON.stringify(again)})`);
 page.on('dialog', (d) => d.accept());   // "leave the page?", asked during a match
 await page.reload(); await sleep(4000);

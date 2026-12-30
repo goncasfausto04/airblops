@@ -11,20 +11,26 @@ import { openGame, sleep } from '../lib/game.mjs';
 const [map = 'ponte', secs = 25, players = 8, restarts = 1] = process.argv.slice(2).map((v, i) => (i ? +v : v));
 const mode = process.env.MODE || 'FFA';
 const { browser, page, errors } = await openGame({ map, players, mode });
+// (one frame counter for all the matches: each one starts it again from zero)
+await page.evaluate(() => { const tick = () => { window.__frames++; requestAnimationFrame(tick); }; window.__frames = 0; tick(); });
 for (let run = 0; run < restarts; run++) {
   if (run) {
-    await page.evaluate(() => { const A = window.airblops; A.Match.leave(); A.Match.start(); });
+    // Leave, and start only once the page has heard that the mouse is free, as when a player presses Deploy: in one go
+    // the news reaches the new match, which takes it for Esc and opens the pause menu
+    await page.evaluate(() => new Promise((free) => {
+      if (document.pointerLockElement) document.addEventListener('pointerlockchange', () => free(), { once: true }); else free();
+      window.airblops.Match.leave();
+    }));
+    await page.evaluate(() => window.airblops.Match.start());
     await sleep(1500);
-    // a restart from the harness can leave the pause menu open
-    await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /resume/i.test(x.textContent) && x.offsetParent); if (b) b.click(); });
   }
-  const f0 = await page.evaluate(() => { window.__frames = 0; const tick = () => { window.__frames++; requestAnimationFrame(tick); }; requestAnimationFrame(tick); return performance.now(); });
+  const f0 = await page.evaluate(() => { window.__frames = 0; return performance.now(); });
   await sleep(secs * 1000);
   const r = await page.evaluate((f0) => {
     const A = window.airblops, info = A.S.three.renderer.info;
     const kills = A.Bots.list.reduce((s, b) => s + (b.kills || 0), 0) + (A.S.player.kills || 0);
     return {
-      map: A.World.mapId(), mode: A.S.game.mode, bots: A.Bots.list.length, kills,
+      map: A.World.mapId(), mode: A.S.game.mode, paused: A.S.game.paused, bots: A.Bots.list.length, kills,
       round: A.Zombies.active() ? +document.getElementById('zm-round').textContent || 0 : undefined,
       fps: Math.round(window.__frames / ((performance.now() - f0) / 1000)),
       drawCalls: info.render.calls, geometries: info.memory.geometries, textures: info.memory.textures
