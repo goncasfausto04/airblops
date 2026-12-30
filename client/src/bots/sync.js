@@ -14,7 +14,7 @@
  *                                        and that player counts the kill
  *   a host bot hits another player    -> `hit` to that player (their own damage)
  *   a bot kills a non-host player     -> the victim sends `killed` to the host,
- *                                        which adds the kill to that bot
+ *                                        which adds the kill to that bot (and moves it up in gun game)
  *   the host leaves the match          -> `bye`; the next host takes over at once
  *
  * Host choice works like zombies: a player starting a match while others are
@@ -25,6 +25,9 @@
  * the match at its "players" setting: a bot leaves when a person joins and comes
  * back when they go (at least one bot while alone, none needed with company).
  *
+ * Gun game: the roster also carries each bot's place on the list, sent as soon as a place or a gun
+ * changes; a mirror changes its gun in place. Messages from people in another match (the one before) are ignored.
+ *
  * Solo (no room, or nobody else in a match) the player is simply the host and
  * sends nothing.
  *
@@ -33,13 +36,14 @@
  *   hit(bot, dmg, dir, zone, weaponName, fromPos) -> killed? (known at once only on the host)
  *   hitPeer(peer, dmg, bot, weaponName, fromPos, head)   a host bot shot another player
  *   onShot(bot, end, flags)                              a host bot fired (sent to the mirrors)
- *   botKill(bot)                                         a bot killed the local player
+ *   botKill(bot, weaponName)                             a bot killed the local player
  *   peerShot(peer, suppressed)                           another player fired (host bots hear it)
  * ========================================================================== */
 import * as THREE from 'three';
 import { BOT_FLAGS, BSHOT_STRIDE, BSTATE_STRIDE, MAX_BOT_SHOTS, MAX_SYNCED_BOTS, MSG } from '@shared/protocol.js';
 import { S } from '../core/state.js';
 import { Net } from '../net/net.js';
+import { GunGame } from '../match/gungame.js';
 import { Match } from '../match/match.js';
 import { Bots } from './bots.js';
 
@@ -53,7 +57,7 @@ const G = S.game;
 const B = {
   role: 'off',            // 'off' | 'wait' (looking for a host) | 'host' | 'mirror'
   host: null, heard: 0, waitT: 0,
-  sendT: 0, rosterT: 0, rosterDirty: true, balanceT: 0, peerCount: 0,
+  sendT: 0, rosterT: 0, rosterDirty: true, balanceT: 0, peerCount: 0, places: '',
   shots: []
 };
 const _v = new THREE.Vector3(), _end = new THREE.Vector3();
@@ -158,10 +162,14 @@ function broadcast(dt) {
     b.push(o.id, cm(o.pos.x), cm(o.pos.y), cm(o.pos.z), mrad(o.yaw), Math.round(o.pitch * 1000),
       Math.max(0, Math.round(o.hp)), flags, o.kills, o.deaths);
   }
+  if (G.mode === 'GG') {   // a bot moved on the list, or has another gun: the others need to know now
+    const places = bots.map((o) => `${o.id} ${o.gg?.place} ${o.gg?.kills} ${o.nextWeapon || o.weaponId}`).join();
+    if (places !== B.places) { B.places = places; B.rosterDirty = true; }
+  }
   const msg = { type: MSG.BSTATE, t: Math.round(Math.max(0, G.timeLeft) * 10), b, s: B.shots.splice(0, MAX_BOT_SHOTS * BSHOT_STRIDE) };
   B.shots.length = 0;
   if (B.rosterDirty || B.rosterT <= 0) {
-    msg.r = bots.map(Bots.rosterEntry);
+    msg.r = bots.map((o) => (G.mode === 'GG' ? [...Bots.rosterEntry(o), o.gg?.place ?? 0, o.gg?.kills ?? 0] : Bots.rosterEntry(o)));
     B.rosterDirty = false; B.rosterT = ROSTER_INTERVAL;
   }
   Net.send(msg);
@@ -203,10 +211,10 @@ function hit(bot, dmg, dir, zone, weaponName, fromPos) {
   return false;
 }
 
-/** A bot killed the local player: the bot's kill count lives on the host. */
-function botKill(bot) {
+/** A bot killed the local player: the bot's kill count (and its place in gun game) lives on the host. */
+function botKill(bot, weaponName) {
   bot.kills++; bot.score += 100;   // a mirror shows it at once; the host's next snapshot confirms it
-  if (B.role === 'mirror' && B.host) send('killed', { to: B.host, id: bot.id });
+  if (B.role === 'mirror' && B.host) send('killed', { to: B.host, id: bot.id, weaponName });
 }
 
 // ---------------------------------------------------------------------------
@@ -214,6 +222,7 @@ function botKill(bot) {
 // ---------------------------------------------------------------------------
 function onNet(from, msg) {
   if (B.role === 'off') return;
+  if (G.mode === 'GG' && !Net.matchPeers().some((p) => p.id === from)) return;   // (another match's bots)
   if (msg.type === MSG.BSTATE) { onState(from, msg); return; }
   const bot = Bots.byId(msg.id);
   switch (msg.ev) {
@@ -228,6 +237,7 @@ function onNet(from, msg) {
       const dir = _v.set(bot.pos.x - msg.x, 0, bot.pos.z - msg.z);
       if (dir.lengthSq() < 1e-6) dir.set(0, 0, -1);
       if (Bots.damage(bot, msg.n, attacker, dir.normalize(), msg.kind === 'head' ? 'head' : 'body')) {
+        GunGame.kill(attacker, bot, msg.weaponName);   // (a knife sends our bot back; the killer moves themself)
         send('die', { id: bot.id, by: from, kind: msg.kind, weaponName: msg.weaponName });
       }
       break;
@@ -236,7 +246,7 @@ function onNet(from, msg) {
       if (msg.by && msg.by === me() && G.phase === 'playing') Match.onPlayerKill(bot || { name: 'Bot' }, msg.weaponName || 'Rifle', msg.kind === 'head');
       break;
     case 'killed':    // one of our bots killed another player
-      if (isHost() && bot) { bot.kills++; bot.score += 100; }
+      if (isHost() && bot) { GunGame.kill(bot, Net.peers.get(from), msg.weaponName); bot.kills++; bot.score += 100; }
       break;
     case 'bye':
       if (B.role === 'mirror' && from === B.host) migrate(null);
@@ -279,10 +289,12 @@ function onState(from, msg) {
 /** Make our mirrors match the host's roster (ids, names, guns, looks). */
 function applyRoster(roster) {
   const keep = new Set();
-  for (const [id, name, weaponId, skin, tone] of roster) {
+  const gun = G.mode === 'GG';   // (guns change there: the same bot takes the new one)
+  for (const [id, name, weaponId, skin, tone, place = 0, kills = 0] of roster) {
     let bot = Bots.byId(id);
-    if (bot && (!bot.mirror || bot.name !== name || bot.weaponId !== weaponId)) { Bots.remove(bot); bot = null; }
+    if (bot && (!bot.mirror || bot.name !== name || (!gun && bot.weaponId !== weaponId))) { Bots.remove(bot); bot = null; }
     if (!bot) bot = Bots.addMirror(S.three.scene, { id, name, weaponId, skin, tone });
+    if (gun) { Bots.setWeapon(bot, weaponId); GunGame.setPlace(bot, place, kills); }
     keep.add(bot);
   }
   for (const bot of [...Bots.list]) if (!keep.has(bot)) Bots.remove(bot);

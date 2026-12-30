@@ -14,6 +14,8 @@
  * live in P.perks, and P.down is the downed state (crawl, pistol only). Bullets
  * and the knife also hit zombies (Zombies.raycast / meleeTarget).
  *
+ * Gun game: one gun in slot 1 (none on the last step) and the knife; match/gungame.js says which.
+ *
  * API
  *   reset(), loadout(classId), chooseClass(classId) (in a match: equipped at the next spawn),
  *   switchSlot(n), cycleSlot(dir), toggleProne(), spawnAt(spawn), update(dt)
@@ -27,6 +29,7 @@
  *            ammoFull(slot), fillAmmo(slot), refillAmmo(), setDowned(on), fullSize(id, up),
  *            dropWeapon() -> the slot let go | null, slotFor(id) -> where a gun would go,
  *            takeWeapon(slot) -> the slot it replaced | null
+ *   Gun game: setupGunGame(gunId), setStepGun(gunId) (does nothing if it is the gun already there)
  *   pickSlot(pos)              the weapon under number `pos`: P.order says which slot each number holds
  *   placeWeapon(pos)           puts the weapon in hand under it, swapping the two (zombies only)
  * ========================================================================== */
@@ -42,6 +45,7 @@ import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { ARENA } from '../match/arena-rules.js';
 import { Armoury } from '../match/armoury.js';
+import { GUNGAME } from '../match/gungame-rules.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
@@ -91,6 +95,8 @@ function createState() {
     uavUntil: 0, overdriveUntil: 0, airstrikeReady: false,
     // zombies mode
     perks: new Set(), down: false,
+    // gun game: { place, kills } on the list of guns (match/gungame.js); null in the other modes
+    gg: null,
     // arena 1v1: the countdown (no moving) and whenever a round isn't on (no shooting)
     frozen: false, ceasefire: false,
     // lean (Q / E): input -1..1 smoothed, and the part the walls allow (sent to the other players)
@@ -99,8 +105,7 @@ function createState() {
     god: false, noclip: false, infAmmo: false, cheated: false
   };
 }
-const P = createState();
-S.player = P;
+const P = Object.assign(S.player, createState());
 
 const currentClass = () => Config.classById(P.classId);
 const currentSlot = () => P.slots[P.activeSlot];
@@ -214,7 +219,7 @@ function spawnAt(sp) {
     lean: 0, leanAmt: 0, landDip: 0, knifeBack: null
   });
   [1, 2].forEach((s) => { if (P.slots[s]) P.slots[s].mag = slotSize(P.slots[s]); });
-  P.activeSlot = P.slots[4] ? 4 : P.slots[1] ? 1 : 2;
+  P.activeSlot = [4, 1, 2, 3].find((n) => P.slots[n]);   // (gun game's last step has only the knife)
   P.killer = null;
   equipCurrent();
   Viewmodel.setVisible(true);
@@ -247,6 +252,40 @@ function setupArena(gunId) {
   P.slots[1] = { id: gunId, mag: Config.WEAPONS[gunId].magSize }; P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 }; P.slots[4] = null;
   P.activeSlot = 1; P.lastSlot = 3;
   P.maxGrenades = ARENA.grenades; P.grenades = ARENA.grenades;
+  equipCurrent();
+}
+
+/** Gun game: the step's gun and the knife (only the knife on the last step); no class, no frags. */
+function setupGunGame(gunId) {
+  P.classId = 'gg'; P.nextClass = null;
+  P.maxHp = GUNGAME.hp; P.hp = P.maxHp;
+  P.maxGrenades = 0; P.grenades = 0;
+  P.slots[4] = null;
+  putStepGun(gunId);
+  equipCurrent();
+}
+
+/** Pistols go in slot 1 too: there is never another gun. */
+function putStepGun(id) {
+  const knife = Config.WEAPONS[id].isMelee;
+  P.slots[1] = knife ? null : { id, mag: Config.WEAPONS[id].magSize };
+  P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 };
+  P.activeSlot = knife ? 3 : 1; P.lastSlot = 3;
+}
+
+/**
+ * Gun game, every frame: this is the gun to have. A new one is in hand at once, full, whatever the
+ * old one was doing. A held trigger or aim carries on with it, as with any switch. Never call
+ * it from inside a shot (fire() goes on using its gun after the kill).
+ */
+function setStepGun(id) {
+  if ((P.slots[1]?.id ?? 'm9') === id) return;
+  putStepGun(id);
+  P.knifeBack = null;
+  P.fireCooldown = 0;
+  if (P.dead) return;   // (spawnAt takes it out)
+  if (currentWeapon().isMelee) P.ads = false;
+  Sfx.play('switch');
   equipCurrent();
 }
 
@@ -812,11 +851,12 @@ function flyNoclip(dt, fwdIn, sideIn, downKey, fast) {
 /**
  * Admin panel (testing): any gun, in either mode, in hand at once. In zombies it comes as if bought
  * (`up`: overhauled), with its reserve; in free-for-all it takes its own slot (rifles 1, pistols 2)
- * with a full magazine and reloads forever, and stays until the next class change.
+ * with a full magazine and reloads forever, and stays until the next class change. Not in gun game: the list says which gun.
  */
 function adminGive(id, up = false) {
   const wep = Config.WEAPONS[id];
   if (!wep || wep.isMelee || wep.thrown || P.dead || P.down) return;
+  if (S.game.mode === 'GG') { UI.banner('Gun game', 'Only a kill brings another gun'); return; }
   P.cheated = true;
   if (zombies()) { giveWeapon(id, up); return; }
   const n = wep.slot === 1 ? 1 : 2;
@@ -1020,6 +1060,7 @@ function updateDeathCam(dt) {
   P.respawnTimer -= dt;
   if (S.game.mode === 'ZM') UI.deathTimer(null, null, 'Waiting for a teammate or the next round');
   else if (S.game.mode === 'AR') UI.deathTimer(null, null, 'The next round is a moment away');
+  else if (S.game.mode === 'GG') UI.deathTimer(null, null, `Respawning in ${Math.max(0, P.respawnTimer).toFixed(1)} s`);   // (no class to change)
   else UI.deathTimer(P.respawnTimer, P.nextClass && Config.classById(P.nextClass).name);
   cam.position.lerp(_v1.set(P.pos.x, P.smoothY + 0.35, P.pos.z), Math.min(1, dt * 4));
   if (P.killer && P.killer.pos) {
@@ -1043,6 +1084,6 @@ function update(dt) {
 export const Player = {
   reset, loadout, chooseClass, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, currentWeapon, currentSlot, currentClass, slotSize,
-  setupZombies, setupArena, giveWeapon, fullSize, slotFor, takeWeapon, dropWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
+  setupZombies, setupArena, setupGunGame, setStepGun, giveWeapon, fullSize, slotFor, takeWeapon, dropWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive
 };

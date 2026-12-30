@@ -15,7 +15,7 @@ export const S = {
     clock: 0,                // seconds of match simulated (stops while singleplayer is paused): timers in a match use it
     botSkill: 1, players: 6
   },
-  player: null,
+  player: {},               // (here from the start: Player fills it in, and modules loaded before Player keep this object)
   admin: { freeze: false, timeScale: 1, stats: false }
 };
 /** True while the simulation should advance (a match is live and not paused). */

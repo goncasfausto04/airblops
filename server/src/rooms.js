@@ -1,7 +1,7 @@
 /**
  * Game servers ("rooms"): groups of up to `maxPlayersPerRoom` connections that
  * relay game messages to each other. A player opens one with a name, a mode
- * ('ffa' | 'zm' | 'ar') and the free-for-all bot settings; it shows in the server
+ * ('ffa' | 'gg' | 'zm' | 'ar') and the free-for-all bot settings; it shows in the server
  * browser (list()) and closes once its last player leaves. Its id is a
  * 4-character code. An arena 1v1 server ('ar') holds two people, whatever the limit.
  *

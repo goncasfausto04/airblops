@@ -406,6 +406,24 @@ test('zombies runs keep the best per account and feed the leaderboard', async ()
   assert.equal((await post('/account/records', { token: 'bad' })).status, 401);
 });
 
+test('a gun game server: created, listed, and its states and hits relayed', async () => {
+  const a = await connect(), b = await connect(), token = await newAccount('gunb');
+  send(a, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount('guna'), create: { name: 'Knife last', mode: 'gg', map: 'aeroporto', players: 5 } });
+  const { server, id } = await next(a, ofType('welcome'));
+  assert.deepEqual([server.mode, server.map, server.players], ['gg', 'aeroporto', 5]);
+  send(b, { type: 'join', v: PROTOCOL_VERSION, token, room: server.id });
+  const me = await next(b, ofType('welcome'));
+  const gg = { n: 1, at: 5, o: '012345678', p: 2, k: 1 };
+  for (const ws of [a, b]) send(ws, { type: 'state', mode: 'gg', inMatch: true, gg });
+  assert.deepEqual((await next(b, ofType('state'))).gg, gg);
+  await next(a, ofType('state'));
+  send(b, { type: 'hit', to: id, dmg: 25, weaponName: 'Frag grenade', blast: true });
+  send(b, { type: 'hit', to: id, dmg: 25, weaponName: 'M4A1' });
+  const got = await next(a, ofType('hit'));
+  assert.deepEqual([got.from, got.weaponName], [me.id, 'M4A1'], 'no grenades in this mode');
+  a.close(); b.close();
+});
+
 test('an arena server takes two people, then says it is full', async () => {
   const opened = async (ws, prefix, extra) => { send(ws, { type: 'join', v: PROTOCOL_VERSION, token: await newAccount(prefix), ...extra }); };
   const a = await connect(), b = await connect(), c = await connect();

@@ -11,14 +11,14 @@
  * says so (loading.js serverWait) and the list waits for it.
  *
  * Opening a server takes a name (default "<username>'s server"), the map and,
- * for free-for-all, how many players the bots fill up to and how good they are.
+ * for free-for-all and gun game, how many players the bots fill up to and how good they are.
  * Arena 1v1 only takes the name: its map is the office and it holds two players, no bots.
  * Whoever is on a server plays its settings; it closes when its last player leaves.
  *
  * API
  *   wireServers(onEnter, onMode)   once; onEnter() runs after joining or opening a server was asked for,
  *                          onMode(mode) when a tab is picked (it should call openServers again)
- *   openServers(mode)      'ffa' | 'zm' | 'ar': show that mode's servers and keep them fresh
+ *   openServers(mode)      'ffa' | 'zm' | 'ar' | 'gg': show that mode's servers and keep them fresh
  *   closeServers()         stop refreshing
  */
 import { mapIn, mapsFor } from '@shared/protocol.js';
@@ -33,7 +33,7 @@ import { mapButtons, segmented } from './menu.js';
 /** How often the open list refreshes itself (ms). */
 const REFRESH_MS = 4000;
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
-const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1' };
+const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1', gg: 'Gun game' };
 
 let mode = 'ffa', open = false, list = null, failed = false, fetching = false, lastFetch = 0, timer = 0;
 let onEnter = null, syncPlayers = null, syncSkill = null;
@@ -43,7 +43,7 @@ const skillName = (v) => SKILL[v] || (v < 0.9 ? 'Easy' : v > 1.15 ? 'Hard' : 'No
 
 function row(s) {
   const full = s.count >= s.max;
-  const match = s.mode === 'ffa' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · bots fill to ${s.players} · ${skillName(s.skill)}</span>`
+  const match = s.mode === 'ffa' || s.mode === 'gg' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · bots fill to ${s.players} · ${skillName(s.skill)}</span>`
     : s.mode === 'ar' ? '' : `<span class="sr-match zm-only"><b>${U.esc(mapFor(s.map).SHORT)}</b></span>`;
   return `<button class="srv-row${full ? ' full' : ''}" data-id="${U.esc(s.id)}" role="listitem"${full ? ' disabled' : ''}>` +
     `<span class="sr-name"><b>${U.esc(s.name)}</b><small>ID ${U.esc(s.id)}</small></span>` +

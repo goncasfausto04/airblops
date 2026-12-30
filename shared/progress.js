@@ -18,7 +18,7 @@
  *   applyReport(progress, report)   { progress, paid: { xp, credits, lines, from, to } }
  *
  * Match report (client -> server, one per match):
- *   { id, mode: 'ffa' | 'ar' | 'zm', seconds, result: 'win' | 'loss' | 'draw' | 'left',
+ *   { id, mode: 'ffa' | 'gg' | 'ar' | 'zm', seconds, result: 'win' | 'loss' | 'draw' | 'left',
  *     real (was another real player in the match?), rounds (arena: won; zombies: survived),
  *     guns: { [gun]: [realKills, realHeads, botKills, botHeads, zombieKills, zombieHeads] } }
  *
@@ -54,10 +54,11 @@ export const RENAMED = Object.freeze({ m4a1s: 'm4a1', usps: 'usp' });
 /** Per mode: longest match in seconds, kills per minute on top of `burst`, most kills in one match. */
 const LIMITS = {
   ffa: { seconds: 420, burst: 5, perMinute: 30, kills: 40 },
+  gg: { seconds: 540, burst: 5, perMinute: 30, kills: 60 },   // (19 win it, but knifed players climb again)
   ar: { seconds: 3600, burst: 2, perMinute: 12, kills: 40 },
   zm: { seconds: 10_800, burst: 30, perMinute: 120, kills: 20_000 }
 };
-/** A free-for-all match pays its finish only if played at least this long (joining for the last seconds doesn't). */
+/** A free-for-all or gun game match pays its finish only if played at least this long (joining for the last seconds doesn't). */
 const FINISH_SECONDS = 60;
 /** Arena: most rounds one player can win, the shortest a round can be, and the wins that make a match worth its bonus. */
 const ARENA = { rounds: 10, roundSeconds: 4, wonRounds: 5 };
@@ -161,7 +162,7 @@ export function rewardFor(report) {
   const lines = [];
   const add = (label, n, xp) => { if (n > 0) lines.push({ label, count: n, xp: n * xp }); };
   const column = real ? 0 : 1;
-  if (mode === 'ffa') {
+  if (mode === 'ffa' || mode === 'gg') {   // (gun game pays the same)
     add('Player kills', sum[0], XP.kill[0]);
     add('Bot kills', sum[2], XP.kill[1]);
     if (sum[1] + sum[3] > 0) lines.push({ label: 'Headshots', count: sum[1] + sum[3], xp: sum[1] * XP.headshot[0] + sum[3] * XP.headshot[1] });

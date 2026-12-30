@@ -8,7 +8,7 @@
  *   init()
  *   setScreen(name)                    'loading' | 'login' | 'menu' | 'hud' | 'results'
  *   renderClasses(onPick)              menu list + in-match picker (+ detail card)
- *   hud(player, game, cls, wep, slot)  per-frame HUD values
+ *   hud(player, game, cls, wep, slot, arena, gg)  per-frame HUD values (arena: Arena.score(), gg: GunGame.info(), or null)
  *   minimap(player, game, bots, peers, uav)
  *   drawMapPreview(mapId?)           the menu's map card plan (default: the active map); false, and an empty card, if it isn't built
  *   banner(title, sub), toast(msg), killfeed(killer, victim, weapon, head, mine)

@@ -39,7 +39,7 @@ const MET_MAX = 5, MET_GAP_MS = 20_000;
 const LOG_GAP_MS = 60_000;
 const FORGET_MS = 24 * 3600_000;
 
-const ROOM_STATE_MODE = { ffa: 'mp', ar: 'ar', zm: 'zm' };
+const ROOM_STATE_MODE = { ffa: 'mp', gg: 'gg', ar: 'ar', zm: 'zm' };
 
 export function createReferee({ now = Date.now } = {}) {
   const infos = new WeakMap();   // client -> { room, last, diedAt, met, buckets, hurtBy, loggedAt }

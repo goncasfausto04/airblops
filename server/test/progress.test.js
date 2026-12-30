@@ -40,6 +40,17 @@ test('what a match pays', () => {
   assert.equal(pays({ mode: 'zm', result: 'loss', rounds: 3, guns: { mp5k: [0, 0, 0, 0, 40, 9] } }), 400 + 300);
 });
 
+test('gun game pays like free-for-all, over its own longer match', () => {
+  for (const over of [
+    { real: true, result: 'win', guns: { m4a1: [2, 1, 0, 0, 0, 0], m9: [1, 0, 3, 0, 0, 0] } },
+    { result: 'loss', guns: { awp: [0, 0, 2, 2, 0, 0] } },
+    { result: 'left', guns: { usp: [0, 0, 2, 0, 0, 0] } },
+    { result: 'win', seconds: 30 }
+  ]) assert.deepEqual(rewardFor(cleanReport(report({ ...over, mode: 'gg' }))), rewardFor(cleanReport(report(over))));
+  const long = cleanReport(report({ mode: 'gg', seconds: 9999, rounds: 5, guns: { m4a1: [500, 0, 0, 0, 9, 9] } }));
+  assert.deepEqual([long.seconds, long.rounds, long.guns.m4a1], [540, 0, [60, 0, 0, 0, 0, 0]]);
+});
+
 test('counts are cut to what the time allows, and kept in their mode', () => {
   const ffa = cleanReport(report({ seconds: 60, guns: { m4a1: [9999, 9999, 0, 0, 500, 500], awp: [50, 0, 0, 0, 0, 0] } }));
   assert.deepEqual(ffa.guns, { m4a1: [35, 35, 0, 0, 0, 0] });

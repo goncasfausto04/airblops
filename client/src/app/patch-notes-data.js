@@ -6,7 +6,9 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-30', title: 'Zombies that climb, enemies with the right gun and better nights', notes: [
+  { date: '2026-12-30', title: 'Gun game, zombies that climb and better nights', notes: [
+    'New mode, alone or with friends: Gun game. Everyone climbs the same list of nine guns, in a new order every match. Two kills give you the next gun, and the first kill with the knife at the end wins.',
+    'Gun game: you always carry the knife. Knife someone and they go back one gun. If the 8 minutes run out, whoever is furthest up the list wins.',
     'You now see the weapon other players really have in their hands: pistol, knife or main gun. You also see them stab.',
     'Zombies: far fewer safe places. Zombies now climb onto the A350\'s wings and up the bridge towers, and leap at you when you stand on something they can\'t climb.',
     'Zombies: while you wait to come back, the camera no longer jumps about or hides behind your teammate in the A350\'s aisles.',

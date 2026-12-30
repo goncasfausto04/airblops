@@ -11,6 +11,7 @@
  *           exposure dims), on the map the game will be played on (in front
  *           of the bridge's Bravo post, or the map's ZM_MENU)
  *   'ar'    the arena briefing: as 'mp', in the office, with the first of the arena's guns
+ *   'gg'    the gun game briefing: as 'mp', on the chosen map, with the knife the list of guns ends with
  *   'gun'   the Armoury: one gun in the hangar (without the squad), side on and swaying; the player can turn it
  *
  * In a match none of it shows, and the match's own field of view and exposure
@@ -23,7 +24,7 @@
  *
  * API
  *   placeMenuOperators(scene)   once at boot: the hangar's squad;  squadGuns() -> the guns it carries
- *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gun'
+ *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gg' | 'gun'
  *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came)
  *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back (photos.js)
@@ -136,11 +137,11 @@ function showModel(id) {
 }
 
 /** Screens with one operator in the middle. */
-const posed = () => kind === 'mp' || kind === 'ar';
+const posed = () => kind === 'mp' || kind === 'ar' || kind === 'gg';
 /** Screens in the menu's own room. */
 const inHangar = () => kind === 'home' || kind === 'gun';
 
-/** Pick the backdrop ('home' | 'mp' | 'zm' | 'ar' | 'gun'); the camera glides there. */
+/** Pick the backdrop ('home' | 'mp' | 'zm' | 'ar' | 'gg' | 'gun'); the camera glides there. */
 export function setBackdrop(next) {
   kind = next;
   syncBackdrop();
@@ -201,7 +202,7 @@ export function syncBackdrop() {
     shownGun.visible = menu && kind === 'gun';
     if (veil.visible !== shownGun.visible) { veil.visible = shownGun.visible; veil.material.opacity = 0; }
   }
-  if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : Config.classById(Config.profile.classId).primary);
+  if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : kind === 'gg' ? 'm9' : Config.classById(Config.profile.classId).primary);
   if (model) {
     model.visible = menu && posed();
     const p = spot();

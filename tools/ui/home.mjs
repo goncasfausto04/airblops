@@ -34,7 +34,7 @@ const cost = await page.evaluate(async () => {
 await page.evaluate(() => { document.getElementById('lobby').style.opacity = 1; });
 await page.click('#play-sp');
 await sleep(1500); await shot('modes');
-const tiles = await page.evaluate(() => ['mode-mp', 'mode-zm', 'mode-ar'].map((id) => !!document.getElementById(id).querySelector('.mt-art').style.backgroundImage));
+const tiles = await page.evaluate(() => ['mode-mp', 'mode-zm', 'mode-ar', 'mode-gg'].map((id) => !!document.getElementById(id).querySelector('.mt-art').style.backgroundImage));
 await page.click('#mode-mp');
 // (the hangar stays behind the screen until the menu has got the chosen map ready)
 const since = Date.now();

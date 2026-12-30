@@ -11,7 +11,7 @@
  * pays nothing, and the cheat's shuriken isn't counted.
  *
  * API
- *   begin(mode)              a match starts (S.game.mode: 'FFA' | 'ZM' | 'AR')
+ *   begin(mode)              a match starts (S.game.mode: 'FFA' | 'GG' | 'ZM' | 'AR')
  *   tick(dt)                 every frame it is being played
  *   kill(gun, head, kind)    gun: a Config.WEAPONS id or a killfeed name; kind: 'real' | 'bot' | 'zombie'
  *   round()                  arena: round won; zombies: round survived
@@ -44,7 +44,7 @@ const QUEUE_KEY = 'airblops.reports';     // [{ user, report, at }], not answere
 /** Reports older than this are given up (the server remembers paid ids for longer: PAYMENT_DAYS). */
 const KEEP_MS = 60 * 86_400_000;
 const RETRY_MS = 45_000, RETRY_MAX_MS = 600_000;
-const MODES = { FFA: 'ffa', AR: 'ar', ZM: 'zm' };
+const MODES = { FFA: 'ffa', GG: 'gg', AR: 'ar', ZM: 'zm' };
 const EXTRA_GUNS = { frag: 'Frag grenade', airstrike: 'A400M airstrike' };
 const COLUMN = { real: 0, bot: 2, zombie: 4 };   // in a report's row of a gun: kills here, headshots in the next
 

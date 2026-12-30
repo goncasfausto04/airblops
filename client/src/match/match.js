@@ -9,7 +9,8 @@
  *
  * Modes (S.game.mode): 'FFA' free-for-all against bots and the people on the
  * game server, or 'ZM' zombies (co-op, run by zombies/index.js; Match only
- * starts, ends and frames it), or 'AR' arena 1v1 (rounds run by arena.js, in the office;
+ * starts, ends and frames it), or 'GG' gun game (free-for-all up a list of guns; who is where on
+ * it is gungame.js), or 'AR' arena 1v1 (rounds run by arena.js, in the office;
  * Match starts, ends and frames it too). Singleplayer takes the mode and bot settings
  * from the profile, a game server from its own settings (Net.server()); so does the map
  * (shared/protocol.js mapsFor has each mode's; zombies plays at night). The world
@@ -61,6 +62,8 @@ import { Zombies } from '../zombies/index.js';
 import { Spectate } from '../zombies/spectate.js';
 import { ARENA } from './arena-rules.js';
 import { Arena } from './arena.js';
+import { GUNGAME, START, compareStandings } from './gungame-rules.js';
+import { GunGame } from './gungame.js';
 import { Progress } from './progress.js';
 
 const P = S.player;
@@ -79,22 +82,25 @@ function start() {
   const prof = Config.profile;
   Sfx.unlock(); Sfx.setVolume(Config.settings.volume);
   if (Zombies.active()) Zombies.leave();
+  GunGame.stop();   // (playing again: the last match's list)
   // On a game server its mode and bot settings rule (whoever ends up running the bots uses them)
   const server = Net.server();
   const mapId = server ? server.map || 'ponte' : prof.map;
   if ((server ? server.mode === 'zm' : prof.mode === 'ZM')) { startZombies(mapId); return; }
   if (server ? server.mode === 'ar' : prof.mode === 'AR') { startArena(server ? server.skill : prof.skill); return; }
+  const gun = server ? server.mode === 'gg' : prof.mode === 'GG';
   World.useMap(mapId);
   World.setMood('day');
-  G.mode = 'FFA';
+  G.mode = gun ? 'GG' : 'FFA';
   G.botSkill = server ? server.skill : prof.skill;
   G.players = server ? server.players : prof.players;
-  G.scoreLimit = Config.MATCH.limitFFA;
-  G.timeLeft = Config.MATCH.duration; G.paused = false;
+  G.scoreLimit = gun ? GUNGAME.killsToWin : Config.MATCH.limitFFA;
+  G.timeLeft = gun ? GUNGAME.time : Config.MATCH.duration; G.paused = false;
   Input.clear();
   P.name = prof.name;
   Player.reset();
-  Player.loadout(Progress.classFor(prof.classId));   // (a class locked for this account: the first one)
+  if (gun) GunGame.start();
+  else Player.loadout(Progress.classFor(prof.classId));   // (a class locked for this account: the first one)
   clearFlights();
   Effects.clear();
   World.resetGlass();
@@ -104,7 +110,8 @@ function start() {
   Player.spawnAt(pickSpawn(P.team, P));
   UI.setScreen('hud');
   UI.death(null);
-  UI.banner('Free-for-all', `${World.map().NAME} · first to ${G.scoreLimit}`);
+  if (gun) UI.banner('Gun game', `${World.map().NAME} · ${GUNGAME.count} weapons, the knife last`);
+  else UI.banner('Free-for-all', `${World.map().NAME} · first to ${G.scoreLimit}`);
   UI.zombiesMode(false);
   Main.onMatchStart();
 }
@@ -157,6 +164,7 @@ function leave() {
   Progress.end('left');   // (nothing if the match had already ended)
   Zombies.leave();
   Arena.stop();
+  GunGame.stop();
   UI.zombiesMode(false);
   BotSync.stop();
   G.phase = 'menu'; G.paused = G.lobby = false;
@@ -175,7 +183,13 @@ function leave() {
 
 /** End the match when a score limit or the timer is reached. */
 function checkEnd() {
-  if (G.phase !== 'playing' || G.mode !== 'FFA') return;   // zombies ends in Zombies (everyone down)
+  if (G.phase !== 'playing') return;
+  if (G.mode === 'GG') {
+    const end = GunGame.outcome(G.timeLeft <= 0);
+    if (end) { finish(end); Sfx.play('streak'); Net.flushState(); }   // (the others hear who won even if we leave now)
+    return;
+  }
+  if (G.mode !== 'FFA') return;   // zombies ends in Zombies (everyone down)
   let headline = null, sub = '', win = false, draw = false;
   // The leader among everyone else: our bots and the real players in this match
   const rivals = [...Bots.list, ...[...Net.peers.values()].filter((p) => p.inMatch && p.mode !== 'zm')];
@@ -201,6 +215,8 @@ function finish({ headline, sub = '', win = false, draw = false, delay = 1.8 }) 
   UI.banner(headline, sub);
 }
 
+const modeName = () => (G.mode === 'GG' ? 'Gun game' : 'Free-for-all');
+
 function showResults() {
   const { headline, sub, win, draw } = pendingResult;
   UI.matchProgress(Progress.last(), Progress.current());
@@ -225,7 +241,7 @@ function showResults() {
   const acc = P.shotsFired ? Math.round(P.shotsHit / P.shotsFired * 100) : 0;
   UI.results({
     title: headline, sub, win, draw, mode: G.mode,
-    modeLabel: `Free-for-all · ${World.map().NAME}`,
+    modeLabel: `${modeName()} · ${World.map().NAME}`,
     stats: [['Kills', P.kills], ['Deaths', P.deaths], ['K/D', (P.kills / Math.max(1, P.deaths)).toFixed(2)], ['Accuracy', `${acc}%`], ['Headshots', P.headshots], ['Best streak', P.bestStreak]],
     rows: rows().slice(0, 9)
   });
@@ -257,6 +273,7 @@ function pickSpawn(team, who) {
 // Scoring
 // ------------------------------------------------------------------
 function onPlayerKill(bot, weaponName, head) {
+  GunGame.kill(P, bot, weaponName);
   P.kills++; P.streak++; P.bestStreak = Math.max(P.bestStreak, P.streak);
   const points = head ? 150 : 100;
   P.score += points;
@@ -273,6 +290,7 @@ function onPlayerKill(bot, weaponName, head) {
 /** A real player we shot died (their killfeed named us): it counts like a bot kill in the match. */
 function onPeerKill(victimName, weaponName, head) {
   if (G.phase !== 'playing' || G.mode === 'ZM') return;
+  GunGame.kill(P, null, weaponName);   // (if it was the knife, the victim's own client sends them back)
   P.kills++; P.streak++; P.bestStreak = Math.max(P.bestStreak, P.streak);
   const points = head ? 150 : 100;
   P.score += points;
@@ -285,7 +303,7 @@ function onPeerKill(victimName, weaponName, head) {
 }
 
 function rewardStreak() {
-  if (G.mode === 'AR') return;   // a duel: nothing but the gun
+  if (G.mode === 'AR' || G.mode === 'GG') return;   // nothing but the gun
   const now = G.clock, ks = Config.MATCH.streaks;
   if (P.streak === ks.uav) { P.uavUntil = now + 20; UI.banner('AWACS online', 'Enemies show on the minimap'); Sfx.play('streak'); }
   else if (P.streak === ks.afterburner) { P.overdriveUntil = now + 15; UI.banner('Afterburner', 'Faster movement, handling and reloads'); Sfx.play('streak'); }
@@ -293,6 +311,7 @@ function rewardStreak() {
 }
 
 function onBotKill(killer, victim, weaponName, head) {
+  GunGame.kill(killer, victim, weaponName);
   killer.kills++; killer.score += 100;
   UI.killfeed(killer.name, victim.name, weaponName, head);
   Net.send({ type: MSG.KILLFEED, killer: killer.name, victim: victim.name, weaponName, isHeadshot: head });   // the room shares these bots
@@ -325,8 +344,9 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   P.dead = true; P.deaths++; P.streak = 0; P.respawnTimer = Config.MATCH.respawnPlayer;
   P.firing = false; P.ads = false;
   Player.stopActions();
+  GunGame.kill(attacker, P, weaponName);
   if (attacker && !self && Bots.list.includes(attacker)) {
-    BotSync.botKill(attacker);
+    BotSync.botKill(attacker, weaponName);
   } else if (self) P.score = Math.max(0, P.score - 50);
   P.killer = attacker && !self && attacker.pos ? attacker : null;
   UI.killfeed(killerName, P.name, weaponName, head);
@@ -339,9 +359,9 @@ function damagePlayer(amount, attacker, weaponName, fromPos, head = false) {
   checkEnd();
 }
 
-/** The pause menu's kill button (free-for-all): die now and respawn as after any death, even in god mode. */
+/** The pause menu's kill button (free-for-all and gun game): die now and respawn as after any death, even in god mode. */
 function suicide() {
-  if (G.mode !== 'FFA' || P.dead || G.phase !== 'playing') return;
+  if ((G.mode !== 'FFA' && G.mode !== 'GG') || P.dead || G.phase !== 'playing') return;
   const god = P.god;
   P.god = false;
   damagePlayer(P.hp + 1, P, 'Suicide');
@@ -519,21 +539,26 @@ function botContext() {
 function update(dt) {
   G.clock += dt;
   if (G.phase === 'playing') Progress.tick(dt);
+  if (G.phase === 'ending' && G.mode === 'GG') {   // (two won in the same instant: everyone settles on the same one)
+    const end = GunGame.outcome(false);
+    if (end && (end.headline !== pendingResult.headline || end.sub !== pendingResult.sub)) { pendingResult = end; UI.banner(end.headline, end.sub); }
+  }
   if (G.phase === 'ending' && (endTimer -= dt) <= 0) { showResults(); return; }
   if (G.mode === 'ZM') { updateZombies(dt); return; }
   if (G.mode === 'AR') { updateArena(dt); return; }
   if (G.phase === 'playing') G.timeLeft = Math.max(0, G.timeLeft - dt);
+  GunGame.update();   // (first: a kill's new gun comes now, not in the middle of the shot)
   Player.update(dt);
   if (P.dead && P.respawnTimer <= 0 && !G.lobby && G.phase === 'playing') { Player.spawnAt(pickSpawn(P.team, P)); UI.death(null); }
   BotSync.update(dt, botContext());
   Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
   updateFlights(dt);
   Net.update(dt);
-  UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot());
+  UI.hud(P, G, Player.currentClass(), Player.currentWeapon(), Player.currentSlot(), null, G.mode === 'GG' ? GunGame.info() : null);
   UI.minimap(P, G, Bots.list, Net.peers, G.clock < P.uavUntil);
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
   // A real player may reach the score limit too (their kills arrive with their state)
-  if (G.timeLeft <= 0 || Net.peers.size) checkEnd();
+  if (G.timeLeft <= 0 || Net.peers.size || G.mode === 'GG') checkEnd();
 }
 
 function updateZombies(dt) {
@@ -557,11 +582,12 @@ function updateArena(dt) {
   if (UI.isOpen('scoreboard')) UI.scoreboard(true, scoreboard());
 }
 
-/** All participants sorted by score. */
+/** All participants, the leader first. In gun game each has its `gg` and `place` (from 0). */
 function rows() {
-  const list = [{ name: P.name, level: Progress.shownLevel(), weapon: Player.currentWeapon().name, kills: P.kills, deaths: P.deaths, score: P.score, team: P.team, me: true }];
-  Bots.list.forEach((b) => list.push({ name: b.name, weapon: Config.WEAPONS[b.weaponId].name, kills: b.kills, deaths: b.deaths, score: b.score, team: b.team }));
-  Net.peers.forEach((p) => { if (p.inMatch && p.mode !== 'zm') list.push({ name: p.name, level: p.level, weapon: Config.WEAPONS[p.weaponId]?.name || '', kills: p.kills, deaths: p.deaths, score: p.score, team: p.team }); });
+  const list = [{ name: P.name, level: Progress.shownLevel(), weapon: Player.currentWeapon().name, kills: P.kills, deaths: P.deaths, score: P.score, team: P.team, gg: P.gg, me: true }];
+  Bots.list.forEach((b) => list.push({ name: b.name, weapon: Config.WEAPONS[b.weaponId].name, kills: b.kills, deaths: b.deaths, score: b.score, team: b.team, gg: b.gg ?? START }));
+  (G.mode === 'GG' ? GunGame.others() : [...Net.peers.values()].filter((p) => p.inMatch && p.mode !== 'zm')).forEach((p) => { list.push({ name: p.name, level: p.level, weapon: Config.WEAPONS[p.weaponId]?.name || '', kills: p.kills, deaths: p.deaths, score: p.score, team: p.team, gg: p.gg ?? START }); });
+  if (G.mode === 'GG') return list.map((r) => ({ ...r, place: r.gg.place })).sort(compareStandings);
   // by kills, as the match is won (points break a tie: headshots are worth more)
   return list.sort((a, b) => b.kills - a.kills || b.score - a.score);
 }
@@ -570,7 +596,7 @@ function scoreboard() {
   if (G.mode === 'ZM') return Zombies.scoreboard();
   if (G.mode === 'AR') return Arena.scoreboard();
   return {
-    title: 'Free-for-all',
+    title: modeName(),
     timeLeft: G.timeLeft, mode: G.mode, rows: rows()
   };
 }

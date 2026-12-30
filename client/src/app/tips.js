@@ -3,7 +3,7 @@
  * own rules and the player's own bindings, so a tip never goes stale; add one only for something the game really does.
  *
  * API
- *   tipFor(mode)   mode 'ffa' | 'zm' | 'ar'; not the one shown last
+ *   tipFor(mode)   mode 'ffa' | 'zm' | 'ar' | 'gg'; not the one shown last
  */
 import { Config } from '../core/config.js';
 import { Keybinds } from '../core/keybinds.js';
@@ -41,6 +41,15 @@ const TIPS = {
     () => 'Your health doesn\'t come back until the next round.',
     () => `After ${ARENA.time} seconds, whoever has more health takes the round.`,
     () => 'You both get the same gun, and swap ends after every round.'
+  ],
+  gg: [
+    ...MOVES.slice(0, 2),   // (a new gun takes the old one's place, so no "last weapon")
+    () => `Stay out of trouble for ${regenDelay} seconds and your health comes back.`,
+    () => `Press ${key('use')} for a quick stab: a knife kill sends the other player back one gun.`,
+    () => 'Everyone gets the same guns in the same order, and the order changes every match.',
+    () => 'The knife is always last: one kill with it there wins the match.',
+    () => 'If time runs out, whoever is furthest up the list wins.',
+    () => `Looking through the AWP's scope, hold ${key('sprint')} to steady it.`
   ]
 };
 

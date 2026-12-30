@@ -92,7 +92,8 @@ export function createRemotePlayer(scene, id, state) {
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
     yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: state.crouch ? 1 : 0, prone: state.prone, step: state.step, lastStep: state.step, lean: 0, targetLean: 0,
     pose: {}, swingT: SWING, dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
-    mode: state.mode, down: false, hp: state.hp, score: 0, inMatch: state.inMatch
+    mode: state.mode, down: false, hp: state.hp, score: 0, inMatch: state.inMatch,
+    gg: null, match: null   // gun game: place, and which match (match/gungame.js)
   };
   buildAvatar(p, scene, p.sprite);
   return p;

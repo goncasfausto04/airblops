@@ -49,6 +49,7 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { DRAFTS, MAPS, MAP_IDS, mapFor } from '../maps/index.js';
 import { placesFor } from '../zombies/places/index.js';
+import { GUNGAME } from '../match/gungame-rules.js';
 import { Match } from '../match/match.js';
 import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
@@ -68,10 +69,10 @@ import { fetchPicture, loadingPicture, picture } from './pictures.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
-const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar', 'armoury'];
-const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', armoury: 'gun' };
-const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR' };
-const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1' };
+const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar', 'gg', 'armoury'];
+const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', gg: 'gg', armoury: 'gun' };
+const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR', gg: 'GG' };
+const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1', gg: 'Gun game' };
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
@@ -82,7 +83,7 @@ let mode = Object.keys(PROFILE_MODE).find((m) => PROFILE_MODE[m] === Config.prof
 const online = () => Net.mode() === 'online';
 const modeScreen = () => (mode === 'ffa' ? 'mp' : mode);
 /** On a mode's last screen, the one with Deploy? */
-const MODE_SCREENS = ['mp', 'zm', 'ar'];
+const MODE_SCREENS = ['mp', 'zm', 'ar', 'gg'];
 const onModeScreen = () => MODE_SCREENS.includes(screen);
 
 // ---------------------------------------------------------------------------
@@ -148,22 +149,26 @@ function back() {
 
 const joined = () => !!Net.server() && Net.status().state === 'online';
 
+let gunsReady = false;
 /** Into the match: at once when its map is ready, else behind the loading screen while the rest of it is done. */
 async function deploy() {
   if (mapLoading()) return;
   if (S.game.lobby) { setRespawnLobby(false); return; }
   if (play === 'mp' && !joined()) { UI.toast('Still joining the server…'); return; }
   const map = chosenMap(), mood = playMood();
-  if (!World.built(map, mood)) {
+  // Gun game puts every gun in everyone's hands: have them all ready, once, so that a new one never stutters
+  const guns = mode === 'gg' && !gunsReady ? [...GUNGAME.guns, GUNGAME.knife] : null;
+  if (guns || !World.built(map, mood)) {
     requestLock();   // (only a click or a key may ask for the mouse, so not after the wait)
     const label = `${MODE_NAME[mode]} · ${play === 'mp' ? Net.server().name : 'Singleplayer'}`;
     // (the server may be lost on the way)
-    if (!await loadMap({ map, mood, mode, label }, () => onModeScreen() && chosenMap() === map && (play === 'sp' || joined()))) {
+    if (!await loadMap({ map, mood, mode, label, guns }, () => onModeScreen() && chosenMap() === map && (play === 'sp' || joined()))) {
       releaseLock();
       if (UI.isOpen('boot')) UI.setScreen('menu');
       showRoom();
       return;
     }
+    gunsReady ||= !!guns;
   }
   Match.start();
 }
@@ -222,10 +227,10 @@ function onMenuKey(e) {
     if (screen !== 'start') { e.preventDefault(); back(); }
     return;
   }
-  const one = e.code === 'Digit1' || e.code === 'Numpad1', two = e.code === 'Digit2' || e.code === 'Numpad2', three = e.code === 'Digit3' || e.code === 'Numpad3';
+  const one = e.code === 'Digit1' || e.code === 'Numpad1', two = e.code === 'Digit2' || e.code === 'Numpad2', three = e.code === 'Digit3' || e.code === 'Numpad3', four = e.code === 'Digit4' || e.code === 'Numpad4';
   // preventDefault: the key must not also type into the field the next screen focuses (the login)
   if (screen === 'start' && (one || two || three)) { e.preventDefault(); if (three) go('armoury'); else pickPlay(one ? 'sp' : 'mp'); }
-  else if (screen === 'modes' && (one || two || three)) { e.preventDefault(); pickMode(one ? 'ffa' : two ? 'zm' : 'ar'); }
+  else if (screen === 'modes' && (one || two || three || four)) { e.preventDefault(); pickMode(one ? 'ffa' : two ? 'zm' : three ? 'ar' : 'gg'); }
   else if (onModeScreen() && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); deploy(); }
 }
 
@@ -237,13 +242,15 @@ const MODE_COPY = {
     eyebrow: 'Singleplayer',
     ffa: ['Against bots', 'Everyone for themselves, against bots, on the bridge, at the airport or in the Oriente station. First to 25 kills wins.'],
     zm: ['Solo', 'Hold out alone against the horde, round after round. Earn points, buy guns, perks and a better gun.'],
-    ar: ['One bot', 'You against one bot in an office in Lisbon. The same random gun for both, a new one every round. First to 10.']
+    ar: ['One bot', 'You against one bot in an office in Lisbon. The same random gun for both, a new one every round. First to 10.'],
+    gg: ['Against bots', 'Two kills with a gun give you the next one, in a new order every match. First to get a kill with the knife at the end wins.']
   },
   mp: {
     eyebrow: 'Multiplayer',
     ffa: ['Online', 'Everyone for themselves with your friends. First to 25 kills wins; bots fill the empty slots.'],
     zm: ['Online co-op', 'Hold out together against the horde. Revive each other; the run ends when everyone is down.'],
-    ar: ['Two players', 'You against one friend, no bots, in an office in Lisbon. The same random gun for both, a new one every round. First to 10.']
+    ar: ['Two players', 'You against one friend, no bots, in an office in Lisbon. The same random gun for both, a new one every round. First to 10.'],
+    gg: ['Online', 'With your friends: two kills with a gun give the next one, and the knife is last. Bots fill the empty slots.']
   }
 };
 
@@ -253,6 +260,7 @@ function syncCopy() {
   U.$('mode-mp-eyebrow').textContent = c.ffa[0]; U.$('mode-mp-desc').textContent = c.ffa[1];
   U.$('mode-zm-eyebrow').textContent = c.zm[0]; U.$('mode-zm-desc').textContent = c.zm[1];
   U.$('mode-ar-eyebrow').textContent = c.ar[0]; U.$('mode-ar-desc').textContent = c.ar[1];
+  U.$('mode-gg-eyebrow').textContent = c.gg[0]; U.$('mode-gg-desc').textContent = c.gg[1];
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
@@ -317,7 +325,7 @@ function deployInfo() {
   }
   const n = Net.count() + 1;
   if (info.mode === 'ar') return `<b>${U.esc(info.name)}</b><span>${n < ARENA_PLAYERS ? 'No opponent yet: deploy and wait in the office' : 'Your opponent is here'} · ID ${U.esc(info.id)}</span>`;
-  const bots = info.mode === 'ffa' ? ` · bots fill to ${info.players}` : '';
+  const bots = info.mode === 'ffa' || info.mode === 'gg' ? ` · bots fill to ${info.players}` : '';
   return `<b>${U.esc(info.name)}</b><span>${plural(n, 'player')} on the server${bots} · ID ${U.esc(info.id)}</span>`;
 }
 
@@ -340,6 +348,7 @@ export function showRoom() {
   U.$('mp-eyebrow').textContent = `${where} · ${MODE_NAME.ffa}`;
   U.$('zm-eyebrow').textContent = `${where} · ${MODE_NAME.zm}`;
   U.$('ar-eyebrow').textContent = `${where} · ${MODE_NAME.ar}`;
+  U.$('gg-eyebrow').textContent = `${where} · ${MODE_NAME.gg}`;
   U.$('deploy-info').innerHTML = deployInfo();
   syncMapCard();
   const wait = play === 'mp' && !joined() && !S.game.lobby;
@@ -348,7 +357,7 @@ export function showRoom() {
 }
 
 /** The mode tiles and their pictures. */
-const TILES = { ffa: ['mode-mp', 'tile-ffa'], zm: ['mode-zm', 'tile-zm'], ar: ['mode-ar', 'tile-ar'] };
+const TILES = { ffa: ['mode-mp', 'tile-ffa'], zm: ['mode-zm', 'tile-zm'], ar: ['mode-ar', 'tile-ar'], gg: ['mode-gg', 'tile-gg'] };
 
 // ---------------------------------------------------------------------------
 // Account: callsign, log in / out, the guest card, records
@@ -543,17 +552,20 @@ function pickClass(c) {
 
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
-  // One map choice for both modes (the class screen's and the briefing's pickers stay in step)
-  U.$('opt-map').innerHTML = mapButtons([...MAP_IDS, ...DRAFTS]); U.$('opt-zmap').innerHTML = mapButtons(ZOMBIES_MAPS);
+  // One map choice for every mode (the class screen's and the briefings' pickers stay in step)
+  ['opt-map', 'opt-gg-map'].forEach((id) => { U.$(id).innerHTML = mapButtons([...MAP_IDS, ...DRAFTS]); });
+  U.$('opt-zmap').innerHTML = mapButtons(ZOMBIES_MAPS);
   const syncs = [];
   const pickMap = (v) => { prof.map = v; save(); syncs.forEach((f) => f(v)); showRoom(); };
   const syncZm = segmented('opt-zmap', mapIn('zm', prof.map), pickMap);
-  syncs.push(segmented('opt-map', prof.map, pickMap), (v) => syncZm(mapIn('zm', v)));
-  segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
-  // the bots' skill is one choice too (the class screen's and the arena briefing's)
+  syncs.push(segmented('opt-map', prof.map, pickMap), segmented('opt-gg-map', prof.map, pickMap), (v) => syncZm(mapIn('zm', v)));
+  // so are the number of players (the class screen's and gun game's) and the bots' skill (the arena's too)
+  const counts = [];
+  const pickPlayers = (v) => { prof.players = parseInt(v, 10); save(); counts.forEach((f) => f(v)); showRoom(); };
+  counts.push(segmented('opt-players', prof.players, pickPlayers), segmented('opt-gg-players', prof.players, pickPlayers));
   const skills = [];
   const pickSkill = (v) => { prof.skill = parseFloat(v); save(); skills.forEach((f) => f(v)); showRoom(); };
-  skills.push(segmented('opt-skill', prof.skill, pickSkill), segmented('opt-ar-skill', prof.skill, pickSkill));
+  skills.push(segmented('opt-skill', prof.skill, pickSkill), segmented('opt-ar-skill', prof.skill, pickSkill), segmented('opt-gg-skill', prof.skill, pickSkill));
   const name = U.$('opt-name');
   name.value = prof.name;
   name.oninput = () => { if (name.readOnly) return; prof.name = (name.value.trim() || 'Player_01').slice(0, 16); save(); };
@@ -568,6 +580,7 @@ function wireButtons() {
   U.$('mode-mp').onclick = () => pickMode('ffa');
   U.$('mode-zm').onclick = () => pickMode('zm');
   U.$('mode-ar').onclick = () => pickMode('ar');
+  U.$('mode-gg').onclick = () => pickMode('gg');
   U.$('btn-back').onclick = back;
   U.$('btn-login').onclick = () => askLogin('');
   U.$('guest-login').onclick = () => askLogin('');

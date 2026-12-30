@@ -66,9 +66,10 @@ await ghost('Rui_Teste', { create: { name: "Rui's bridge", mode: 'ffa', map: 'po
 await ghost('Eva_Teste', { create: { name: 'A very long server name1', mode: 'ffa', map: 'aeroporto', players: 8, skill: 1.3 } });
 await ghost('Gil_Teste', { create: { name: 'Night shift', mode: 'zm', map: 'aeroporto' } });
 const duel = await ghost('Ivo_Teste', { create: { name: 'Duel', mode: 'ar' } });
+await ghost('Noa_Teste', { create: { name: 'Knife last', mode: 'gg', map: 'aeroporto', players: 4, skill: 0.75 } });
 await ghost('Lia_Teste', { room: duel.server?.id ?? duel.room });
 await sleep(5500);   // (the list refreshes by itself)
-check(/Free-for-all 2Zombies 1Arena 1v1 1/.test(await text('srv-modes')), `the tabs count every mode's servers (${await text('srv-modes')})`);
+check(/Free-for-all 2Zombies 1Arena 1v1 1Gun game 1/.test(await text('srv-modes')), `the tabs count every mode's servers (${await text('srv-modes')})`);
 check(!await createPrimary(), 'with servers to join, opening one is not the highlighted button');
 await page.hover('.srv-row'); await sleep(300); await shot('ffa');
 await click('#srv-modes [data-v="ar"]');
@@ -76,6 +77,19 @@ check(await page.evaluate(() => document.querySelector('.srv-row')?.disabled && 
 await shot('arena_full');
 await click('#srv-modes [data-v="zm"]'); await shot('zombies');
 check(await maps() === 'ponte aeroporto oriente*', `zombies offers only its own maps (${await maps()})`);
+
+await click('#srv-modes [data-v="gg"]'); await shot('gungame');
+check(await maps() === 'ponte aeroporto oriente*', `gun game offers every map (${await maps()})`);
+const gg = await page.evaluate(() => {
+  const seen = (sel) => !!document.querySelector(sel)?.getClientRects().length;
+  return { row: document.querySelector('.srv-row')?.textContent ?? '', match: seen('.srv-row .sr-match'), players: seen('#srv-players'), bots: seen('#srv-skill') };
+});
+check(/Knife last.*Aeroporto · bots fill to 4 · Easy/.test(gg.row) && gg.match && gg.players && gg.bots, `and shows its match, slots and bots as free-for-all does (${JSON.stringify(gg)})`);
+await page.click('.srv-row'); await sleep(2000);
+check(await at() === 'gg' && /Knife last2 players on the server · bots fill to 4/.test(await text('deploy-info')), `joining one opens its briefing (${await text('deploy-info')})`);
+await shot('gungame_joined');
+await click('#btn-back', 1500);
+await click('#srv-modes [data-v="zm"]');
 
 // Join with one click; the labels while joining (read in the same tick) and once joined
 const joining = await page.evaluate(() => { document.querySelector('.srv-row').click(); const b = document.getElementById('btn-play'); return { label: b.textContent, off: b.disabled }; });

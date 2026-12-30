@@ -20,6 +20,7 @@ const TILE = [640, 800], WIDE = [1600, 900];   // (the tiles are 4:5)
 /** Colours over a picture: more contrast, a tint on the midtones, a little darker all over, dark edges (0 to 1). */
 const DAY = { contrast: 0.55, tint: 'rgba(255,170,80,0.14)', shadow: 'rgba(20,16,30,0.06)', edge: 0.4 };
 const NIGHT = { contrast: 0.25, tint: 'rgba(120,255,90,0.12)', shadow: 'rgba(0,14,6,0.05)', edge: 0.45 };
+const STATION = { contrast: 0.5, tint: 'rgba(255,110,150,0.13)', shadow: 'rgba(30,12,26,0.06)', edge: 0.4 };
 const OFFICE = { contrast: 0.45, tint: 'rgba(80,150,255,0.10)', shadow: 'rgba(8,18,44,0.06)', edge: 0.4 };
 
 /** Camera and subjects of each picture, on its own map. */
@@ -36,6 +37,16 @@ const SHOTS = {
   'tile-ar': {
     map: 'escritorio', size: TILE, cam: [-11.2, 1.4, 2.8], look: [-12.2, 1.4, 12], fov: 58, exposure: 1.9, grade: OFFICE,
     operators: [['A', 'm4a1', -11.5, 6.0, 3, 0.6, -0.1, 0.4], ['C', 'mp5k', -12.9, 7.9, 2.6, 2.4, -0.12, -0.3]]
+  },
+  // (nothing that matters near the sides: in a small window the tiles are narrower than 4:5)
+  'tile-gg': {
+    map: 'oriente', size: TILE, cam: [0.4, 1.67, 19.9], look: [-6, 1.0, 19.0], fov: 55, exposure: 1.35, grade: STATION,
+    operators: [
+      ['B', 'm9', -3.15, 19.33, 3.2, 0.6, -0.1, 0.35, PLAT],
+      ['C', 'm870', -4.7, 20.29, 2.8, 2.4, -0.16, 0.45, PLAT],
+      ['D', 'm249', -4.7, 18.11, 2.6, 4.1, -0.16, -0.3, PLAT],
+      ['A', 'awp', -7.65, 19.7, 2.4, 1.6, -0.12, 0.4, PLAT]
+    ]
   },
   'tile-zm': {
     map: 'ponte', mood: 'night', size: TILE, cam: [8.4, 1.3, 20.6], look: [12.7, 1.6, 14.8], fov: 56, exposure: 1.5, grade: NIGHT,

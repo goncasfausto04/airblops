@@ -17,13 +17,15 @@
  * API
  *   serverWait() -> { text, hint } | null   null once the server has answered (or offline)
  *   bootProgress(part)                      the boot's bar, 0 to 1
- *   await loadMap({ map, mood, mode, label }, wanted)   the rest of what a map needs, behind the loading screen, which
+ *   await loadMap({ map, mood, mode, label, guns }, wanted)   the rest of what a map needs, behind the loading screen, which
  *                                           still shows at the end; false if `wanted()` stopped being true on the way.
- *                                           mode: 'ffa' | 'zm' | 'ar'; label: the line over the map's name
+ *                                           mode: 'ffa' | 'zm' | 'ar' | 'gg'; label: the line over the map's name;
+ *                                           guns: weapon ids to have ready in everyone's hands as well
  *   mapLoading()                            whether that is going on: nothing is drawn and no other map is worked on
  *   await breathe()                         let the page draw and answer between two pieces of work
  *   await drawn()                           wait until what was just put on the page is on the screen
  */
+import { Characters } from '../characters/characters.js';
 import { mapFor } from '../maps/index.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
@@ -75,7 +77,7 @@ export const mapLoading = () => loading;
 
 /** How long a turn of the work lasts, in milliseconds: nothing else is drawn meanwhile, but the page still answers. */
 const TURN = 40;
-export async function loadMap({ map, mood, mode, label }, wanted) {
+export async function loadMap({ map, mood, mode, label, guns = null }, wanted) {
   loading = true;
   const pic = $('boot-pic'), url = loadingPicture(map, mood);
   $('boot').dataset.mode = mode;
@@ -90,6 +92,8 @@ export async function loadMap({ map, mood, mode, label }, wanted) {
   UI.setScreen('loading');
   await drawn();
   while (wanted() && !World.prepare(map, mood, TURN)) { progress(World.progress(map, mood)); await breathe(); }
+  // (last, once the map's lights are in: the guns' shaders are compiled for them)
+  if (guns && wanted()) await Characters.prepare(guns);
   loading = false;
   return wanted();
 }

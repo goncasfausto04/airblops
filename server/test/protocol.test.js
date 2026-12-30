@@ -39,6 +39,21 @@ test('state messages keep only known fields with clamped values', () => {
   assert.deepEqual([duel.mode, duel.hp], ['ar', 63]);
 });
 
+test('gun game: the match, the place and the winners in a state; only in that mode', () => {
+  const at = 1_790_000_000_000, gg = { n: 3, at, o: '482013765', p: 12, k: 1.2, w: ['p_1', 'bot-4', '<x>'], t: 1, more: 1 };
+  assert.deepEqual(sanitizeGameMessage({ type: 'state', mode: 'gg', gg }).gg, { n: 3, at, o: '482013765', p: 9, k: 1, w: ['p_1', 'bot-4'], t: true });
+  assert.deepEqual(sanitizeGameMessage({ type: 'state', mode: 'gg', gg: { n: -1, at: 'x', o: '<b>' } }).gg, { n: 0, at: 0, o: '', p: 0, k: 0 });
+  assert.equal(sanitizeGameMessage({ type: 'state', mode: 'gg' }).mode, 'gg');
+  assert.equal('gg' in sanitizeGameMessage({ type: 'state', mode: 'gg', gg: 'x' }), false);
+  assert.equal('gg' in sanitizeGameMessage({ type: 'state', mode: 'mp', gg }), false);
+  const roster = (r) => sanitizeGameMessage({ type: 'bstate', t: 1, b: [], s: [], r }).r;
+  assert.deepEqual(roster([[4, 'Bot', 'awp', 1, 2, 40, 1], [5, 'Bot', 'awp', 1, 2]]), [[4, 'Bot', 'awp', 1, 2, 9, 1], [5, 'Bot', 'awp', 1, 2]]);
+  assert.equal(sanitizeGameMessage({ type: 'bevent', ev: 'killed', id: 4, weaponName: 'Knife', to: 'p_1' }).weaponName, 'Knife');
+  const s = cleanServerSpec({ mode: 'gg', map: 'oriente', players: 6 }, 'Ana');
+  assert.deepEqual([s.mode, s.map, s.players], ['gg', 'oriente', 6]);
+  assert.equal(cleanServerSpec({ mode: 'gg', map: ARENA_MAP }).map, 'ponte');
+});
+
 test('arena servers are always two people in the office', () => {
   const s = cleanServerSpec({ mode: 'ar', map: 'ponte', players: 8 }, 'Ana');
   assert.deepEqual([s.mode, s.map, s.players], ['ar', ARENA_MAP, 2]);

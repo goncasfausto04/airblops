@@ -38,8 +38,8 @@
  *
  * Game servers ("rooms" in the code): created by a player, listed in the server
  * browser, open while at least one player is in them. Each has a name, a mode
- * ('ffa' free-for-all or 'zm' zombies) and, for free-for-all, how many slots the
- * bots fill and how good they are. Its id is a 4-character code.
+ * ('ffa' free-for-all, 'gg' gun game, 'zm' zombies or 'ar' arena 1v1) and, for the first
+ * two, how many slots the bots fill and how good they are. Its id is a 4-character code.
  *   SERVER_INFO  { id, name, mode, map, players, skill, owner, count, max }
  *                map: one its mode can be played on (mapsFor),
  *                players: slots filled with bots (free-for-all), count: people in it now
@@ -60,8 +60,11 @@
  * Game messages (client -> server -> the other clients in the room). A message
  * with a `to` field (a peer id) is delivered to that player only.
  *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, footstep counter mod 256, lean -1..1, mode
- *             'mp' | 'zm' | 'ar', downed flag, health, kills, deaths, points), the gun held and its
- *             look (skin and attachments), and the account's level
+ *             'mp' | 'gg' | 'zm' | 'ar', downed flag, health, kills, deaths, points), the gun held and its
+ *             look (skin and attachments), and the account's level. In gun game also `gg`: which match
+ *             (n, its number on this server; at, when it began; o, its list of guns), where the sender is on the list
+ *             (p, k: place from 0, kills there) and, once it is decided, who won (w: ids, several for a
+ *             draw, 'bot-<id>' for a bot; t: on time). See client/src/match/gungame.js
  *   shoot     one shot: muzzle and end point (tracer), sound kind, suppressed flag
  *             (kind 'knife': a shuriken; 'slash': a knife's stab, from the eye to its reach: glass breaks along it)
  *   hit       damage dealt to one player (`to`)
@@ -81,11 +84,11 @@
  *   bstate    multiplayer bots: ~12 Hz snapshot from the room's bot host (one player
  *             in the match runs every bot; the others mirror them): the match clock,
  *             BSTATE_STRIDE numbers per bot, the bots' shots since the last snapshot
- *             (BSHOT_STRIDE numbers each) and, now and then, the roster (names, guns)
+ *             (BSHOT_STRIDE numbers each) and, now and then, the roster (names, guns; places in gun game)
  *   bevent    multiplayer bot events (see BEVENTS): a bot hit a player (`hit`, to
  *             that player), a player hit a bot (`dmg`, to the host), a bot died
  *             (`die`, with the killer's id), a bot killed a player (`killed`, to the
- *             host, which counts it), the host stops hosting (`bye`)
+ *             host, which counts it, with the weapon), the host stops hosting (`bye`)
  *   nade      grenades and the airstrike (see NADE_EVENTS): a throw (everyone flies
  *             the grenade), its explosion (the thrower decides where and whom it
  *             hurts), an airstrike flyover
@@ -108,7 +111,8 @@
  * not simulate the match, so a clever cheat inside those limits still works.
  */
 
-/** v22: zombies in the Oriente station.
+/** v23: gun game (the 'gg' mode, `gg` in `state`, places in the bots' roster, the weapon in `killed`).
+ * v22: zombies in the Oriente station.
  * v21: the Oriente station, for free-for-all servers.
  * v20: `/account/run` and the ticket a zombies run is reported with; the server refuses impossible hits.
  * v19: guns dropped and picked up in co-op zombies (`gundrop`, `guntake`, `guntaken`).
@@ -116,7 +120,7 @@
  * v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 22;
+export const PROTOCOL_VERSION = 23;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -171,7 +175,7 @@ export const ZEVENTS = Object.freeze(['start', 'round', 'die', 'drop', 'pick', '
 /**
  * Multiplayer bots. Per bot in a bstate: id, x, y, z (cm), yaw, pitch (milliradians), hp,
  * flags (BOT_FLAGS), kills, deaths. Per shot: bot id, end point x, y, z (cm), flags (SHOT_FLAGS).
- * A roster entry: [id, name, weapon id, skin index, skin tone].
+ * A roster entry: [id, name, weapon id, skin index, skin tone], and in gun game its place (from 0) and kills there.
  */
 export const BSTATE_STRIDE = 10;
 export const BSHOT_STRIDE = 5;
@@ -228,10 +232,10 @@ export function randomRoomCode(random = Math.random) {
   return code;
 }
 
-/** Game server modes: free-for-all, zombies and arena 1v1. */
-export const SERVER_MODES = Object.freeze(['ffa', 'zm', 'ar']);
+/** Game server modes: free-for-all, zombies, arena 1v1 and gun game. */
+export const SERVER_MODES = Object.freeze(['ffa', 'zm', 'ar', 'gg']);
 export const SERVER_NAME_MAX_LENGTH = 24;
-/** Maps a free-for-all server can run, in menu order: the bridge, the airport and the Oriente station. */
+/** Maps a free-for-all or gun game server can run, in menu order: the bridge, the airport and the Oriente station. */
 export const SERVER_MAPS = Object.freeze(['ponte', 'aeroporto', 'oriente']);
 /** Those zombies can be played on too (each needs its places: client/src/zombies/places/). */
 export const ZOMBIES_MAPS = Object.freeze(['ponte', 'aeroporto', 'oriente']);
@@ -297,6 +301,12 @@ const isPeerId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v)
 /** A short lower-case word (zombies event kinds, weapon ids, power-up names). */
 const word = (v) => (typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v) ? v : '');
 
+/** Gun game in a `state` (see the top): the last place is 9; more winners than people and bots there can't be. */
+const gunGame = (g) => ({
+  n: int(g.n, 0, 9999), at: int(g.at, 0, 1e13), o: word(g.o), p: int(g.p, 0, 9), k: int(g.k, 0, 9),
+  ...(Array.isArray(g.w) && g.w.length ? { w: g.w.slice(0, MAX_PLAYERS_PER_ROOM + MAX_SYNCED_BOTS).filter(isPeerId), t: flag(g.t) } : {})
+});
+
 // ---------------------------------------------------------------------------
 // Game messages
 // ---------------------------------------------------------------------------
@@ -311,8 +321,9 @@ const GAME_MESSAGES = {
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
     crouch: flag(m.crouch), prone: flag(m.prone), step: int(m.step, 0, 255), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),
-    mode: m.mode === 'zm' || m.mode === 'ar' ? m.mode : 'mp', down: flag(m.down), hp: int(m.hp, 0, 999),
-    kills: int(m.kills, 0, 99999), deaths: int(m.deaths, 0, 9999), score: int(m.score, 0, 99999999)
+    mode: ['zm', 'ar', 'gg'].includes(m.mode) ? m.mode : 'mp', down: flag(m.down), hp: int(m.hp, 0, 999),
+    kills: int(m.kills, 0, 99999), deaths: int(m.deaths, 0, 9999), score: int(m.score, 0, 99999999),
+    ...(m.mode === 'gg' && m.gg && typeof m.gg === 'object' ? { gg: gunGame(m.gg) } : {})
   }),
   [MSG.SHOOT]: (m) => ({
     fx: coord(m.fx), fy: coord(m.fy), fz: coord(m.fz),
@@ -352,7 +363,8 @@ const GAME_MESSAGES = {
     s: intRecords(m.s, BSHOT_STRIDE, MAX_BOT_SHOTS),
     ...(Array.isArray(m.r) ? {
       r: m.r.slice(0, MAX_SYNCED_BOTS).filter(Array.isArray)
-        .map((e) => [int(e[0], 0, 9999), cleanName(e[1], 'Bot'), word(e[2]) || 'm4a1', int(e[3], 0, 9), int(e[4], 0, 9)])
+        .map((e) => [int(e[0], 0, 9999), cleanName(e[1], 'Bot'), word(e[2]) || 'm4a1', int(e[3], 0, 9), int(e[4], 0, 9),
+          ...(e.length > 5 ? [int(e[5], 0, 9), int(e[6], 0, 9)] : [])])
     } : {})
   }),
   [MSG.BEVENT]: (m) => (BEVENTS.includes(m.ev) ? {

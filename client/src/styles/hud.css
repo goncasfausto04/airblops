@@ -37,6 +37,21 @@
 .slots b { font-weight: 500; color: var(--faint); }
 .slots b.on { color: var(--text); }
 
+/* Gun game (ui/gungame.js): place and kills at the top, the leader under the timer, the next gun by the ammo */
+.mode-gg #hud-score { width: fit-content; margin: 0 auto 3px; padding: 5px 14px 7px; background: rgba(10, 12, 15, 0.74); border-radius: 4px; font: 600 22px/1 var(--font-display); font-variant-numeric: tabular-nums; }
+.mode-gg #hud-score b { font-size: 28px; font-weight: 700; color: var(--gg); }
+.gg-pips { display: flex; justify-content: center; gap: 4px; margin-top: 5px; }
+.gg-pips i { width: 24px; height: 5px; border-radius: 1px; background: rgba(255, 255, 255, 0.24); }
+.gg-pips i.on { background: var(--gg); }
+.mode-gg #hud .hud-time { width: max-content; margin: 3px auto 0; padding: 0 8px; border-radius: 4px; background: rgba(10, 12, 15, 0.6); color: var(--text); }
+.mode-gg #hud-tags { margin-top: 4px; }
+.mode-gg #hud-tags span { white-space: nowrap; background: rgba(10, 12, 15, 0.74); }
+.mode-gg #hud-tags .lead { color: var(--gg); font-weight: 650; }
+.mode-gg #hud-tags .hot { box-shadow: inset 2px 0 0 var(--danger); }
+.mode-gg #hud-weapon { font-size: 14px; color: var(--text); }
+.mode-gg .banner { top: 122px; }   /* (the top block is taller here) */
+.hud-next { width: fit-content; margin: 5px 0 0 auto; padding: 3px 8px; background: rgba(10, 12, 15, 0.74); border-radius: 4px; font: 600 16px/1.1 var(--font-display); color: var(--gg); }
+
 /* Killstreaks (ui/streaks.js): a gauge with a notch per kill, each reward level with the kill that earns it */
 .streaks { --notch: 22px; position: absolute; right: 20px; bottom: 124px; width: 104px; text-shadow: none; }
 .sk-gauge { display: flex; flex-direction: column-reverse; align-items: flex-end; }

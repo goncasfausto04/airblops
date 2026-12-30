@@ -1,6 +1,6 @@
 /**
  * A screenshot of every menu screen and in-match state, to review the interface in one go:
- * start, modes, the class screen, the zombies briefing (on both maps), the arena briefing, the controls, settings and patch notes panels, the HUD (hip,
+ * start, modes, the class screen, the zombies briefing (on both maps), the arena and gun game briefings, the controls, settings and patch notes panels, the HUD (hip,
  * aiming, scoreboard, pause, the controls from the pause menu, the FPS counter), the death card, the
  * results, zombies' HUD and the arena's countdown.
  *
@@ -35,6 +35,7 @@ await key('Escape'); await click('#mode-zm'); await onMap('ponte'); await shot('
 await click('#opt-zmap button[data-v="aeroporto"]'); await onMap('aeroporto'); await shot('zombies_briefing_airport');
 await click('#opt-zmap button[data-v="ponte"]', 1500);
 await key('Escape'); await click('#mode-ar'); await onMap('escritorio'); await shot('arena_briefing');
+await key('Escape'); await click('#mode-gg'); await onMap('ponte'); await shot('gungame_briefing');
 await key('Escape'); await key('Escape');
 await click('#btn-keys'); await shot('controls');
 await click('#btn-keys-close');

@@ -1,11 +1,12 @@
 /**
  * In-match HUD: health, ammo, score, banners, toasts, kill feed, hit markers,
  * damage indicators, screen flashes, progress bar, crosshair, scope and death card.
- * The killstreak column is in streaks.js.
+ * The killstreak column is in streaks.js, gun game's part in gungame.js.
  */
 import { Keybinds } from '../core/keybinds.js';
 import { U } from '../core/utils.js';
 import { el, html, show, shown, text } from './dom.js';
+import { gunGame } from './gungame.js';
 import { streaks } from './streaks.js';
 
 const arcs = [];
@@ -20,8 +21,8 @@ export function initHud() {
   }
 }
 
-/** arena: { round, wins, foeWins, note } in arena 1v1 (Arena.score), else left out. */
-export function hud(player, game, cls, wep, slot, arena = null) {
+/** arena: { round, wins, foeWins, note } in arena 1v1 (Arena.score), else left out. gg: GunGame.info() in gun game, else null. */
+export function hud(player, game, cls, wep, slot, arena = null, gg = null) {
   text('hud-hp', String(Math.max(0, Math.ceil(player.hp))));
   const pct = `${Math.max(0, player.hp / player.maxHp * 100).toFixed(1)}%`;
   if (shown.hpPct !== pct) {
@@ -33,7 +34,7 @@ export function hud(player, game, cls, wep, slot, arena = null) {
   if (shown.lowHp !== lowHp) { shown.lowHp = lowHp; el['fx-lowhp'].style.opacity = lowHp ? '1' : '0'; }
   const zm = game.mode === 'ZM';
   document.body.classList.toggle('mode-ar', !!arena);   // (shades behind the text: the office is bright)
-  text('hud-class', zm ? '' : arena ? (arena.round ? `Round ${arena.round} · first to ${game.scoreLimit}` : 'Arena 1v1') : `${cls.name} · ${cls.perk}`);
+  text('hud-class', zm || gg ? '' : arena ? (arena.round ? `Round ${arena.round} · first to ${game.scoreLimit}` : 'Arena 1v1') : `${cls.name} · ${cls.perk}`);
 
   // Magazine / magazine size in multiplayer (endless reserve), magazine / reserve in zombies
   const size = slot.size || wep.magSize;
@@ -43,15 +44,16 @@ export function hud(player, game, cls, wep, slot, arena = null) {
   const low = !wep.isMelee && !wep.thrown && slot.mag <= Math.ceil(size * 0.25);
   if (shown.ammoLow !== low) { shown.ammoLow = low; el['hud-ammo'].classList.toggle('low', low); }
   text('hud-weapon', slot.up ? `${wep.name} Mk II` : wep.name);
-  html('hud-slots', (arena ? [1, 3] : player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === player.order[n - 1] ? 'on' : ''}">${n}</b>`).join(''));
-  text('hud-nades', `Frag ×${player.grenades}`);
+  html('hud-slots', (gg && !gg.next ? [3] : arena || gg ? [1, 3] : player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === player.order[n - 1] ? 'on' : ''}">${n}</b>`).join(''));
+  text('hud-nades', gg ? '' : `Frag ×${player.grenades}`);
 
   if (zm) { text('hud-score', ''); text('hud-time', ''); }
   else if (arena) text('hud-score', `${arena.wins} – ${arena.foeWins}`);
-  else text('hud-score', `${player.kills} / ${game.scoreLimit}`);
+  else if (!gg) text('hud-score', `${player.kills} / ${game.scoreLimit}`);
   if (!zm) text('hud-time', arena?.note ? '' : U.fmtTime(game.timeLeft));
 
-  html('hud-tags', arena?.note ? `<span>${U.esc(arena.note)}</span>` : '');
+  if (!gg) html('hud-tags', arena?.note ? `<span>${U.esc(arena.note)}</span>` : '');
+  gunGame(gg);
   streaks(player, game);
 }
 

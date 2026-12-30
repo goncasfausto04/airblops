@@ -16,6 +16,7 @@
       background: #0a0b0d; color: #eceef0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     #boot[data-mode="zm"] { --mode: #9be15d; }
     #boot[data-mode="ar"] { --mode: #5cb8ff; }
+    #boot[data-mode="gg"] { --mode: #ff86ad; }
     /* (into a match it fades away; for scripts it is gone at once. Not to the menu: that costs its first frames) */
     #boot[data-mode][hidden] { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.35s ease-out, visibility 0s 0.35s; }
     #boot-pic { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.4s; }
@@ -86,6 +87,7 @@
     <div class="hud-br">
       <div id="hud-ammo" class="ammo"><span id="hud-mag">30</span><small id="hud-mag-size">/ 30</small></div>
       <div id="hud-weapon" class="hud-sub"></div>
+      <div id="hud-next" class="hud-next" hidden></div>
       <div class="hud-sub"><span id="hud-slots" class="slots"></span><span id="hud-nades"></span></div>
     </div>
 
@@ -261,7 +263,7 @@
   </div>
 
   <!-- Main menu (src/app/menu.js): start (singleplayer or multiplayer) -> mode -> servers (multiplayer)
-       -> class screen (free-for-all) or briefing (zombies) -> Deploy -->
+       -> class screen (free-for-all) or briefing (the other modes) -> Deploy -->
   <div id="lobby" class="lobby" data-screen="start" data-play="sp" data-mode="ffa">
     <div class="lobby-scrim"></div>
     <header class="topbar">
@@ -284,12 +286,12 @@
         <button id="play-sp" class="play-item">
           <span class="pi-key">1</span>
           <strong>Singleplayer</strong>
-          <span class="pi-desc">You against the bots, one of them in a duel, or alone against the horde. No account needed.</span>
+          <span class="pi-desc">Free-for-all or gun game against bots, a duel with one of them, or alone against the horde. No account needed.</span>
         </button>
         <button id="play-mp" class="play-item">
           <span class="pi-key">2</span>
           <strong>Multiplayer <em id="mp-lock" class="pi-lock" hidden>Account needed</em></strong>
-          <span class="pi-desc">Join a server with your friends, or open one. Free-for-all, co-op zombies or 1v1.</span>
+          <span class="pi-desc">Join a server with your friends, or open one. Free-for-all, co-op zombies, 1v1 or gun game.</span>
         </button>
         <button id="play-armoury" class="play-item small-item">
           <span class="pi-key">3</span>
@@ -319,7 +321,7 @@
       </aside>
     </section>
 
-    <!-- Mode: free-for-all, zombies or arena 1v1 -->
+    <!-- Mode: free-for-all, zombies, arena 1v1 or gun game -->
     <section id="scr-modes" class="scr scr-modes" hidden>
       <div class="modes-head">
         <div class="eyebrow" id="modes-eyebrow">Singleplayer</div>
@@ -351,6 +353,15 @@
             <span class="mt-eyebrow" id="mode-ar-eyebrow">Two players</span>
             <strong>Arena 1v1</strong>
             <span class="mt-desc" id="mode-ar-desc"></span>
+          </span>
+        </button>
+        <button id="mode-gg" class="mode-tile gg">
+          <span class="mt-art"></span>
+          <span class="mt-key">4</span>
+          <span class="mt-body">
+            <span class="mt-eyebrow" id="mode-gg-eyebrow">Against bots</span>
+            <strong>Gun game</strong>
+            <span class="mt-desc" id="mode-gg-desc"></span>
           </span>
         </button>
       </div>
@@ -461,6 +472,28 @@
           <li><b>Health</b><span>100 each, and it doesn't come back until the next round.</span></li>
           <li><b>Time</b><span>90 seconds. When they run out, whoever has more health takes the round; if it's equal, nobody does.</span></li>
           <li class="mp-only"><b>Leaving</b><span>If your opponent is gone for 5 seconds, you win the match.</span></li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- Gun game: how it works -->
+    <section id="scr-gg" class="scr scr-gg" hidden>
+      <div class="col-left">
+        <div class="eyebrow" id="gg-eyebrow">Gun game</div>
+        <h2 class="scr-title">Climb the list</h2>
+        <div class="block match-opts sp-only">
+          <div class="opt"><span class="label">Map</span><div id="opt-gg-map" class="seg maps"></div></div>
+          <div class="opt"><span class="label">Players</span><div id="opt-gg-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
+          <div class="opt"><span class="label">Bots</span><div id="opt-gg-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
+        </div>
+        <ol class="briefing">
+          <li><b>Guns</b><span>Everyone starts with the same one. The nine come in a new order every match, the same for everyone.</span></li>
+          <li><b>Kills</b><span>Two with a gun give you the next one.</span></li>
+          <li><b>Last step</b><span>The knife. The first to get a kill with it there wins: 19 kills in all.</span></li>
+          <li><b>Knife</b><span>You always carry it. Before the last step, a knife kill doesn't move you up, but sends the victim back one gun.</span></li>
+          <li><b>Time</b><span>8 minutes. If they run out, whoever is furthest up the list wins.</span></li>
+          <li><b>Equal</b><span>No classes, attachments, grenades or killstreaks. Your skins still show, and a match pays the same XP as free-for-all.</span></li>
+          <li class="mp-only"><b>Bots</b><span>They fill the slots nobody takes, and climb the list too.</span></li>
         </ol>
       </div>
     </section>

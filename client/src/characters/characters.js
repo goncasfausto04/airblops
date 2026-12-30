@@ -30,8 +30,13 @@
  *        group.userData.rig        bones + animation state
  *        group.userData.hitMeshes  hitboxes for raycasting
  *   Characters.dispose(group)      remove it and free its skeleton (the meshes are shared)
+ *   Characters.rearm(group, skinKey, weaponId, tone, look, pose) -> THREE.Group
+ *        the same soldier with another gun, in the old one's place and mid-step; the old one is freed
  *   Characters.ready(weaponIds)    a promise: soldiers holding these guns can be created without a wait
  *   Characters.prewarm()           build every gun's gloves and distant model while the page idles
+ *   Characters.prepare(weaponIds)  a promise: ready(), and these guns and gloves sent to the graphics card with their
+ *                                  shaders compiled, for guns that first show in the middle of a match. Call it with
+ *                                  the match's map and light in place, behind the loading screen
  *   Characters.animate(rig, dt, pose)
  *        pose: { speed, moveAng, crouch 0..1, prone, lean -1..1, pitch, flinch, kick, low 0..1 (gun lowered),
  *                swing 0..1 (through a knife's stab), dead, deathT, deathStyle 0 back | 1 forward | 2 side, side }
@@ -44,6 +49,7 @@ import { gloveMaterial } from '../weapons/glove-material.js';
 import { orientHand } from '../weapons/hands.js';
 import { meshFor, order, ready } from '../weapons/meshes.js';
 import { Weapons } from '../weapons/index.js';
+import { World } from '../world/index.js';
 import { BONE, HIP_Y, JOINTS as J } from './body.js';
 import { gloveKeys, gloveMesh, gunMarkers, gunMeshes, handSpecs } from './held-gun.js';
 import { animate as move, orient, poseArm } from './motion.js';
@@ -226,6 +232,21 @@ function dispose(group) {
   group.userData.skeleton?.dispose();
 }
 
+/** The skeleton is made for a gun's hold, so another gun takes another soldier; all he wears and holds is shared. */
+function rearm(old, skinKey, weaponId, tone, look, pose) {
+  const group = create(skinKey, weaponId, tone, look), rig = group.userData.rig, was = old.userData.rig;
+  group.position.copy(old.position); group.rotation.copy(old.rotation); group.visible = old.visible;
+  // carry the gait over, so that the legs don't jump
+  rig.phase = was.phase; rig.time = was.time; rig.hipYaw = was.hipYaw; rig.move = was.move;
+  rig.speed = was.speed; rig.moveAng = was.moveAng; rig.fresh = was.fresh;
+  rig.hips.rotation.copy(was.hips.rotation);
+  old.parent?.add(group);
+  dispose(old);
+  animate(rig, 0, { ...pose, moveAng: was.moveAng });
+  group.updateMatrixWorld(true);   // (a shot may be tested against the hitboxes before the next frame)
+  return group;
+}
+
 const soldierKeys = (ids) => ['body|0', 'body|1', 'lens|0', 'lens|1', ...ids.flatMap((id) => [...gloveKeys(id, false), ...gloveKeys(id, true)])];
 const whenReady = (ids) => ready(soldierKeys(ids));
 
@@ -239,4 +260,18 @@ async function prewarm() {
   }
 }
 
-export const Characters = { create, animate, dispose, ready: whenReady, prewarm };
+async function prepare(ids) {
+  await whenReady(ids);
+  const stand = new THREE.Group(), turn = () => new Promise((next) => { setTimeout(next, 0); });
+  for (const [i, id] of ids.entries()) {
+    const soldier = create('B', id);
+    // (the body and the lens, first in each level, are the same for every gun: once is enough)
+    soldier.userData.rig.levels.forEach((list) => list.forEach((m, k) => { m.visible = i === 0 || k > 1; }));
+    stand.add(soldier);
+    await turn();
+  }
+  while (!World.warm(stand, performance.now() + 12)) await turn();
+  [...stand.children].forEach(dispose);
+}
+
+export const Characters = { create, animate, dispose, rearm, ready: whenReady, prewarm, prepare };

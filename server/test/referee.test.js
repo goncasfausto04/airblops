@@ -13,7 +13,7 @@ import { createLocalStore } from '../src/store/local.js';
 function scene(mode = 'ffa', names = ['a', 'b']) {
   const clock = { t: 1_000_000 }, referee = createReferee({ now: () => clock.t });
   const room = { mode, members: new Map() };
-  const own = { ffa: 'mp', ar: 'ar', zm: 'zm' }[mode];
+  const own = { ffa: 'mp', gg: 'gg', ar: 'ar', zm: 'zm' }[mode];
   const people = Object.fromEntries(names.map((id) => [id, { id, key: `key-${id}`, name: id, room }]));
   Object.values(people).forEach((p) => room.members.set(p.id, p));
   const state = (p, over = {}) => referee.state(p, { inMatch: true, mode: own, dead: false, x: 0, y: 0, z: 0, ...over });
@@ -50,6 +50,18 @@ test('hits: only between two players of the same match, with a real weapon of th
   assert.equal(zm.hit(zm.a, zm.b), null, 'teammates');
   assert.ok(ar.hit(ar.a, ar.b));
   assert.equal(ar.hit(ar.a, ar.b, { weaponName: 'Shuriken' }), null, 'free-for-all only');
+});
+
+test('gun game: any gun on the list at any moment, and nothing the mode does not have', () => {
+  const s = scene('gg');
+  for (const name of ['M4A1', 'USP', 'Glock 17', 'AWP', 'M870']) assert.ok(s.hit(s.a, s.b, { weaponName: name }), `${name}, one right after the other`);
+  assert.equal(s.hit(s.a, s.b, { weaponName: 'Knife (backstab)', dmg: 200 }).dmg, 200);
+  for (const name of ['Shuriken', 'Zephyr']) assert.equal(s.hit(s.a, s.b, { weaponName: name }), null, name);
+  for (const name of ['Frag grenade', 'A400M airstrike']) assert.equal(s.hit(s.a, s.b, { weaponName: name, blast: true }), null, name);
+  s.state(s.b, { mode: 'mp' });
+  assert.equal(s.hit(s.a, s.b), null, 'somebody whose client plays another mode');
+  const ar = scene('ar');
+  assert.ok(ar.hit(ar.a, ar.b, { weaponName: 'Frag grenade', blast: true }), 'the arena keeps what it had');
 });
 
 test('hits: damage is cut to the weapon, headshots only when it says so', () => {

@@ -19,7 +19,7 @@
  *            an avatar shows only to players in the same mode (free-for-all, zombies or arena)
  *
  * API
- *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onBots, onNade, onArena, onPeerShot, onSessionExpired })
+ *   init(scene, { onRoomChange, onHit, onKillfeed, onZombies, onBots, onNade, onCar, onArena, onPeerShot, onSessionExpired })
  *        onRoomChange()   anything about the server, its players or the connection changed
  *        onHit(dmg, peer, weaponName, head, blast)   blast: { x, y, z } for an explosion, else null
  *        onKillfeed(killer, victim, weaponName, head, killerId), onZombies(from, zstate | zevent)
@@ -68,6 +68,7 @@ import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Armoury } from '../match/armoury.js';
+import { GunGame } from '../match/gungame.js';
 import { Progress } from '../match/progress.js';
 import { World } from '../world/index.js';
 import * as Account from './account.js';
@@ -122,6 +123,7 @@ const handlers = {
         let p = peers.get(from);
         if (!p) { p = createRemotePlayer(hostScene, from, msg); peers.set(from, p); }
         applyState(p, msg);
+        if (msg.gg) GunGame.onState(p, msg.gg);
         p.group.visible = msg.inMatch && sameMode(p);
         if (!members.has(from)) { members.set(from, msg.name); changed(); }
         break;
@@ -152,6 +154,7 @@ const handlers = {
       }
       case MSG.HIT: {
         const p = peers.get(from);
+        if (p && S.game.mode === 'GG' && !sameMode(p)) break;   // (from the match before)
         if (p && msg.to === transport.selfId()) callbacks.onHit?.(msg.dmg, p, msg.weaponName, msg.head, msg.blast ? { x: msg.x, y: msg.y, z: msg.z } : null);
         break;
       }
@@ -178,10 +181,10 @@ const handlers = {
   }
 };
 
-/** Our mode as the `state` message names it: 'mp' (free-for-all), 'zm' or 'ar'. */
-const modeKey = () => ({ ZM: 'zm', AR: 'ar' }[S.game.mode] || 'mp');
-/** Is this avatar's owner playing the same mode as we are? */
-const sameMode = (p) => p.mode === modeKey();
+/** Our mode as the `state` message names it: 'mp' (free-for-all), 'gg', 'zm' or 'ar'. */
+const modeKey = () => ({ ZM: 'zm', AR: 'ar', GG: 'gg' }[S.game.mode] || 'mp');
+/** Is this avatar's owner playing the same mode as we are (in gun game: the same match, not the one before)? */
+const sameMode = (p) => p.mode === modeKey() && (p.mode !== 'gg' || GunGame.sameMatch(p));
 
 const _dir = new THREE.Vector3();
 /** Another player's bullet: mark the wall it ended on (a hit on someone ends short of any wall). */
@@ -281,7 +284,7 @@ function enterServer(t) {
   changed();
 }
 
-/** Open a game server: spec { name, mode: 'ffa' | 'zm' | 'ar', map, players, skill } (the server cleans it). */
+/** Open a game server: spec { name, mode: 'ffa' | 'gg' | 'zm' | 'ar', map, players, skill } (the server cleans it). */
 const createServer = (spec) => enterServer({ create: spec });
 /** Join an open game server by id. */
 const joinServer = (id) => enterServer({ room: id });
@@ -318,7 +321,8 @@ function sendState() {
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
     crouch: !!player.crouching, prone: !!player.prone, step: player.stepCount & 255, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
     mode: modeKey(), down: !!player.down, hp: Math.max(0, Math.ceil(player.hp)),
-    kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score))
+    kills: player.kills, deaths: player.deaths, score: Math.max(0, Math.round(player.score)),
+    ...(S.game.mode === 'GG' ? GunGame.stateFields() : {})
   });
 }
 
