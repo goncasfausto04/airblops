@@ -54,15 +54,6 @@ OPEN
 
 -- HOW THE MAPS LOOK --
 
-8. Aeroporto: a soft dark spot under the A350's wing, on MEDIUM and LOW only (2026-12-29)
-   What:  where the wing meets the engine's pylon. On HIGH it is gone.
-   See:   by day, from the apron beside the engine, looking up.
-   Notes: the soft light's points are further apart on MEDIUM and LOW, so the light there is read about 0.84 m
-          below the wing, inside the engine, and that point takes its darkest neighbour. Making GROW_FS skip such
-          points was tried: it lights a strip under the wing and removes the shade at the foot of walls.
-   Where: client/src/world/light-volume.js (GROW_FS)
-
-
 NOT CHECKED (may be fine)
 
 - Co-op zombies with two browsers: zombies leaping at a player on something they can't climb (added 2026-12-29). Only
