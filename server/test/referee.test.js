@@ -143,10 +143,12 @@ test('a match against real players is one the server saw, used up by one report'
 test('runs: the time a round needs, and what a horde can give', () => {
   assert.ok(minRunSeconds(10) > 240 && minRunSeconds(10) < 480, `round 10: ${minRunSeconds(10)}`);
   assert.equal(judgeRun({ round: 30, score: 1, kills: 1 }, { seconds: 600 }), null);
-  const honest = { round: 12, score: 21_000, kills: 165 };
+  const honest = { round: 12, score: 14_000, kills: 165 };
   assert.deepEqual(judgeRun(honest, { seconds: 1500 }), honest);
   const cut = judgeRun({ round: 2, score: 99_999_999, kills: 999_999 }, { seconds: 60 });
   assert.ok(cut.kills < 30 && cut.score < 20_000, JSON.stringify(cut));
+  // only kills pay: 118 zombies by round 10, at 340 each at the most, and the Kabooms
+  assert.equal(judgeRun({ round: 10, score: 99_999_999, kills: 118 }, { seconds: 1500 }).score, 118 * 340 + 10 * 3200);
 });
 
 test('runs: alone by the ticket, in a room also by the time its game has lasted', async () => {

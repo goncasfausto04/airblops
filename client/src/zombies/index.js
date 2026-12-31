@@ -4,8 +4,8 @@
  * The usual shape of the genre, in an original setting, at night: every round
  * more zombies climb over the railings or barriers, stagger out of doors or
  * crawl up through holes in the road (each map's places are in places/).
- * Shooting them earns points (10 a hit, more for a kill, most for a knife or
- * a headshot); points buy guns off the wall racks, rolls of the loot crate,
+ * Killing them earns points (most for a knife or a headshot, the same with
+ * every gun; hits alone pay nothing); points buy guns off the wall racks, rolls of the loot crate,
  * perks, an overhaul of your gun at the bench, and clearing the debris that
  * closes the paid areas (the upper floors and the bus's upper deck on the
  * bridge; the jet bridge and the A350 at the airport). Zombies sometimes drop
@@ -80,7 +80,7 @@ import { Horde } from './horde.js';
 import { draw, hideAll, initModels, newLook, raycastZombies, zombiesNear } from './model.js';
 import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from './powerups.js';
 import { placesFor } from './places/index.js';
-import { PERKS, POWERUPS, POWERUP_KINDS, SPAWN_JITTER, SPAWN_START, ZM, spawnDelay, zombiesInRound } from './rules.js';
+import { PERKS, POWERUPS, POWERUP_KINDS, SPAWN_JITTER, SPAWN_START, ZM, ammoPrice, killPoints, spawnDelay, zombiesInRound } from './rules.js';
 import { hideBodies, initBodies, markBodies } from './bodies.js';
 import { addGun, clearGuns, gunInView, guns, initGuns, removeGun, restingPlace, updateGuns } from './guns.js';
 import { Spectate } from './spectate.js';
@@ -660,13 +660,12 @@ function updateInventory(dt) {
 // ---------------------------------------------------------------------------
 const raycast = (o, d, maxDist) => (Z.on ? raycastZombies(Horde.list, o, d, maxDist) : null);
 
-let lastGun = null;   // a guest's last hit, for a kill whose zombie is already gone
+let last = null;   // a guest's last hit ({ gun, tier }), for a kill whose zombie is already gone
 
 /** A hit by the local player. Returns true if it killed (known at once only on the host). */
 function damage(z, dmg, zone, gun) {
   if (!Z.on || !z || z.dead || !Z.host || Z.phase === 'over') return false;
   const head = zone === 'head';
-  gain(ZM.hitPoints);
   if (isHost()) {
     const killed = Horde.damage(z, instakill() ? z.hp + 1 : dmg);
     if (killed) zombieDied(z, 'self', zone, gun);
@@ -674,7 +673,7 @@ function damage(z, dmg, zone, gun) {
     return killed;
   }
   z.anim.flinch = 1;
-  z.lastGun = lastGun = gun;   // the host only tells us that we killed it
+  z.lastGun = gun; last = { gun, tier: z.tier };   // the host only tells us that we killed it
   send('hit', { to: Z.host, id: z.id, n: Math.round(Math.min(dmg, 9e6)), kind: zone });
   UI.hitmarker(head, false); Sfx.play(head ? 'headshot' : 'hit');
   return false;
@@ -710,7 +709,7 @@ function blast(pos, radius, dmg, skip = null, gun = 'frag') {
 function zombieDied(z, killer, zone, gun) {
   if (z.tier !== 3) Sfx.play('z_die', { pos: z.pos });
   maybeDrop(z);
-  if (killer === 'self') credit(zone, gun);
+  if (killer === 'self') credit(zone, gun, z.tier);
   send('die', { id: z.id, by: killer === 'self' ? selfId() : killer, kind: zone || 'body' });
   if (z.tier === 3) burst(z, killer, gun);
 }
@@ -735,11 +734,11 @@ function burst(z, killer, gun) {
   });
 }
 
-function credit(zone, gun) {
+function credit(zone, gun, tier) {
   Progress.kill(gun, zone === 'head', 'zombie');
   Z.kills++; P.kills = Z.kills;
   if (zone === 'head') Z.headshots++;
-  gain(ZM.killPoints[zone] ?? ZM.killPoints.body);
+  gain(killPoints(zone, tier === 3));
   UI.hitmarker(zone === 'head', true);
   Sfx.play('kill');
 }
@@ -800,7 +799,6 @@ function pick(id, kindHint, who) {
 // ---------------------------------------------------------------------------
 // Stations: racks, perks, the crate, the bench, doors
 // ---------------------------------------------------------------------------
-const ammoPrice = (rack, slot) => (slot.up ? Math.max(2500, rack.price * 2) : Math.round(rack.price / 2));
 const perkPrice = (id) => (id === 'wind' && !solo() ? PERKS.wind.coopPrice : PERKS[id].price);
 const ownerName = (key) => (key === 'self' ? 'Your' : `${peerName(key)}'s`);
 
@@ -812,7 +810,7 @@ function stationText(st) {
     case 'rack': {
       const r = st.rack, slot = Player.findWeapon(r.id);
       if (!slot) return `${useKey()} · Buy ${wname(r.id)} · ${r.price}`;
-      return Player.ammoFull(slot) ? `${wname(r.id)}: ammo full` : `${useKey()} · Ammo for ${wname(r.id)} · ${ammoPrice(r, slot)}`;
+      return Player.ammoFull(slot) ? `${wname(r.id)}: ammo full` : `${useKey()} · Ammo for ${wname(r.id)} · ${ammoPrice(r, slot.up)}`;
     }
     case 'perk': {
       const m = st.machine;
@@ -858,7 +856,7 @@ function interact() {
 function buyRack(r) {
   const slot = Player.findWeapon(r.id);
   if (slot) {
-    if (Player.ammoFull(slot) || !spend(ammoPrice(r, slot))) return;
+    if (Player.ammoFull(slot) || !spend(ammoPrice(r, slot.up))) return;
     Player.fillAmmo(slot);
     UI.toast(`Ammo for the ${wname(r.id)}`);
     return;
@@ -994,7 +992,7 @@ function onNet(from, msg) {
       const z = Horde.byId(msg.id);
       if (z && z.tier === 3 && !z.burst) { Horde.kill(z); burst(z, msg.by); }   // even if a snapshot said dead first
       else if (z && !z.dead) { Horde.kill(z); Sfx.play('z_die', { pos: z.pos }); }
-      if (msg.by && msg.by === selfId()) credit(msg.kind, z?.lastGun ?? lastGun);
+      if (msg.by && msg.by === selfId()) credit(msg.kind, z?.lastGun ?? last?.gun, z ? z.tier : last?.tier);
       break;
     }
     case 'drop':

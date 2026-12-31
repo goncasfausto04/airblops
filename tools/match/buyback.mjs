@@ -4,7 +4,7 @@
  *
  *   node match/buyback.mjs [outdir]     pictures in tools/out/buyback
  *
- * Rui bleeds out upstairs on the bridge: no offer with too few points or from far away; Ana pays 2000 once, even
+ * Rui bleeds out upstairs on the bridge: no offer with too few points or from far away; Ana pays once, even
  * pressing twice; Rui is up where he fell, on that floor, with a pistol and nothing else. Paying for someone who is
  * already back, or who leaves before answering, gives the points back. A new round still brings the dead back for
  * nothing. Exits 1 on a failure or page error.
@@ -13,10 +13,12 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { ZM } from '../../client/src/zombies/rules.js';
 import { openGame, outDir, sleep } from '../lib/game.mjs';
 
 const dir = outDir('buyback', process.argv[2]);
 fs.mkdirSync(dir, { recursive: true });
+const PRICE = ZM.buyBack, LEFT = 5000 - PRICE;
 const PORT = Number(process.env.BUYBACK_PORT || 8798), SERVER = `http://localhost:${PORT}`;
 const scratch = fs.mkdtempSync(path.join(os.tmpdir(), 'airblops-buyback-'));
 // (its own small environment: never the real database or password)
@@ -95,17 +97,17 @@ await b.shot('1-out');
 await a.points(5000); await sleep(300);
 check(!/Bring back/.test((await a.state()).prompt), 'no offer from 3.5 m away');
 await a.shot('2-marker');
-await a.put(...near, [fell[0], fell[2]]); await a.points(1990);
+await a.put(...near, [fell[0], fell[2]]); await a.points(PRICE - 10);
 sa = await a.until((s) => /Bring back/.test(s.prompt), 3000);
-check(/Bring back Rui_Teste · 2000/.test(sa.prompt), `the offer: ${sa.prompt}`);
+check(sa.prompt.includes(`Bring back Rui_Teste · ${PRICE}`), `the offer: ${sa.prompt}`);
 await a.shot('3-offer');
 await a.use(); await sleep(500);
 sa = await a.state(); sb = await b.state();
-check(sa.points === 1990 && sb.dead, 'with 1990 points nothing happens');
+check(sa.points === PRICE - 10 && sb.dead, `with ${PRICE - 10} points nothing happens`);
 await a.points(5000); await a.use(2);
 sb = await b.until((s) => !s.dead, 3000); await sleep(300);
 sa = await a.until((s) => !s.mate.dead, 3000);
-check(sa.points === 3000, `pressed twice, paid once (${sa.points} left of 5000)`);
+check(sa.points === LEFT, `pressed twice, paid once (${sa.points} left of 5000)`);
 check(!sb.dead && !sb.down && !sb.death && Math.hypot(sb.pos[0] - fell[0], sb.pos[2] - fell[2]) < 0.8 && Math.abs(sb.pos[1] - fell[1]) < 0.3, `Rui is up where he fell, on that floor (${sb.pos.map((v) => v.toFixed(1))})`);
 check(sb.guns.join() === 'usp,m9' && sb.perks === 0 && sb.hp === 100, `with ${sb.guns.join(', ')}, ${sb.hp} health and ${sb.perks} perks`);
 await b.shot('4-back'); await a.shot('5-back');
@@ -118,9 +120,9 @@ await a.until((s) => /Bring back/.test(s.prompt), 3000);
 await b.get(() => { window.__late = 1000; });
 await a.use(); await sleep(300);
 const spent = (await a.state()).points;
-sa = await a.until((s) => s.points === 3000, 3000);
+sa = await a.until((s) => s.points === LEFT, 3000);
 await b.get(() => { window.__late = 0; });
-check(spent === 1000 && sa.points === 3000, `already back: ${spent} after paying, ${sa.points} after his answer`);
+check(spent === LEFT - PRICE && sa.points === LEFT, `already back: ${spent} after paying, ${sa.points} after his answer`);
 await a.get(() => { const p = window.airblops.Net.matchPeers()[0]; delete p.dead; p.dead = false; });
 
 // A new round brings the dead back for nothing
@@ -129,7 +131,7 @@ await Promise.all(both.map((p) => p.get(() => { window.airblops.S.admin.freeze =
 await a.get(() => { if (window.airblops.Zombies.isHost()) window.airblops.Zombies.admin.round(5); });
 await b.get(() => { if (window.airblops.Zombies.isHost()) window.airblops.Zombies.admin.round(5); });
 sb = await b.until((s) => !s.dead, 20000);
-check(!sb.dead && (await a.state()).points === 3000, 'a new round brings him back for nothing');
+check(!sb.dead && (await a.state()).points === LEFT, 'a new round brings him back for nothing');
 await Promise.all(both.map((p) => p.get(() => { const A = window.airblops; A.S.admin.freeze = true; A.Horde.reset(); A.Player.setGod(false); })));
 
 // He leaves before answering
@@ -140,8 +142,8 @@ await b.get(() => { window.__mute = true; });
 await a.use(); await sleep(300);
 const held = (await a.state()).points;
 await b.browser.close();
-sa = await a.until((s) => s.points === 3000, 20000);
-check(held === 1000 && sa.points === 3000, `he leaves: ${held} after paying, ${sa.points} once he is gone`);
+sa = await a.until((s) => s.points === LEFT, 20000);
+check(held === LEFT - PRICE && sa.points === LEFT, `he leaves: ${held} after paying, ${sa.points} once he is gone`);
 
 const errors = both.flatMap((p) => p.errors.map((e) => `${p.name}: ${e}`));
 errors.forEach((e) => console.log('page error:', e));

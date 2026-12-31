@@ -8,14 +8,14 @@
  *
  * It is a limit, not a proof: a run that took its time looks the same whoever played it.
  */
-import { BREAK_TIME, FIRST_BREAK, SPAWN_JITTER, SPAWN_START, spawnDelay, zombieHealth, zombiesInRound } from '../../shared/zombies.js';
+import { BREAK_TIME, FIRST_BREAK, KABOOM_POINTS, KILL_POINTS, MAX_DROPS, SPAWN_JITTER, SPAWN_START, killPoints, spawnDelay, zombiesInRound } from '../../shared/zombies.js';
 
 /** Kept back for the honest: a server that was asleep hears of the start late. */
 const GRACE_SECONDS = 90;
-/** Points for one zombie: the best kill, and 10 per bullet at 10 damage each (some have more health), all doubled. */
-const pointsPerZombie = (round) => 2 * (130 + zombieHealth(round) * 1.2);
+/** The most one zombie can pay: a bloater killed the best way, under Double Points. */
+const POINTS_PER_ZOMBIE = 2 * Math.max(...Object.keys(KILL_POINTS).map((zone) => killPoints(zone, true)));
 /** A round's Kabooms, doubled. */
-const BONUS_PER_ROUND = 4 * 2 * 400;
+const BONUS_PER_ROUND = MAX_DROPS * 2 * KABOOM_POINTS;
 
 export function minRunSeconds(round) {
   let t = FIRST_BREAK;
@@ -29,7 +29,7 @@ export function judgeRun(run, { seconds, players = 1 }) {
   for (let r = 1; r <= run.round; r++) {
     const n = zombiesInRound(r, players);
     zombies += n;
-    points += n * pointsPerZombie(r) + BONUS_PER_ROUND;
+    points += n * POINTS_PER_ZOMBIE + BONUS_PER_ROUND;
   }
   return { round: run.round, score: Math.min(run.score, Math.round(points)), kills: Math.min(run.kills, Math.ceil(zombies * 1.1) + 10) };
 }

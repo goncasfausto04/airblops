@@ -6,7 +6,7 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-31', title: 'Make your own loadouts, and Mk II guns on teammates', notes: [
+  { date: '2026-12-31', title: 'Make your own loadouts, Mk II guns on teammates and zombies money', notes: [
     'Free-for-all: the six classes are gone. Make up to five loadouts of your own: main gun, pistol, perk, body type and three of the four killstreak rewards. Give each one a name.',
     'Everyone starts with the A320 Striker. Press New loadout to copy the one selected and change it.',
     'Every gun, perk and body type is open from level 1. Attachments still open with kills, and skins are still bought.',
@@ -15,7 +15,9 @@ export const PATCH_NOTES = [
     'Change your loadout from the pause menu, or with M while you are dead. It comes with your next spawn.',
     'Every fifth level now pays 500 credits more.',
     'Loadouts are saved in this browser, so for now they don\'t follow you to another computer.',
-    'Zombies: you now see the glowing Mk II engraving on your teammates\' overhauled guns.'
+    'Zombies: you now see the glowing Mk II engraving on your teammates\' overhauled guns.',
+    'Zombies: only kills pay now, the same with every gun: 60 for the body, 100 for the head, 130 with the knife, 50 with a blast, and 40 more for a bloater. Hits no longer pay.',
+    'Zombies: ammo costs about half of what it did, and less than that for overhauled guns. Bringing back a teammate costs 1,000 instead of 2,000.'
   ] },
   { date: '2026-12-30', title: 'Gun game, a bomb car, zombies that climb and better nights', notes: [
     'New mode, alone or with friends: Gun game. Everyone climbs the same list of nine guns, in a new order every match. Two kills give you the next gun, and the first kill with the knife at the end wins.',

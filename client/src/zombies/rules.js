@@ -20,25 +20,27 @@
  * mid-range guns, the big guns rarer, the Zephyr (an ion pistol whose bolts
  * burst round what they hit) rarest of all.
  *
- * How a round grows (its zombies, their health, the spawn times and breaks) is in shared/zombies.js, because the
+ * Only kills pay (round 151), the same for every gun and round, so the prices go by kills: about 80 points
+ * each. tools/match/money.mjs has when each thing becomes affordable.
+ *
+ * How a round grows (its zombies, their health, the spawn times and breaks) and what a kill pays are in shared/zombies.js, because the
  * server judges reported runs by it; it is passed on from here, so the game imports everything from this file.
  */
-import { BREAK_TIME, FIRST_BREAK } from '../../../shared/zombies.js';   // (not @shared: the harnesses load this file in Node)
+import { BREAK_TIME, FIRST_BREAK, KABOOM_POINTS, KILL_POINTS, MAX_DROPS } from '../../../shared/zombies.js';   // (not @shared: the harnesses load this file in Node)
 
-export { SPAWN_JITTER, SPAWN_START, spawnDelay, zombieHealth, zombiesInRound } from '../../../shared/zombies.js';
+export { SPAWN_JITTER, SPAWN_START, killPoints, spawnDelay, zombieHealth, zombiesInRound } from '../../../shared/zombies.js';
 
 export const ZM = {
   startPoints: 500,
   maxAlive: 24,                 // zombies on the map at once
   firstBreak: FIRST_BREAK, breakTime: BREAK_TIME, // seconds before round 1 / between rounds
-  hitPoints: 10,                // per bullet that hits
-  killPoints: { body: 60, limb: 60, head: 100, knife: 130, blast: 50 },
-  kaboomBonus: 400,
-  dropChance: 0.035, maxDrops: 4, dropLife: 26, powerTime: 30,
+  killPoints: KILL_POINTS,      // (a bloater pays more: killPoints())
+  kaboomBonus: KABOOM_POINTS,   // each player; the zombies it kills pay nothing
+  dropChance: 0.035, maxDrops: MAX_DROPS, dropLife: 26, powerTime: 30,
   attackRange: 1.15, attackReach: 1.7, attackDamage: 50, attackWindup: 0.42, attackTime: 0.95,
   leapRange: 1.55, leapUp: 2.7, // how far off, and how far up, they leap at a player on something they can't climb
   bleedOut: 30, reviveTime: 3, reviveTimeFast: 1.5, reviveRange: 1.9, selfRevive: 4,
-  buyBack: 2000,                // to bring back a teammate who bled out, before the next round does
+  buyBack: 1000,                // to bring back a teammate who bled out, before the next round does
   playerHp: 100, armourHp: 250,
   // bloaters: health against the round's, and the burst when one dies (falling off with distance; zombies
   // caught in it die for whoever killed the bloater, the players only hurt themselves: each client its own)
@@ -75,6 +77,8 @@ export function speedTier(round, r = Math.random()) {
 /** Reserve magazines per gun (the reserve doubles once overhauled). */
 const RESERVE_MAGS = { usp: 4, deagle: 5, mp5k: 6, m4a1: 6, aug: 7, m249: 3, awp: 6, m870: 6, zephyr: 8 };
 export const maxReserve = (wep, up = false) => Math.round(wep.magSize * (up ? 1.5 : 1) * (RESERVE_MAGS[wep.id] ?? 5) * (up ? 1.4 : 1));
+/** Filling a gun up at its rack: a quarter of its price (to the next 50), three times that once overhauled. */
+export const ammoPrice = (rack, up = false) => Math.ceil(rack.price / 200) * 50 * (up ? 3 : 1);
 export const OVERHAUL = { damage: 2, mag: 1.5, suffix: ' Mk II' };
 
 /**
