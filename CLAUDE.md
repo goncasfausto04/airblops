@@ -13,7 +13,7 @@ Browser FPS (three.js) on three original maps in Lisbon: "Ponte 25 de Abril" (wa
 
 ## Where things are written down
 - **This file:** what applies everywhere. Each area has its own `CLAUDE.md`, loaded when you work there: `client/src/` `zombies/`, `weapons/`, `player/`, `audio/`, `app/`, `world/`, `maps/` (and `maps/ponte/`, `maps/aeroporto/`; `maps/escritorio/` and `maps/oriente/` have none, their plans are in `layout.js`), `characters/`, `bots/`, `match/`, `net/`; `server/`; `tools/`. Read the area's file before changing it, even when you start from a file elsewhere.
-- **`docs/history.md`:** every round (one request each; rounds 1 to 148 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
+- **`docs/history.md`:** every round (one request each; rounds 1 to 149 so far): what changed, why, and how it was checked. Read the round an area's rules name before reworking it. Rules here say what to do; the story behind them belongs there.
 - **`todo.md`:** planned features, split into steps, one per session; the first unticked step is next. Read it before starting one; tick the step when its round is recorded, and drop a section once all its steps are done.
 - **`problems.txt`:** known bugs and things nobody has checked. Read it before working on an area it names; add a bug you notice but aren't fixing (what, where, how to see it, the date); delete an entry once it is fixed. Update it in the same piece of work, and tell the user.
 - **Skills** (Claude in `.claude/skills/`, Codex in `.agents/skills/`) — `record-round` (once the user approves a piece of work: the history entry, the docs, the commits), `verify` (which checks and harnesses a change needs, and running Vite for them), `check-sound` (judging a sound without speakers), `fit-hand` (fitting a glove pose to a gun), `admin-account` (making or removing an admin), `discord-reports` (reading what friends send with `/bug` and `/pedido`).
@@ -41,7 +41,7 @@ Reuse current findings. Use `verify` to choose checks for affected behaviour. Av
 - `server/src/`: HTTP + WebSocket relay, accounts and records (see `server/CLAUDE.md`).
 - `shared/protocol.js`: the single source of truth for message types, account paths and rules (`usernameProblem`, `passwordProblem`), `sanitizeGameMessage()`, `PROTOCOL_VERSION` and which maps each mode has (`SERVER_MAPS`, `ZOMBIES_MAPS`, `mapsFor`, `mapIn`). Both sides import it (the client through `@shared`).
 - `shared/zombies.js`: horde sizes, health, spawn gaps and breaks; the game plays by them and the server checks runs with them (the rest of the rules are in `client/src/zombies/rules.js`).
-- `shared/progress.js`: the rules of XP, levels, credits and class levels; the server pays by them and the client shows them.
+- `shared/progress.js`: the rules of XP, levels and credits (a level pays 100, every fifth 500 more); the server pays by them and the client shows them.
 - `shared/attachments.js` defines compatibility and stat effects. For a gun change, trace the affected parts through config, loadouts, first- and third-person models, poses and sound.
 - `shared/skins.js`: the skins, their levels and prices, and the guns that take one.
 - `tools/`: browser test harnesses and the glove-fitting tools (own `package.json`, not part of the build; `tools/README.md`).

@@ -34,7 +34,7 @@ Files: `models/` (one file per gun, plus `shuriken.js`, the cheat weapon (free-f
 - **Made by workers (round 123):** what `mesh-recipes.js` imports runs without a page, so no materials, textures, `document` or game state there. Test a change with workers blocked too (the page then makes them itself).
 - A change to `gloveShape` or `cuffSteps` (`glove-shape.js`) changes meshing time: keep the grid step (`h` 0.0024) and time it (about 150 ms a hand, `tools/viewmodel/glove.mjs`).
 - Hand proportions (`FINGERS`, `THUMB`, `CMC`) are a real hand's: the thumb's metacarpal about 38 mm, its base opening 60° at most, no joint bending backwards. `tools/fit/anatomy.mjs` checks every pose; run it after any fit. A change to them means fitting every weapon again.
-- Every weapon's poses belong in `PREWARM` (`poses.js`), the default class's first.
+- Every weapon's poses belong in `PREWARM` (`poses.js`), the default loadout's first.
 - The gloves' panels, seams, weave and creases are drawn per pixel by `glove-material.js` from the smooth fields `gloveFields` writes on each vertex (`gA`, `gB`), not from vertex colours, which blur at the mesh's 2.4 mm. It replaces three r128's shader chunks in `onBeforeCompile`, so a three upgrade needs it redone. In r128 a bump map uses the colour map's `uvTransform` when there is one (the sleeve's camo `repeat` sets both).
 
 ## Skins (round 77)

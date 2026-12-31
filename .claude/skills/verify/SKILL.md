@@ -6,7 +6,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 # Verify a change
 
 ## Always
-- `npm run check` from the repo root: ESLint, the server tests (94 pass, 4 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
+- `npm run check` from the repo root: ESLint, the server tests (98 pass, 4 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
 
 ## Running the browser harnesses
 - `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on 5181, unless the review server (5180) or the user's `npm run dev` (5173) is running. Vite refuses a second dev server for the same project ("Found another Vite dev process"): then point `AIRBLOPS_URL` at the running one (`http://127.0.0.1:5180`) and leave it running. Otherwise:
@@ -35,7 +35,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Gun game (`match/gungame*.js`), a bot changing gun, bots with the knife | `node --test match/gungame.test.mjs`; `match/gungame.mjs` (against bots); `match/gungame-online.mjs` if the places, the net code or the bot host changed |
-| Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`) | `match/loadouts.mjs` (40 checks: the ready-made ones as the old classes, each part alone, an edited copy); `ui/attachments.mjs` for the picker |
+| Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`, `match/my-loadouts.js`, `app/loadouts.js`) | `match/loadouts.mjs` (what each part does, an edited copy); `ui/loadouts.mjs` (the screen, saving, the picker); `ui/attachments.mjs` for the chips |
 | The bomb car, or how a drive takes over the camera and keys | `match/bomb-car.mjs` (alone, then two browsers on its own server) |
 | Melee, walls, swipes | `match/melee.mjs` |
 | A sound | the `check-sound` skill |
@@ -43,7 +43,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | A viewmodel animation or pose | `viewmodel/states.mjs` (real keys), `viewmodel/phases.mjs` (frozen frames) |
 | The Zephyr's look, flash, bolt or burst | `viewmodel/zephyr.mjs`, on HIGH and LOW (look at the pictures) |
 | Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`); moved spawns or cover, `world/spawns.mjs`; after a change to the A350's flight deck or `world/physics.js`, `world/escape.mjs` |
-| Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures (`ui/pictures.mjs` takes those and the loading screen's again, after a change to a map they show); `ui/servers.mjs` for the login, the server list or joining; `ui/progress.mjs` for levels, credits, class locks or anything that earns; `ui/armoury.mjs` for the Armoury, skins or buying |
+| Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures (`ui/pictures.mjs` takes those and the loading screen's again, after a change to a map they show); `ui/servers.mjs` for the login, the server list or joining; `ui/progress.mjs` for levels, credits or anything that earns; `ui/armoury.mjs` for the Armoury, skins or buying |
 | Keys, mouse buttons, the Controls card | `ui/keys.mjs` (31 checks) |
 | Full screen, the keyboard lock | `ui/fullscreen.mjs` in Firefox (12 checks), and with `CHROME` set (13) |
 | The boot, the menu's background work, a map's `build`, a big texture | `ui/boot.mjs` on dev and on a production build, three times each (no menu frame over 50 ms; now and then one at 51 to 58) |
