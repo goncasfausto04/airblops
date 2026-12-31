@@ -70,6 +70,7 @@ export function readyShadowMap(renderer) { if (want.size) prepare(renderer, rend
 const SIDE = { [THREE.FrontSide]: THREE.BackSide, [THREE.BackSide]: THREE.FrontSide, [THREE.DoubleSide]: THREE.DoubleSide };
 const variants = new Map();
 function depthMaterial(o) {
+  if (o.customDepthMaterial) return o.customDepthMaterial;   // (it moves its own vertices: the zombies)
   const side = SIDE[o.material.side], key = (o.isSkinnedMesh ? 's' : o.isInstancedMesh ? 'i' : 'm') + side;
   if (!variants.has(key)) variants.set(key, new THREE.MeshDepthMaterial({ side, skinning: !!o.isSkinnedMesh }));
   return variants.get(key);

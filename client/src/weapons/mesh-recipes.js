@@ -6,8 +6,10 @@
  *   cuff|side|watch[|h]   its cuff
  *   body|level            the soldiers' body and gear, near (0) or far (1)
  *   lens|level            their goggles' lens
+ *   zombie|tier|level     a kind of zombie, near (0) or far (1)
  */
 import { bodyGeometry, lensGeometry } from '../characters/soldier-shape.js';
+import { zombieGeometry } from '../zombies/shape.js';
 import { cuffSteps, gloveSteps } from './glove-shape.js';
 
 function run(it) {
@@ -19,7 +21,8 @@ const RECIPES = {
   hand: (side, pose, h) => run(gloveSteps(+side, pose, h && +h)),
   cuff: (side, watch, h) => run(cuffSteps(+side, watch === 'true', h && +h)),
   body: (level) => bodyGeometry(+level),
-  lens: (level) => lensGeometry(+level)
+  lens: (level) => lensGeometry(+level),
+  zombie: (tier, level) => zombieGeometry(+tier, +level)
 };
 export function makeMesh(key) {
   const [kind, ...args] = key.split('|');

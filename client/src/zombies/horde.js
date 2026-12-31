@@ -25,7 +25,8 @@
  *   list, reset(), alive()
  *   spawn(round, players)                       host
  *   update(dt, ctx)                             host; ctx { players: [{ key, pos, standing }], onAttack(z, player), onGroan(z) }
- *   damage(z, dmg, zone) -> killed              host
+ *   damage(z, dmg, hit) -> killed               host; hit { from, zone }: how it reacts and falls (motion.js)
+ *   react(z, dmg, hit)                          only the reaction (a guest's own hits, before the host answers)
  *   kill(z)                                     death animation (host and clients)
  *   snapshot() -> number[]                      host -> zstate
  *   applySnapshot(numbers), updateMirror(dt, onGroan)   clients
@@ -37,6 +38,7 @@ import { ZSTATE_STRIDE } from '@shared/protocol.js';
 import { Config } from '../core/config.js';
 import { World } from '../world/index.js';
 import { newLook } from './model.js';
+import * as Motion from './motion.js';
 import { placesFor } from './places/index.js';
 import { CLIMB_SPEEDS, SPEEDS, ZM, speedTier, zombieHealth } from './rules.js';
 import * as St from './stations.js';
@@ -73,7 +75,7 @@ function create(id, tier) {
     pos: new THREE.Vector3(), vel: new THREE.Vector3(), velY: 0, yaw: 0, dead: false, deathT: 0, state: 'chase',
     climb: null, scale: null, climbedAt: null, descend: null, riseT: 0, target: null, retargetT: 0, route: null, attackT: 0, hitDone: false,
     stuckT: 0, stuckPos: new THREE.Vector3(), nudge: null, nudgeT: 0, groanT: 1 + Math.random() * 4,
-    anim: { phase: Math.random() * 6, speed: 0, tier, attack: -1, climb: false, yOff: 0, fall: 0, flinch: 0 },
+    anim: { phase: Math.random() * 6, speed: 0, tier, attack: -1, climb: false, yOff: 0, fall: 0 },
     look: newLook(seeded(id), tier), hb: null,
     net: null, seen: 0
   };
@@ -521,7 +523,6 @@ function turnTo(z, yaw, dt, rate = 6) {
 function updateDead(z, dt) {
   if (z.burst) return false;   // a bloater that burst leaves no body
   z.deathT += dt;
-  z.anim.fall = Math.min(Math.PI / 2, z.anim.fall + dt * 4.2);
   if (z.pos.y > 0.01) { z.velY -= Config.PHYS.gravity * dt; z.pos.y += z.velY * dt; const r = World.resolveMovement(z.pos, 0.2, 0.4, z.velY); z.velY = r.velY; }
   if (z.deathT > 2.2) z.anim.yOff = -(z.deathT - 2.2) * 0.7;
   return z.deathT < 3.4;
@@ -531,7 +532,7 @@ function update(dt, ctx) {
   fieldBudget = 3; climbBudget = 2;
   for (let i = list.length - 1; i >= 0; i--) {
     const z = list[i], a = z.anim;
-    a.flinch = Math.max(0, a.flinch - dt * 4);
+    Motion.step(z, dt);
     if (z.dead) { if (!updateDead(z, dt)) remove(z); continue; }
     if ((z.groanT -= dt) <= 0) { z.groanT = groanGap(z); ctx.onGroan?.(z); }
     let speed = 0;
@@ -607,7 +608,7 @@ function update(dt, ctx) {
       move(z, dt, 0);
     }
     a.speed = Math.hypot(z.vel.x, z.vel.z);
-    a.phase += dt * (a.speed * 2.7 + 0.4);
+    Motion.cadence(z, dt);
   }
   separate();
 }
@@ -634,10 +635,12 @@ function separate() {
 // Damage and death
 // ---------------------------------------------------------------------------
 /** Host: apply damage. Returns true if this killed the zombie. */
-function damage(z, dmg) {
+const react = (z, dmg, hit) => Motion.react(z, { ...hit, power: dmg / z.maxHp });
+
+function damage(z, dmg, hit) {
   if (!z || z.dead) return false;
+  react(z, dmg, hit);
   z.hp -= dmg;
-  z.anim.flinch = 1;
   if (z.hp > 0) return false;
   kill(z);
   return true;
@@ -680,6 +683,8 @@ function applySnapshot(arr) {
       z.pos.set(x / 10, y / 10, zz / 10); z.yaw = yaw / 100;
     }
     z.net = { x: x / 10, y: y / 10, z: zz / 10, yaw: yaw / 100, flags };
+    // (hurt by someone else: a guest's own hits showed at once)
+    if (hp < z.hp && Motion.lastHit(z) > 0.35) react(z, z.hp - hp);
     z.hp = hp; z.maxHp = Math.max(z.maxHp, hp);
     z.seen = t;
     if (flags & 32) kill(z);
@@ -694,7 +699,7 @@ function applySnapshot(arr) {
 function updateMirror(dt, onGroan) {
   for (let i = list.length - 1; i >= 0; i--) {
     const z = list[i], a = z.anim, n = z.net;
-    a.flinch = Math.max(0, a.flinch - dt * 4);
+    Motion.step(z, dt);
     if (z.dead) { if (!updateDead(z, dt)) remove(z); continue; }
     if (!n) continue;
     const px = z.pos.x, pz = z.pos.z, k = Math.min(1, dt * 12);
@@ -707,7 +712,7 @@ function updateMirror(dt, onGroan) {
     a.speed += (sp - a.speed) * Math.min(1, dt * 8);
     a.climb = !!(n.flags & (4 | 16));
     if (n.flags & 8) { if (a.attack < 0) a.attack = 0; a.attack = Math.min(1, a.attack + dt / ZM.attackTime); } else a.attack = -1;
-    a.phase += dt * (a.speed * 2.7 + 0.4);
+    Motion.cadence(z, dt);
     if ((z.groanT -= dt) <= 0) { z.groanT = groanGap(z); onGroan?.(z); }
   }
 }
@@ -729,4 +734,4 @@ function adopt() {
   nextId = list.reduce((m, z) => Math.max(m, z.id + 1), nextId);
 }
 
-export const Horde = { list, reset, alive, spawn, update, damage, kill, snapshot, applySnapshot, updateMirror, adopt, byId };
+export const Horde = { list, reset, alive, spawn, update, damage, kill, snapshot, applySnapshot, updateMirror, adopt, byId, react };

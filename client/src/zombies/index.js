@@ -77,7 +77,7 @@ import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { Horde } from './horde.js';
-import { draw, hideAll, initModels, newLook, raycastZombies, zombiesNear } from './model.js';
+import { draw, hideAll, initModels, modelsMade, modelsReady, newLook, raycastZombies, zombiesNear } from './model.js';
 import { addDrop, clearDrops, drops, initDrops, removeDrop, updateDrops } from './powerups.js';
 import { placesFor } from './places/index.js';
 import { PERKS, POWERUPS, POWERUP_KINDS, SPAWN_JITTER, SPAWN_START, ZM, ammoPrice, killPoints, spawnDelay, zombiesInRound } from './rules.js';
@@ -132,7 +132,7 @@ function init(s) {
 // ---------------------------------------------------------------------------
 function start() {
   P = S.player;
-  World.warm(bodies);   // (before the first of them walks in; the menu has done most of it already)
+  modelsReady().then(() => World.warm(bodies));   // (before the first of them walks in; the menu has done most of it already)
   St.buildStations(scene, World.mapId(), places());
   Object.assign(Z, {
     on: true, phase: 'wait', round: 0, left: 0, toSpawn: 0, breakT: 0, spawnT: 0,
@@ -663,16 +663,16 @@ const raycast = (o, d, maxDist) => (Z.on ? raycastZombies(Horde.list, o, d, maxD
 let last = null;   // a guest's last hit ({ gun, tier }), for a kill whose zombie is already gone
 
 /** A hit by the local player. Returns true if it killed (known at once only on the host). */
-function damage(z, dmg, zone, gun) {
+function damage(z, dmg, zone, gun, from = P.pos) {
   if (!Z.on || !z || z.dead || !Z.host || Z.phase === 'over') return false;
   const head = zone === 'head';
   if (isHost()) {
-    const killed = Horde.damage(z, instakill() ? z.hp + 1 : dmg);
+    const killed = Horde.damage(z, instakill() ? z.hp + 1 : dmg, { from, zone });
     if (killed) zombieDied(z, 'self', zone, gun);
     else { UI.hitmarker(head, false); Sfx.play(head ? 'headshot' : 'hit'); }
     return killed;
   }
-  z.anim.flinch = 1;
+  Horde.react(z, dmg, { from, zone });
   z.lastGun = gun; last = { gun, tier: z.tier };   // the host only tells us that we killed it
   send('hit', { to: Z.host, id: z.id, n: Math.round(Math.min(dmg, 9e6)), kind: zone });
   UI.hitmarker(head, false); Sfx.play(head ? 'headshot' : 'hit');
@@ -701,7 +701,7 @@ function blast(pos, radius, dmg, skip = null, gun = 'frag') {
   const r = radius + 0.4;
   _a.copy(pos); _a.y += 0.35;
   zombiesNear(Horde.list, pos, r).forEach(({ zombie, dist }) => {
-    if (zombie !== skip && World.lineClear(_a, zombie.hb.body[1])) damage(zombie, dmg * Math.pow(Math.max(0, 1 - dist / r), 0.6), 'blast', gun);
+    if (zombie !== skip && World.lineClear(_a, zombie.hb.body[1])) damage(zombie, dmg * Math.pow(Math.max(0, 1 - dist / r), 0.6), 'blast', gun, pos);
   });
 }
 
@@ -730,7 +730,7 @@ function burst(z, killer, gun) {
   if (!isHost()) return;
   zombiesNear(Horde.list, at, R).forEach(({ zombie, dist }) => {
     if (zombie === z || zombie.dead || !World.lineClear(at, zombie.hb.body[1])) return;
-    if (Horde.damage(zombie, ZM.bloat.zombieDamage * (1 - dist / R))) zombieDied(zombie, killer, 'blast', gun);
+    if (Horde.damage(zombie, ZM.bloat.zombieDamage * (1 - dist / R), { from: at, zone: 'blast' })) zombieDied(zombie, killer, 'blast', gun);
   });
 }
 
@@ -985,7 +985,7 @@ function onNet(from, msg) {
     case 'hit': {
       if (!isHost()) break;
       const z = Horde.byId(msg.id);
-      if (z && !z.dead && Horde.damage(z, instakill() ? z.hp + 1 : msg.n)) zombieDied(z, from, msg.kind);
+      if (z && !z.dead && Horde.damage(z, instakill() ? z.hp + 1 : msg.n, { from: Net.peers.get(from)?.pos, zone: msg.kind })) zombieDied(z, from, msg.kind);
       break;
     }
     case 'die': {
@@ -1113,7 +1113,7 @@ function showcase(poses) {
   if (Z.on) return;
   if (!poses) { hideAll(); return; }
   poses.forEach((p, i) => {
-    const z = posed[i] || (posed[i] = { pos: new THREE.Vector3(), yaw: 0, look: null, hb: null, anim: { yOff: 0, fall: 0, flinch: 0, climb: false } });
+    const z = posed[i] || (posed[i] = { pos: new THREE.Vector3(), yaw: 0, look: null, hb: null, anim: { yOff: 0, fall: 0, climb: false } });
     if (!z.look || z.look.tier !== (p.tier || 0)) z.look = newLook(seeded(i * 7 + 3), p.tier || 0);
     z.pos.set(p.x, p.y || 0, p.z);
     z.yaw = p.yaw;
@@ -1132,6 +1132,6 @@ export const Zombies = {
   init, active: () => Z.on, start, leave, update, raycast, damage, meleeTarget, blast, hurt, interact, onNet,
   dropWeapon, toggleInventory, placeWeapon,
   groundGuns: () => guns.map((g) => ({ weapon: g.weapon, mag: g.mag, up: g.up, pos: g.pos.toArray() })),
-  scoreboard, results, minimapDots, showcase, warm: (until) => World.warm(bodies, until), screaming: () => caller ? 1 : 0, admin,
+  scoreboard, results, minimapDots, showcase, warm: (until) => modelsMade() && World.warm(bodies, until), screaming: () => caller ? 1 : 0, admin,
   isHost: () => isHost()
 };
