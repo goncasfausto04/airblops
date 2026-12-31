@@ -25,6 +25,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
 | What zombies pay, zombies prices, ammo | `match/money.mjs` (when things are affordable, every gun paid the same) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
+| How zombies look, walk, swing, react to hits or fall | `match/zlooks.mjs` (look at the sheets), then `match/kinds.mjs` and `match/melee.mjs`; if the bodies changed, `match/flicker.mjs zombies` and `ui/pictures.mjs --save` for the pictures with zombies |
 | Zombies zones, doors, racks, crate spots, entries, or cover near them | `match/zones.mjs <map>` (every area sealed until its door is bought; exits 1 on a wrong place) |
 | How zombies climb or follow a player up high (`climbSpot`, `routePlan`, `stepUp`, `leap`, routes), or something new players can stand on | `match/highspots.mjs <map>`, doors shut and `DOORS=open` (safe spots: only the ones `problems.txt` lists) |
 | Zombies perk machines | `match/perks.mjs <map> <quality> <perk>` on both maps (price, effect, flicker; look at the pictures) |

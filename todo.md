@@ -21,7 +21,7 @@ More realistic, no flickering, and as fast as before or faster. Keep LOW playabl
 ### Models and maps
 
 - [ ] **1. The rest of the vehicles and cover.** The bus, trucks and army truck are still boxy.
-- [ ] **2. Soldiers and zombies.** The zombies look blocky.
+- [ ] **2. Soldiers.**
 - [ ] **3. Airport and office detail pass.**
 
 Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflections, water caustics and rim light. They cost too much or wouldn't show here. The tone curve stays our own, not ACES, to keep shaded places readable.
@@ -68,11 +68,6 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
 - [ ] **Check the AWP and M870 again.** Round 109 weakened the AWP and strengthened the shotgun (`ZOMBIE_DAMAGE`); see how they feel on the new layouts.
 - [ ] **Scale the difficulty with the number of players.** *(playtest)* It doesn't feel harder with more people in the lobby. Today only the number of zombies grows (+50% per extra player, `zombiesInRound`); health, spawn delay and the limit of 24 alive stay the same.
 - [ ] **Spawn zombies in hordes.** *(playtest)* They should mostly arrive in groups instead of one at a time.
-
-### Looks
-
-- [x] **Teammates see the Mk II look.** The last step of the overhaul work (rounds 113, 117 and 118). Put the look on the soldiers' guns too: one row per gun in `MK2` in `weapons/skins.js`. First confirm what is sent today; a new player-state field means bumping `PROTOCOL_VERSION`.
-- [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
 
 ## 4. Bots and multiplayer
 

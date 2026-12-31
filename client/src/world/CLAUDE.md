@@ -28,6 +28,7 @@ Files: `index.js` (the `World` facade and the map slots), `batching.js` (static 
 - **What the volume counts:** every still, solid, lit mesh. Something that moves needs `userData.noLight`. A glowing material lights its surroundings unless `userData.glow = 0`; one dimmed at night gives both strengths in `userData.shine`.
 - **`GREY` (0.6)** takes most of the colour out of bounced light. Without it wood and stone dye a whole room brown.
 - **A scene of its own** (viewmodel, menu pictures, a tool's studio) calls `World.lightFrom(camera, near, open)` in its `onBeforeRender`, or it is lit from wherever the last scene was seen.
+- **A material that moves its own vertices** (the zombies') needs a `customDepthMaterial` on its mesh, or its shadow stays in the rest pose (`sun-shadows.js`).
 - **Shadows of still things are drawn once.** After moving, hiding or removing a still caster (a door, a debris pile), call `World.staleShadows()`.
 - **Night's fill light:** `MOODS.night.sky` and `ground` are all that a side turned from the moon gets. Too low and crates and trucks turn into black shapes; too blue and wood looks like metal. Keep `lowLit.sky` at least as light, since LOW has no flashlight. After a change, retake the saved night pictures (`tools/ui/pictures.mjs --save`).
 - **Stars** (`makeSky`): never let one be drawn narrower than a pixel, or it flickers as the player turns. `STARS` is how many, `bright` how strong.
