@@ -17,6 +17,7 @@ Files: `index.js` (the `World` facade and the map slots), `batching.js` (static 
 - **Maps are slots:** everything a map builds lives in its slot; game code reads the active map through `World`. Switch maps only with `World.useMap` (never mid-match outside `Match.start`/`leave`).
 - **Static batches (round 87)** use world-space boxes for an extra visibility check. Keep moving meshes and shadow casters out of that check. Restore visibility after the render so deck hiding and map tools still work. Draw the sky at far depth after opaque scenery and before transparent effects.
 - Use `topSurface` for a floor covering when the sides and underside have a different material. Keep `floorSurface` and upward-facing hits consistent. Acoustic probes must leave the shared raycast hit intact because a bot still needs it after playing its shot.
+- For grenade sounds, `collideSphere` records the strongest inward speed and surface in the optional contact object across substeps. Use velocity along the contact normal so a fast skim along the floor stays quiet.
 - Keep sunlight probes separate from bullet tests. A fixed glass facade passes sunlight and stops shots. Use boolean probes to preserve the shared raycast hit.
 
 ## Light and surfaces (round 107)
