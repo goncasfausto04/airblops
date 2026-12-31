@@ -88,7 +88,7 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
 
 ### Looks
 
-- [ ] **Teammates see the Mk II look.** The last step of the overhaul work (rounds 113, 117 and 118). Put the look on the soldiers' guns too: one row per gun in `MK2` in `weapons/skins.js`. First confirm what is sent today; a new player-state field means bumping `PROTOCOL_VERSION`.
+- [x] **Teammates see the Mk II look.** The last step of the overhaul work (rounds 113, 117 and 118). Put the look on the soldiers' guns too: one row per gun in `MK2` in `weapons/skins.js`. First confirm what is sent today; a new player-state field means bumping `PROTOCOL_VERSION`.
 - [ ] **Zombie movement.** Vary gait, timing, hit reactions, staggering and falls.
 
 ## 4. Bots and multiplayer
