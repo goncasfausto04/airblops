@@ -8,7 +8,7 @@ Who asked: *(playtest)* friends, on 2026-12-22; *(friends)* friends, later, adde
 |---|---|---|
 | 1 | [Graphics](#1-graphics) | Vehicles, characters, maps and light effects. **Next up** |
 | 2 | [Guns](#2-guns) | Models, handling and wallbangs |
-| 3 | [Zombies](#3-zombies) | Slower money, barricades, new layouts, difficulty and looks |
+| 3 | [Zombies](#3-zombies) | Barricades, new layouts, difficulty and looks |
 | 4 | [Bots and multiplayer](#4-bots-and-multiplayer) | Smarter bots, smoother players |
 | 5 | [Sound](#5-sound) | Every sound redone, one family at a time |
 | 6 | [Performance ideas](#6-performance-ideas) | Only when a measurement shows the need |
@@ -39,23 +39,6 @@ Not planned: full-screen bloom, screen-space ambient occlusion, mirrored reflect
 
 ## 3. Zombies
 
-### Slower money: kills pay, hits don't
-
-Asked for on 2026-12-29: money still comes too fast, and a weak gun earns much more than a strong one. Every bullet that hits pays 10 (`hitPoints` in `zombies/rules.js`) on top of the kill, so the more bullets a zombie takes, the more it pays, and it gets worse every round as their health grows. Worked out from the rules, with body shots only:
-
-| | One zombie, round 1 | Round 10 | Round 20 | Alone, earned by the end of round 10 |
-|---|---|---|---|---|
-| MP5K | 100 | 280 | 480 | 24,400 |
-| M4A1 | 100 | 250 | 410 | 21,600 |
-| AWP | 70 | 90 | 110 | 10,000 |
-
-Buying everything that matters in the station (both doors, the four perks, two overhauls, an M4A1) costs about 21,500. This needs no new layouts, so it can be done at any time, before the barricades if possible.
-
-- [ ] **1. Only kills pay.** Take out the points per hit. A kill pays the same with every gun and in every round: first try today's 60 for the body, 100 for the head, 130 for the knife and 50 for a blast. That gives about 7,600 by the end of round 10 with body shots and 12,300 with headshots, so aiming well is what earns more, not a weak gun. Damage without a kill shows the hit marker but no points.
-- [ ] **2. Co-op.** With only kills paying, whoever lands the last bullet takes it all. Decide with the user: nothing for the others (simplest), or a small assist, for example 20 for anyone who did at least a third of the damage. The host already knows who hit what, but an assist would need a message (bump `PROTOCOL_VERSION`).
-- [ ] **3. Make the prices make sense.** Set them by the round in which they should be affordable, not one by one. First idea: a first gun in rounds 1 to 2, the first door by round 4, the first perk by round 6 or 7, the first overhaul around round 10 to 12, and everything not before round 18 to 20. Check the starting 500, doors, wall guns, crate (950), perks, overhaul (5,000), buying back a teammate (2,000), Kaboom (400 for everyone) and Double Points against that. Bloaters have 2.5 times the health: they should pay a bit more than a walker.
-- [ ] **4. Check it.** Add a harness that prints points per zombie and per round for every gun, and fails if a weaker gun earns more. Lower the server's limit on a run's points to match (`pointsPerZombie` in `server/src/runs.js`, which still counts 10 a bullet) and its tests. Change the briefing's "Hits and kills pay" and the patch notes. Then play it alone and with friends. Old records keep their points: the table goes by round first.
-
 ### Start small and win ground
 
 Like the zombies in Call of Duty: start shut in a small place, hold and repair its barricades, and pay to open more of the map as the rounds go on. The Oriente already works this way (round 142), except for the barricades. The airport will start inside the A350 and the bridge inside one of the houses. Use our own layouts, names and barricades, never a copy of an existing map.
@@ -71,7 +54,7 @@ Do the steps in order, and leave the final balance ("Difficulty" below) until th
 - [ ] **3. Barricades you can rebuild.** Asked for again on 2026-12-29, "like in COD zombies": boarded windows that some of the zombies come through. On all three maps, with our own look and names. Before building, agree which windows on each map. In steps:
   - **a. One window that works, in the Oriente,** since its zones exist. Look first at the command post on the south platform, and at the burnt intercity's boarded windows. A window has six planks. A zombie walks up to it outside, tears off a plank every second or two, and climbs in once they are all gone. A few can work at one window; the rest wait behind. Someone standing right against it can be hit through the gaps, and players can shoot out through them.
   - **b. Only some come that way.** Give entries a new kind, `window`, beside `climb`, `walk` and `rise`, with `zone` like the others. Set their share (first try: about half the round), so the other ways in still matter and nobody can hold the map by watching windows. An open window lets zombies in without stopping.
-  - **c. Rebuilding.** Hold the use key near a window to put the planks back one at a time (about a second each), as long as no zombie is climbing through. Each plank pays 10, up to a limit per round (first try: 50, more in later rounds), so it helps when you are broke but can't be farmed. Do this after "Only kills pay", so the numbers are set once.
+  - **c. Rebuilding.** Hold the use key near a window to put the planks back one at a time (about a second each), as long as no zombie is climbing through. Each plank pays 10, up to a limit per round (first try: 50, more in later rounds), so it helps when you are broke but can't be farmed. Kills pay about 80 each (round 151).
   - **d. Online.** The host decides when a plank goes or comes back. Send each change as an event, give newcomers the state of every window (`syncNewcomers`), keep it when the host leaves, and bump `PROTOCOL_VERSION`. Two people repairing one window must not both be paid for the same plank.
   - **e. Feel.** Planks that crack, fall and are nailed back, each with its sound, and a warning when a window behind you is being torn open. Perhaps a power-up that rebuilds every window. No new lights, and one draw call per map for the planks if possible.
   - **f. The rest.** Windows for the Oriente's other platforms; the airport's and the bridge's come with their layouts (steps 4 and 5).

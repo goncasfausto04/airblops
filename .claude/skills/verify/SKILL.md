@@ -23,6 +23,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | The soldiers (`characters/`) | `characters/studio.mjs` and look at the pictures; `characters/holes.mjs` (40 cases ok) if a mesh changed; `characters/hitboxes.mjs` against the version before if the rig or `motion.js` changed |
 | Anything in a match | `match/botmatch.mjs ponte` and `aeroporto` (no page errors; draw calls); `MODE=ZM` for zombies |
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
+| What zombies pay, zombies prices, ammo | `match/money.mjs` (when things are affordable, every gun paid the same) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
 | Zombies zones, doors, racks, crate spots, entries, or cover near them | `match/zones.mjs <map>` (every area sealed until its door is bought; exits 1 on a wrong place) |
 | How zombies climb or follow a player up high (`climbSpot`, `routePlan`, `stepUp`, `leap`, routes), or something new players can stand on | `match/highspots.mjs <map>`, doors shut and `DOORS=open` (safe spots: only the ones `problems.txt` lists) |
