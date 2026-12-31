@@ -8,7 +8,8 @@
 export const PATCH_NOTES = [
   { date: '2026-12-31', title: 'Make your own loadouts, Mk II guns on teammates and zombies money', notes: [
     'Free-for-all: the six classes are gone. Make up to five loadouts of your own: main gun, pistol, perk, body type and three of the four killstreak rewards. Give each one a name.',
-    'Everyone starts with the A320 Striker. Press New loadout to copy the one selected and change it.',
+    'Everyone starts with the A320 Striker, and it can be changed too. Press New loadout to copy the one selected.',
+    'Edit loadout has its own screen: see each gun, perk, body and reward up close, compare it with what you have, and click to put it in.',
     'Every gun, perk and body type is open from level 1. Attachments still open with kills, and skins are still bought.',
     'Four body types: Light, Regular, Sturdy and Heavy. The more health, the slower you run.',
     'Everyone carries 2 frags, or 3 with the Danger close perk.',

@@ -12,6 +12,8 @@
  *           of the bridge's Bravo post, or the map's ZM_MENU)
  *   'ar'    the arena briefing: as 'mp', in the office, with the first of the arena's guns
  *   'gg'    the gun game briefing: as 'mp', on the chosen map, with the knife the list of guns ends with
+ *   'edit'  the Edit loadout screen: a gun (or none, only the dark sheet, behind a perk or reward) as in the Armoury, but where the loadout screen's operator stands, on the same
+ *           map (a match's too, while dead)
  *   'gun'   the Armoury: one gun in the hangar (without the squad), side on and swaying; the player can turn it
  *
  * In a match none of it shows, and the match's own field of view and exposure
@@ -25,7 +27,7 @@
  * API
  *   placeMenuOperators(scene)   once at boot: the hangar's squad;  squadGuns() -> the guns it carries
  *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gg' | 'gun'
- *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came)
+ *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came); gun null: none
  *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back (photos.js)
  *   setBackdropMap(id)          the map the loadout screen and the briefings show (the chosen map; null: not known yet)
@@ -57,7 +59,7 @@ const frames = new Map();            // keep long guns steady as attachments cha
 let veil = null;                     // the dark sheet between that gun and the room, so the gun stands out
 let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
-const UP = new THREE.Vector3(0, 1, 0);
+const UP = new THREE.Vector3(0, 1, 0), _turn = new THREE.Quaternion();
 
 /** The loadout screen's operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
 const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
@@ -97,6 +99,14 @@ export function placeMenuOperators(scene) {
 /** Where the Armoury's camera stands and looks, and how much of the window's width the gun takes (between the columns). */
 const GUN_SPOT = { cam: [0.3, 1.5, 6.4], look: [0.12, 1.62, 0], fov: 30, width: 0.4 };
 
+/** The dark sheet behind the gun, made when it is first needed. */
+function makeVeil() {
+  if (veil) return;
+  veil = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.MeshBasicMaterial({ color: 0x07080a, transparent: true, opacity: 0, depthWrite: false, fog: false }));
+  veil.visible = false;
+  S.three.scene.add(veil);
+}
+
 /** The Armoury's gun, hung before the camera by its middle, as far away as its length needs. */
 function showGun() {
   const key = `${gunId}|${Weapons.lookKey(gunLook)}`;
@@ -119,10 +129,6 @@ function showGun() {
     S.three.scene.add(g);
     guns.set(key, g);
   }
-  if (!veil) {
-    veil = new THREE.Mesh(new THREE.PlaneGeometry(14, 10), new THREE.MeshBasicMaterial({ color: 0x07080a, transparent: true, opacity: 0, depthWrite: false, fog: false }));
-    S.three.scene.add(veil);
-  }
   if (shownGun && shownGun !== g) shownGun.visible = false;
   shownGun = g;
 }
@@ -141,6 +147,20 @@ function showModel(id) {
 const posed = () => kind === 'mp' || kind === 'ar' || kind === 'gg';
 /** Screens in the menu's own room. */
 const inHangar = () => kind === 'home' || kind === 'gun';
+
+/** Screens with one gun hanging in the middle. */
+const hung = () => kind === 'gun' || kind === 'edit';
+
+/**
+ * Where the hanging gun's camera is, how far it is turned, and how dark the sheet behind the gun gets. On the Edit screen
+ * it is the operator's camera, standing still: nothing of the map is between it and the operator.
+ */
+function gunSpot() {
+  if (kind !== 'edit') return { ...GUN_SPOT, yaw: 0, dark: 0.58 };
+  const p = spot(), turn = p.turn || 0, y = (p.y || 0) + 1.3;
+  const cam = _pos.set(0, 0, 4.8).applyAxisAngle(UP, turn), look = _look.set(0, 0, 0);
+  return { cam: [p.x + cam.x, y, p.z + cam.z], look: [p.x + look.x, y - 0.12, p.z + look.z], fov: GUN_SPOT.fov, width: 0.42, yaw: turn, dark: 0.88 };
+}
 
 /** Pick the backdrop ('home' | 'mp' | 'zm' | 'ar' | 'gg' | 'gun'); the camera glides there. */
 export function setBackdrop(next) {
@@ -169,7 +189,8 @@ export function setBackdropMap(id) {
 export function onEmptyMap(id, fn) {
   menuOperators.forEach((o) => { o.visible = false; });
   if (model) model.visible = false;
-  if (shownGun) shownGun.visible = veil.visible = false;
+  if (shownGun) shownGun.visible = false;
+  if (veil) veil.visible = false;
   World.useMap(id);
   try { return fn(); } finally { syncBackdrop(); }
 }
@@ -198,11 +219,10 @@ export function syncBackdrop() {
     if (sub) sub.textContent = inHangar() || !backdropMap ? '' : mapFor(backdropMap).NAME;
   }
   menuOperators.forEach((o) => { o.visible = menu && (kind === 'home' || (kind === 'zm' && !onSite)); });
-  if (menu && kind === 'gun') showGun();
-  if (shownGun) {
-    shownGun.visible = menu && kind === 'gun';
-    if (veil.visible !== shownGun.visible) { veil.visible = shownGun.visible; veil.material.opacity = 0; }
-  }
+  const hanging = menu && hung();
+  if (hanging) { makeVeil(); if (gunId) showGun(); }
+  if (shownGun) shownGun.visible = hanging && !!gunId;
+  if (veil && veil.visible !== hanging) { veil.visible = hanging; veil.material.opacity = 0; }
   if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : kind === 'gg' ? 'm9' : Loadouts.current().primary);
   if (model) {
     model.visible = menu && posed();
@@ -233,9 +253,10 @@ function cameraTarget(t) {
     _pos.set(z.cam[0] + Math.sin(t * 0.2) * 0.3, z.cam[1], z.cam[2] + Math.sin(t * 0.2) * 0.3);
     _look.set(...z.look);
     wantFov = 42;
-  } else if (menu && kind === 'gun') {
-    _pos.set(...GUN_SPOT.cam); _look.set(...GUN_SPOT.look);
-    wantFov = GUN_SPOT.fov;
+  } else if (menu && hung()) {
+    const g = gunSpot();
+    _pos.set(...g.cam); _look.set(...g.look);
+    wantFov = g.fov;
   } else if (menu) {
     // In front of the squad, drifting slowly from side to side
     const s = Math.sin(t * 0.16);
@@ -281,19 +302,24 @@ export function menuCamera(ms) {
     model.userData.rig.head.rotation.y = Math.sin(t * 0.37) * 0.25;
     model.rotation.y = spot().yaw + (spot().turn || 0) + Math.sin(t * 0.21) * 0.06;
   }
-  if (shownGun && shownGun.visible) {
-    // Side on, the muzzle to the right; where it hangs depends only on GUN_SPOT, so it stays put while the camera glides
+  if (veil?.visible) {
+    const { cam, look, dark } = gunSpot();
+    _pos.set(...cam); _look.set(...look).sub(_pos).normalize();
+    veil.position.copy(_pos).addScaledVector(_look, 4.2);   // (behind the longest gun, before everything in the room)
+    veil.lookAt(_pos);
+    veil.material.opacity += (dark - veil.material.opacity) * k;
+  }
+  if (shownGun?.visible) {
+    // Side on, the muzzle to the right; where it hangs depends only on gunSpot(), so it stays put while the camera glides
     turned *= Math.exp(-dt * (Math.abs(turned) > Math.PI ? 1 : 0.35));
-    const { cam, look, fov, width } = GUN_SPOT;
+    const { cam, look, fov, width, yaw } = gunSpot();
     const { length, height } = shownGun.userData.frame;
     const viewHeight = Math.max(length / (width * camera.aspect), height / 0.72);
     const away = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
     _pos.set(...cam); _look.set(...look).sub(_pos).normalize();
     shownGun.position.copy(_pos).addScaledVector(_look, away);
-    veil.position.copy(_pos).addScaledVector(_look, 4.2);   // (behind the longest gun, before everything in the room)
-    veil.lookAt(_pos);
-    veil.material.opacity += (0.58 - veil.material.opacity) * k;
     shownGun.rotation.set(0.1, -Math.PI / 2 + 0.2 + Math.sin(t * 0.4) * 0.3 + turned, 0);
+    if (yaw) shownGun.quaternion.premultiply(_turn.setFromAxisAngle(UP, yaw));   // (side on to a camera that is turned itself)
   }
   if (zm) {
     Zombies.showcase(zmSpot().poses.map(([x, z, tier, y = 0], i) => ({

@@ -37,7 +37,7 @@ const shot = (name) => page.screenshot({ path: `${dir}/${String(++n).padStart(2,
 const click = async (sel, wait = 700) => { await page.click(sel); await sleep(wait); };
 const text = (id) => page.evaluate((id) => { const e = document.getElementById(id); return e.hidden ? '' : e.innerText.replace(/\s+/g, ' ').trim(); }, id);
 const ffaScreen = async () => { await click('#play-sp'); await click('#mode-mp', 1200); };
-const home = async () => { for (let i = 0; i < 3 && await page.evaluate(() => document.getElementById('lobby').dataset.screen) !== 'start'; i++) await click('#btn-back'); };
+const home = async () => { for (let i = 0; i < 6 && await page.evaluate(() => document.getElementById('lobby').dataset.screen) !== 'start'; i++) await click('#btn-back'); };
 /** Play a free-for-all from the menu: `seconds` long, `kills` with the M4A1 (every 4th a headshot), then end it. */
 async function match(kills, seconds, { cheat = false } = {}) {
   await ffaScreen();
@@ -59,8 +59,8 @@ const toMenu = async () => { await click('#btn-menu', 1200); await home(); };
 await shot('guest');
 check(await text('progress-card') === '', 'a guest sees no progress card');
 await ffaScreen();
-await click('#class-list [data-act="new"]');
-check(await page.evaluate(() => [...document.querySelectorAll('#class-detail [data-pick]')].every((b) => !b.disabled)) && !/level/i.test(await text('scr-mp')), 'a guest has every gun open, whatever the level');
+await click('#class-detail [data-act="edit"]', 700); await click('[data-slot-open="primary"]');
+check(await page.evaluate(() => { const all = [...document.querySelectorAll('#edit-list [data-choice]')]; return all.length === 6 && all.every((b) => !b.disabled); }) && !/level/i.test(await text('scr-edit')), 'a guest has every gun open, whatever the level');
 await home();
 await match(5, 100);
 check(/guest/.test(await text('res-progress')), `the results tell a guest (${await text('res-progress')})`);

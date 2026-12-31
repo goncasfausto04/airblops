@@ -27,6 +27,7 @@
  *   setDriving(on)              at the bomb car's controls (match/bomb-car.js): P.driving, the soldier stands
  *                               still in the stance he had, and the camera and HUD are the car's
  *   currentWeapon(), currentSlot(), slotSize(slot)
+ *   perkOf(what)                a number a perk changes, for the perk we have (PERK_NUMBERS)
  *   hasPerk(id)                 the loadout's perk (free-for-all only: elsewhere P.loadout is null, so there is none)
  *   Zombies: setupZombies(), giveWeapon(id, up), removeWeapon(n), findWeapon(id), ownedWeapons(),
  *            ammoFull(slot), fillAmmo(slot), refillAmmo(), setDowned(on), fullSize(id, up),
@@ -43,7 +44,7 @@ import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
 import { Keybinds } from '../core/keybinds.js';
-import { bodyOf, copyLoadout, fragsOf, sameLoadout } from '../core/loadouts.js';
+import { bodyOf, copyLoadout, fragsOf, perkNumber, sameLoadout } from '../core/loadouts.js';
 import { S, isLive } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
@@ -115,6 +116,7 @@ function createState() {
 const P = Object.assign(S.player, createState());
 
 const hasPerk = (id) => P.loadout?.perk === id;
+const perkOf = (what) => perkNumber(P.loadout?.perk, what);
 const currentSlot = () => P.slots[P.activeSlot];
 const currentWeapon = () => { const s = currentSlot(); return s ? s.wep || Config.WEAPONS[s.id] : Config.WEAPONS.m4a1; };
 const overdrive = () => S.game.clock < P.overdriveUntil;
@@ -169,7 +171,7 @@ function equipCurrent() {
   const slot = currentSlot();
   // (an overhauled gun keeps the skin it had, with the Mk II engraving over it)
   Viewmodel.equip(slot.id, slot.look || (slot.up ? { ...Armoury.look(slot.id), mk2: true } : undefined));
-  P.drawDur = hasPerk('marathon') ? 0.24 : 0.38;
+  P.drawDur = perkOf('draw');
   P.drawTimer = P.drawDur;
   P.adsProgress = 0;
   P.slideLocked = !!(currentWeapon().pistol && slot.mag === 0);
@@ -398,7 +400,7 @@ function startReload() {
   const slot = currentSlot(), wep = currentWeapon();
   if (wep.isMelee || wep.thrown || slot.mag >= slotSize(slot) || slot.reserve === 0) return;
   P.inspectTimer = 0;
-  const mult = (hasPerk('sleight') ? 0.75 : 1) * (overdrive() ? 0.78 : 1) * (P.perks.has('hands') ? 0.5 : 1);
+  const mult = perkOf('reload') * (overdrive() ? 0.78 : 1) * (P.perks.has('hands') ? 0.5 : 1);
   P.reloading = true; P.reloadFlags = {}; P.reloadEmpty = slot.mag === 0;
   if (wep.shellReload) {
     P.shellPhase = 'start'; P.shellTimer = 0.24; P.shellDur = wep.reloadTime * mult; P.shellWasEmpty = slot.mag === 0;
@@ -472,7 +474,7 @@ function fire(carry = 0) {
   if (wep.pistol) { P.slideKick = 1; if (slot.mag === 0) P.slideLocked = true; }
 
   // Bolt / pump cycle after the shot; auto-reload when empty
-  if (wep.boltAction) startAction('bolt', hasPerk('steady') ? 0.88 : 1.0);
+  if (wep.boltAction) startAction('bolt', perkOf('bolt'));
   else if (wep.pumpAction) startAction('pump', 0.56);
   if (slot.mag === 0 && !wep.boltAction && !wep.pumpAction) {
     setTimeout(() => { if (isLive() && currentSlot() === slot && slot.mag === 0) startReload(); }, 260);
@@ -772,7 +774,7 @@ function updateMovement(dt, wep) {
   if (wantSprint && crouchKey && !P.sliding && P.sprinting && !P.crouchHeld) {
     const hs = Math.hypot(P.vel.x, P.vel.z) || 1;
     P.sliding = true;
-    P.slideTimer = hasPerk('marathon') ? 0.95 : 0.75;
+    P.slideTimer = perkOf('slide');
     P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs);
     P.slideSpeed = Math.max(hs, 7 * (zombies() ? ZM.playerSpeed : 1)) * 1.35;
     Sfx.play('slide');
@@ -858,7 +860,7 @@ function updateMovement(dt, wep) {
     if (step !== P.stepCount) {
       P.stepCount = step;
       const volume = P.prone ? 0.038 : P.crouching ? 0.05 : P.sprinting ? 0.15 : 0.09;
-      Sfx.play('footstep', { surface: World.floorSurface(P.pos), crawl: P.prone, volume: volume * (hasPerk('silence') ? 0.42 : 1) });
+      Sfx.play('footstep', { surface: World.floorSurface(P.pos), crawl: P.prone, volume: volume * perkOf('steps') });
     }
   }
   const strafe = walking ? U.clamp((dx * _right.x + dz * _right.z) / (dt * base), -1, 1) : 0;
@@ -920,7 +922,7 @@ function updateWeapon(dt, wep, slot, shiftKey) {
   P.starT = Math.max(0, P.starT - dt);
   if (P.drawTimer > 0) P.drawTimer = Math.max(0, P.drawTimer - dt);
   const wantAds = P.ads && !P.sprinting && !P.reloading && P.action !== 'bolt' && !wep.isMelee && P.drawTimer <= 0.12 && P.throwT <= 0;
-  const adsRate = (1 / wep.adsTime) * (hasPerk('steady') ? 1.3 : 1) * (overdrive() ? 1.15 : 1);
+  const adsRate = (1 / wep.adsTime) * perkOf('aim') * (overdrive() ? 1.15 : 1);
   P.adsProgress = U.clamp(P.adsProgress + (wantAds ? 1 : -1.4) * adsRate * dt, 0, 1);
   // Full auto keeps its real rate at any frame rate: the part of the frame after the shot came due
   // is taken off the next cooldown (otherwise a 30 fps player fires an M4 ~18% slower)
@@ -946,7 +948,7 @@ function updateWeapon(dt, wep, slot, shiftKey) {
   const scoped = wep.isSniper && P.adsProgress > 0.8;
   const holding = scoped && shiftKey && P.breath > 0 && P.breathOut <= 0;
   if (holding) P.breath -= dt;
-  else P.breath = Math.min(hasPerk('steady') ? 6 : 4, P.breath + dt * 0.8);
+  else P.breath = Math.min(perkOf('breath'), P.breath + dt * 0.8);
   if (scoped && shiftKey && P.breath <= 0 && P.breathOut <= 0) P.breathOut = 1.6;
   P.breathOut = Math.max(0, P.breathOut - dt);
   return { scoped, holding };
@@ -1029,7 +1031,7 @@ function updateCamera(dt, wep, move, aim) {
   // Scope sway (reduced by the Steady Aim perk, crouching and holding breath)
   let swayP = 0, swayY = 0;
   if (aim.scoped) {
-    const amp = (hasPerk('steady') ? 0.5 : 1) * (aim.holding ? 0.08 : P.breathOut > 0 ? 2.2 : 1) * (P.crouching ? 0.7 : 1);
+    const amp = perkOf('sway') * (aim.holding ? 0.08 : P.breathOut > 0 ? 2.2 : 1) * (P.crouching ? 0.7 : 1);
     swayP = (Math.sin(now * 0.9) * 0.0032 + Math.sin(now * 2.3) * 0.0012) * amp;
     swayY = (Math.sin(now * 0.63 + 1) * 0.0038 + Math.cos(now * 1.7) * 0.0012) * amp;
   }
@@ -1124,7 +1126,7 @@ function update(dt) {
 
 export const Player = {
   reset, loadout, chooseLoadout, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
-  look, setAds, setFiring, stopActions, setDriving, currentWeapon, currentSlot, hasPerk, slotSize,
+  look, setAds, setFiring, stopActions, setDriving, currentWeapon, currentSlot, hasPerk, perkOf, slotSize,
   setupZombies, setupArena, setupGunGame, setStepGun, giveWeapon, fullSize, slotFor, takeWeapon, dropWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive
 };

@@ -17,7 +17,7 @@
     linear-gradient(180deg, rgba(6, 7, 9, 0.75) 0, rgba(6, 7, 9, 0) 120px),
     linear-gradient(0deg, rgba(6, 7, 9, 0.9) 0, rgba(6, 7, 9, 0) 42%),
     linear-gradient(90deg, rgba(6, 7, 9, 0.55) 0, rgba(6, 7, 9, 0) 60%); }
-.lobby[data-screen="mp"] .lobby-scrim, .lobby[data-screen="ar"] .lobby-scrim, .lobby[data-screen="gg"] .lobby-scrim, .lobby[data-screen="armoury"] .lobby-scrim {
+.lobby[data-screen="mp"] .lobby-scrim, .lobby[data-screen="ar"] .lobby-scrim, .lobby[data-screen="gg"] .lobby-scrim, .lobby[data-screen="armoury"] .lobby-scrim, .lobby[data-screen="edit"] .lobby-scrim {
   background:
     linear-gradient(180deg, rgba(6, 7, 9, 0.75) 0, rgba(6, 7, 9, 0) 120px),
     linear-gradient(0deg, rgba(6, 7, 9, 0.92) 0, rgba(6, 7, 9, 0) 30%),
@@ -195,6 +195,7 @@
 .class-item .ci-name { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
 .class-item .ci-hp { font: 700 18px/1 var(--font-display); }
 .class-item .ci-hp small { font-size: 11px; color: var(--faint); margin-left: 2px; letter-spacing: 0.08em; }
+.class-item.on .ci-hp small { color: var(--muted); }
 .class-item .ci-meta { grid-column: 2 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .class-item:disabled { cursor: not-allowed; }
@@ -215,11 +216,10 @@
 
 .class-detail { background: var(--scrim); border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .cd-head h3 { font-size: 40px; margin-top: 6px; }
-.cd-slot { font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); }
 .stat { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; font: 500 13px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .stat i { display: block; height: 6px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
 .stat i b { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--accent) 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); background-size: calc(100% * 100 / var(--w, 100)) 100%; }
-/* A gun's attachments on the loadout card: one row of chips a slot, and a link to the Armoury */
+/* A gun's attachments on the Edit loadout screen: one row of chips a slot, and a link to the Armoury */
 .cd-weapon { position: relative; }
 .cd-custom { position: absolute; top: 0; right: 0; background: none; border: 0; padding: 2px 0 2px 8px; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); cursor: pointer; }
 .cd-custom::after { content: ' ›'; }
@@ -234,41 +234,53 @@
 .cd-pick[data-state="locked"], .cd-pick[data-state="guest"], .cd-pick[data-state="unknown"] { opacity: 0.5; }
 .cd-pick small { margin-left: 5px; font-size: 11px; color: var(--faint); }
 .cd-pick small::after { content: ' kills'; }
-/* The loadout card (app/loadouts.js): one row a part, the open one with its choices under it */
-.lo-card { gap: 6px; }
-.lo-card .cd-head h3 { margin-top: 0; }
-.lo-row { border-top: 1px solid var(--line); }
-.lo-head { display: grid; grid-template-columns: 84px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 8px 0; background: none; border: 0; text-align: left; color: var(--text); font: 700 18px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
-button.lo-head { cursor: pointer; }
-button.lo-head:hover i, button.lo-head:hover small { color: var(--text); }
-.lo-head:focus-visible, .lo-del:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.lo-head small, .lo-head em { font: 500 12px/1.2 var(--font-display); letter-spacing: 0.1em; color: var(--faint); }
-.lo-head em { letter-spacing: 0.04em; }
-.lo-head i { font-style: normal; color: var(--accent); }
-.lo-body { display: flex; flex-direction: column; gap: 7px; padding-bottom: 10px; }
-.lo-note { font-size: 12px; line-height: 1.35; color: var(--muted); }
-.lo-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
-.lo-pick.four { grid-template-columns: repeat(4, 1fr); }
-.lo-pick .cd-pick { padding: 6px 3px; font-size: 14px; text-align: center; }
-.lo-pick .cd-pick b { display: block; font-size: 17px; }
-.lo-pick .cd-pick span { display: block; font-size: 11px; letter-spacing: 0.02em; color: var(--muted); }
-.lo-pick svg { display: block; width: 26px; height: 26px; margin: 0 auto 2px; }
-.lo-pick .cd-pick:disabled { cursor: default; }
-.lo-pick .cd-pick:disabled:not([aria-pressed="true"]) { opacity: 0.4; background: rgba(255, 255, 255, 0.05); color: var(--muted); }
-.lo-top { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
-.lo-top input.lo-name { width: 100%; min-width: 0; height: auto; box-sizing: border-box; padding: 5px 8px; font: 700 28px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; }
+/* The loadout card (app/loadouts.js): what is in the loadout, and Edit */
+.lo-card { gap: 0; }
+.lo-card .cd-head { margin-bottom: 12px; }
+.lo-card .cd-head h3 { margin-top: 0; overflow-wrap: anywhere; }
+.lo-row { display: grid; grid-template-columns: 84px 1fr; gap: 10px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); }
+.lo-row small { font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); }
+.lo-row b { font: 700 19px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
+.lo-row svg { width: 20px; height: 20px; margin-right: 7px; vertical-align: -4px; color: var(--accent); }
+.lo-row div > b + span { display: block; margin-top: 3px; font-size: 12px; line-height: 1.35; color: var(--muted); }
+.lo-kills { display: flex; gap: 20px; }
+.lo-kills svg { width: 24px; height: 24px; vertical-align: -6px; }
+.lo-note { display: block; font-size: 12px; line-height: 1.35; color: var(--muted); }
 .lo-new { border: 1px dashed var(--line); color: var(--accent); }
 .lo-new:disabled { opacity: 0.55; }
-.lo-copy { padding: 8px 12px; font-size: 15px; }
-.lo-del { min-width: 44px; padding: 6px 0; background: none; border: 0; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); cursor: pointer; }
-.lo-del:hover { color: var(--text); }
+.lo-edit { margin-top: 10px; padding: 11px 14px; background: var(--accent); border: 0; font: 700 19px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent-ink); cursor: pointer; }
+.lo-edit:hover { background: var(--text); }
+.lo-edit:focus-visible { outline: 2px solid var(--text); outline-offset: 1px; }
+/* The Edit loadout screen (app/loadout-edit.js) */
+.scr-edit .scr-title { font-size: 44px; overflow-wrap: anywhere; }
+.scr-edit .class-item:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.le-stat { grid-template-columns: 70px 1fr 30px; }
+.le-stat i { position: relative; }
+.le-stat u { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--text); }
+.le-stat em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
+.le-stat .up { color: #8fd694; }
+.le-stat .down { color: #ff8f7a; }
+.scr-edit .le-parts { display: block; }
+.scr-edit .cd-custom { position: static; display: block; margin-bottom: 6px; padding: 2px 0; }
+.scr-edit:not([data-gun]) { cursor: default; }
+.scr-edit .pg-row s { margin-right: 9px; font-weight: 400; color: var(--faint); }
+.le-name { width: 100%; height: auto; box-sizing: border-box; margin-bottom: 6px; padding: 5px 8px; font: 700 32px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; }
+.le-remove { align-self: flex-start; padding: 8px 2px; background: none; border: 0; font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
+.le-remove:hover { color: var(--text); }
+.le-remove:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+/* (a perk or a reward, between the columns) */
+.le-big { position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%); text-align: center; color: var(--accent); pointer-events: none; }
+.le-big > svg { display: block; width: 210px; height: 210px; margin: 0 auto; }
+.le-big b { display: block; margin-top: 14px; font: 700 30px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.04em; color: var(--text); }
+.le-big > div { display: flex; gap: 44px; }
+.le-big span svg { display: block; width: 92px; height: 92px; }
 /* The same in the pause menu: the list and the card side by side, the card scrolling on its own */
 .lo-panel { max-width: 800px; }
 .lo-cols { display: grid; grid-template-columns: 1fr 380px; gap: 16px; align-items: start; }
 .lo-cols > * { max-height: calc(100vh - 190px); overflow-y: auto; }
 @media (max-width: 760px) { .lo-cols { grid-template-columns: 1fr; } }
 /* Dead in a match, changing the loadout (menu.js setRespawnLobby): only the loadouts, their attachments and Deploy */
-.lobby[data-live] .match-opts, .lobby[data-live] .tb-right, .lobby[data-live] .cd-custom, #loadout .cd-custom { display: none; }
+.lobby[data-live] .match-opts, .lobby[data-live] .tb-right, .lobby[data-live] .cd-custom { display: none; }
 
 /* The Armoury: the gun in the middle can be dragged round */
 .scr-armoury { cursor: grab; touch-action: none; }
@@ -394,12 +406,9 @@ button.lo-head:hover i, button.lo-head:hover small { color: var(--text); }
   .match-opts .seg button { padding-top: 5px; padding-bottom: 5px; }
   .class-detail { gap: 10px; padding: 14px 16px; }
   .cd-head h3 { font-size: 30px; margin-top: 4px; }
-  .lo-card { gap: 3px; }
-  .lo-head { padding: 5px 0; }
-  .lo-body { gap: 5px; padding-bottom: 5px; }
+  .lo-card { gap: 0; }
+  .lo-row { padding: 6px 0; }
   #class-list:has(.class-item:nth-child(6)) .ci-meta { display: none; }   /* (a long list: the match options stay in view) */
-  .lo-top input.lo-name { font-size: 24px; }
-  .lo-pick .cd-pick { font-size: 13px; padding: 4px 3px; }
   /* (the stat bars two a row, to leave room for the attachments) */
   .cd-weapon { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 2px; }
   .cd-weapon > :not(.stat) { grid-column: 1 / -1; }
@@ -431,11 +440,10 @@ button.lo-head:hover i, button.lo-head:hover small { color: var(--text); }
   .class-item .ci-num { grid-row: auto; }
   .class-detail { gap: 6px; padding: 10px 14px; }
   .cd-head h3 { font-size: 24px; }
-  .lo-card { gap: 3px; }
-  .lo-head { padding: 5px 0; font-size: 16px; }
-  .lo-top input.lo-name { font-size: 22px; padding: 3px 6px; }
-  .lo-pick .cd-pick { padding: 3px; font-size: 13px; }
-  .lo-body { gap: 5px; padding-bottom: 6px; }
+  .lo-card { gap: 0; }
+  .lo-card .cd-head { margin-bottom: 6px; }
+  .lo-row { padding: 4px 0; }
+  .lo-edit { margin-top: 6px; padding: 8px 14px; }
       .stat { font-size: 11px; line-height: 1.2; }
   .cd-part, .cd-pick { font-size: 11px; }
   .map-card canvas { width: 90px; height: 64px; }
@@ -470,4 +478,5 @@ button.lo-head:hover i, button.lo-head:hover small { color: var(--text); }
   .col-left, .col-right, .scr-zm .col-left, .scr-ar .col-left, .scr-gg .col-left { width: auto; overflow: visible; }
   .deploy-bar { left: 20px; right: 20px; bottom: 16px; }
   .map-card { display: none; }
+  .le-big { position: static; transform: none; order: 1; }
 }

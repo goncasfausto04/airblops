@@ -8,7 +8,8 @@
  *   mp       free-for-all, the loadout screen (loadouts.js; singleplayer: also the map, players and bot skill)
  *   zm       zombies briefing
  *   ar       arena 1v1 briefing (singleplayer: also the bot's skill); always in the office
- *   armoury  the player's guns and their skins (armoury.js), from the start screen or a loadout card's Customize
+ *   edit     every part of one loadout, with a preview (loadout-edit.js), from the loadout screen, also while dead
+ *   armoury  the player's guns and their skins (armoury.js), from the start screen or the Edit loadout screen's Customize
  * The loadout screen and the briefings end in the deploy bar (map, who you play
  * with, Deploy). No screen waits for a map; Deploy does, behind the loading screen, when it isn't ready yet.
  *
@@ -61,6 +62,7 @@ import { dropInput, releaseLock, requestLock, setLoadoutPicker, setPause } from 
 import { canFullscreen, setFullscreen, wireFullscreen } from './fullscreen.js';
 import { openKeys, wireKeys } from './keys.js';
 import { World } from '../world/index.js';
+import { closeChoices, openEdit, wireLoadoutEdit } from './loadout-edit.js';
 import { showLoadouts, wireLoadouts } from './loadouts.js';
 import { loadMap, mapLoading, serverWait } from './loading.js';
 import { showLogin } from './login.js';
@@ -69,15 +71,15 @@ import { fetchPicture, loadingPicture, picture } from './pictures.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
-const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar', 'gg', 'armoury'];
-const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', gg: 'gg', armoury: 'gun' };
+const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar', 'gg', 'edit', 'armoury'];
+const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', gg: 'gg', armoury: 'gun' };   // (edit: loadout-edit.js picks)
 const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR', gg: 'GG' };
 const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1', gg: 'Gun game' };
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
 let play = 'sp';      // 'sp' | 'mp'
-let armouryFrom = null, armouryGun = null;   // the loadout card's Customize: the screen Back returns to, the gun to show
+let armouryFrom = null, armouryGun = null;   // the Edit loadout screen's Customize: the screen Back returns to, the gun to show
 let mode = Object.keys(PROFILE_MODE).find((m) => PROFILE_MODE[m] === Config.profile.mode) || 'ffa';
 
 const online = () => Net.mode() === 'online';
@@ -89,8 +91,8 @@ const onModeScreen = () => MODE_SCREENS.includes(screen);
 // ---------------------------------------------------------------------------
 // Navigation
 // ---------------------------------------------------------------------------
-/** Switch the menu screen. */
-function go(name, sound = true) {
+/** Switch the menu screen; edit: how the Edit loadout screen opens (openEdit). */
+function go(name, sound = true, edit = {}) {
   if (screen === 'servers' && name !== 'servers') closeServers();
   if (name !== 'armoury') armouryFrom = null;
   screen = name;
@@ -98,14 +100,15 @@ function go(name, sound = true) {
   Object.assign(lobby.dataset, { screen: name, play, mode });
   SCREENS.forEach((n) => { U.$(`scr-${n}`).hidden = n !== name; });
   lobby.toggleAttribute('data-live', S.game.lobby);
-  U.$('btn-back').hidden = name === 'start' || S.game.lobby;
+  U.$('btn-back').hidden = name === 'start' || (S.game.lobby && name !== 'edit');
   U.$('btn-back-label').textContent = play === 'mp' && onModeScreen() ? 'Leave server' : 'Back';
   syncCopy();
   if (name === 'servers') openServers(mode);
   if (name === 'armoury') { openArmoury(armouryGun ?? undefined); armouryGun = null; }   // (before the backdrop too: it says which gun hangs there)
+  if (name === 'edit') openEdit(edit);
   if (name === 'mp') showLoadouts();   // (the Armoury or a match may have changed what is on the guns)
   if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not show another map first)
-  setBackdrop(BACKDROP[name]);
+  if (name !== 'edit') setBackdrop(BACKDROP[name]);   // (Edit picks its own: a gun or the operator)
   showRoom();
   if (sound) Sfx.play('ui');
 }
@@ -134,7 +137,8 @@ function pickMode(which) {
 }
 
 function back() {
-  if (screen === 'armoury') go(armouryFrom || 'start');
+  if (screen === 'edit') { if (closeChoices()) Sfx.play('ui'); else go('mp'); }
+  else if (screen === 'armoury') go(armouryFrom || 'start', true, { keep: true });
   else if (screen === 'modes') go('start');
   else if (screen === 'servers') go('modes');
   else if (onModeScreen()) {
@@ -219,6 +223,7 @@ function onMenuKey(e) {
     return;
   }
   if (S.game.lobby) {
+    if (screen === 'edit') { if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); back(); } return; }
     // (stopped here: back in the match, the same Esc would open the pause menu)
     if (['Escape', 'Enter', 'NumpadEnter'].includes(e.code) || Keybinds.actionFor(Keybinds.codeOf(e)) === 'loadout') { e.preventDefault(); e.stopImmediatePropagation(); setRespawnLobby(false); }
     return;
@@ -388,7 +393,8 @@ function syncProgress() {
   UI.progressCard(Progress.current(), user);
   UI.matchProgress(Progress.last(), Progress.current());
   if (screen === 'armoury') syncArmoury();
-  if (S.game.phase === 'menu') setBackdrop(BACKDROP[screen]);   // (the loadout screen's operator: its gun, and the skin on it)
+  if (screen === 'edit') openEdit({ keep: true });
+  else if (S.game.phase === 'menu') setBackdrop(BACKDROP[screen]);   // (the loadout screen's operator: its gun, and the skin on it)
   showLoadouts();
 }
 
@@ -516,11 +522,11 @@ function setSettings(open) {
 // ---------------------------------------------------------------------------
 // Singleplayer match options
 // ---------------------------------------------------------------------------
-/** The loadout card's Customize link: the Armoury on that gun, and Back comes here again. */
+/** The Edit loadout screen's Customize link: the Armoury on that gun, and Back comes here again. */
 function customize(gun) {
   armouryGun = gun;
   go('armoury', false);
-  armouryFrom = 'mp';
+  armouryFrom = 'edit';
 }
 
 function wireMatchOptions() {
@@ -548,7 +554,8 @@ function wireButtons() {
   U.$('play-sp').onclick = () => pickPlay('sp');
   U.$('play-mp').onclick = () => pickPlay('mp');
   U.$('play-armoury').onclick = () => go('armoury');
-  wireLoadouts(customize);
+  wireLoadouts((naming) => go('edit', false, { naming }));
+  wireLoadoutEdit({ customize, leave: () => go('mp', false) });
   wireArmoury(() => askLogin(''));
   U.$('mode-mp').onclick = () => pickMode('ffa');
   U.$('mode-zm').onclick = () => pickMode('zm');

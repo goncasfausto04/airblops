@@ -15,17 +15,17 @@ import { U } from '../core/utils.js';
 import { html, show } from './dom.js';
 
 /*
- * Each reward: its id in Config.MATCH.streaks, its name (the loadout screen's), its icon (24 × 24, drawn in the text's colour), and
+ * Each reward: its id in Config.MATCH.streaks, its name and what it does (the loadout screens'), its icon (24 × 24, drawn in the text's colour), and
  * `until` (runs until that time), `ready` with the action that uses it, or both.
  */
 export const REWARDS = [
-  { id: 'uav', name: 'AWACS', until: (p) => p.uavUntil,   // a radar plane from above, the dish on its back
+  { id: 'uav', name: 'AWACS', desc: 'Every enemy shows on your minimap for 20 seconds.', until: (p) => p.uavUntil,   // a radar plane from above, the dish on its back
     icon: '<path d="M12 1.5c1 0 1.6 1.4 1.6 3v3.3L22.5 13v2l-8.9-2.2v5.4l3.4 2.3V22l-5-1.2L7 22v-1.5l3.4-2.3v-5.4L1.5 15v-2l8.9-5.2V4.5c0-1.6.6-3 1.6-3z"/><circle cx="12" cy="13.4" r="4.3" stroke="#0a0c0f" stroke-width="1.4"/><path d="M8.6 13.4h6.8" stroke="#0a0c0f" stroke-width="1.2"/>' },
-  { id: 'afterburner', name: 'Afterburner', until: (p) => p.overdriveUntil,   // an engine's nozzle and its flame
+  { id: 'afterburner', name: 'Afterburner', desc: 'You move, aim and reload faster for 15 seconds.', until: (p) => p.overdriveUntil,   // an engine's nozzle and its flame
     icon: '<path d="M6 2h12l-1.2 4H7.2zM7 7.2h10l1 2.6H6z"/><path fill-rule="evenodd" d="M7 11h10c.6 4.6-2.2 8-5 11.5C9.2 19 6.4 15.6 7 11zm2.8 1.6c.1 2.2 1.1 3.9 2.2 5.5 1.1-1.6 2.1-3.3 2.2-5.5z"/>' },
-  { id: 'bombcar', name: 'Bomb car', until: (p) => p.carUntil, ready: (p) => p.carReady, action: 'bombcar',   // the car from the side, its aerial up and the charge on its back
+  { id: 'bombcar', name: 'Bomb car', desc: 'Drive a small car up to an enemy and blow it up. You stand still meanwhile.', until: (p) => p.carUntil, ready: (p) => p.carReady, action: 'bombcar',   // the car from the side, its aerial up and the charge on its back
     icon: '<path d="M18.4 2.5h1.2V11h-1.2zM8.5 5h6v4h-6zM10.6 2.5h1.8V4h-1.8zM2 11.5L6 10h14.5l1.5 2v4.5H2z"/><circle cx="6.8" cy="17.3" r="3.9" stroke="#0a0c0f" stroke-width="1.2"/><circle cx="17.2" cy="17.3" r="3.9" stroke="#0a0c0f" stroke-width="1.2"/>' },
-  { id: 'airstrike', name: 'Airstrike', ready: (p) => p.airstrikeReady, action: 'airstrike',   // the A400M head on, bombs falling
+  { id: 'airstrike', name: 'Airstrike', desc: 'An A400M flies over and drops six bombs on the enemies.', ready: (p) => p.airstrikeReady, action: 'airstrike',   // the A400M head on, bombs falling
     icon: '<path d="M7.5 1.5h9v1.5h-3.7v3h-1.6V3H7.5zM1 6.5h22V8H1z"/><circle cx="12" cy="9.4" r="3.4"/><circle cx="4.5" cy="8.2" r="1.7"/><circle cx="19.5" cy="8.2" r="1.7"/><path d="M6 14l1.3 1.8v3.4L6 21l-1.3-1.8v-3.4zM12 16l1.3 1.8v3.4L12 23l-1.3-1.8v-3.4zM18 14l1.3 1.8v3.4L18 21l-1.3-1.8v-3.4z"/>' }
 ];
 

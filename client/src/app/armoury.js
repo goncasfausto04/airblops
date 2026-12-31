@@ -12,8 +12,10 @@
  *   wireArmoury(onLogin)   once; onLogin() opens the login screen
  *   openArmoury(gun?)      the screen opens: show the gun (the last one looked at if none) with what is on it
  *   syncArmoury()          the account, its level or its credits changed
- *   loadoutParts(gun)      the loadout card's chips for one gun's sight, muzzle, magazine and grip (HTML), and its
+ *   wireTurning(screen)    once: dragging the empty middle of that screen turns the gun
+ *   loadoutParts(gun)      the Edit loadout screen's chips for one gun's sight, muzzle, magazine and grip (HTML), and its
  *                          Customize link
+ *   partNames(gun)         the names of what is on that gun, for the loadout card
  *   wireLoadout(root, { changed, open })   once: clicks on those chips put a part on (then changed()),
  *                          the link calls open(gun)
  */
@@ -250,7 +252,10 @@ export function wireArmoury(onLogin) {
   });
   U.$('arm-tabs').parentElement.dataset.tab = tab;
 
-  const scr = U.$('scr-armoury');
+  wireTurning(U.$('scr-armoury'));
+}
+
+export function wireTurning(scr) {
   scr.addEventListener('pointerdown', (e) => { if (e.target === scr && e.button === 0) { scr.setPointerCapture(e.pointerId); scr.classList.add('turning'); } });
   scr.addEventListener('pointermove', (e) => { if (scr.classList.contains('turning')) turnGun(e.movementX * 0.008); });
   ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((n) => scr.addEventListener(n, () => scr.classList.remove('turning')));
@@ -280,6 +285,9 @@ function chipName(g, slot, id) {
   const w = Config.WEAPONS[g];
   return `${id ? FITS[g].mag : w.magSize} ${w.shellReload ? 'shells' : 'rounds'}`;
 }
+
+/** The names of the attachments on a gun, for the loadout card. */
+export const partNames = (g) => Object.values(Armoury.picks(g) ?? {}).filter(Boolean).map((id) => ATTACHMENTS[id].name);
 
 export function loadoutParts(g) {
   if (!Object.hasOwn(SKIN_GUNS_SET, g)) return '';

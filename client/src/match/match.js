@@ -388,7 +388,7 @@ function blastEffects(pos, radius) {
   Bots.hearNoise(pos, 50);
 }
 
-const flakJacket = () => (Player.hasPerk('flak') ? 0.5 : 1);
+const flakJacket = () => Player.perkOf('blast');
 
 /**
  * The local player's grenade or airstrike bomb went off: effects for everyone
@@ -396,7 +396,7 @@ const flakJacket = () => (Player.hasPerk('flak') ? 0.5 : 1);
  * friendly (spares us), id (our grenade's id), kind ('frag' | 'air') }.
  */
 function explosion(pos, opts = {}) {
-  const radius = opts.radius || (Player.hasPerk('danger') ? 8.5 : 7);
+  const radius = opts.radius || Player.perkOf('blastRadius');
   const damage = opts.damage || 160;
   const weaponName = opts.weaponName || 'Frag grenade';
   blastEffects(pos, radius);
