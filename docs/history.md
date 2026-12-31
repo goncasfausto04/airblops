@@ -1375,6 +1375,16 @@ explains them). Add a round here after each piece of work.
   - Old records keep their points; the table goes by round first.
   - Checked, on a copy of the last commit with only this change, since other sessions were editing: `npm run check` (98 pass, 4 skipped), `money.mjs` (nine guns, no page errors) and `buyback.mjs`. Earlier, with two browsers, a guest was paid 60, 100 and 100 (a real bloater) and its host nothing. Once, `buyback.mjs` failed to make its second account, before anything of this round; it passed when run again. Not checked: whether the pace feels right in a real game, alone or with friends.
 
+153. **Round 152.** "Make it more cod like, you can change loadouts but in a separate screen with gun/perk preview", then "remove the old way and make everything the new and let me also edit the default loadout (it should just come that way but be able to edit)".
+  - **The Edit loadout screen (`app/loadout-edit.js`, new):** slots on the left (`SLOTS`: primary, secondary, perk, body, rewards), the thing itself in the middle, its numbers on the right. Resting on a choice for 90 ms previews and compares it; a click puts it in. Guns are the Armoury's 3D gun, perks and rewards a large icon (`app/perk-icons.js`, new), a body the operator. It follows pointer moves, not `pointerover`: a list that opened under a still mouse showed whatever landed there instead of what is in the slot.
+  - **The old card is gone.** The loadout screen only picks, makes and sums up a loadout. New loadout opens Edit with the name selected. The pause menu's picker only switches loadouts; while dead, the whole editor opens.
+  - **The default can be edited.** It comes as `DEFAULT_LOADOUT`; a changed one is saved as `base` beside the player's own, and `Loadouts.reset()` drops it. Reset and Delete share one button that asks "Sure?" for 4 s.
+  - **Perk numbers in one place:** `PERK_NUMBERS` in `core/loadouts.js`, read with `Player.perkOf(what)`, so the screen can't drift from the game. No value changed.
+  - **Over a match while dead** the map can't be changed, so the gun hangs at the map's `MENU_SPOT` behind the dark sheet (`makeVeil` in `backdrop.js`).
+  - Not here yet: attachments per loadout, lethal and tactical slots, saving in the account (todo.md).
+  - New: `tools/ui/loadout-edit.mjs`. Changed for the new screen: `ui/loadouts.mjs`, `ui/attachments.mjs`, `ui/progress.mjs`.
+  - Checked, on a copy without the other sessions' unfinished work: `ui/loadout-edit` 38 ok, `ui/loadouts` 36, `ui/attachments` 56, `ui/progress` 18, `ui/armoury` 28, `ui/servers` 24, `match/loadouts` 40 (perks and bodies unchanged), `match/pistols`, `ui/tour`, `npm run check`; the two loadout screens also at 1920x1080. `ui/attachments` failed twice on aiming and swapping to the USP with the computer very busy (load 17) and passed on a quieter run. `ui/servers` needs port 8798 to itself: another session's server there made it fail.
+
 ## Verified, by round
 
   - `npm run check` passes (ESLint, 34 server tests with `node:test`, 2 skipped: the Postgres store and stats tests need `TEST_DATABASE_URL`; production build). `build:single` works.
