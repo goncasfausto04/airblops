@@ -1,6 +1,6 @@
 /**
  * A screenshot of every menu screen and in-match state, to review the interface in one go:
- * start, modes, the class screen, the zombies briefing (on both maps), the arena and gun game briefings, the controls, settings and patch notes panels, the HUD (hip,
+ * start, modes, the loadout screen, the zombies briefing (on both maps), the arena and gun game briefings, the controls, settings and patch notes panels, the HUD (hip,
  * aiming, scoreboard, pause, the controls from the pause menu, the FPS counter), the death card, the
  * results, zombies' HUD and the arena's countdown.
  *
@@ -27,8 +27,8 @@ const key = async (k, wait = 700) => { await page.keyboard.press(k); await sleep
 await sleep(1500);
 await shot('start');
 await click('#play-sp'); await shot('modes');
-await click('#mode-mp'); await onMap('ponte'); await shot('class');
-await click('#opt-map button[data-v="oriente"]'); await onMap('oriente'); await shot('class_oriente');
+await click('#mode-mp'); await onMap('ponte'); await shot('loadouts');
+await click('#opt-map button[data-v="oriente"]'); await onMap('oriente'); await shot('loadouts_oriente');
 await click('#opt-map button[data-v="ponte"]', 1500);
 await key('Escape'); await click('#mode-zm'); await onMap('ponte'); await shot('zombies_briefing');
 // the briefing on the airport (its own backdrop, map name and lines), then back to the bridge

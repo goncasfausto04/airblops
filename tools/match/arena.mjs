@@ -6,7 +6,7 @@
  * The third mode tile and its picture, the briefing, and the rounds: during the countdown nobody moves, shoots or is
  * hurt; both have the same gun; the dead bot stays down; a kill scores, both dying in the trade window and an even
  * time-up don't, more health at time-up does; ends swap, glass, health and the frag come back, health doesn't grow in
- * a round; no streak reward, no "Kill and respawn", no class change; the bot comes looking for a player who hides, upstairs too;
+ * a round; no streak reward, no "Kill and respawn", no loadout change; the bot comes looking for a player who hides, upstairs too;
  * the tenth round ends the match, and leaving or playing again starts clean. Exits 1 on a failure or page error.
  */
 import fs from 'node:fs';
@@ -128,7 +128,7 @@ check(/^2 – 1$/.test(s.score), `time up with more health wins (${s.score})`);
 await nextRound(6); await live();
 await page.keyboard.press('Escape'); await sleep(400);
 const pause = await get(() => ({ open: !document.getElementById('pause').hidden, kill: document.getElementById('btn-kill').hidden, cls: document.getElementById('btn-loadout').hidden }));
-check(pause.open && pause.kill && pause.cls, 'pause menu: no "Kill and respawn", no "Change class"');
+check(pause.open && pause.kill && pause.cls, 'pause menu: no "Kill and respawn", no "Change loadout"');
 await sleep(500); await get(() => document.getElementById('btn-resume').click()); await sleep(300);
 
 // --- the bot comes for someone who hides at their spawn

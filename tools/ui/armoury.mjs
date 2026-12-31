@@ -1,8 +1,8 @@
 /**
  * The Armoury and weapon skins against a game server this harness starts itself (port 8798, a scratch account):
  * a guest looking round, kills with the gun and credits that are missing, buying, putting on and taking off, the
- * skin on the gun in the menu and in a match, a reload, a purchase the server refuses, a server that is down, the
- * padlock on guns no open class carries, gold and diamond earned.
+ * skin on the gun in the menu and in a match, a reload, a purchase the server refuses, a server that is down,
+ * gold and diamond earned.
  *
  *   node ui/armoury.mjs [outdir] [width] [height]       defaults: tools/out/armoury 1280 720
  *
@@ -83,18 +83,11 @@ for (const id of ['password', 'confirm']) await page.type(`#acc-${id}`, PASS);
 await click('#login-submit', 2500);
 check(await screen() === 'armoury' && await button() === 'Opens after 90 kills (off)', `no kills: locked ("${await button()}")`);
 
-// Level 1: the guns of the classes still closed have a padlock, and can still be looked at
-const locks = () => page.evaluate(() => [...document.querySelectorAll('#arm-guns .locked')].map((b) => b.dataset.v).join(' '));
-check(await locks() === 'aug m249 awp m870 deagle', `padlocks at level 1 (${await locks()})`);
-await pick('awp'); await shot('locked_gun');
-check(/A350 Marksman at level 7/.test(await text('arm-lock')), `it says which class brings it ("${await text('arm-lock')}")`);
-await pick('m4a1');
-check(await page.evaluate(() => document.getElementById('arm-lock').hidden), 'an open gun has no padlock note');
+check(await page.evaluate(() => !document.querySelector('#arm-guns .locked')), 'every gun is open at level 1');
 
 // Kills with the gun without the money, then with it
 await grant(10, 100, 0, 3); await see('woodland');
 check(await button() === '150 credits short (off)', `too poor ("${await button()}")`);
-check(await locks() === 'aug m249 awp', `level 3 opens the Breacher's guns (${await locks()})`);
 await grant(120, 2000, 0, 3);
 check(await button() === 'Buy for 250 credits', `enough ("${await button()}")`);
 await click('#arm-action', 1200);
@@ -120,7 +113,7 @@ await shot('turned');
 for (const gun of ['aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'm9', 'm4a1']) { await pick(gun); if (gun === 'awp') { await see('titanium'); await shot('awp_titanium'); } if (gun === 'deagle') { await see('arctic'); await shot('deagle_arctic'); } }
 check(!errors.length, 'every gun shows');
 
-// The class screen's operator and the match carry it; what isn't looked at any more is gone
+// The loadout screen's operator and the match carry it; what isn't looked at any more is gone
 await home();
 check(await painted() === '', 'the gun is gone on the start screen');
 await click('#play-sp', 700); await click('#mode-mp', 2500);
@@ -157,7 +150,7 @@ check(/Nothing was bought/.test(await text('arm-note')) && await button() === 'B
 await shot('server_down');
 await serve();
 
-// Gold: 150 kills and 30 headshots with a gun; diamond: gold on any eight class guns
+// Gold: 150 kills and 30 headshots with a gun; diamond: gold on any eight loadout guns
 await grant(150, 0, 29); await pick('awp'); await see('gold');
 check(/29\/30 heads/i.test(await text('arm-skins')) && /Earned with kills/.test(await button()),
   `gold one headshot short ("${await button()}", "${await text('arm-desc')}")`);

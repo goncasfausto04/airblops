@@ -95,7 +95,7 @@ function frame(ms, last) {
   // (the admin panel's slow motion is for singleplayer: on a server the others' time doesn't slow)
   if (isLive() || sharedPause()) Match.update(Net.inServer() ? dt : dt * S.admin.timeScale);
   else if (S.game.phase === 'menu' || S.game.phase === 'results') { menuCamera(ms); Effects.update(dt, () => {}, null); }
-  // The class screen over a match, while dead: its camera after the match's own, and the respawn counts down in a pause too
+  // The loadout screen over a match, while dead: its camera after the match's own, and the respawn counts down in a pause too
   if (S.game.lobby) { menuCamera(ms); if (!sharedPause()) S.player.respawnTimer -= dt; }
   World.update(dt, S.three.camera);
   syncMusic();

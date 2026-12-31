@@ -170,7 +170,7 @@ export function death(info) {
   el['death-killer'].textContent = info.killer;
   el['death-detail'].textContent = info.detail;
 }
-/** Death card footer: the respawn countdown, next class and the amber bar with the loadout key, or (zombies) a note instead. */
+/** Death card footer: the respawn countdown, next loadout and the amber bar with the loadout key, or (zombies) a note instead. */
 export function deathTimer(t, nextClass, note = null) {
   show('death-loadout', !note);
   if (note) { text('death-timer', note); text('death-next', ''); return; }

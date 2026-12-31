@@ -5,11 +5,11 @@
  *   start    Singleplayer or Multiplayer, plus the account (guest card or records)
  *   modes    Free-for-all, Zombies or Arena 1v1 (tile pictures from pictures.js)
  *   servers  multiplayer only: the open servers of that mode, or open one (servers.js)
- *   mp       free-for-all class screen (singleplayer: also the map, players and bot skill)
+ *   mp       free-for-all, the loadout screen (loadouts.js; singleplayer: also the map, players and bot skill)
  *   zm       zombies briefing
  *   ar       arena 1v1 briefing (singleplayer: also the bot's skill); always in the office
- *   armoury  the player's guns and their skins (armoury.js), from the start screen or a class card's Customize
- * The class screen and the briefings end in the deploy bar (map, who you play
+ *   armoury  the player's guns and their skins (armoury.js), from the start screen or a loadout card's Customize
+ * The loadout screen and the briefings end in the deploy bar (map, who you play
  * with, Deploy). No screen waits for a map; Deploy does, behind the loading screen, when it isn't ready yet.
  *
  * Singleplayer needs no account and never touches the network. Multiplayer
@@ -21,8 +21,8 @@
  * After a match: singleplayer returns to the mode's screen; multiplayer leaves
  * the server and returns to the server list.
  *
- * While dead in free-for-all a key (the `loadout` action) opens the class screen again, over the same
- * match (S.game.lobby): Match holds the respawn, and Deploy spawns with the class and attachments picked.
+ * While dead in free-for-all a key (the `loadout` action) opens the loadout screen again, over the same
+ * match (S.game.lobby): Match holds the respawn, and Deploy spawns with the loadout and attachments picked.
  *
  * Keys: 1 / 2 / 3 pick on the start and mode screens, Esc / Backspace go back (or
  * close the Settings, Controls or Patch notes panel), Enter deploys. The 3D backdrop behind
@@ -34,9 +34,9 @@
  *   showRoom()         Net's onRoomChange: the server, its players or the connection changed
  *   afterMatch()       a match was left (Main.onMatchEnd, back on the menu)
  *   onSessionExpired() the server refused our login
- *   setRespawnLobby(open)  dead in free-for-all: the class screen over the running match, and back into it (Deploy, Esc)
+ *   setRespawnLobby(open)  dead in free-for-all: the loadout screen over the running match, and back into it (Deploy, Esc)
  *   mapOrder()         { first, last }: the maps ([id, mood]) Main gets ready on the menu, the likeliest to be played first
- *   (the level, its class locks and the progress card follow match/progress.js through Progress.onChange)
+ *   (the level, the kills that open attachments and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
 import * as THREE from 'three';
@@ -53,15 +53,15 @@ import { GUNGAME } from '../match/gungame-rules.js';
 import { Match } from '../match/match.js';
 import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
-import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
 import { cutCamera, setBackdrop, setBackdropMap, syncBackdrop } from './backdrop.js';
 import { adminAvailable, wireAdmin } from './admin.js';
-import { loadoutParts, openArmoury, syncArmoury, wireArmoury, wireLoadout } from './armoury.js';
-import { dropInput, inMatch, releaseLock, requestLock, setLoadoutPicker, setPause } from './controls.js';
+import { openArmoury, syncArmoury, wireArmoury } from './armoury.js';
+import { dropInput, releaseLock, requestLock, setLoadoutPicker, setPause } from './controls.js';
 import { canFullscreen, setFullscreen, wireFullscreen } from './fullscreen.js';
 import { openKeys, wireKeys } from './keys.js';
 import { World } from '../world/index.js';
+import { showLoadouts, wireLoadouts } from './loadouts.js';
 import { loadMap, mapLoading, serverWait } from './loading.js';
 import { showLogin } from './login.js';
 import { closePatchNotes, wirePatchNotes } from './patch-notes.js';
@@ -77,7 +77,7 @@ const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
 let play = 'sp';      // 'sp' | 'mp'
-let armouryFrom = null, armouryGun = null;   // the class card's Customize: the screen Back returns to, the gun to show
+let armouryFrom = null, armouryGun = null;   // the loadout card's Customize: the screen Back returns to, the gun to show
 let mode = Object.keys(PROFILE_MODE).find((m) => PROFILE_MODE[m] === Config.profile.mode) || 'ffa';
 
 const online = () => Net.mode() === 'online';
@@ -103,9 +103,9 @@ function go(name, sound = true) {
   syncCopy();
   if (name === 'servers') openServers(mode);
   if (name === 'armoury') { openArmoury(armouryGun ?? undefined); armouryGun = null; }   // (before the backdrop too: it says which gun hangs there)
+  if (name === 'mp') showLoadouts();   // (the Armoury or a match may have changed what is on the guns)
   if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not show another map first)
   setBackdrop(BACKDROP[name]);
-  if (viewedClass) { viewedClass = null; showClasses(); }
   showRoom();
   if (sound) Sfx.play('ui');
 }
@@ -175,7 +175,7 @@ async function deploy() {
 
 const deathView = { pos: new THREE.Vector3(), quat: new THREE.Quaternion() };   // where the death camera was
 
-/** The class screen while dead in free-for-all. The match behind it pauses in singleplayer and goes on on a server, as in the pause menu. */
+/** The loadout screen while dead in free-for-all. The match behind it pauses in singleplayer and goes on on a server, as in the pause menu. */
 export function setRespawnLobby(open) {
   const G = S.game, P = S.player, camera = S.three.camera;
   if (open === G.lobby || (open && !(G.phase === 'playing' && G.mode === 'FFA' && P.dead))) return;
@@ -382,19 +382,14 @@ function accountChanged() {
   Progress.refresh();
 }
 
-/** Show the account's level everywhere on the menu, and the classes it opens. */
+/** Show the account's level everywhere on the menu, and what depends on its kills. */
 function syncProgress() {
-  const user = !!Net.username(), prof = Config.profile;
+  const user = !!Net.username();
   UI.progressCard(Progress.current(), user);
   UI.matchProgress(Progress.last(), Progress.current());
-  // The saved class may be locked for this player (not while the account's level, or its admin flag, is still unknown)
-  if (S.game.phase === 'menu' && (!user || (Progress.current() && Net.sessionChecked())) && !Progress.unlocked(prof.classId)) {
-    Player.loadout(Config.loadoutById(Progress.classFor(prof.classId)));
-  }
   if (screen === 'armoury') syncArmoury();
-  if (S.game.phase === 'menu') setBackdrop(BACKDROP[screen]);   // (the class screen's operator: its gun, and the skin on it)
-  if (viewedClass && Progress.unlocked(viewedClass)) viewedClass = null;
-  showClasses();
+  if (S.game.phase === 'menu') setBackdrop(BACKDROP[screen]);   // (the loadout screen's operator: its gun, and the skin on it)
+  showLoadouts();
 }
 
 /** The server refused our login (Net.onSessionExpired, or the check at startup). */
@@ -519,47 +514,25 @@ function setSettings(open) {
 }
 
 // ---------------------------------------------------------------------------
-// Class screen and singleplayer match options
+// Singleplayer match options
 // ---------------------------------------------------------------------------
-let viewedClass = null;   // a locked class being looked at on the class screen
-
-
-const showClasses = () => UI.renderClasses(pickClass, { unlocked: Progress.unlocked, viewed: viewedClass, guest: online() && !Net.username(), parts: loadoutParts });
-
-/** The class card's Customize link: the Armoury on that gun, and Back comes here again. */
+/** The loadout card's Customize link: the Armoury on that gun, and Back comes here again. */
 function customize(gun) {
   armouryGun = gun;
   go('armoury', false);
   armouryFrom = 'mp';
 }
 
-function pickClass(c) {
-  Sfx.play('ui');
-  const locked = !Progress.unlocked(c.id);
-  if (locked && inMatch() && !S.game.lobby) return;
-  viewedClass = locked ? c.id : null;
-  if (S.game.lobby) {
-    if (!locked) Player.chooseLoadout(c);
-    setBackdrop('mp');
-  } else if (inMatch()) {
-    // Like the classic shooters: a new class only comes with the next spawn
-    Player.chooseLoadout(c);
-    setLoadoutPicker(false);
-    UI.banner(c.name, S.player.nextLoadout ? 'Equipped on your next spawn' : 'Your current class');
-  } else if (!locked) { Config.profile.classId = c.id; Config.saveProfile(); setBackdrop('mp'); }
-  showClasses();
-}
-
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
-  // One map choice for every mode (the class screen's and the briefings' pickers stay in step)
+  // One map choice for every mode (the loadout screen's and the briefings' pickers stay in step)
   ['opt-map', 'opt-gg-map'].forEach((id) => { U.$(id).innerHTML = mapButtons([...MAP_IDS, ...DRAFTS]); });
   U.$('opt-zmap').innerHTML = mapButtons(ZOMBIES_MAPS);
   const syncs = [];
   const pickMap = (v) => { prof.map = v; save(); syncs.forEach((f) => f(v)); showRoom(); };
   const syncZm = segmented('opt-zmap', mapIn('zm', prof.map), pickMap);
   syncs.push(segmented('opt-map', prof.map, pickMap), segmented('opt-gg-map', prof.map, pickMap), (v) => syncZm(mapIn('zm', v)));
-  // so are the number of players (the class screen's and gun game's) and the bots' skill (the arena's too)
+  // so are the number of players (the loadout screen's and gun game's) and the bots' skill (the arena's too)
   const counts = [];
   const pickPlayers = (v) => { prof.players = parseInt(v, 10); save(); counts.forEach((f) => f(v)); showRoom(); };
   counts.push(segmented('opt-players', prof.players, pickPlayers), segmented('opt-gg-players', prof.players, pickPlayers));
@@ -575,7 +548,7 @@ function wireButtons() {
   U.$('play-sp').onclick = () => pickPlay('sp');
   U.$('play-mp').onclick = () => pickPlay('mp');
   U.$('play-armoury').onclick = () => go('armoury');
-  wireLoadout(U.$('class-detail'), { changed: () => { showClasses(); syncBackdrop(); }, open: customize });
+  wireLoadouts(customize);
   wireArmoury(() => askLogin(''));
   U.$('mode-mp').onclick = () => pickMode('ffa');
   U.$('mode-zm').onclick = () => pickMode('zm');
@@ -609,7 +582,6 @@ function wireButtons() {
 export function wireMenus() {
   wireMusicToggle();
   Progress.onChange(syncProgress);
-  showClasses();
   wireMatchOptions();
   wireServers(() => go(modeScreen()), pickMode);
   wireButtons();

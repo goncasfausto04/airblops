@@ -45,7 +45,7 @@ const a = await player('Ana_Teste'), b = await player('Rui_Teste');
 
 async function run() {
   for (const p of [a, b]) {
-    await p.get(() => { window.airblops.Config.profile.classId = 'soldier'; document.getElementById('play-mp').click(); }); await sleep(300);
+    await p.get(() => { document.getElementById('play-mp').click(); }); await sleep(300);
     await p.get((mode) => document.getElementById(`mode-${mode}`).click(), MODE); await sleep(1200);
     await p.get((open) => (open ? document.getElementById('srv-create') : document.querySelector('.srv-row')).click(), p === a); await sleep(1500);
     await p.get(() => document.getElementById('btn-play').click()); await sleep(2500);

@@ -1,5 +1,5 @@
 /**
- * node match/pistols.mjs [outdir] — check the six class pairings, migrated USP picks,
+ * node match/pistols.mjs [outdir] — check a pistol of a loadout beside its primary, migrated USP picks,
  * Glock attachments, firing and the arena's stock pistols. Uses an offline profile.
  */
 import assert from 'node:assert/strict';
@@ -17,27 +17,24 @@ const storage = {
 const { browser, page, errors } = await openGame({ storage, players: 8, quality: 'LOW' });
 try {
   const pairs = await page.evaluate(() => {
-    const { Bots, Config, Player } = window.airblops;
+    const { Bots, Loadouts, Player } = window.airblops, own = Loadouts.list()[0];
     Player.setGod(true);
     return {
       bot: Bots.list.some((b) => b.weaponId === 'glock'),
-      classes: Object.fromEntries(Config.LOADOUTS.map((l) => {
-        Player.loadout(l);
-        return [l.id, Player.ownedWeapons()];
-      }))
+      owned: [['m4a1', 'usp'], ['awp', 'glock'], ['m249', 'deagle']].map(([primary, secondary]) => {
+        Player.loadout({ ...own, primary, secondary });
+        return Player.ownedWeapons().join();
+      })
     };
   });
   assert.ok(pairs.bot, 'seven bots include a Glock');
-  assert.deepEqual(pairs.classes, {
-    soldier: ['m4a1', 'usp'], scout: ['mp5k', 'glock'], sniper: ['awp', 'glock'],
-    heavy: ['m249', 'deagle'], breacher: ['m870', 'deagle'], specops: ['aug', 'usp']
-  });
-  for (const [cls, gun, skin, rounds, stock] of [['soldier', 'usp', 'woodland', 18, 12], ['scout', 'glock', 'gold', 33, 17]]) {
+  assert.deepEqual(pairs.owned, ['m4a1,usp', 'awp,glock', 'm249,deagle']);
+  for (const [gun, skin, rounds, stock] of [['usp', 'woodland', 18, 12], ['glock', 'gold', 33, 17]]) {
     await page.evaluate((id) => {
-      const { Config, Player } = window.airblops;
-      Player.loadout(Config.loadoutById(id));
+      const { Loadouts, Player } = window.airblops;
+      Player.loadout({ ...Loadouts.list()[0], secondary: id });
       Player.switchSlot(2);
-    }, cls);
+    }, gun);
     await page.waitForFunction(() => window.airblops.S.player.drawTimer <= 0);
     const before = await page.evaluate(() => {
       const { Player } = window.airblops, w = Player.currentWeapon(), s = Player.currentSlot();

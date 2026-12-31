@@ -2,7 +2,6 @@
  * Config — persisted settings and static game data
  * ------------------------------------------------------------------------ */
 import { SERVER_MAPS } from '../../../shared/protocol.js';   // (not @shared: the server's tests load this file in Node)
-import { LOADOUTS, loadoutById } from './loadouts.js';
 import { U } from './utils.js';
 
 const PROFILE_KEY = 'airblops_profile_v1';
@@ -17,7 +16,7 @@ const settings = {
   invertY: false, showFps: false, fullscreen: false, keys: {}, keyNames: {}   // keys, keyNames: core/keybinds.js
 };
 /** Profile and last menu choices (persisted). mode: 'FFA' (free-for-all) | 'GG' (gun game) | 'ZM' (zombies) | 'AR' (arena 1v1). */
-const profile = { name: 'Player_01', classId: 'soldier', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
+const profile = { name: 'Player_01', mode: 'FFA', players: 6, skill: 1, map: 'ponte' };
 
 /** Physics & movement tuning shared by the player and bots. */
 const PHYS = {
@@ -158,8 +157,6 @@ const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
   if (p) {
     const name = typeof p.name === 'string' ? p.name : p.playerName;   // older saves used playerName
     if (typeof name === 'string' && name.trim()) profile.name = name.trim().slice(0, 16);
-    const cid = p.classId || p.selectedClassId;
-    if (LOADOUTS.some((l) => l.id === cid)) profile.classId = cid;
     if (['GG', 'ZM', 'AR'].includes(p.mode)) profile.mode = p.mode;   // anything else (an old 'TDM' too) is free-for-all
     if ([4, 6, 8].includes(p.players)) profile.players = p.players;
     if ([0.75, 1, 1.3].includes(p.skill)) profile.skill = p.skill;
@@ -192,7 +189,7 @@ function damageAt(wep, dist) {
 }
 
 export const Config = {
-  settings, profile, PHYS, MATCH, WEAPONS, LOADOUTS, loadoutById, damageAt,
+  settings, profile, PHYS, MATCH, WEAPONS, damageAt,
   saveProfile: () => save(PROFILE_KEY, profile),
   saveSettings: () => save(SETTINGS_KEY, settings)
 };

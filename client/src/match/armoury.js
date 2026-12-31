@@ -24,14 +24,12 @@
  *                        'buy' | 'earn' (gold or diamond, not earned yet) | 'guest' (no account) | 'unknown' (the
  *                        server hasn't told this browser the credits yet)
  *   mastery(gun)         { gold: goldProgress, golds, of } (diamond: golds of `of` guns), or null (guest, no counts, open build)
- *   gunLock(gun)         null when one of the player's open classes carries it, else { cls, level } (the Armoury's lock)
  *   equip(gun, skin)     put an owned skin on (null: take it off); false when it isn't owned
  *   buy(gun, skin)       -> Promise<{ ok, message }>; a bought skin goes straight on the gun
  */
 import { ATTACHMENTS, cleanPicks, fits } from '@shared/attachments.js';
-import { CLASS_LEVELS, RENAMED, gunKills, renameGuns } from '@shared/progress.js';
+import { RENAMED, gunKills, renameGuns } from '@shared/progress.js';
 import { DIAMOND_GOLDS, SKINS, SKIN_GUNS, goldCount, goldProgress, ownsSkin, skinKills } from '@shared/skins.js';
-import { Config } from '../core/config.js';
 import { Net } from '../net/net.js';
 import { Progress } from './progress.js';
 
@@ -65,7 +63,7 @@ function store(key) {
 }
 const all = () => load(KEY);
 const account = () => (Net.username() || '').toLowerCase();
-/** A build without a server has no accounts and no credits: every skin is open there, as the classes are (and on the dev server). */
+/** A build without a server has no accounts and no credits: every skin is open there (and on the dev server). */
 const free = () => Net.openAll();
 
 function owns(gun, skin) {
@@ -126,20 +124,11 @@ function state(gun, skin) {
   return p.credits < SKINS[skin].price ? 'poor' : 'buy';
 }
 
-/** How far the account is towards gold on a gun, and towards diamond (gold on any eight class guns); null without counts. */
+/** How far the account is towards gold on a gun, and towards diamond (gold on any eight loadout guns); null without counts. */
 function mastery(gun) {
   const p = !free() && Net.username() ? Progress.current() : null;
   if (!p) return null;
   return { gold: goldProgress(p, gun), golds: Math.min(goldCount(p), DIAMOND_GOLDS), of: DIAMOND_GOLDS };
-}
-
-/** null when the gun is in a class open to this player (the knife always is), else { cls, level }: the first class with it. */
-function gunLock(gun) {
-  if (gun === 'm9') return null;
-  const classes = Config.LOADOUTS.filter((c) => c.primary === gun || c.secondary === gun);
-  if (!classes.length || classes.some((c) => Progress.unlocked(c.id))) return null;
-  const cls = classes.reduce((a, b) => (CLASS_LEVELS[b.id] < CLASS_LEVELS[a.id] ? b : a));
-  return { cls, level: CLASS_LEVELS[cls.id] };
 }
 
 function equip(gun, skin) {
@@ -156,4 +145,4 @@ async function buy(gun, skin) {
   return r;
 }
 
-export const Armoury = { look, equipped, state, equip, buy, picks, kills, partState, attach, mastery, gunLock };
+export const Armoury = { look, equipped, state, equip, buy, picks, kills, partState, attach, mastery };

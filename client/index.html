@@ -188,7 +188,7 @@
         </div>
         <div class="actions">
           <button id="btn-resume" class="btn primary">Resume</button>
-          <button id="btn-loadout" class="btn">Change class</button>
+          <button id="btn-loadout" class="btn">Change loadout</button>
           <button id="btn-pause-keys" class="btn">Controls</button>
           <button id="btn-kill" class="btn" title="Die now and respawn (counts as a death)">Kill and respawn</button>
           <button id="btn-admin" class="btn" hidden>Admin</button>
@@ -247,11 +247,14 @@
     </div>
   </div>
 
-  <!-- In-match class picker (opened from the pause menu): the class is equipped at the next spawn -->
+  <!-- In-match loadout picker (opened from the pause menu; src/app/loadouts.js): equipped at the next spawn -->
   <div id="loadout" class="layer center modal" hidden>
-    <div class="panel wide">
-      <div class="result-head"><h2>Change class <span class="small muted">· from your next spawn</span></h2><button id="btn-loadout-close" class="btn">Close</button></div>
-      <div id="loadout-list" class="class-list grid"></div>
+    <div class="panel wide lo-panel">
+      <div class="result-head"><h2>Change loadout <span class="small muted">· from your next spawn</span></h2><button id="btn-loadout-close" class="btn">Close</button></div>
+      <div class="lo-cols">
+        <div id="loadout-list" class="class-list"></div>
+        <div id="loadout-detail" class="class-detail lo-card"></div>
+      </div>
     </div>
   </div>
 
@@ -271,7 +274,7 @@
   </div>
 
   <!-- Main menu (src/app/menu.js): start (singleplayer or multiplayer) -> mode -> servers (multiplayer)
-       -> class screen (free-for-all) or briefing (the other modes) -> Deploy -->
+       -> loadout screen (free-for-all) or briefing (the other modes) -> Deploy -->
   <div id="lobby" class="lobby" data-screen="start" data-play="sp" data-mode="ffa">
     <div class="lobby-scrim"></div>
     <header class="topbar">
@@ -415,7 +418,6 @@
       <div class="col-right">
         <div class="class-detail arm-panel">
           <div class="cd-head"><span id="arm-category" class="eyebrow"></span><h3 id="arm-gun"></h3></div>
-          <p id="arm-lock" class="arm-lock" hidden></p>
           <div id="arm-tabs" class="seg arm-tabs" role="tablist"><button data-v="skins" role="tab">Skins</button><button data-v="parts" role="tab">Attachments</button></div>
           <div id="arm-skins" class="arm-skins arm-skin-tab"></div>
           <p id="arm-desc" class="arm-desc arm-skin-tab"></p>
@@ -428,11 +430,11 @@
       </div>
     </section>
 
-    <!-- Free-for-all: choose a class (the operator in the middle carries its gun) -->
+    <!-- Free-for-all: your loadouts (src/app/loadouts.js; the operator in the middle carries its gun) -->
     <section id="scr-mp" class="scr scr-mp" hidden>
       <div class="col-left">
         <div class="eyebrow" id="mp-eyebrow">Free-for-all</div>
-        <h2 class="scr-title">Choose class</h2>
+        <h2 class="scr-title">Loadouts</h2>
         <div id="class-list" class="class-list"></div>
         <div class="block match-opts sp-only">
           <div class="opt"><span class="label">Map</span><div id="opt-map" class="seg maps"></div></div>
@@ -441,7 +443,7 @@
         </div>
       </div>
       <div class="col-right">
-        <div id="class-detail" class="class-detail"></div>
+        <div id="class-detail" class="class-detail lo-card"></div>
       </div>
     </section>
 
@@ -500,13 +502,13 @@
           <li><b>Last step</b><span>The knife. The first to get a kill with it there wins: 19 kills in all.</span></li>
           <li><b>Knife</b><span>You always carry it. Before the last step, a knife kill doesn't move you up, but sends the victim back one gun.</span></li>
           <li><b>Time</b><span>8 minutes. If they run out, whoever is furthest up the list wins.</span></li>
-          <li><b>Equal</b><span>No classes, attachments, grenades or killstreaks. Your skins still show, and a match pays the same XP as free-for-all.</span></li>
+          <li><b>Equal</b><span>No loadouts, attachments, grenades or killstreaks. Your skins still show, and a match pays the same XP as free-for-all.</span></li>
           <li class="mp-only"><b>Bots</b><span>They fill the slots nobody takes, and climb the list too.</span></li>
         </ol>
       </div>
     </section>
 
-    <!-- Map, who you play with, and Deploy (class screen and briefings) -->
+    <!-- Map, who you play with, and Deploy (loadout screen and briefings) -->
     <footer class="deploy-bar">
       <div class="map-card">
         <canvas id="map-preview" width="400" height="286"></canvas>

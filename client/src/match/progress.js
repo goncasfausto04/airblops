@@ -26,14 +26,13 @@
  *   level()                  the account's level (1 for guests)
  *   shownLevel()             the level shown beside your name: 0 without an account or before the server answers
  *   refresh()                send what is waiting, or just read the account's progress
- *   unlocked(classId), classFor(classId)   classFor: the same class, or the first one if it is locked
  *   buy(gun, skin)           -> Promise<{ ok, message }>: buy a weapon skin (shared/skins.js) with the account's credits.
  *                            The waiting reports are sent first: the credits shown count them, the server's don't
  *   gunName(id)
  *   onChange(fn)             called when current() or last() may have changed
  */
 import { attachmentsOpened } from '@shared/attachments.js';
-import { applyReport, classUnlocked, cleanReport, emptyProgress, gunKills, levelOf } from '@shared/progress.js';
+import { applyReport, cleanReport, emptyProgress, gunKills, levelOf } from '@shared/progress.js';
 import { SKIN_GUNS, hasDiamond, hasGold, skinsOpened } from '@shared/skins.js';
 import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
@@ -146,9 +145,6 @@ const level = () => current()?.level ?? 1;
 /** The level shown beside your name (scoreboards): 0 without an account or before the server has answered. */
 const shownLevel = () => (Net.username() ? current()?.level ?? 0 : 0);
 
-/** A build without a server has no accounts, so nothing to unlock classes with: they are all open. */
-const unlocked = (classId) => Net.openAll() || classUnlocked(classId, level());
-const classFor = (classId) => (unlocked(classId) ? classId : Config.LOADOUTS[0].id);
 const gunName = (id) => Config.WEAPONS[id]?.name ?? EXTRA_GUNS[id] ?? id;
 
 function changed() { listener?.(); }
@@ -227,6 +223,6 @@ async function buy(gun, skin) {
 addEventListener('pagehide', () => end('left'));
 
 export const Progress = {
-  begin, tick, kill, round, end, last: () => ended, current, level, shownLevel, refresh, buy, unlocked, classFor, gunName,
+  begin, tick, kill, round, end, last: () => ended, current, level, shownLevel, refresh, buy, gunName,
   onChange(fn) { listener = fn; }
 };

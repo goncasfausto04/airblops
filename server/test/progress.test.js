@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import {
-  CLASS_LEVELS, LEVELS, applyReport, classUnlocked, cleanReport, emptyProgress, levelOf, rewardFor, xpForNext, xpToReach
+  BONUS_CREDITS, LEVELS, applyReport, bonusLevels, cleanReport, emptyProgress, levelOf, nextBonus, rewardFor, xpForNext, xpToReach
 } from '../../shared/progress.js';
 import { loadConfig } from '../src/config.js';
 import { checkReal, createProgress } from '../src/progress.js';
@@ -23,10 +23,14 @@ test('levels: the curve of todo.md', () => {
   for (let l = 1; l < LEVELS; l++) assert.equal(xpToReach(l + 1) - xpToReach(l), xpForNext(l));
 });
 
-test('classes open at their level; an unknown one never does', () => {
-  assert.deepEqual(Object.keys(CLASS_LEVELS).filter((id) => classUnlocked(id, 1)), ['soldier', 'scout']);
-  assert.ok(!classUnlocked('heavy', 9) && classUnlocked('heavy', 10));
-  assert.ok(!classUnlocked('nobody', 50));
+test('every fifth level pays more, once', () => {
+  assert.deepEqual([nextBonus(1), nextBonus(4), nextBonus(5), nextBonus(49), nextBonus(50)], [5, 5, 10, 50, 0]);
+  assert.deepEqual([bonusLevels(1, 4), bonusLevels(4, 5), bonusLevels(5, 6), bonusLevels(1, 50)], [0, 1, 0, 10]);
+  // One bot kill, just under a level: the kill's credits, 100 for the level, and the bonus only at a fifth one
+  const up = (level) => applyReport({ ...emptyProgress(), xp: xpToReach(level) - 1 }, cleanReport(report({ guns: { m4a1: [0, 0, 1, 0, 0, 0] } }))).progress.credits;
+  assert.equal(up(5) - up(4), BONUS_CREDITS);
+  assert.equal(up(6), up(4));
+  assert.equal(BONUS_CREDITS, 500);
 });
 
 test('what a match pays', () => {

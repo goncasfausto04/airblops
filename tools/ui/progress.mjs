@@ -1,6 +1,6 @@
 /**
- * Levels, credits and class locks against a game server this harness starts itself (port 8799, scratch accounts):
- * a guest, a new account, matches that pay, classes that open, a server that is down, admin tools.
+ * Levels and credits against a game server this harness starts itself (port 8799, scratch accounts):
+ * a guest, a new account, matches that pay, every fifth level's bonus, a server that is down, admin tools.
  *
  *   node ui/progress.mjs [outdir] [width] [height]       defaults: tools/out/progress 1280 720
  *
@@ -36,13 +36,11 @@ let n = 0;
 const shot = (name) => page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}_${name}.png` });
 const click = async (sel, wait = 700) => { await page.click(sel); await sleep(wait); };
 const text = (id) => page.evaluate((id) => { const e = document.getElementById(id); return e.hidden ? '' : e.innerText.replace(/\s+/g, ' ').trim(); }, id);
-const classes = () => page.evaluate(() => [...document.querySelectorAll('#class-list .class-item')].map((b) => `${b.querySelector('.ci-name').textContent}${b.classList.contains('locked') ? '-' : '+'}`).join(' '));
-const classId = () => page.evaluate(() => window.airblops.Config.profile.classId);
-const classScreen = async () => { await click('#play-sp'); await click('#mode-mp', 1200); };
+const ffaScreen = async () => { await click('#play-sp'); await click('#mode-mp', 1200); };
 const home = async () => { for (let i = 0; i < 3 && await page.evaluate(() => document.getElementById('lobby').dataset.screen) !== 'start'; i++) await click('#btn-back'); };
 /** Play a free-for-all from the menu: `seconds` long, `kills` with the M4A1 (every 4th a headshot), then end it. */
 async function match(kills, seconds, { cheat = false } = {}) {
-  await classScreen();
+  await ffaScreen();
   await page.evaluate(() => window.airblops.Match.start());
   await sleep(1200);
   await page.evaluate(({ kills, seconds, cheat }) => {
@@ -57,21 +55,12 @@ async function match(kills, seconds, { cheat = false } = {}) {
 }
 const toMenu = async () => { await click('#btn-menu', 1200); await home(); };
 
-// A guest whose saved class needs a level
-await page.evaluate(() => { window.airblops.Config.profile.classId = 'heavy'; window.airblops.Config.saveProfile(); });
-await page.reload({ waitUntil: 'load' });
-await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 });
-await loaded(page);
-await sleep(2500);
+// A guest: every part of a loadout is open
 await shot('guest');
 check(await text('progress-card') === '', 'a guest sees no progress card');
-await classScreen();
-check(await classId() === 'soldier', 'a locked saved class falls back to the first');
-console.log(`     ${await classes()}`);
-check((await classes()).split(' ').filter((c) => c.endsWith('-')).length === 4, 'a guest has two classes open and four locked');
-await click('#class-list .class-item:last-child');
-check(await classId() === 'soldier' && /Unlocks at level 10/i.test(await text('class-detail')), 'a locked class shows its details without being chosen');
-await shot('locked_class');
+await ffaScreen();
+await click('#class-list [data-act="new"]');
+check(await page.evaluate(() => [...document.querySelectorAll('#class-detail [data-pick]')].every((b) => !b.disabled)) && !/level/i.test(await text('scr-mp')), 'a guest has every gun open, whatever the level');
 await home();
 await match(5, 100);
 check(/guest/.test(await text('res-progress')), `the results tell a guest (${await text('res-progress')})`);
@@ -96,7 +85,7 @@ await shot('paid');
 await toMenu();
 check(/650 \/ 900 XP Credits 65/i.test(await text('progress-card')), `the card follows (${await text('progress-card')})`);
 
-// With the server down: kept, shown, sent later. Two level ups; level 3 opens the Breacher.
+// With the server down: kept, shown, sent later. Two level ups.
 server.kill(); await sleep(500);
 for (let i = 0; i < 2; i++) { await match(39, 200); if (!i) { check(/Not saved yet/.test(await text('res-progress')), `server down: kept for later (${await text('res-progress')})`); await shot('server_down'); } await toMenu(); }
 await serve();
@@ -104,28 +93,35 @@ await page.evaluate(() => window.airblops.Progress.refresh()); await sleep(1500)
 const saved = await page.evaluate(() => ({ waiting: JSON.parse(localStorage.getItem('airblops.reports')).length, me: window.airblops.Progress.current() }));
 check(saved.waiting === 0 && saved.me.level === 3, `the waiting matches are paid once it is back (level ${saved.me.level}, ${saved.me.xp} XP, ${saved.waiting} waiting)`);
 await shot('level_3');
-await classScreen();
-check((await classes()).split(' ').filter((c) => c.endsWith('+')).length === 3, `level 3 opens a third class (${await classes()})`);
-await shot('classes_level_3');
-await page.evaluate(() => document.querySelectorAll('#class-list .class-item')[2].click()); await sleep(500);
-check(await classId() === 'breacher', 'and it can be chosen');
-await home();
+
+// Level 5 pays 100 for the level and 500 more
+const poor = await page.evaluate(() => window.airblops.Progress.current());
+check(/Next bonus/i.test(await text('progress-card')), `the card says when the next bonus comes (${await text('progress-card')})`);
+let rich = poor;
+for (let i = 0; i < 6 && rich.level < 5; i++) {
+  await match(39, 200);
+  const last = await text('res-progress'), then = await page.evaluate(() => window.airblops.Progress.current());
+  if (then.level === 5) { check(/Bonus: 500 credits/i.test(last), `level 5's results name the bonus (${last})`); await shot('level_5'); }
+  rich = then;
+  await toMenu();
+}
+const byXp = Math.floor(rich.xp / 10) - Math.floor(poor.xp / 10);
+check(rich.level === 5 && rich.credits - poor.credits === byXp + 100 * (5 - poor.level) + 500, `level ${rich.level}: +${rich.credits - poor.credits} credits, ${byXp} of them from XP`);
 
 // Admin tools: nothing
 await match(10, 100, { cheat: true });
 check(/admin tools/.test(await text('res-progress')), `admin tools pay nothing (${await text('res-progress')})`);
 await toMenu();
 
-// Reloading: the level is there at once; the in-match picker doesn't offer locked classes; leaving keeps the kills
+// Reloading: the level is there at once; leaving keeps the kills
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 });
 await loaded(page);
 await sleep(2500);
-check(await classId() === 'breacher' && /Level 3/i.test(await text('progress-card')), 'a reload keeps the level and the class');
-await classScreen();
+check(/Level 5/i.test(await text('progress-card')), 'a reload keeps the level');
+await ffaScreen();
 await page.evaluate(() => window.airblops.Match.start()); await sleep(1200);
-check(await page.evaluate(() => [...document.querySelectorAll('#loadout-list .class-item')].filter((b) => b.disabled).length) === 3, 'in a match the locked classes are disabled');
-const before = saved.me.xp;
+const before = (await page.evaluate(() => window.airblops.Progress.current())).xp;
 await page.evaluate(() => { const { Match, Progress, Config } = window.airblops; Progress.tick(60); for (let i = 0; i < 4; i++) Match.onPlayerKill({ name: 'Bot' }, Config.WEAPONS.m870.name, false); Match.leave(); });
 await sleep(1500);
 check(await page.evaluate(() => window.airblops.Progress.current().xp) === before + 100, 'leaving early pays the kills only');

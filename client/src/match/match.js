@@ -66,6 +66,7 @@ import { Arena } from './arena.js';
 import { BombCar } from './bomb-car.js';
 import { GUNGAME, START, compareStandings } from './gungame-rules.js';
 import { GunGame } from './gungame.js';
+import { Loadouts } from './my-loadouts.js';
 import { Progress } from './progress.js';
 
 const P = S.player;
@@ -102,7 +103,7 @@ function start() {
   P.name = prof.name;
   Player.reset();
   if (gun) GunGame.start();
-  else Player.loadout(Config.loadoutById(Progress.classFor(prof.classId)));   // (one locked for this account: the first)
+  else Player.loadout(Loadouts.current());
   clearFlights();
   Effects.clear();
   World.resetGlass();

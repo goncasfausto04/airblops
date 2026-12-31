@@ -22,7 +22,7 @@ Nothing to install: open the link and go.
 - 🚆 **Estação do Oriente:** three platforms under the station's steel trees. Run through two trains, cross the tracks on a footbridge, and take cover behind wagons, a café and a command post. The mall, the towers and the offices round the real station stand outside.
 
 ## 🎮 What you can play
-- 🎯 **Free-for-all** against bots and friends: six classes named after aircraft (A320 Striker, A350 Marksman, Beluga Ghost…), nine weapons, a bomb car to drive at 7 kills in a row and an A400M airstrike at 9.
+- 🎯 **Free-for-all** against bots and friends: make up to five loadouts of your own (guns, perk, body type, killstreak rewards), nine weapons, a bomb car to drive at 7 kills in a row and an A400M airstrike at 9.
 - 🔫 **Gun game** against bots and friends: everyone climbs the same list of nine guns, shuffled every match. Two kills give you the next one, and the first kill with the knife at the end wins. Get knifed and you go back a gun.
 - 🥊 **Arena 1v1** in a two-level fifth-floor office over Lisbon: one life a round, the same random gun for both, first to 10. Against a friend online, or a bot.
 - 🧟 **Zombies**, on any of the three maps, at night: co-op rounds of glowing-eyed ground crew who climb up to wherever you hide. Walkers come first, then runners, screaming sprinters and bloaters that burst when they die. Buy guns off the wall, roll the loot crate (it may hold the Zephyr, an ion pistol you won't find anywhere else), grab perks and power-ups, clear the debris to reach the upper floors, the jet bridge, the A350 or the station's other platforms, and revive your mates.
@@ -43,8 +43,8 @@ These are the defaults. To change them, open **Controls** (in the menu, or from 
 | **Q · E** | lean |
 | **R · B · 1–3** | reload · last weapon · pick a weapon |
 | **F · G · N · X** | quick melee · grenade · bomb car · airstrike |
-| **V · Tab · Esc** | inspect knife · scoreboard · pause / change class |
-| **M** (when dead, free-for-all) | change loadout: class and attachments |
+| **V · Tab · Esc** | inspect knife · scoreboard · pause / change loadout |
+| **M** (when dead, free-for-all) | change loadout and attachments |
 
 In zombies, the melee key (**F**) also buys and revives wherever a prompt shows. Esc and the mouse wheel can't be changed.
 

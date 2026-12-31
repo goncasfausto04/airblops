@@ -4,7 +4,7 @@
  * Folder map (each folder holds one component; every file starts with a
  * comment describing what it owns and its API):
  *
- *   core/        utils (U), config (settings, weapon & class tables), shared
+ *   core/        utils (U), config (settings, weapons), shared
  *                state (S), keyboard state (Input), colour-management patch
  *   audio/       Web Audio and bundled gun recordings, footsteps, UI, zombies, the menu music,
  *                the zombies night's ambience, the zombies announcer (speech synthesis)
@@ -43,7 +43,7 @@
  *
  * Extending
  *   - New weapon: add an entry to Config.WEAPONS and a builder in weapons/models/.
- *   - New ready-made loadout: add an entry to LOADOUTS (core/loadouts.js) and its level to CLASS_LEVELS (shared/progress.js).
+ *   - New perk or body type: add it to PERKS or BODIES (core/loadouts.js); the loadout screen shows it.
  *   - New map:    add a folder under maps/ that calls World.B helpers and fills
  *                 spawns / pois / routes (see maps/aeroporto/), list it in maps/index.js
  *                 and in SERVER_MAPS (shared/protocol.js; a protocol version bump); for
@@ -64,6 +64,7 @@ import { S } from './core/state.js';
 import { Effects } from './effects/effects.js';
 import { BombCar } from './match/bomb-car.js';
 import { Match } from './match/match.js';
+import { Loadouts } from './match/my-loadouts.js';
 import { Progress } from './match/progress.js';
 import { Net } from './net/net.js';
 import { Player } from './player/player.js';
@@ -74,6 +75,6 @@ import { Zombies } from './zombies/index.js';
 Main.boot().then(() => {
   // Debug handle for the browser console and automated tests, there once the menu is: open the page with ?debug
   if (new URLSearchParams(location.search).has('debug')) {
-    window.airblops = { S, Config, World, Bots, BotSync, BombCar, Effects, Net, Match, Player, Progress, Zombies, Horde, Sfx, Announcer };
+    window.airblops = { S, Config, World, Bots, BotSync, BombCar, Effects, Net, Match, Loadouts, Player, Progress, Zombies, Horde, Sfx, Announcer };
   }
 });

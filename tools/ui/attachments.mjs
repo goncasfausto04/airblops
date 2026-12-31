@@ -1,9 +1,9 @@
 /**
  * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): a guest sees
- * them all locked, kills with a gun open them on that gun one by one, they show on the Armoury's gun and in hand, the class card's chips
+ * them all locked, kills with a gun open them on that gun one by one, they show on the Armoury's gun and in hand, the loadout card's chips
  * change them (and its Customize opens the Armoury on that gun, Back returning there), a free-for-all match
  * carries their numbers (the ACOG's scope view, the extended magazine, the suppressor), dying and pressing the
- * loadout key opens the class screen over the same match to change them, zombies leave them off, and
+ * loadout key opens the loadout screen over the same match to change them, zombies leave them off, and
  * logging out takes them away. It also takes a picture of every gun with everything that fits on it.
  *
  *   node ui/attachments.mjs [outdir] [width] [height]       defaults: tools/out/attachments 1280 720
@@ -150,23 +150,24 @@ check(/Nothing fits/.test(await text('arm-parts')), 'the knife takes none');
 check(!errors.length, 'every gun builds with its attachments');
 await pick('m4a1');
 
-// The class card: the same picks as chips under each gun, and Customize opens the Armoury on it
+// The loadout card: the same picks as chips under each gun, and Customize opens the Armoury on it
 const chip = (slot, id, gun = 'm4a1') => `#class-detail .cd-pick[data-gun="${gun}"][data-slot="${slot}"][data-v="${id}"]`;
 const pressed = (slot, id, gun) => page.evaluate((sel) => document.querySelector(sel)?.getAttribute('aria-pressed') ?? 'missing', chip(slot, id, gun));
 await home();
 await click('#play-sp', 700); await click('#mode-mp', 2500);
-await page.evaluate(() => [...document.querySelectorAll('#class-list .class-item')].find((b) => b.querySelector('.ci-meta').textContent.endsWith(`· ${window.airblops.Config.WEAPONS.m4a1.name}`)).click());
-await sleep(700);
-check(await screen() === 'mp' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true' && await pressed('grip', 'foregrip') === 'true', `the class card shows what is on the M4A1 (acog ${await pressed('sight', 'acog')})`);
-await shot('class_card');
+const row = async (slot) => { const sel = `#class-detail [data-row="${slot}"]`; if (await page.$eval(sel, (b) => b.getAttribute('aria-expanded')) !== 'true') await click(sel, 300); };
+await row('primary');
+check(await screen() === 'mp' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true' && await pressed('grip', 'foregrip') === 'true', `the loadout card shows what is on the M4A1 (acog ${await pressed('sight', 'acog')})`);
+await shot('loadout_card');
 await click(chip('sight', ''), 600);
 check(await pressed('sight', '') === 'true' && await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('airblops.attachments'))).every((a) => !a.m4a1?.sight)), 'a chip puts the gun\'s own sight back');
 await click(chip('sight', 'acog'), 600);
 check(await pressed('sight', 'acog') === 'true', 'and the ACOG on again');
-await click('#class-detail .cd-custom[data-gun="usp"]', 1500);
+await row('secondary'); await click('#class-detail .cd-custom[data-gun="usp"]', 1500);
 check(await screen() === 'armoury' && /\bUSP\b(?!-S)/.test(await text('arm-gun')), `Customize opens the Armoury on that gun (${await text('arm-gun')})`);
 await click('#btn-back', 1500);
-check(await screen() === 'mp', `Back goes to the class screen again (${await screen()})`);
+check(await screen() === 'mp', `Back goes to the loadout screen again (${await screen()})`);
+await row('primary');
 
 // A free-for-all match carries them
 await home();
@@ -188,23 +189,27 @@ check(wp.id === 'usp' && wp.sup && wp.mag === 18 && !wp.scope && wp.sightY !== w
 await page.evaluate(() => window.airblops.Player.setAds(true)); await sleep(700); await shot('match_pistol_ads');
 await page.evaluate(() => window.airblops.Player.setAds(false));
 
-// Alive: the loadout key does nothing, the pause menu's picker changes only the class, for the next spawn
+// Alive: the loadout key does nothing, the pause menu's picker changes the loadout, for the next spawn
 const gunInHand = () => page.evaluate(() => { const s = window.airblops.S.player.slots[1]; return { id: s.id, sight: s.look?.sight ?? null, mag: s.mag }; });
 const life = () => page.evaluate(() => { const { S, World } = window.airblops, hidden = (id) => document.getElementById(id).hidden; return { lobby: S.game.lobby, phase: S.game.phase, paused: S.game.paused, dead: S.player.dead, menu: !hidden('lobby'), hud: !hidden('hud'), card: !hidden('death'), pause: !hidden('pause'), map: World.mapId(), deaths: S.player.deaths, fov: S.three.camera.fov, wait: S.player.respawnTimer }; });
 const die = async () => { await page.evaluate(() => window.airblops.Match.suicide()); await sleep(400); };
-const pickClassOf = (gun) => page.evaluate((g) => { const { Config } = window.airblops, c = Config.LOADOUTS.find((k) => k.primary === g); [...document.querySelectorAll('#class-list .class-item')].find((b) => b.querySelector('.ci-name').textContent === c.name).click(); }, gun);
+/** A loadout of one's own with that gun; the default again for its M4A1. */
+const pickLoadoutOf = async (gun) => {
+  if (gun === 'm4a1') { await click('#class-list [data-loadout="default"]', 200); return; }
+  await click('#class-list [data-act="new"]', 200); await row('primary'); await click(`#class-detail [data-pick="primary"][data-id="${gun}"]`, 200);
+};
 await page.keyboard.press('m'); await sleep(300);
 let at = await life();
 check(!at.lobby && at.hud, 'alive, the loadout key does nothing');
 
-// Dead: the key opens the class screen over the same match, and Deploy spawns with what was picked
+// Dead: the key opens the loadout screen over the same match, and Deploy spawns with what was picked
 const before = await life();
 await die();
 check(/^M\s*Change loadout$/i.test((await text('death-loadout')).trim()), `the death card names the key ("${await text('death-loadout')}")`);
 await shot('death_card');
 await page.keyboard.press('m'); await sleep(1200);
 at = await life();
-check(at.lobby && at.menu && !at.hud && at.phase === 'playing' && at.dead && at.map === before.map, `the key opens the class screen, in the same match (${JSON.stringify(at)})`);
+check(at.lobby && at.menu && !at.hud && at.phase === 'playing' && at.dead && at.map === before.map, `the key opens the loadout screen, in the same match (${JSON.stringify(at)})`);
 check(await page.evaluate(() => ['.match-opts', '.tb-right', '#btn-back', '.cd-custom'].every((q) => [...document.querySelectorAll(`#scr-mp ${q}, .topbar ${q}`)].every((e) => !e.getClientRects().length))), 'no map or bots choice, no account buttons, no link to the Armoury');
 await shot('respawn_lobby');
 await sleep(3500);
@@ -216,20 +221,20 @@ let held = await gunInHand();
 check(!at.lobby && !at.menu && at.hud && !at.card && !at.dead && !at.paused && at.fov === 80 && at.deaths === before.deaths + 1, `Deploy goes back into the match (${JSON.stringify(at)})`);
 check(held.sight === 'holo' && held.mag === 30, `with the new attachments (${JSON.stringify(held)})`);
 await shot('respawned');
-await die(); await page.keyboard.press('m'); await sleep(400); await pickClassOf('mp5k'); await sleep(700);
-await click(chip('sight', 'reddot', 'mp5k')); await shot('respawn_lobby_class');
+await die(); await page.keyboard.press('m'); await sleep(400); await pickLoadoutOf('mp5k'); await sleep(700);
+await click(chip('sight', 'reddot', 'mp5k')); await shot('respawn_lobby_loadout');
 await page.keyboard.press('Escape'); await sleep(200);
 at = await life();
 check(!at.lobby && at.hud && !at.pause && at.dead === at.card, `Esc goes back to the match, not to the pause menu (${JSON.stringify(at)})`);
 await sleep(3500);
 held = await gunInHand();
-check(!(await life()).dead && held.id === 'mp5k' && held.sight === 'reddot', `the new class spawns with its attachments (${JSON.stringify(held)})`);
+check(!(await life()).dead && held.id === 'mp5k' && held.sight === 'reddot', `the new loadout spawns with its attachments (${JSON.stringify(held)})`);
 await die(); await page.keyboard.press('m'); await sleep(300); await page.keyboard.press('m'); await sleep(150);
 at = await life();
 check(!at.lobby && at.card && at.dead && at.wait > 0, `back too early: the death card counts the rest down (${JSON.stringify(at)})`);
 await sleep(3500);
 check(!(await life()).dead, 'and then the spawn');
-await die(); await page.keyboard.press('m'); await sleep(300); await pickClassOf('m4a1'); await sleep(300);   // the M4A1's class again, for the checks below
+await die(); await page.keyboard.press('m'); await sleep(300); await pickLoadoutOf('m4a1'); await sleep(300);   // the default again, for the checks below
 await page.evaluate(() => window.airblops.Match.leave()); await sleep(1200);
 
 // Zombies leaves them off
@@ -244,10 +249,10 @@ await click('#btn-logout', 1200);
 await click('#arm-tabs [data-v="parts"]');
 check(!/attachment/.test(await text('arm-guns')) && await stateOf('sight', '') === 'on', 'logged out: no attachments');
 await home(); await click('#play-sp', 700); await click('#mode-mp', 2500);
-check(await page.evaluate((sel) => document.querySelector(sel)?.dataset.state, chip('sight', 'acog')) === 'guest' && await pressed('sight', '') === 'true', 'the class card: a guest sees them locked');
+check(await page.evaluate((sel) => document.querySelector(sel)?.dataset.state, chip('sight', 'acog')) === 'guest' && await pressed('sight', '') === 'true', 'the loadout card: a guest sees them locked');
 await click(chip('sight', 'acog'), 500);
 check(await pressed('sight', '') === 'true', 'and clicking one changes nothing');
-await shot('class_card_guest');
+await shot('loadout_card_guest');
 
 const real = errors.filter((e) => !e.includes(String(PORT)) && !/NetworkError|Cross-Origin/.test(e));
 check(!real.length, `no page errors ${real.slice(0, 5).join(' | ')}`);

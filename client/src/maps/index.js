@@ -1,7 +1,7 @@
 /**
  * The maps. Free-for-all and zombies can be played on the bridge, at the airport and in the Oriente station (the
  * zombies' places are in zombies/places/), arena 1v1 only in the office. Nobody plays in the hangar: it is the
- * menu's own room, behind the start, mode and server screens. The class screen and the briefings show the chosen map
+ * menu's own room, behind the start, mode and server screens. The loadout screen and the briefings show the chosen map
  * (a map's MENU_SPOT places the operator there, its ZM_MENU the zombies;
  * app/backdrop.js).
  *

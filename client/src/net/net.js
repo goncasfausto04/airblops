@@ -57,7 +57,7 @@
  *   resume() -> Promise<'ok' | 'none' | 'expired'>   check it with the server
  *   logout(), username() -> name of the logged-in account | null
  *   admin() -> may open the admin panel: the logged-in account's flag (the server's word, from the database).
- *   openAll() -> every class, skin and attachment open: an admin account, no server, or the dev server (unless ?admin=0)
+ *   openAll() -> every skin and attachment open: an admin account, no server, or the dev server (unless ?admin=0)
  *              The dev server (npm run dev) says yes to everyone, logged in or not; ?admin=0 there asks the account
  *   sessionChecked() -> the server has answered for the login (its admin flag is known)
  * ========================================================================== */
@@ -84,7 +84,7 @@ const AVATAR_TIMEOUT = 6;
 
 let transport = null;
 const baseUrl = serverUrl();
-/** Testing on the dev server: always an admin, with every class, skin and attachment open (?admin=0 turns both off).
+/** Testing on the dev server: always an admin, with every skin and attachment open (?admin=0 turns both off).
  * Production builds drop this: DEV is false there. */
 const LOCAL_ADMIN = import.meta.env.DEV && new URLSearchParams(location.search).get('admin') !== '0';
 let session = null;          // { token, username, admin } while logged in (admin from the server, never saved)
@@ -385,7 +385,7 @@ export const Net = {
   signup, login, restore, resume, logout,
   username: () => (session ? session.username : null),
   admin: () => LOCAL_ADMIN || !!session?.admin,
-  /** Every class, skin and attachment open: an admin account (the server's word), a build without a server,
+  /** Every skin and attachment open: an admin account (the server's word), a build without a server,
    * or the dev server (unless ?admin=0). */
   openAll: () => LOCAL_ADMIN || !baseUrl || !!session?.admin,
   /** The server has answered for this login (so openAll() is final); false while a saved one waits for resume(). */

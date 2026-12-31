@@ -1,5 +1,5 @@
 /**
- * Zephyr ion pistol: the zombies loot crate's wonder weapon (never on a wall or in a class; only the
+ * Zephyr ion pistol: the zombies loot crate's wonder weapon (never on a wall or in a loadout; only the
  * admin panel's gun spawner hands it out in free-for-all).
  *
  * A 1950s pulp ray gun of our own design, built round a wind turbine (its name): a fat crimson

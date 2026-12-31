@@ -14,7 +14,7 @@
  * the trigger and the thumb solved to lie clear of the gun, with the gun and the glove as distance
  * fields. A change to a gun's grip or handguard, or to where a hand sits, needs them fitted again.
  * Each pose is meshed once per side (about 175 ms); PREWARM lists the ones to mesh while the menu
- * idles, the default class's first.
+ * idles, the default loadout's first.
  */
 export const POSES = {
   // generic: wrap (the fallback for an unknown name)
@@ -58,7 +58,7 @@ export const POSES = {
   knifeR: { f: [[1.13, 1.364, 0.93], [1.24, 1.364, 0.93], [1.21, 1.331, 0.907], [1.13, 1.243, 0.847]], thumb: [0.778, 0.4819], spread: 0, thumbRoot: [-0.0344, 0.0341, -0.0376], thumbDir: [-0.8973, 0.1083, -0.4278], thumbRoll: 3.068 },
 };
 
-/** [side, pose] to mesh ahead of use, most likely first: the default class (M4, USP, knife), then the rest. */
+/** [side, pose] to mesh ahead of use, most likely first: the default loadout (M4, USP, knife), then the rest. */
 export const PREWARM = [
   [1, 'm4R'], [-1, 'm4L'], [1, 'uspR'], [-1, 'uspL'], [1, 'knifeR'],
   [-1, 'm249Cover'], [-1, 'm4a1Load'], [-1, 'm4a1Action'], [-1, 'uspLoad'],

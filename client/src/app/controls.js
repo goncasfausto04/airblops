@@ -1,8 +1,8 @@
 /**
  * Player input: keyboard, mouse, pointer lock, and the in-match overlays they open
- * (pause menu, class picker, scoreboard). Alive, the class picker
- * opens from the pause menu, and the class it picks is equipped at the next spawn
- * (Player.chooseLoadout). Dead in free-for-all, M opens the class screen itself, with
+ * (pause menu, loadout picker, scoreboard). Alive, the loadout picker
+ * opens from the pause menu, and what it changes is equipped at the next spawn
+ * (Player.chooseLoadout). Dead in free-for-all, M opens the loadout screen itself, with
  * the attachments (setRespawnLobby in menu.js), which takes the keys while it is open.
  *
  * Which key does what is the player's choice (core/keybinds.js; changed in app/keys.js): this
@@ -43,6 +43,7 @@ import { UI } from '../ui/index.js';
 import { Zombies } from '../zombies/index.js';
 import { Spectate } from '../zombies/spectate.js';
 import { adminAvailable, syncAdmin } from './admin.js';
+import { pickerClosed, showLoadouts } from './loadouts.js';
 import { setRespawnLobby, syncSettings } from './menu.js';
 import { onResize } from './renderer.js';
 
@@ -86,17 +87,18 @@ export function setPause(open) {
   document.getElementById('pause-live').hidden = !Net.inServer();
   // the kill button: free-for-all and gun game (not elsewhere: in zombies a death is a down, and a solo run would end; in the arena it's a round)
   document.getElementById('btn-kill').hidden = !['FFA', 'GG'].includes(S.game.mode) || S.player.dead;
-  document.getElementById('btn-loadout').hidden = S.game.mode !== 'FFA';   // (classes are for free-for-all)
+  document.getElementById('btn-loadout').hidden = S.game.mode !== 'FFA';   // (loadouts are for free-for-all)
   if (open) { syncSettings(); releaseLock(); } else requestLock();
 }
 
 export function setLoadoutPicker(open) {
   if (!inMatch()) return;
   dropInput();
+  if (open) showLoadouts();   // (this match's kills may have opened an attachment)
   UI.overlay('loadout', open);
   UI.overlay('pause', false);
   S.game.paused = open;
-  if (open) releaseLock(); else requestLock();
+  if (open) releaseLock(); else { requestLock(); pickerClosed(); }
 }
 
 /** The admin panel (testing; app/admin.js), for admin accounts only. Pauses input like the pause menu. */

@@ -7,8 +7,8 @@
  *   SKINS                             { [skin]: { name, desc, kills, price, earned? } }, in the order of the shop;
  *                                     earned ones (gold, diamond) have no price and are never sold
  *   SKIN_GUNS                         ids (Config.WEAPONS) of the guns that can wear one; the rest keep their own look
- *   MASTERY_GUNS                      the guns whose gold makes diamond: the class guns (not the knife)
- *   DIAMOND_GOLDS, goldCount(progress)    class guns needed for Diamond and how many have Gold
+ *   MASTERY_GUNS                      the guns whose gold makes diamond: the loadout guns (not the knife)
+ *   DIAMOND_GOLDS, goldCount(progress)    loadout guns needed for Diamond and how many have Gold
  *   GOLD                              { kills, heads, knife }: what gold needs with one gun (the knife: kills only)
  *   skinKills(gun, skin)              kills with that gun that open a shop skin on it (the knife needs a third)
  *   goldProgress(progress, gun)       { kills, heads, needKills, needHeads, done }
@@ -51,7 +51,7 @@ export function goldProgress(progress, gun) {
 }
 
 export const hasGold = (progress, gun) => SKIN_GUNS.includes(gun) && goldProgress(progress, gun).done;
-// Keep Diamond earned before the Glock joined the class guns.
+// Keep Diamond earned before the Glock joined the loadout guns.
 export const DIAMOND_GOLDS = 8;
 export const goldCount = (progress) => MASTERY_GUNS.filter((g) => hasGold(progress, g)).length;
 export const hasDiamond = (progress) => goldCount(progress) >= DIAMOND_GOLDS;

@@ -2,7 +2,7 @@
  * S — shared runtime state (single source of truth)
  *   S.three   renderer, world scene/camera, first-person scene/camera
  *   S.game    match state. phase: 'menu' | 'playing' | 'ending' | 'results'; clock: match time that pauses
- *             lobby: dead in free-for-all with the class screen open (app/menu.js setRespawnLobby); the respawn waits
+ *             lobby: dead in free-for-all with the loadout screen open (app/menu.js setRespawnLobby); the respawn waits
  *   S.player  local player state (owned by Player, see Player.createState)
  *   S.admin   the admin panel's world switches (testing; reset when a match starts): freeze (the AI this
  *             client runs stands still), timeScale (singleplayer slow motion), stats (the stats line)

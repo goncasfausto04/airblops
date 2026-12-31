@@ -94,8 +94,8 @@
   "reload": 2.9
  },
  "sniper": {
-  "hp": 95,
-  "maxHp": 95,
+  "hp": 110,
+  "maxHp": 110,
   "frags": 2,
   "maxFrags": 2,
   "guns": [
@@ -386,8 +386,8 @@
    "m9"
   ],
   "draw": 0.38,
-  "walk": 6.402,
-  "sprint": 9.091,
+  "walk": 6.006,
+  "sprint": 8.529,
   "step": 0.15,
   "heard": true,
   "slide": 0.75,
@@ -480,8 +480,8 @@
    "m9"
   ],
   "draw": 0.38,
-  "walk": 6.534,
-  "sprint": 9.278,
+  "walk": 6.27,
+  "sprint": 8.903,
   "step": 0.063,
   "heard": false,
   "slide": 0.75,

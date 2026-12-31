@@ -4,8 +4,6 @@
  * Attachments: the sight, muzzle, magazine and grip rows, the gun's own part first; clicking an open one puts it on.
  *
  * Clicking a skin only shows it on the gun; any skin can be looked at, also by a guest or before it opens.
- * A gun that none of the player's open classes carries has a padlock and says which class brings it; it can still
- * be looked at, and a skin bought for it (it may be used in the arena or zombies before its class opens).
  * The gun always shows the attachments on it (they count only in free-for-all; match/armoury.js).
  * The rules (what is owned, what it costs, what is on a gun) are in match/armoury.js; the server decides a purchase.
  * Dragging the empty middle of the screen turns the gun.
@@ -14,7 +12,7 @@
  *   wireArmoury(onLogin)   once; onLogin() opens the login screen
  *   openArmoury(gun?)      the screen opens: show the gun (the last one looked at if none) with what is on it
  *   syncArmoury()          the account, its level or its credits changed
- *   loadoutParts(gun)      the class card's chips for one gun's sight, muzzle, magazine and grip (HTML), and its
+ *   loadoutParts(gun)      the loadout card's chips for one gun's sight, muzzle, magazine and grip (HTML), and its
  *                          Customize link
  *   wireLoadout(root, { changed, open })   once: clicks on those chips put a part on (then changed()),
  *                          the link calls open(gun)
@@ -80,15 +78,12 @@ function describe(skin) {
   if (Net.openAll()) return desc;
   if (!earned) return `${desc} Opens after ${skinKills(gun, skin)} kills with the ${w}${soFar()}, then ${num(price)} credits, for this gun only.`;
   const m = Armoury.mastery(gun);
-  if (skin === 'diamond') return `${desc} Needs gold on any ${DIAMOND_GOLDS} class guns${m ? ` (${m.golds} so far)` : ''}, then it goes on any of them.`;
+  if (skin === 'diamond') return `${desc} Needs gold on any ${DIAMOND_GOLDS} loadout guns${m ? ` (${m.golds} so far)` : ''}, then it goes on any of them.`;
   const g = m?.gold;
   if (gun === 'm9') return `${desc} Needs 50 kills with the ${w}${g ? ` (${num(g.kills)} so far)` : ''}.`;
   return `${desc} Needs 150 kills and 30 headshots with the ${w}${g ? ` (${num(g.kills)} and ${num(g.heads)} so far)` : ''}. Ten zombies count as one.`;
 }
 const soFar = () => { const n = Armoury.kills(gun); return n != null && Number.isFinite(n) ? ` (${num(n)} so far)` : ''; };
-
-/** The padlock on a gun no open class carries yet. */
-const LOCK_ICON = '<svg viewBox="0 0 12 14" width="11" height="13" aria-hidden="true"><path d="M3 6V4a3 3 0 0 1 6 0v2" fill="none" stroke="currentColor" stroke-width="1.6"/><rect x="1" y="6" width="10" height="8" rx="1" fill="currentColor"/></svg>';
 
 // ------------------------------------------------------------------
 // Attachments
@@ -181,9 +176,7 @@ export function syncArmoury() {
   if (noteFor !== Net.username()) { note = ''; noteFor = Net.username(); }
   const w = Config.WEAPONS[gun], state = stateOf(viewed), me = Net.username() ? Progress.current() : null;
   U.$('arm-guns').querySelectorAll('button').forEach((b) => {
-    const on = Armoury.equipped(b.dataset.v), p = Armoury.picks(b.dataset.v), n = SLOTS.filter((k) => p[k]).length, lock = Armoury.gunLock(b.dataset.v);
-    b.classList.toggle('locked', !!lock);
-    b.querySelector('.ci-lockbox').innerHTML = lock ? `<span class="ci-lock" title="Opens with the ${U.esc(lock.cls.name)} at level ${lock.level}">${LOCK_ICON}${lock.level}</span>` : '';
+    const on = Armoury.equipped(b.dataset.v), p = Armoury.picks(b.dataset.v), n = SLOTS.filter((k) => p[k]).length;
     b.classList.toggle('on', b.dataset.v === gun);
     b.setAttribute('aria-pressed', String(b.dataset.v === gun));
     b.querySelector('.ci-meta').textContent = nameOf(on) + (n ? ` · ${n} attachment${plural(n)}` : '');
@@ -197,9 +190,6 @@ export function syncArmoury() {
   });
   syncParts();
   U.$('arm-tabs').querySelectorAll('button').forEach((b) => { b.classList.toggle('on', b.dataset.v === tab); b.setAttribute('aria-selected', String(b.dataset.v === tab)); });
-  const lock = Armoury.gunLock(gun);
-  U.$('arm-lock').hidden = !lock;
-  if (lock) U.$('arm-lock').innerHTML = `${LOCK_ICON}<span>Locked: comes with the <b>${U.esc(lock.cls.name)}</b> at level ${lock.level}.</span>`;
   U.$('arm-category').textContent = w.category;
   U.$('arm-gun').textContent = w.name;
   U.$('arm-desc').textContent = describe(viewed);
@@ -242,7 +232,7 @@ let login = null;
 export function wireArmoury(onLogin) {
   login = onLogin;
   U.$('arm-guns').innerHTML = SKIN_GUNS.map((id, i) =>
-    `<button class="class-item" data-v="${id}"><span class="ci-num">${String(i + 1).padStart(2, '0')}</span><span class="ci-name">${U.esc(Config.WEAPONS[id].name)}</span><span class="ci-lockbox"></span><span class="ci-meta"></span></button>`).join('');
+    `<button class="class-item" data-v="${id}"><span class="ci-num">${String(i + 1).padStart(2, '0')}</span><span class="ci-name">${U.esc(Config.WEAPONS[id].name)}</span><span class="ci-meta"></span></button>`).join('');
   U.$('arm-skins').innerHTML = ['', ...Object.keys(SKINS)].map((id) =>
     `<button class="arm-skin" data-v="${id}"><span class="as-art"></span><span class="as-name">${U.esc(nameOf(id))}</span><span class="as-state"></span></button>`).join('');
   U.$('arm-guns').querySelectorAll('button').forEach((b) => { b.onclick = () => { Sfx.play('ui'); view(b.dataset.v, Armoury.equipped(b.dataset.v)); }; });
@@ -278,7 +268,7 @@ export function openArmoury(nextGun = gun) {
 }
 
 // ------------------------------------------------------------------
-// The class card's chips (the class screen, app/menu.js): the same picks, a click away from the loadout
+// The loadout card's chips (app/loadouts.js): the same picks, a click away from the loadout
 // ------------------------------------------------------------------
 const SHORT = { iron: 'Iron', scope: 'Scope', reddot: 'Red dot', holo: 'Holo', acog: 'ACOG' };
 

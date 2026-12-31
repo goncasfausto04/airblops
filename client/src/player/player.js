@@ -43,7 +43,7 @@ import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
 import { Keybinds } from '../core/keybinds.js';
-import { bodyOf, copyLoadout, sameLoadout } from '../core/loadouts.js';
+import { bodyOf, copyLoadout, fragsOf, sameLoadout } from '../core/loadouts.js';
 import { S, isLive } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
@@ -150,20 +150,18 @@ function armed(id) {
 /** Equip a loadout: health, weapons, grenades, viewmodel. */
 function loadout(l) {
   P.loadout = copyLoadout(l);
-  Config.profile.classId = l.id; Config.saveProfile();
   P.maxHp = bodyOf(l).hp; P.hp = P.maxHp;
   P.slots[1] = armed(l.primary);
   P.slots[2] = armed(l.secondary);
   P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 2;
-  P.maxGrenades = l.frags; P.grenades = l.frags;
+  P.maxGrenades = P.grenades = fragsOf(l);
   equipCurrent();
 }
 
 /** Pick a loadout during a match. It is not equipped on the spot: the next spawn brings it (spawnAt), the one in use too if it was edited. */
 function chooseLoadout(l) {
   P.nextLoadout = sameLoadout(l, P.loadout) ? null : copyLoadout(l);
-  Config.profile.classId = l.id; Config.saveProfile();
 }
 
 function equipCurrent() {
@@ -889,7 +887,7 @@ function flyNoclip(dt, fwdIn, sideIn, downKey, fast) {
 /**
  * Admin panel (testing): any gun, in either mode, in hand at once. In zombies it comes as if bought
  * (`up`: overhauled), with its reserve; in free-for-all it takes its own slot (rifles 1, pistols 2)
- * with a full magazine and reloads forever, and stays until the next class change. Not in gun game: the list says which gun.
+ * with a full magazine and reloads forever, and stays until the next loadout change. Not in gun game: the list says which gun.
  */
 function adminGive(id, up = false) {
   const wep = Config.WEAPONS[id];

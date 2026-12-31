@@ -27,7 +27,7 @@ const TIPS = {
     () => `${streaks.airstrike} kills in a row earn an airstrike. Press ${key('airstrike')} to call it in.`,
     () => 'With a suppressor, your shots don\'t show on the minimap.',
     () => `Looking through the AWP's scope, hold ${key('sprint')} to steady it.`,
-    () => `Dead? Press ${key('loadout')} to change your class and attachments before you respawn.`
+    () => `Dead? Press ${key('loadout')} to change your loadout and attachments before you respawn.`
   ],
   zm: [
     ...MOVES,

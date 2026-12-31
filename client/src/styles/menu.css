@@ -183,8 +183,6 @@
 .scr-title { font-size: 60px; line-height: 0.9; margin-bottom: 10px; }
 
 .class-list { display: flex; flex-direction: column; gap: 3px; }
-.class-list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 4px; }
-.class-list.grid .class-item .ci-name { font-size: 18px; }
 .class-item {
   display: grid; grid-template-columns: 30px 1fr auto; gap: 0 10px; align-items: baseline; text-align: left; width: 100%;
   font: inherit; color: var(--muted); background: rgba(10, 11, 13, 0.6); cursor: pointer;
@@ -199,13 +197,8 @@
 .class-item .ci-hp small { font-size: 11px; color: var(--faint); margin-left: 2px; letter-spacing: 0.08em; }
 .class-item .ci-meta { grid-column: 2 / -1; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-.class-item .ci-lock { font: 500 12px/1 var(--font-display); letter-spacing: 0.1em; text-transform: uppercase; color: var(--accent); border: 1px solid rgba(242, 179, 61, 0.45); padding: 4px 6px; margin: -5px 0; }
-.class-item.locked .ci-name, .class-item.locked .ci-meta { opacity: 0.55; }
-.class-item.viewed { border-left-color: var(--muted); background: rgba(255, 255, 255, 0.1); }
 .class-item:disabled { cursor: not-allowed; }
 .class-item:disabled:hover { background: rgba(10, 11, 13, 0.6); color: var(--muted); }
-.cd-lock { border-left: 3px solid var(--accent); padding: 2px 0 2px 12px; font-size: 13px; color: var(--muted); }
-.cd-lock b { display: block; font: 700 18px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text); }
 
 /* Progress: the level card on the start screen and the pay on the results screen */
 .pg { display: flex; flex-direction: column; gap: 8px; }
@@ -222,16 +215,11 @@
 
 .class-detail { background: var(--scrim); border: 1px solid var(--line); border-top: 3px solid var(--accent); padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .cd-head h3 { font-size: 40px; margin-top: 6px; }
-.cd-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); }
-.cd-chips div { background: rgba(10, 11, 13, 0.9); padding: 8px 10px; }
-.cd-chips small { display: block; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); }
-.cd-chips b { font: 700 24px/1.1 var(--font-display); }
 .cd-slot { font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); }
-.cd-wname { font: 700 26px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; margin-bottom: 4px; }
 .stat { display: grid; grid-template-columns: 70px 1fr; align-items: center; gap: 10px; font: 500 13px/1.3 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 .stat i { display: block; height: 6px; background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.12) 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); }
 .stat i b { display: block; height: 100%; background: repeating-linear-gradient(90deg, var(--accent) 0 calc(10% - 2px), transparent calc(10% - 2px) 10%); background-size: calc(100% * 100 / var(--w, 100)) 100%; }
-/* A gun's attachments on the class card: one row of chips a slot, and a link to the Armoury */
+/* A gun's attachments on the loadout card: one row of chips a slot, and a link to the Armoury */
 .cd-weapon { position: relative; }
 .cd-custom { position: absolute; top: 0; right: 0; background: none; border: 0; padding: 2px 0 2px 8px; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--accent); cursor: pointer; }
 .cd-custom::after { content: ' ›'; }
@@ -246,12 +234,41 @@
 .cd-pick[data-state="locked"], .cd-pick[data-state="guest"], .cd-pick[data-state="unknown"] { opacity: 0.5; }
 .cd-pick small { margin-left: 5px; font-size: 11px; color: var(--faint); }
 .cd-pick small::after { content: ' kills'; }
-/* Dead in a match, changing the loadout (menu.js setRespawnLobby): only the classes, their attachments and Deploy */
-.lobby[data-live] .match-opts, .lobby[data-live] .tb-right, .lobby[data-live] .cd-custom { display: none; }
-.cd-perk { display: flex; flex-direction: column; gap: 4px; border-top: 1px solid var(--line); padding-top: 14px; }
-.cd-perk b { font: 700 22px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; margin-top: 4px; }
-.cd-perk span:last-child { color: var(--muted); font-size: 13px; }
-.cd-extra { font-size: 12px; color: var(--faint); }
+/* The loadout card (app/loadouts.js): one row a part, the open one with its choices under it */
+.lo-card { gap: 6px; }
+.lo-card .cd-head h3 { margin-top: 0; }
+.lo-row { border-top: 1px solid var(--line); }
+.lo-head { display: grid; grid-template-columns: 84px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 8px 0; background: none; border: 0; text-align: left; color: var(--text); font: 700 18px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
+button.lo-head { cursor: pointer; }
+button.lo-head:hover i, button.lo-head:hover small { color: var(--text); }
+.lo-head:focus-visible, .lo-del:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.lo-head small, .lo-head em { font: 500 12px/1.2 var(--font-display); letter-spacing: 0.1em; color: var(--faint); }
+.lo-head em { letter-spacing: 0.04em; }
+.lo-head i { font-style: normal; color: var(--accent); }
+.lo-body { display: flex; flex-direction: column; gap: 7px; padding-bottom: 10px; }
+.lo-note { font-size: 12px; line-height: 1.35; color: var(--muted); }
+.lo-pick { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+.lo-pick.four { grid-template-columns: repeat(4, 1fr); }
+.lo-pick .cd-pick { padding: 6px 3px; font-size: 14px; text-align: center; }
+.lo-pick .cd-pick b { display: block; font-size: 17px; }
+.lo-pick .cd-pick span { display: block; font-size: 11px; letter-spacing: 0.02em; color: var(--muted); }
+.lo-pick svg { display: block; width: 26px; height: 26px; margin: 0 auto 2px; }
+.lo-pick .cd-pick:disabled { cursor: default; }
+.lo-pick .cd-pick:disabled:not([aria-pressed="true"]) { opacity: 0.4; background: rgba(255, 255, 255, 0.05); color: var(--muted); }
+.lo-top { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: center; }
+.lo-top input.lo-name { width: 100%; min-width: 0; height: auto; box-sizing: border-box; padding: 5px 8px; font: 700 28px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; }
+.lo-new { border: 1px dashed var(--line); color: var(--accent); }
+.lo-new:disabled { opacity: 0.55; }
+.lo-copy { padding: 8px 12px; font-size: 15px; }
+.lo-del { min-width: 44px; padding: 6px 0; background: none; border: 0; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); cursor: pointer; }
+.lo-del:hover { color: var(--text); }
+/* The same in the pause menu: the list and the card side by side, the card scrolling on its own */
+.lo-panel { max-width: 800px; }
+.lo-cols { display: grid; grid-template-columns: 1fr 380px; gap: 16px; align-items: start; }
+.lo-cols > * { max-height: calc(100vh - 190px); overflow-y: auto; }
+@media (max-width: 760px) { .lo-cols { grid-template-columns: 1fr; } }
+/* Dead in a match, changing the loadout (menu.js setRespawnLobby): only the loadouts, their attachments and Deploy */
+.lobby[data-live] .match-opts, .lobby[data-live] .tb-right, .lobby[data-live] .cd-custom, #loadout .cd-custom { display: none; }
 
 /* The Armoury: the gun in the middle can be dragged round */
 .scr-armoury { cursor: grab; touch-action: none; }
@@ -284,11 +301,6 @@
 .arm-part[data-state="on"] .as-state { color: var(--accent); }
 .arm-part[data-state="locked"] .as-name, .arm-part[data-state="guest"] .as-name { opacity: 0.6; }
 .arm-desc b { color: var(--text); font-weight: 600; }
-.class-item .ci-lock svg { margin-right: 5px; vertical-align: -1px; }
-.arm-lock { display: flex; gap: 10px; align-items: center; margin: 0; padding: 7px 12px; font-size: 13px; color: var(--muted); background: rgba(242, 179, 61, 0.08); border-left: 3px solid var(--accent); }
-.arm-lock svg { flex: none; color: var(--accent); }
-.arm-lock b { color: var(--text); font-weight: 600; }
-.arm-lock[hidden] { display: none; }
 .arm-skin[data-v="gold"] .as-name { color: #e8c15a; }
 .arm-skin[data-v="diamond"] .as-name { color: #a9e4ff; }
 .arm-skin[data-state="earn"] .as-state, .arm-skin[data-state="locked"] .as-state { color: var(--faint); }
@@ -382,9 +394,12 @@
   .match-opts .seg button { padding-top: 5px; padding-bottom: 5px; }
   .class-detail { gap: 10px; padding: 14px 16px; }
   .cd-head h3 { font-size: 30px; margin-top: 4px; }
-  .cd-wname { font-size: 22px; }
-  .cd-perk { padding-top: 10px; }
-  .cd-extra { display: none; }
+  .lo-card { gap: 3px; }
+  .lo-head { padding: 5px 0; }
+  .lo-body { gap: 5px; padding-bottom: 5px; }
+  #class-list:has(.class-item:nth-child(6)) .ci-meta { display: none; }   /* (a long list: the match options stay in view) */
+  .lo-top input.lo-name { font-size: 24px; }
+  .lo-pick .cd-pick { font-size: 13px; padding: 4px 3px; }
   /* (the stat bars two a row, to leave room for the attachments) */
   .cd-weapon { display: grid; grid-template-columns: 1fr 1fr; column-gap: 14px; row-gap: 2px; }
   .cd-weapon > :not(.stat) { grid-column: 1 / -1; }
@@ -408,7 +423,7 @@
   .deploy { font-size: 28px; padding: 18px 28px 18px 36px; }
   .map-card canvas { width: 112px; height: 80px; }
 }
-/* Short windows (a 720p laptop with the browser's bars): one-line classes, a tighter class card */
+/* Short windows (a 720p laptop with the browser's bars): one-line loadouts, a tighter loadout card */
 @media (max-height: 700px) {
   .scr-title { font-size: 32px; }
   .class-item { padding-top: 5px; padding-bottom: 5px; }
@@ -416,14 +431,13 @@
   .class-item .ci-num { grid-row: auto; }
   .class-detail { gap: 6px; padding: 10px 14px; }
   .cd-head h3 { font-size: 24px; }
-  .cd-chips div { padding: 4px 8px; }
-  .cd-chips b { font-size: 18px; }
-  .cd-wname { font-size: 18px; margin-bottom: 0; }
-  .stat { font-size: 11px; line-height: 1.2; }
+  .lo-card { gap: 3px; }
+  .lo-head { padding: 5px 0; font-size: 16px; }
+  .lo-top input.lo-name { font-size: 22px; padding: 3px 6px; }
+  .lo-pick .cd-pick { padding: 3px; font-size: 13px; }
+  .lo-body { gap: 5px; padding-bottom: 6px; }
+      .stat { font-size: 11px; line-height: 1.2; }
   .cd-part, .cd-pick { font-size: 11px; }
-  .cd-perk { padding-top: 6px; gap: 2px; }
-  .cd-perk b { font-size: 17px; }
-  .cd-extra { display: none; }
   .map-card canvas { width: 90px; height: 64px; }
   .map-card .credit { margin-top: 2px; }
   .briefing span { font-size: 11px; }

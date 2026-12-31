@@ -9,7 +9,7 @@
  *      flicker at night), .setMood(name) (the cabin lights), .NAME,
  *      .LABELS, the menu copy (SHORT, DESC, CREDIT), and the look: SHADOW (the shadow
  *      box's half size), ORBIT (the results screen's camera orbit) and MENU_SPOT
- *      (where the class screen's operator stands), ZM_MENU (the zombies briefing's
+ *      (where the loadout screen's operator stands), ZM_MENU (the zombies briefing's
  *      camera and zombies, see app/backdrop.js); see maps/index.js
  */
 import { a350 } from './a350.js';

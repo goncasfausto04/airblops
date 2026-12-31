@@ -7,7 +7,7 @@
  * The sun comes over the camera's right shoulder (SUN_DIR), through the holes in the roof (shell.js HOLES).
  *
  * API: MapHangar.build(World.B), update(dt), setGraphics(preset) (no fire, shafts or embers on LOW), LIGHT, SHADOW,
- *      HOME { cam, look, fov, squad: [[skin, gun, x, z, yaw, pose]] } and MENU_SPOT, the class screen's operator while its
+ *      HOME { cam, look, fov, squad: [[skin, gun, x, z, yaw, pose]] } and MENU_SPOT, the loadout screen's operator while its
  *      own map isn't ready (app/backdrop.js)
  *   shell.js   the building, the ground outside and what stands about
  *   wrecks.js  the broken aircraft

@@ -1,11 +1,11 @@
 /**
- * Progress rules: XP, levels, credits, kills per gun and the level each class
- * opens at. Pure data and functions, shared so that the server decides what a
+ * Progress rules: XP, levels, credits and kills per gun. Pure data and functions, shared so that the server decides what a
  * match pays and the client can show the same numbers before it has answered.
  *
  *   LEVELS, XP                      top level; the XP table ([real players, bots])
  *   xpForNext(level) xpToReach(level) levelOf(xp)
- *   CLASS_LEVELS classUnlocked(id, level) classesOpenedAt(level)
+ *   BONUS_CREDITS                   the extra credits of every fifth level (a level opens nothing: it only pays)
+ *   bonusLevels(from, to)           how many of those there are on the way; nextBonus(level): the next one, or 0
  *   emptyProgress()                 { xp, credits, guns: { [gun]: [kills, heads, zombieKills, zombieHeads] },
  *                                     skins: { [gun]: [skin, ...] } } (the bought skins: skins.js)
  *   RENAMED migrateProgress(p)      old gun ids -> new; progress saved under the old ones, moved to the new
@@ -37,10 +37,9 @@ export const XP = Object.freeze({
   zombie: 10, zombieRound: 100
 });
 const XP_PER_CREDIT = 10;
-const CREDITS_PER_LEVEL = 100;
-
-/** Level each class opens at. The level 1 ones are also what a player without an account has. */
-export const CLASS_LEVELS = Object.freeze({ soldier: 1, scout: 1, breacher: 3, specops: 5, sniper: 7, heavy: 10 });
+/** Credits a level pays, and what every BONUS_EVERY-th one pays on top. */
+const CREDITS_PER_LEVEL = 100, BONUS_EVERY = 5;
+export const BONUS_CREDITS = 500;
 
 /** Everything that can be credited with a kill: the guns and knife (ids of Config.WEAPONS), frags, the bomb car, the airstrike. */
 export const GUNS = Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'zephyr', 'm9', 'frag', 'bombcar', 'airstrike']);
@@ -80,8 +79,11 @@ export function levelOf(xp) {
   return level;
 }
 
-export const classUnlocked = (id, level) => level >= (CLASS_LEVELS[id] ?? Infinity);
-export const classesOpenedAt = (level) => Object.keys(CLASS_LEVELS).filter((id) => CLASS_LEVELS[id] === level);
+export const bonusLevels = (from, to) => Math.floor(to / BONUS_EVERY) - Math.floor(from / BONUS_EVERY);
+export function nextBonus(level) {
+  const next = (Math.floor(level / BONUS_EVERY) + 1) * BONUS_EVERY;
+  return next <= LEVELS ? next : 0;
+}
 
 export const emptyProgress = () => ({ xp: 0, credits: 0, guns: {}, skins: {} });
 
@@ -184,7 +186,8 @@ export function applyReport(progress, report) {
   const { xp: earned, lines } = rewardFor(report);
   const xp = progress.xp + earned;
   const from = levelOf(progress.xp), to = levelOf(xp);
-  const credits = Math.floor(xp / XP_PER_CREDIT) - Math.floor(progress.xp / XP_PER_CREDIT) + CREDITS_PER_LEVEL * (to - from);
+  const credits = Math.floor(xp / XP_PER_CREDIT) - Math.floor(progress.xp / XP_PER_CREDIT)
+    + CREDITS_PER_LEVEL * (to - from) + BONUS_CREDITS * bonusLevels(from, to);
   const guns = { ...progress.guns };
   for (const [gun, n] of Object.entries(report.guns)) {
     const old = guns[gun] ?? [0, 0, 0, 0];

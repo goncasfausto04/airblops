@@ -4,7 +4,7 @@
  *
  *   'home'  a squad in the menu's own room, the hangar (start, mode and server screens);
  *           the camera stands in front of it and drifts (the hangar's HOME)
- *   'mp'    the class screen: an operator carrying the class's primary, framed
+ *   'mp'    the loadout screen: an operator carrying the loadout's primary, framed
  *           close with a narrow lens, on the map the match will be played on
  *           (setBackdropMap; on the bridge in the wreck lane, or the map's MENU_SPOT)
  *   'zm'    the zombies briefing: a few zombies swaying in the dark (the
@@ -18,7 +18,7 @@
  * apply at once (syncBackdrop, called by Main when a match starts or ends).
  * The start, mode and server screens and the Armoury stand in the hangar (MENU_MAP), which is
  * no map to play: no name shows beside the logo. The results orbit the map just
- * played. The class screen and the briefings stand on the chosen map (round 40: the briefing
+ * played. The loadout screen and the briefings stand on the chosen map (round 40: the briefing
  * stayed on the bridge whatever the map, and so did the map name beside the logo), as soon as it is
  * ready: until then they stay in the hangar, so no screen ever waits for a map. Another map fades in.
  *
@@ -28,8 +28,8 @@
  *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came)
  *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back (photos.js)
- *   setBackdropMap(id)          the map the class screen and the briefings show (the chosen map; null: not known yet)
- *   syncBackdrop()              show what the current backdrop needs (nothing in a match, but for the class screen
+ *   setBackdropMap(id)          the map the loadout screen and the briefings show (the chosen map; null: not known yet)
+ *   syncBackdrop()              show what the current backdrop needs (nothing in a match, but for the loadout screen
  *                               opened while dead, S.game.lobby)
  *   cutCamera()                 the next menuCamera starts at its place instead of gliding there
  *   menuCamera(ms)              per frame while a menu screen shows: move the camera, animate the subjects
@@ -40,6 +40,7 @@ import { Config } from '../core/config.js';
 import { MAPS, MENU_MAP, mapFor } from '../maps/index.js';
 import { ARENA } from '../match/arena-rules.js';
 import { Armoury } from '../match/armoury.js';
+import { Loadouts } from '../match/my-loadouts.js';
 import { S } from '../core/state.js';
 import { Weapons } from '../weapons/index.js';
 import { World } from '../world/index.js';
@@ -47,9 +48,9 @@ import { Zombies } from '../zombies/index.js';
 import { inMatch } from './controls.js';
 
 let kind = 'home', backdropMap = null;
-let onSite = false;                  // the class screen or a briefing stands on its own map (not in the hangar, waiting for it)
+let onSite = false;                  // the loadout screen or a briefing stands on its own map (not in the hangar, waiting for it)
 const menuOperators = [];
-let model = null, modelGun = '';     // the class screen's operator, and the gun it carries with its skin
+let model = null, modelGun = '';     // the loadout screen's operator, and the gun it carries with its skin
 let shownGun = null, gunId = 'm4a1', gunLook = null, turned = 0;   // the Armoury's gun
 const guns = new Map();              // the Armoury's guns built so far, by gun and look
 const frames = new Map();            // keep long guns steady as attachments change
@@ -58,10 +59,10 @@ let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
 
-/** The class screen's operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
+/** The loadout screen's operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
 const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
 /**
- * Where the class screen's operator stands on the active map. A map's MENU_SPOT may add the floor's height (`y`) and
+ * Where the loadout screen's operator stands on the active map. A map's MENU_SPOT may add the floor's height (`y`) and
  * `turn`: how far round the operator the camera goes, in radians (0: it looks along -Z).
  */
 const spot = () => World.map()?.MENU_SPOT || MODEL_SPOT;
@@ -126,7 +127,7 @@ function showGun() {
   shownGun = g;
 }
 
-/** The class screen's operator, carrying `id` in the skin it wears (rebuilt when either changes). */
+/** The loadout screen's operator, carrying `id` in the skin it wears (rebuilt when either changes). */
 function showModel(id) {
   const look = Armoury.look(id, kind === 'mp'), key = `${id}|${Weapons.lookKey(look)}`;
   if (model && modelGun === key) return;
@@ -157,7 +158,7 @@ export function setBackdropGun(gun, look) {
 export function cutCamera() { camReady = false; }
 export function turnGun(radians) { turned += radians; }
 
-/** The map the class screen and the zombies briefing show. */
+/** The map the loadout screen and the zombies briefing show. */
 export function setBackdropMap(id) {
   if (id === backdropMap) return;
   backdropMap = id;
@@ -173,7 +174,7 @@ export function onEmptyMap(id, fn) {
   try { return fn(); } finally { syncBackdrop(); }
 }
 
-/** The menu's screens show, the class screen over a running match too (menu.js setRespawnLobby). */
+/** The menu's screens show, the loadout screen over a running match too (menu.js setRespawnLobby). */
 const onMenu = () => S.game.phase === 'menu' || S.game.lobby;
 
 /** Another map stands behind the menu: the camera cuts there, and the picture fades in. */
@@ -183,7 +184,7 @@ function changeMap(id) {
   S.three.renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
 }
 
-/** Whether the class screen's or the briefing's own map can show (a match keeps its map). */
+/** Whether the loadout screen's or the briefing's own map can show (a match keeps its map). */
 const mapReady = () => S.game.lobby || (!!backdropMap && World.built(backdropMap));
 
 /** Show what the current backdrop needs (nothing of it in a match). */
@@ -202,7 +203,7 @@ export function syncBackdrop() {
     shownGun.visible = menu && kind === 'gun';
     if (veil.visible !== shownGun.visible) { veil.visible = shownGun.visible; veil.material.opacity = 0; }
   }
-  if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : kind === 'gg' ? 'm9' : Config.loadoutById(Config.profile.classId).primary);
+  if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : kind === 'gg' ? 'm9' : Loadouts.current().primary);
   if (model) {
     model.visible = menu && posed();
     const p = spot();

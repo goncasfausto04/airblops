@@ -1,26 +1,35 @@
 /**
- * The six ready-made loadouts, measured in a running match: health, guns, frags, every perk's effect and the speeds,
- * compared with what the classes did before loadouts (loadouts.before.json, measured at commit 9c765cc). Also the
- * arena, gun game and zombies, where no perk, health or speed of a loadout may count.
+ * The parts of a loadout, measured in a running match: six loadouts (the classes of before round 148) that between
+ * them have every gun, perk and body; health, frags, every perk's effect and the speeds, compared with the numbers in
+ * loadouts.before.json. Also the arena, gun game and zombies, where no perk, health or speed of a loadout may count.
  *
  *   AIRBLOPS_URL=http://localhost:5181 node match/loadouts.mjs [--save]     --save: write loadouts.before.json again
  *
- * Then what is new: an edited copy of the loadout in use waits for the next spawn and comes with it, each part (perk,
- * body, frags, rewards) works without the others, and a kill in a row gives only the rewards the loadout lists.
- * The game's clock and keys are driven from here, so the numbers don't depend on the frame rate. Exits 1 on a failure.
+ * Then: an edited copy of the loadout in use waits for the next spawn and comes with it, each part (perk, body,
+ * rewards) works without the others, and kills in a row give only the rewards the loadout lists. The screen itself is
+ * checked by ui/loadouts.mjs. The game's clock and keys are driven from here, so the numbers don't depend on the frame
+ * rate. Exits 1 on a failure.
  */
 import fs from 'node:fs';
 import { openGame, sleep } from '../lib/game.mjs';
 
 const FILE = new URL('./loadouts.before.json', import.meta.url);
+const SIX = {
+  soldier:  { primary: 'm4a1', secondary: 'usp',    perk: 'sleight',  body: 'regular' },   // (the default loadout)
+  sniper:   { primary: 'awp',  secondary: 'glock',  perk: 'steady',   body: 'sturdy' },
+  scout:    { primary: 'mp5k', secondary: 'glock',  perk: 'marathon', body: 'light' },
+  heavy:    { primary: 'm249', secondary: 'deagle', perk: 'flak',     body: 'heavy' },
+  breacher: { primary: 'm870', secondary: 'deagle', perk: 'danger',   body: 'sturdy' },
+  specops:  { primary: 'aug',  secondary: 'usp',    perk: 'silence',  body: 'regular' }
+};
 const saving = process.argv.includes('--save');
 let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
 
 const { browser, page, errors } = await openGame({ players: 4, quality: 'LOW' });
 try {
-  await page.evaluate(() => {
-    const A = window.airblops, { S, Player, Match, Config, Sfx, Effects, BotSync } = A, P = S.player, G = S.game;
+  await page.evaluate((SIX) => {
+    const A = window.airblops, { S, Player, Match, Loadouts, Sfx, Effects, BotSync } = A, P = S.player, G = S.game;
     const DT = 1 / 240;
     // Our own clock: the scope's sway reads it
     const realNow = performance.now.bind(performance);
@@ -103,10 +112,10 @@ try {
         G.mode = was; P.god = god; P.dead = false;
       }
     }
-    const take = (id) => Player.loadout(Config.loadoutById(id));
-    window.lab = { lab, measure, blast, take };
+    const own = Loadouts.list()[0], take = (id) => Player.loadout({ ...own, ...SIX[id] });
+    window.lab = { lab, measure, blast, take, own };
     Player.setGod(true); S.admin.freeze = true;
-  });
+  }, SIX);
 
   const now = await page.evaluate(() => {
     const { S, Player } = window.airblops, { lab, measure, blast, take } = window.lab, P = S.player, out = {};
@@ -121,7 +130,7 @@ try {
     return out;
   });
 
-  if (saving) {   // (only for a change of the ready-made ones that is meant)
+  if (saving) {   // (only for a change of the numbers that is meant)
     fs.writeFileSync(FILE, `${JSON.stringify(now, null, 1)}\n`); console.log(`saved ${Object.keys(now).length} cases`); }
   else {
     const before = JSON.parse(fs.readFileSync(FILE, 'utf8'));
@@ -133,12 +142,12 @@ try {
 
   // An edited copy of the loadout in use: a change like any other, from the next spawn on
   const edit = await page.evaluate(() => {
-    const { S, Config, Player } = window.airblops, P = S.player, own = Config.loadoutById('soldier');
+    const { S, Player } = window.airblops, P = S.player, { own } = window.lab;
     const next = () => (P.nextLoadout ? P.nextLoadout.perk : null);
     const copy = { ...own, streaks: [...own.streaks] }, r = {};
     Player.loadout(own);
     Player.chooseLoadout(copy); r.same = next();
-    Player.chooseLoadout(Object.assign(copy, { perk: 'flak', body: 'heavy', frags: 3, primary: 'awp' })); r.edited = next();
+    Player.chooseLoadout(Object.assign(copy, { perk: 'flak', body: 'heavy', primary: 'awp' })); r.edited = next();
     copy.perk = 'marathon'; r.kept = next();   // (editing goes on: what was chosen stays)
     r.before = [P.maxHp, P.slots[1].id, P.maxGrenades, Player.hasPerk('sleight')];
     Player.spawnAt({ x: P.pos.x, y: P.pos.y, z: P.pos.z });
@@ -151,20 +160,20 @@ try {
   check(edit.same === null, 'picking the loadout in use, unchanged, is no change');
   check(edit.edited === 'flak' && edit.kept === 'flak', 'the one in use, edited, waits for the next spawn');
   check(JSON.stringify(edit.before) === '[100,"m4a1",2,true]', `nothing changes before it (${edit.before})`);
-  check(JSON.stringify(edit.after) === '[130,"awp",3,true,false]' && edit.waiting === null, `the spawn brings every part (${edit.after})`);
-  check(edit.template === 'sleight', 'the ready-made one stays as it was');
+  check(JSON.stringify(edit.after) === '[130,"awp",2,true,false]' && edit.waiting === null, `the spawn brings every part (${edit.after})`);
+  check(edit.template === 'sleight', 'the original stays as it was');
   check(edit.back === null, 'back to the one in use: no change waiting');
 
   // Each part without the others: a perk or a body on the Striker changes only what is its own
   const parts = await page.evaluate(() => {
-    const { Config, Player } = window.airblops, { lab, measure, blast } = window.lab, own = Config.loadoutById('soldier'), out = {};
+    const { Player } = window.airblops, { lab, measure, blast, own } = window.lab, out = {};
     const as = (change) => lab(() => { Player.loadout({ ...own, ...change }); return { ...measure(), ...blast() }; });
     for (const perk of ['sleight', 'steady', 'marathon', 'flak', 'danger', 'silence']) out[perk] = as({ perk });
     out.heavy = as({ body: 'heavy' });
     return out;
   });
   const before = JSON.parse(fs.readFileSync(FILE, 'utf8'));
-  const OWN = { steady: ['sniper', 'aim', 'breath', 'sway', 'bolt'], marathon: ['scout', 'draw', 'slide'], flak: ['heavy', 'hurt'], danger: ['breacher', 'radius'], silence: ['specops', 'step', 'heard'] };
+  const OWN = { steady: ['sniper', 'aim', 'breath', 'sway', 'bolt'], marathon: ['scout', 'draw', 'slide'], flak: ['heavy', 'hurt'], danger: ['breacher', 'radius', 'frags', 'maxFrags'], silence: ['specops', 'step', 'heard'] };
   for (const [perk, [cls, ...keys]] of Object.entries(OWN)) {
     // (sleight of hand gone: the reload of the others; marathon also sprints faster, at the Striker's own walk)
     const want = { ...before.soldier, reload: before.sniper.reload };
@@ -176,18 +185,18 @@ try {
   const body = Object.keys(before.soldier).filter((k) => JSON.stringify(before.soldier[k]) !== JSON.stringify(parts.heavy[k])).sort().join();
   check(body === 'hp,maxHp,sprint,walk' && parts.heavy.walk === before.heavy.walk && parts.heavy.hp === 130, `the heavy body alone: health and speeds (${body})`);
 
-  // Kills in a row: every reward today, at 3, 5, 7 and 9; only the listed ones with a shorter list
+  // Kills in a row: the default's at 3, 5 and 7; with another pick, only those
   const streak = (list) => page.evaluate((list) => {
-    const { S, Config, Player, Match } = window.airblops, P = S.player, own = Config.loadoutById('soldier'), got = [];
+    const { S, Player, Match } = window.airblops, P = S.player, { own } = window.lab, got = [];
     Player.loadout(list ? { ...own, streaks: list } : own);
     Object.assign(P, { streak: 0, uavUntil: 0, overdriveUntil: 0, carReady: false, airstrikeReady: false });
     const have = () => [P.uavUntil > 0 && 'uav', P.overdriveUntil > 0 && 'afterburner', P.carReady && 'bombcar', P.airstrikeReady && 'airstrike'].filter(Boolean);
     for (let n = 1; n <= 9; n++) { const was = have(); Match.onPlayerKill({ name: 'Dummy', team: 'B', pos: P.pos.clone() }, 'M4A1', false); have().filter((r) => !was.includes(r)).forEach((r) => got.push(`${r} ${n}`)); }
     return new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(() => ok({ got: got.join(), icons: document.querySelectorAll('#hud-streaks .sk').length, notches: document.querySelectorAll('#hud-streaks .sk-gauge i').length }))));
   }, list);
-  const all = await streak(null), some = await streak(['uav', 'bombcar']);
-  check(all.got === 'uav 3,afterburner 5,bombcar 7,airstrike 9' && all.icons === 4 && all.notches === 9, `the rewards of a ready-made loadout (${JSON.stringify(all)})`);
-  check(some.got === 'uav 3,bombcar 7' && some.icons === 2 && some.notches === 7, `a shorter list gives only those (${JSON.stringify(some)})`);
+  const all = await streak(null), some = await streak(['uav', 'afterburner', 'airstrike']);
+  check(all.got === 'uav 3,afterburner 5,bombcar 7' && all.icons === 3 && all.notches === 7, `the default's rewards (${JSON.stringify(all)})`);
+  check(some.got === 'uav 3,afterburner 5,airstrike 9' && some.icons === 3 && some.notches === 9, `another three give only those (${JSON.stringify(some)})`);
   await sleep(200);
 } finally { await browser.close(); }
 check(!errors.length, `no page errors ${errors.slice(0, 3).join(' | ')}`);

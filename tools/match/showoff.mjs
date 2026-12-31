@@ -69,7 +69,7 @@ check(dressed === 'Ana_Teste', `Ana is still logged in after the reload (${dress
 
 // Ana opens a free-for-all server, Rui joins it from the list; both play the soldier (M4A1)
 const menu = async (p, open) => {
-  await p.get(() => { window.airblops.Config.profile.classId = 'soldier'; document.getElementById('play-mp').click(); }); await sleep(300);
+  await p.get(() => { document.getElementById('play-mp').click(); }); await sleep(300);
   await p.get(() => document.getElementById('mode-mp').click()); await sleep(1200);
   await p.get((open) => (open ? document.getElementById('srv-create') : document.querySelector('.srv-row')).click(), open); await sleep(1500);
   await p.get(() => document.getElementById('btn-play').click()); await sleep(2500);
