@@ -76,7 +76,7 @@ export function minimap(player, game, bots, peers, uav, extra = null) {
     else if (uav || now - (p.lastFireT || -9) < 1.2) dot(p.pos.x, p.pos.z, '#f26464', 3.4);
   });
   if (extra) extra.forEach((e) => dot(e.x, e.z, e.color, e.r));
-  Effects.grenades.forEach((g) => dot(g.mesh.position.x, g.mesh.position.z, '#f0a020', 2.2));
+  Effects.grenades.forEach((g) => dot(g.mesh.position.x, g.mesh.position.z, g.kind === 'sticky' ? '#ff5a3c' : g.kind === 'flash' ? '#eef3f7' : '#f0a020', 2.2));
   ctx.fillStyle = 'rgba(255,255,255,0.08)';
   ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx - 32, cy - 64); ctx.lineTo(cx + 32, cy - 64); ctx.closePath(); ctx.fill();
   ctx.fillStyle = '#fff';

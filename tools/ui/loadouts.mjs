@@ -9,7 +9,7 @@
  * Exits 1 on a failure or page error.
  */
 import fs from 'node:fs';
-import { loaded, openGame, outDir, sleep } from '../lib/game.mjs';
+import { loaded, openGame, openGunClass, outDir, sleep } from '../lib/game.mjs';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('loadouts', dirArg);
@@ -28,6 +28,7 @@ const toCard = () => click('#btn-back', 700);
 /** On the Edit screen: open a slot, click one of its choices, and go back to the slots. */
 async function choose(slot, id, then = null) {
   await click(`#edit-list [data-slot-open="${slot}"]`);
+  await openGunClass(page, id);
   await click(`#edit-list [data-choice="${id}"]`);
   await then?.();
   await click('#btn-back');
@@ -88,7 +89,7 @@ try {
   await choose('streaks', 'uav');
   check((await now()).streaks.join() === 'afterburner,bombcar,airstrike', 'leaving one out brings the other in');
   await toCard();
-  check(await page.$eval('#class-detail', (e) => /Frags\s*3/i.test(e.innerText)), 'the card: Danger close brings the third frag');
+  check(await page.$eval('#class-detail', (e) => /Frag ×3/i.test(e.innerText)), 'the card: Danger close brings the third frag');
   const out = await hidden('#class-detail > *, #class-detail button, #class-list .class-item');
   check(!out && await scrolls('#class-detail') <= 0, `the card in reach at ${w}×${h} (${out} out, ${await scrolls('#class-detail')} px over)`);
   await shot('card');

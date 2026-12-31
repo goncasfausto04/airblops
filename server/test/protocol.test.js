@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   BSHOT_STRIDE, BSTATE_STRIDE, MAX_BOT_SHOTS, MAX_SYNCED_BOTS, MAX_SYNCED_ZOMBIES, ROOM_CODE_ALPHABET, ZSTATE_STRIDE,
-  ARENA_MAP, CAR_HP, cleanName, cleanServerSpec, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
+  ARENA_MAP, CAR_HP, MAX_PLACE, cleanName, cleanServerSpec, isGameMessage, normalizeRoomCode, randomRoomCode, sanitizeGameMessage
 } from '../../shared/protocol.js';
 
 test('room codes are normalised and length-checked', () => {
@@ -41,14 +41,14 @@ test('state messages keep only known fields with clamped values', () => {
 });
 
 test('gun game: the match, the place and the winners in a state; only in that mode', () => {
-  const at = 1_790_000_000_000, gg = { n: 3, at, o: '482013765', p: 12, k: 1.2, w: ['p_1', 'bot-4', '<x>'], t: 1, more: 1 };
-  assert.deepEqual(sanitizeGameMessage({ type: 'state', mode: 'gg', gg }).gg, { n: 3, at, o: '482013765', p: 9, k: 1, w: ['p_1', 'bot-4'], t: true });
+  const at = 1_790_000_000_000, gg = { n: 3, at, o: '482013765', p: 99, k: 1.2, w: ['p_1', 'bot-4', '<x>'], t: 1, more: 1 };
+  assert.deepEqual(sanitizeGameMessage({ type: 'state', mode: 'gg', gg }).gg, { n: 3, at, o: '482013765', p: MAX_PLACE, k: 1, w: ['p_1', 'bot-4'], t: true });
   assert.deepEqual(sanitizeGameMessage({ type: 'state', mode: 'gg', gg: { n: -1, at: 'x', o: '<b>' } }).gg, { n: 0, at: 0, o: '', p: 0, k: 0 });
   assert.equal(sanitizeGameMessage({ type: 'state', mode: 'gg' }).mode, 'gg');
   assert.equal('gg' in sanitizeGameMessage({ type: 'state', mode: 'gg', gg: 'x' }), false);
   assert.equal('gg' in sanitizeGameMessage({ type: 'state', mode: 'mp', gg }), false);
   const roster = (r) => sanitizeGameMessage({ type: 'bstate', t: 1, b: [], s: [], r }).r;
-  assert.deepEqual(roster([[4, 'Bot', 'awp', 1, 2, 40, 1], [5, 'Bot', 'awp', 1, 2]]), [[4, 'Bot', 'awp', 1, 2, 9, 1], [5, 'Bot', 'awp', 1, 2]]);
+  assert.deepEqual(roster([[4, 'Bot', 'awp', 1, 2, 99, 1], [5, 'Bot', 'awp', 1, 2]]), [[4, 'Bot', 'awp', 1, 2, MAX_PLACE, 1], [5, 'Bot', 'awp', 1, 2]]);
   assert.equal(sanitizeGameMessage({ type: 'bevent', ev: 'killed', id: 4, weaponName: 'Knife', to: 'p_1' }).weaponName, 'Knife');
   const s = cleanServerSpec({ mode: 'gg', map: 'oriente', players: 6 }, 'Ana');
   assert.deepEqual([s.mode, s.map, s.players], ['gg', 'oriente', 6]);
@@ -116,6 +116,17 @@ test('explosion hits carry the blast position only when flagged', () => {
   assert.equal('x' in sanitizeGameMessage({ type: 'hit', to: 'abc', dmg: 90, x: 3 }), false);
 });
 
+test('a sticky charge says what it holds on to, and never hides that from the others', () => {
+  const at = { type: 'nade', ev: 'stick', id: 4, kind: 'sticky', x: 1, y: 2, z: 3, nx: 0, ny: 9, nz: 0 };
+  const wall = sanitizeGameMessage(at);
+  assert.deepEqual([wall.kind, wall.ny, 'on' in wall, 'to' in wall], ['sticky', 1, false, false]);
+  const worn = sanitizeGameMessage({ ...at, what: 'peer', on: 'peer_2', to: 'peer_2', part: 99, ox: 0.1, oy: -50, oz: 'x' });
+  assert.deepEqual([worn.what, worn.on, worn.part, worn.ox, worn.oy, worn.oz, 'to' in worn], ['peer', 'peer_2', 31, 0.1, -3, 0, false]);
+  assert.equal(sanitizeGameMessage({ ...at, what: 'bot', on: 2, part: 1 }).on, 2);
+  assert.equal('on' in sanitizeGameMessage({ ...at, what: 'peer', on: 'not an id!' }), false);
+  assert.equal('nx' in sanitizeGameMessage({ ...at, ev: 'boom' }), false);
+});
+
 test('bot snapshots are cut to whole bots and shots; the roster is cleaned', () => {
   const m = sanitizeGameMessage({
     type: 'bstate', t: 1e9, b: [1, 100, 0, -200, 3141, 0, 87, 2, 4, 1, 99], s: [1, 5, 6, 7, 2, 'x'],
@@ -147,6 +158,8 @@ test('grenade messages: known events, clamped velocity, fuse and radius', () => 
   assert.equal(b.r, 12);
   assert.equal(b.kind, 'air');
   assert.equal(sanitizeGameMessage({ type: 'nade', ev: 'boom', kind: 'nuke' }).kind, 'frag');
+  for (const ev of ['throw', 'boom']) assert.equal(sanitizeGameMessage({ type: 'nade', ev, kind: 'stun' }).kind, 'stun');
+  for (const ev of ['throw', 'boom']) assert.equal(sanitizeGameMessage({ type: 'nade', ev, kind: 'flash' }).kind, 'flash');
 });
 
 test('bomb car messages: where it is, how it ended, and a hit only for its driver', () => {

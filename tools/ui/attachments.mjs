@@ -2,7 +2,7 @@
  * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): a guest sees
  * them all locked, kills with a gun open them on that gun one by one, they show on the Armoury's gun and in hand, the Edit loadout screen's chips
  * change them (and its Customize opens the Armoury on that gun, Back returning there), a free-for-all match
- * carries their numbers (the ACOG's scope view, the extended magazine, the suppressor), dying and pressing the
+ * carries their numbers (the ACOG's zoom, the extended magazine, the suppressor), dying and pressing the
  * loadout key opens the loadout screen over the same match to change them, zombies leave them off, and
  * logging out takes them away. It also takes a picture of every gun with everything that fits on it.
  *
@@ -14,7 +14,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openGame, outDir, sleep } from '../lib/game.mjs';
+import { openGame, openGunClass, outDir, sleep } from '../lib/game.mjs';
 import { FITS, applyAttachments, attachmentsOpened } from '../../shared/attachments.js';
 import { gunKills } from '../../shared/progress.js';
 
@@ -54,7 +54,7 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
 }
 check(attachmentsOpened('m4a1', 9, 10).join() === 'reddot' && attachmentsOpened('m4a1', 0, 200).length === 8 && attachmentsOpened('awp', 0, 15).includes('iron'),
   'kills with a gun open its attachments one by one (the AWP\'s iron sights too)');
-for (const gun of ['usp', 'glock']) {
+for (const gun of ['usp', 'glock', 'fiveseven']) {
   check(attachmentsOpened(gun, 0, 200).sort().join() === 'compensator,extmag,flashhider,reddot,suppressor', `${gun} opens all pistol parts`);
   check(attachmentsOpened(gun, 24, 25).join() === 'suppressor', `${gun} earns its suppressor at 25 kills`);
 }
@@ -129,7 +129,7 @@ for (const [gun, f] of Object.entries(FITS)) {
   if (gun === 'm4a1') continue;
   await pick(gun);
   const sight = f.sight.includes('acog') ? 'acog' : f.sight.includes('reddot') ? 'reddot' : f.sight.includes('iron') ? 'iron' : null;
-  if (sight) await part('sight', sight);
+  if (sight) await part('sight', f.sight[0] === sight ? '' : sight);
   if (f.muzzle) await part('muzzle', 'suppressor');
   if (f.grip) await part('grip', 'foregrip');
   if (f.mag) await part('mag', 'extmag');
@@ -182,18 +182,18 @@ await home();
 await click('#play-sp', 700); await click('#mode-mp', 2500);
 await page.evaluate(() => { window.airblops.Config.profile.mode = 'FFA'; window.airblops.Match.start(); }); await sleep(2500);
 await page.evaluate(() => window.airblops.Player.setGod?.(true));
-const wep = () => page.evaluate(() => { const A = window.airblops, w = A.Player.currentWeapon(), s = A.Player.currentSlot(); return { id: w.id, mag: s.mag, size: w.magSize, scope: w.scope ?? null, sup: !!w.suppressed, sightY: w.sightY, base: A.Config.WEAPONS[w.id].sightY, plain: w === A.Config.WEAPONS[w.id] }; });
+const wep = () => page.evaluate(() => { const A = window.airblops, w = A.Player.currentWeapon(), s = A.Player.currentSlot(); return { id: w.id, mag: s.mag, size: w.magSize, sight: w.sight ?? null, fov: w.adsFov, sup: !!w.suppressed, sightY: w.sightY, base: A.Config.WEAPONS[w.id].sightY, plain: w === A.Config.WEAPONS[w.id] }; });
 let wp = await wep();
-check(wp.id === 'm4a1' && wp.mag === 45 && wp.scope === 'acog' && wp.sup && wp.sightY !== wp.base, `the M4A1 in hand has them (${JSON.stringify(wp)})`);
-check(await page.evaluate(() => window.airblops.Config.WEAPONS.m4a1.magSize === 30 && !window.airblops.Config.WEAPONS.m4a1.scope), 'the shared numbers are untouched');
+check(wp.id === 'm4a1' && wp.mag === 45 && wp.sight === 'acog' && wp.fov === 22.5 && wp.sup && wp.sightY !== wp.base, `the M4A1 in hand has them (${JSON.stringify(wp)})`);
+check(await page.evaluate(() => window.airblops.Config.WEAPONS.m4a1.magSize === 30 && window.airblops.Config.WEAPONS.m4a1.adsFov === 56), 'the shared numbers are untouched');
 await shot('match_hip');
 await page.evaluate(() => window.airblops.Player.setAds(true)); await sleep(900);
-check(await page.evaluate(() => !document.getElementById('scope').hidden && document.getElementById('scope').dataset.kind === 'acog'), 'aiming shows the ACOG view');
+check(await page.evaluate(() => document.getElementById('scope').hidden), 'aiming through the ACOG keeps the surroundings in view (no scope overlay)');
 await shot('match_acog');
 await page.evaluate(() => window.airblops.Player.setAds(false)); await sleep(500);
 await page.evaluate(() => window.airblops.Player.switchSlot(2)); await sleep(800);
 wp = await wep();
-check(wp.id === 'usp' && wp.sup && wp.mag === 18 && !wp.scope && wp.sightY !== wp.base, `the USP has its suppressor, slide red dot and long magazine (${JSON.stringify(wp)})`);
+check(wp.id === 'usp' && wp.sup && wp.mag === 18 && wp.sight === 'reddot' && wp.sightY !== wp.base, `the USP has its suppressor, slide red dot and long magazine (${JSON.stringify(wp)})`);
 await page.evaluate(() => window.airblops.Player.setAds(true)); await sleep(700); await shot('match_pistol_ads');
 await page.evaluate(() => window.airblops.Player.setAds(false));
 
@@ -205,7 +205,7 @@ const die = async () => { await page.evaluate(() => window.airblops.Match.suicid
 const pickLoadoutOf = async (gun) => {
   await leaveEdit();
   if (gun === 'm4a1') { await click('#class-list [data-loadout="default"]', 200); return; }
-  await click('#class-list [data-act="new"]', 400); await page.keyboard.press('Enter'); await row('primary'); await click(`[data-choice="${gun}"]`, 400);
+  await click('#class-list [data-act="new"]', 400); await page.keyboard.press('Enter'); await row('primary'); await openGunClass(page, gun); await click(`[data-choice="${gun}"]`, 400);
 };
 await page.keyboard.press('m'); await sleep(300);
 let at = await life();

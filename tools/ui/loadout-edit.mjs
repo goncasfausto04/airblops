@@ -8,7 +8,8 @@
  * Exits 1 on a failure or page error.
  */
 import fs from 'node:fs';
-import { loaded, openGame, outDir, sleep } from '../lib/game.mjs';
+import { PRIMARY_CLASSES } from '../../client/src/core/loadouts.js';
+import { loaded, openGame, openGunClass, outDir, sleep } from '../lib/game.mjs';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('loadout-edit', dirArg);
@@ -18,6 +19,7 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
 const { browser, page, errors } = await openGame({ start: false, width: +w, height: +h, storage: { airblops_profile_v1: { mode: 'FFA', map: 'ponte' } } });
 const shot = (name) => page.screenshot({ path: `${dir}/${name}.png` });
 const click = async (sel, wait = 300) => { await page.click(sel); await sleep(wait); };
+const openClass = (id) => openGunClass(page, id);
 const now = () => page.evaluate(() => window.airblops.Loadouts.current());
 const screen = () => page.$eval('#lobby', (e) => e.dataset.screen);
 const text = (sel) => page.$eval(sel, (e) => e.textContent);
@@ -39,7 +41,12 @@ try {
   await shot('1_slots');
 
   await click('[data-slot-open="primary"]');
-  check((await page.$$('#edit-list [data-choice]')).length === 6, 'the primary slot opens its six guns');
+  const shown = () => page.$$eval('#edit-list [data-choice]', (all) => all.map((b) => b.dataset.choice).join());
+  check((await page.$$('#edit-list [data-group]')).length === PRIMARY_CLASSES.length && await shown() === PRIMARY_CLASSES[0].ids.join(), 'the primary slot lists the classes, open on the one of its gun');
+  await away();
+  await shot('2_classes');
+  await openClass('awp');
+  check(await shown() === PRIMARY_CLASSES.find((c) => c.ids.includes('awp')).ids.join(), 'a click on a class opens it and closes the one before');
   await page.hover('[data-choice="awp"]');
   await sleep(900);
   check(await text('#edit-detail h3') === await text('[data-choice="awp"] .ci-name') && (await now()).primary === 'm4a1', 'resting on a gun shows it and changes nothing');
@@ -48,8 +55,9 @@ try {
   await shot('2_compare');
   await away();
   await sleep(400);
-  check(await text('#edit-detail h3') === await text('[data-choice="m4a1"] .ci-name'), 'leaving the list goes back to it');
-  for (const id of ['aug', 'mp5k', 'm249', 'awp', 'm870', 'm4a1']) {
+  check(/^m4a1$/i.test(await text('#edit-detail h3')), 'leaving the list goes back to it');
+  for (const id of [...PRIMARY_CLASSES.flatMap((c) => c.ids).filter((g) => g !== 'm4a1'), 'm4a1']) {
+    await openClass(id);
     await click(`[data-choice="${id}"]`);
     await away();
     await sleep(250);
@@ -77,6 +85,16 @@ try {
   await click('#btn-back');
 
   // The parts that aren't guns
+  const middleOf = () => page.evaluate(() => document.getElementById('edit-big').querySelectorAll('svg').length);
+  for (const [slot, was, id] of [['lethal', 'frag', 'sticky'], ['tactical', 'flash', 'stun']]) {
+    await click(`[data-slot-open="${slot}"]`);
+    await page.hover(`[data-choice="${id}"]`); await sleep(400);
+    check(await middleOf() === 1 && (await now())[slot] === was && !await out(), `${slot}: resting on ${id} shows it, ${was} stays`);
+    await shot(`g_${id}`);
+    await click(`[data-choice="${id}"]`);
+    check((await now())[slot] === id, `${id} goes in`);
+    await click('#btn-back');
+  }
   const middle = () => page.evaluate(() => { const e = document.getElementById('edit-big'); return e.querySelectorAll('svg').length; });
   await click('[data-slot-open="perk"]');
   for (const id of ['sleight', 'steady', 'marathon', 'flak', 'danger', 'silence']) {
@@ -129,6 +147,7 @@ try {
   await click('#class-detail [data-act="edit"]', 2200);
   check(await screen() === 'edit' && await map() === matchMap, `dead, it opens over the match (${await map()})`);
   await click('[data-slot-open="primary"]');
+  await openClass('mp5k');
   await click('[data-choice="mp5k"]');
   await away();
   await sleep(900);

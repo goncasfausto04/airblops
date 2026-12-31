@@ -6,7 +6,7 @@
  */
 import { openGame, equip } from '../lib/game.mjs';
 
-const ALL = ['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock'];
+const ALL = ['m4a1', 'aug', 'g3', 'scar', 'mp5k', 'ump45', 'bizon', 'm249', 'negev', 'awp', 'kar98k', 'm870', 'spas12', 'deagle', 'usp', 'glock', 'fiveseven'];
 const ids = !process.argv[2] || process.argv[2] === 'all' ? ALL : process.argv[2].split(',');
 const { browser, page, errors } = await openGame();
 for (const id of ids) {

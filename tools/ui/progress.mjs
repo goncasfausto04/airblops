@@ -11,7 +11,8 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { loaded, openGame, outDir, sleep } from '../lib/game.mjs';
+import { PRIMARIES, PRIMARY_CLASSES } from '../../client/src/core/loadouts.js';
+import { loaded, openGame, openGunClass, outDir, sleep } from '../lib/game.mjs';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('progress', dirArg);
@@ -60,7 +61,12 @@ await shot('guest');
 check(await text('progress-card') === '', 'a guest sees no progress card');
 await ffaScreen();
 await click('#class-detail [data-act="edit"]', 700); await click('[data-slot-open="primary"]');
-check(await page.evaluate(() => { const all = [...document.querySelectorAll('#edit-list [data-choice]')]; return all.length === 6 && all.every((b) => !b.disabled); }) && !/level/i.test(await text('scr-edit')), 'a guest has every gun open, whatever the level');
+const open = [];
+for (const { ids } of PRIMARY_CLASSES) {
+  await openGunClass(page, ids[0]);
+  open.push(...await page.$$eval('#edit-list [data-choice]:not(:disabled)', (all) => all.map((b) => b.dataset.choice)));
+}
+check(open.join() === PRIMARIES.join() && !/level/i.test(await text('scr-edit')), 'a guest has every gun open, whatever the level');
 await home();
 await match(5, 100);
 check(/guest/.test(await text('res-progress')), `the results tell a guest (${await text('res-progress')})`);

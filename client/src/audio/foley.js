@@ -134,8 +134,28 @@ function blast(out) {
   for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.32);
 }
 
+function crack(out) {
+  // A flash grenade: one hard clap and the room's short answer. No fire, no
+  // debris and no rolling low end, so it is never taken for a frag.
+  grain(out, 0, 380, 6800, 1.5, 0.009);
+  grain(out, 0.001, 150, 1700, 2.9, 0.026, 0.002);
+  ring(out, 0.001, between(104, 122), 0.7, 0.036);
+  grain(out, 0.018, 110, 900, 1.6, 0.075, 0.012);
+  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.2);
+}
+
+function thump(out) {
+  // A stun grenade: a deep push of air and a dull knock, darker than the flash
+  // grenade's clap and with none of a frag's long roll.
+  grain(out, 0, 330, 3000, 3.2, 0.018, 0.0015);
+  ring(out, 0.001, between(72, 82), 1.0, 0.085);
+  ring(out, 0.001, between(205, 235), 0.9, 0.04);
+  grain(out, 0.008, 60, 480, 2.6, 0.085, 0.01);
+  for (let i = 0; i < out.length; i++) out[i] = Math.tanh(out[i] * 1.1);
+}
+
 const DURATION = { footstep: 0.32, land: 0.43, jump: 0.15, slide: 0.64, crawl: 0.28,
-  impact: 0.24, nade_bounce: 0.22, glass: 0.78, explosion: 1.5 };
+  impact: 0.24, nade_bounce: 0.22, glass: 0.78, explosion: 1.5, flash_bang: 0.62, stun_bang: 0.8 };
 
 export function renderFoley(type, surface, take, clip) {
   const mat = MATERIAL[surface] || MATERIAL.concrete;
@@ -146,11 +166,13 @@ export function renderFoley(type, surface, take, clip) {
     case 'impact': case 'nade_bounce': strike(out, mat, surface, type === 'nade_bounce'); break;
     case 'glass': shatter(out); break;
     case 'explosion': blast(out); break;
+    case 'flash_bang': crack(out); break;
+    case 'stun_bang': thump(out); break;
   }
   // Match takes within a family by energy, with a ceiling on sharp contacts.
   let peak = 0, sum = 0;
   for (const v of out) { peak = Math.max(peak, Math.abs(v)); sum += v * v; }
-  const energy = type === 'explosion' ? 0.024 : type === 'glass' ? 0.004 : 0.002;
+  const energy = type === 'explosion' ? 0.024 : type === 'flash_bang' || type === 'stun_bang' ? 0.012 : type === 'glass' ? 0.004 : 0.002;
   const gain = Math.min(0.98 / peak, Math.sqrt(energy * rate / sum));
   for (let i = 0; i < out.length; i++) out[i] *= gain * Math.min(1, (out.length - 1 - i) / (rate * 0.02));
   return out;

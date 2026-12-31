@@ -20,6 +20,8 @@
  *   K.loft(p, key, rings, mat, o)         a skin over rings from low z to high z, each [z, bottom, top, half
  *       width, power?] (an oval: power 2 an ellipse, 4 nearly a rounded box; default 2.8) or { z, pts } with the
  *       same number of points in each, counter-clockwise seen from behind. o.crease: degrees kept sharp (50).
+ *       o.grain: true keeps the texture running straight along the part (wood). o.open: true leaves the two ends uncapped
+ *       (a hollow part: run the rings up the inside, over the lip and back down the outside); a point's third number moves it along z.
  */
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
@@ -74,7 +76,7 @@ function roundedExtrude(key, pts, depth, edge, seg, r0, holes, curveSeg, slim) {
 }
 
 /** A closed skin over rings along Z (see K.loft); u runs round the section and v along it, in metres. */
-function loftGeo(rings, n, crease) {
+function loftGeo(rings, n, crease, grain, open) {
   const R = rings.map((r) => {
     if (r.pts) return { z: r.z, pts: r.pts };
     const [z, lo, hi, w, pow = 2.8] = r, pts = [];
@@ -85,17 +87,19 @@ function loftGeo(rings, n, crease) {
     return { z, pts };
   });
   const m = R[0].pts.length, pos = [], uv = [];
-  const put = (r, j, u, v) => { pos.push(r.pts[j % m][0], r.pts[j % m][1], r.z); uv.push(u, v); };
+  const put = (r, j, u, v) => { pos.push(r.pts[j % m][0], r.pts[j % m][1], r.z + (r.pts[j % m][2] || 0)); uv.push(u, v); };
+  const round = (r) => r.pts.reduce((s, p, j) => s + Math.hypot(r.pts[(j + 1) % m][0] - p[0], r.pts[(j + 1) % m][1] - p[1]), 0);
+  const even = grain && R.reduce((s, r) => s + round(r), 0) / R.length / m;   // the same u along each edge, whatever the ring
   for (let i = 0; i + 1 < R.length; i++) {
     const a = R[i], b = R[i + 1];
     for (let j = 0, u = 0; j < m; j++) {
-      const p = a.pts[j], q = a.pts[(j + 1) % m], u1 = u + Math.hypot(q[0] - p[0], q[1] - p[1]);
+      const p = a.pts[j], q = a.pts[(j + 1) % m], u1 = u + (even || Math.hypot(q[0] - p[0], q[1] - p[1]));
       put(a, j, u, a.z); put(a, j + 1, u1, a.z); put(b, j, u, b.z);
       put(a, j + 1, u1, a.z); put(b, j + 1, u1, b.z); put(b, j, u, b.z);
       u = u1;
     }
   }
-  for (const [r, d] of [[R[0], -1], [R[R.length - 1], 1]]) {
+  for (const [r, d] of open ? [] : [[R[0], -1], [R[R.length - 1], 1]]) {
     for (let j = 1; j + 1 < m; j++) for (const k of d > 0 ? [0, j, j + 1] : [0, j + 1, j]) put(r, k, r.pts[k][0], r.pts[k][1]);
   }
   const g = new THREE.BufferGeometry();
@@ -138,7 +142,7 @@ export function makeKit(lod) {
       return add(p, geo, mat, o.x || 0, o.y || 0, o.z || 0);
     },
     loft: (p, key, rings, mat, o = {}) =>
-      add(p, Assets.getGeo(`lo_${key}${lod ? '_l' : ''}`, () => loftGeo(rings, lod ? 8 : (o.n ?? 24), o.crease ?? 50)), mat, o.x || 0, o.y || 0, o.z || 0),
+      add(p, Assets.getGeo(`lo_${key}${lod ? '_l' : ''}`, () => loftGeo(rings, lod ? 8 : (o.n ?? 24), o.crease ?? 50, o.grain, o.open)), mat, o.x || 0, o.y || 0, o.z || 0),
     sph: (p, r, mat, x, y, z, ws = 10, hs = 8) => add(p, Assets.sphGeo(r, lod ? 6 : ws, lod ? 5 : hs), mat, x, y, z),
     group: (p, name, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.name = name; g.position.set(x, y, z); p.add(g); return g; },
     /** Picatinny rail along Z: top at yTop, centred on z; slots every 10 mm. */

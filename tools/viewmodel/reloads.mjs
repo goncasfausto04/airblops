@@ -1,13 +1,13 @@
 /** Run partial and empty reloads at fixed steps in the live player. Check moving
  * contacts, action timing, ammo and both hands returning to their fitted holds.
- * AIRBLOPS_URL=http://localhost:5181 node viewmodel/reloads.mjs */
+ * AIRBLOPS_URL=http://localhost:5181 node viewmodel/reloads.mjs [ids] */
 import { applyAttachments, FITS } from '../../shared/attachments.js';
 import { openGame, weaponIds } from '../lib/game.mjs';
 
 const { browser, page, errors } = await openGame();
 try {
   let total = 0;
-  for (const id of await weaponIds(page)) {
+  for (const id of process.argv[2]?.split(',') || await weaponIds(page)) {
     const def = await page.evaluate(id => window.airblops.Config.WEAPONS[id], id);
     const results = await page.evaluate((id, fits, extended) => {
       const { S, Player, Config } = window.airblops, p = S.player;
@@ -54,19 +54,22 @@ try {
                 if (parts.cover.rotation.x < -0.5) contacts.cover = true;
               }
               if (pump && p.action === 'pump') track('pump', pump, leftHand);
+              if (parts.clip?.visible && t < 0.52) track('clip', parts.clip, leftHand);
               if (parts.handShell?.visible) track('shell', parts.handShell, leftHand);
               if (charge && charge.position.z > charge.userData.base.pos.z + 0.001) {
                 track('charge', charge, reload.right ? rightHand : leftHand);
               }
               if (bolt && bolt.position.z > bolt.userData.base.pos.z + 0.001) track('bolt', bolt, rightHand);
-              if (slide && t > 0.4 && t < 0.6) check((slide.position.z > slide.userData.base.pos.z + 0.02) === empty, 'slide lock');
-              if (slide && t > 0.8) check(slide.position.distanceTo(slide.userData.base.pos) < 1e-6, 'slide release');
+              if (slide && gun.shellReload && p.reloading) check(p.slideLocked === empty, 'bolt held open');   // until the last shell is in
+              if (slide && !gun.shellReload && t > 0.4 && t < 0.6) check((slide.position.z > slide.userData.base.pos.z + 0.02) === empty, 'slide lock');
+              if (slide && !gun.shellReload && t > 0.8) check(slide.position.distanceTo(slide.userData.base.pos) < 1e-6, 'slide release');
             }
             check(steps < 600 && Player.currentSlot().mag === wep.magSize, 'did not finish');
-            check(mag ? contacts.mag : contacts.shell, 'missing exchange');
+            check(mag ? contacts.mag : contacts.clip || contacts.shell, 'missing exchange');
             if (parts.cover) check(contacts.cover && parts.cover.rotation.x === 0, 'feed cover cycle');
+            if (slide) check(!p.slideLocked, 'slide left open');
             if (pump) check(!!contacts.pump === empty, 'pump cycle');
-            if (bolt) check(!!contacts.bolt === empty, 'bolt cycle');
+            if (bolt) check(!!contacts.bolt === (empty || !!gun.clipReload), 'bolt cycle');
             if (charge && id !== 'm4a1') check(!!contacts.charge === empty, 'charge cycle');
             for (const side of ['left', 'right']) {
               const hand = parts[side + 'Hand'], base = parts[side + 'Base'];

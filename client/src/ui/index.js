@@ -11,7 +11,7 @@
  *   minimap(player, game, bots, peers, uav, dots)   centred on `player` (or whatever has a pos and a yaw)
  *   drawMapPreview(mapId?)           the menu's map card plan (default: the active map); false, and an empty card, if it isn't built
  *   banner(title, sub), toast(msg), killfeed(killer, victim, weapon, head, mine)
- *   hitmarker(head, kill, popText), damage(relAngle, strength), flash(strength)
+ *   hitmarker(head, kill, popText), damage(relAngle, strength), flash(strength), blind(amount)   (a flash grenade), stun(amount)   (a stun grenade)
  *   progress(label | null, fraction), hint(text | null)
  *   crosshair(visible, gapPx), scope(visible, breathText)
  *   death(info | null), deathTimer(seconds, nextLoadoutName | null)
@@ -26,7 +26,7 @@
  * ========================================================================== */
 import { initDom } from './dom.js';
 import { drive } from './drive.js';
-import { banner, crosshair, damage, death, deathTimer, flash, fps, hint, hitmarker, hud, initHud, killfeed, progress, scope, toast } from './hud.js';
+import { banner, blind, crosshair, damage, death, deathTimer, flash, fps, hint, hitmarker, hud, initHud, killfeed, progress, scope, stun, toast } from './hud.js';
 import { drawMapPreview, initMap, minimap } from './map.js';
 import { results, resultsNote, scoreboard } from './menus.js';
 import { matchProgress, progressCard } from './progress.js';
@@ -41,7 +41,7 @@ function init() {
 }
 
 export const UI = {
-  init, setScreen, overlay, isOpen, hud, fps, banner, toast, killfeed, hitmarker, damage, flash,
+  init, setScreen, overlay, isOpen, hud, fps, banner, toast, killfeed, hitmarker, damage, flash, blind, stun,
   progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, matchProgress, progressCard, pointerHint, minimap, drawMapPreview,
   zombiesMode, zombies, zombiesPoints, inventory, spectate, drive, records, adminTag
 };

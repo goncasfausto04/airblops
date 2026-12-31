@@ -17,6 +17,7 @@
  * game's THREE instance (importing game modules by path may give a second instance).
  */
 import puppeteer from 'puppeteer-core';
+import { PRIMARY_CLASSES } from '../../client/src/core/loadouts.js';
 
 export const GAME_URL = process.env.AIRBLOPS_URL || 'http://localhost:5173';
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -77,4 +78,12 @@ export const weaponIds = (page) => page.evaluate(() => Object.keys(window.airblo
 /** Where a tool writes: its first argument, or tools/out/<name>. */
 export function outDir(name, arg) {
   return arg || new URL(`../out/${name}`, import.meta.url).pathname;
+}
+
+/** On the Edit loadout screen's primaries: opens the class a gun is in, if it is closed (a gun of another slot: nothing). */
+export async function openGunClass(page, gun) {
+  const i = PRIMARY_CLASSES.findIndex((c) => c.ids.includes(gun));
+  if (i < 0 || await page.$(`#edit-list [data-choice="${gun}"]`)) return;
+  await page.click(`#edit-list [data-group="${i}"]`);
+  await sleep(250);
 }

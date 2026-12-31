@@ -126,6 +126,7 @@ const ACTIONS = {
   lastWeapon: () => Player.switchSlot(S.player.lastSlot),
   reload: () => Player.startReload(),
   grenade: () => Player.throwGrenade(),
+  tactical: () => Player.throwTactical(),
   airstrike: () => Match.callAirstrike(),
   bombcar: () => BombCar.deploy(),
   inventory: () => { if (Zombies.active()) Zombies.toggleInventory(); },

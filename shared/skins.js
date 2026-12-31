@@ -35,7 +35,7 @@ export const SKINS = Object.freeze({
   diamond: { name: 'Diamond', desc: 'Cut crystal that throws the light back. Earned, never sold.', kills: 0, price: null, earned: true }
 });
 
-export const SKIN_GUNS = Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'm9']);
+export const SKIN_GUNS = Object.freeze(['m4a1', 'aug', 'g3', 'scar', 'mp5k', 'ump45', 'bizon', 'm249', 'negev', 'awp', 'kar98k', 'm870', 'spas12', 'deagle', 'usp', 'glock', 'fiveseven', 'm9']);
 export const MASTERY_GUNS = Object.freeze(SKIN_GUNS.filter((g) => g !== 'm9'));
 export const GOLD = Object.freeze({ kills: 150, heads: 30, knife: 50 });
 
@@ -51,7 +51,7 @@ export function goldProgress(progress, gun) {
 }
 
 export const hasGold = (progress, gun) => SKIN_GUNS.includes(gun) && goldProgress(progress, gun).done;
-// Keep Diamond earned before the Glock joined the loadout guns.
+// Keep Diamond earned before the Glock and the Five-seveN joined the loadout guns.
 export const DIAMOND_GOLDS = 8;
 export const goldCount = (progress) => MASTERY_GUNS.filter((g) => hasGold(progress, g)).length;
 export const hasDiamond = (progress) => goldCount(progress) >= DIAMOND_GOLDS;

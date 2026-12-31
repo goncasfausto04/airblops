@@ -4,7 +4,7 @@
  * The killstreak column is in streaks.js, gun game's part in gungame.js.
  */
 import { Keybinds } from '../core/keybinds.js';
-import { PERKS } from '../core/loadouts.js';
+import { GRENADES, PERKS } from '../core/loadouts.js';
 import { U } from '../core/utils.js';
 import { el, html, show, shown, text } from './dom.js';
 import { gunGame } from './gungame.js';
@@ -46,7 +46,7 @@ export function hud(player, game, wep, slot, arena = null, gg = null) {
   if (shown.ammoLow !== low) { shown.ammoLow = low; el['hud-ammo'].classList.toggle('low', low); }
   text('hud-weapon', slot.up ? `${wep.name} Mk II` : wep.name);
   html('hud-slots', (gg && !gg.next ? [3] : arena || gg ? [1, 3] : player.slots[4] ? [1, 2, 3, 4] : [1, 2, 3]).map((n) => `<b class="${player.activeSlot === player.order[n - 1] ? 'on' : ''}">${n}</b>`).join(''));
-  text('hud-nades', gg ? '' : `Frag ×${player.grenades}`);
+  text('hud-nades', gg ? '' : `${GRENADES[player.lethal].short} ×${player.grenades}${player.maxTacticals ? ` · ${GRENADES[player.tactical].short} ×${player.tacticals}` : ''}`);
 
   if (zm) { text('hud-score', ''); text('hud-time', ''); }
   else if (arena) text('hud-score', `${arena.wins} – ${arena.foeWins}`);
@@ -134,6 +134,12 @@ export function flash(strength) {
   f.style.transition = 'opacity 0.5s ease-out'; f.style.opacity = '0';
 }
 
+/** Blinded by a flash grenade: 1 is all white, 0 clear. Called every frame while it lasts. */
+export function blind(amount) { el['fx-blind'].style.opacity = amount.toFixed(3); }
+
+/** Dazed by a stun grenade: 1 is fully, 0 clear. The edges close in; the middle stays readable. */
+export function stun(amount) { el['fx-stun'].style.opacity = amount.toFixed(3); }
+
 export function progress(label, fraction = 0) {
   show('progress', label !== null);
   if (label === null) return;
@@ -155,11 +161,10 @@ export function crosshair(visible, gap = 8) {
   c.querySelector('.r').style.left = `${g}px`;
 }
 
-/** The scope's view when fully aimed: kind 'sniper' (crosshairs, the breath note) or 'acog' (an amber chevron). */
-export function scope(visible, breathText = '', kind = 'sniper') {
+/** The sniper scope's view when fully aimed: crosshairs and the breath note. */
+export function scope(visible, breathText = '') {
   show('scope', visible);
   if (!visible) return;
-  if (el.scope.dataset.kind !== kind) el.scope.dataset.kind = kind;
   text('scope-breath', breathText);
 }
 

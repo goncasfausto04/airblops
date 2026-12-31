@@ -7,6 +7,9 @@
  */
 import { mkdirSync } from 'node:fs';
 import { openGame, loaded, sleep } from '../lib/game.mjs';
+import { GUNGAME } from '../../client/src/match/gungame-rules.js';
+
+const LAST = GUNGAME.count - 1;   // the knife's place
 
 const [out = 'out/gungame', map = 'ponte', secs = 30] = process.argv.slice(2).map((v, i) => (i === 2 ? +v : v));
 mkdirSync(out, { recursive: true });
@@ -47,7 +50,7 @@ await run(() => { window.airblops.S.player.god = true; });
 
 let s = await state();
 check('the mode and the map', s.mode === 'GG' && s.map === map, `${s.mode} ${s.map}`);
-check('ten different guns, the knife last', new Set(s.order).size === 10 && s.order[9] === 'm9', s.order?.join(' '));
+check(`${GUNGAME.count} different weapons, the knife last`, new Set(s.order).size === GUNGAME.count && s.order[LAST] === 'm9', s.order?.join(' '));
 check('everyone has the first gun', s.held === s.order[0] && s.bots.length > 0 && s.bots.every((b) => b.gun === s.order[0]));
 check('no grenades, 100 health', s.grenades === 0 && s.maxHp === 100, `${s.grenades} ${s.maxHp}`);
 await shot('1_start');
@@ -83,11 +86,11 @@ check('stabbed ourselves: back one gun', s.gg.place === 0 && s.held === s.order[
 await run(() => { window.airblops.S.player.god = true; }); await longest();
 
 // all the bots through all the guns
-for (let i = 1; i < 9; i++) {
+for (let i = 1; i < LAST; i++) {
   await run((n) => window.airblops.Bots.list.forEach((b) => { b.gg = { place: n, kills: 0 }; }), i);
   await sleep(450);
 }
-console.log(`longest frame, ${s.bots.length} bots changing gun at once, 8 times: ${await longest()} ms`);
+console.log(`longest frame, ${s.bots.length} bots changing gun at once, ${LAST - 1} times: ${await longest()} ms`);
 // knives only, with nobody getting anywhere on the list, so that the fight goes on: do they move, and kill?
 const fight = await run(async (ms) => {
   const { Bots, S } = window.airblops, order = [...S.game.gg.order];
@@ -113,7 +116,7 @@ check('knife bots keep moving and kill', fight.deaths > 0 && fight.longestStill 
 // the last step
 await shot('4_scene');
 // (we can die here: bots that gather round someone who can't would never get their kill)
-await run(() => { window.airblops.S.player.god = false; window.airblops.Bots.list.forEach((b) => { b.gg = { place: 9, kills: 0 }; }); });
+await run((n) => { window.airblops.S.player.god = false; window.airblops.Bots.list.forEach((b) => { b.gg = { place: n, kills: 0 }; }); }, LAST);
 const won = await page.waitForFunction(() => window.airblops.S.game.phase !== 'playing', { timeout: 60000 }).then(() => true, () => false);
 check('a bot wins with the knife', won);
 await sleep(600); await shot('5_bot_won'); await sleep(4000); await shot('5_results');
@@ -128,11 +131,11 @@ for (; kills < 40; kills++) {
   if (s.phase !== 'playing') break;
   if (s.held !== s.order[s.gg.place]) wrong ||= `${s.held} at ${s.gg.place} of ${s.order}`;
   if (kills === 9) { await shot('6_halfway'); await page.keyboard.down('Tab'); await sleep(300); await shot('6_scoreboard'); await page.keyboard.up('Tab'); }
-  if (s.gg.place === 9) { await sleep(500); await shot('7_knife'); }
+  if (s.gg.place === LAST) { await sleep(500); await shot('7_knife'); }
   await kill(); await sleep(350);
 }
 check('our gun is always the one of our place', !wrong, wrong);
-check('19 kills win', s.phase !== 'playing' && kills === 19, `${kills} ${s.phase}`);
+check(`${GUNGAME.killsToWin} kills win`, s.phase !== 'playing' && kills === GUNGAME.killsToWin, `${kills} ${s.phase}`);
 console.log(`longest frame while we climbed: ${await longest()} ms`);
 await sleep(300); await shot('8_won'); await sleep(4000); await shot('9_results');
 // free play

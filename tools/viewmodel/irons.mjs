@@ -13,12 +13,12 @@ import { execFileSync } from 'child_process';
 import fs from 'fs';
 import { openGame, equip, sleep, outDir } from '../lib/game.mjs';
 
-const GUNS = ['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock'];
+const GUNS = ['m4a1', 'aug', 'g3', 'scar', 'mp5k', 'ump45', 'bizon', 'm249', 'negev', 'awp', 'kar98k', 'm870', 'spas12', 'deagle', 'usp', 'glock', 'fiveseven'];
 const out = outDir('irons', process.argv[3]);
 fs.mkdirSync(out, { recursive: true });
 const ids = process.argv[2] ? process.argv[2].split(',') : GUNS;
-// the AWP's irons are an attachment (free-for-all only; everything is open offline, whose player is '')
-const { browser, page, errors } = await openGame({ storage: { 'airblops.attachments': { '': { awp: { sight: 'iron' } } } } });
+// the AWP's and the Kar98k's irons are an attachment (free-for-all only; everything is open offline, whose player is '')
+const { browser, page, errors } = await openGame({ storage: { 'airblops.attachments': { '': { awp: { sight: 'iron' }, kar98k: { sight: 'iron' } } } } });
 const W = 1280, H = 720;
 for (const id of ids) {
   // (equip() sets the slot by hand; adminGive() builds the gun as a class would, with its attachments)

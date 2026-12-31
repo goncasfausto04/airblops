@@ -42,7 +42,7 @@ const CREDITS_PER_LEVEL = 100, BONUS_EVERY = 5;
 export const BONUS_CREDITS = 500;
 
 /** Everything that can be credited with a kill: the guns and knife (ids of Config.WEAPONS), frags, the bomb car, the airstrike. */
-export const GUNS = Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'zephyr', 'm9', 'frag', 'bombcar', 'airstrike']);
+export const GUNS = Object.freeze(['m4a1', 'aug', 'g3', 'scar', 'mp5k', 'ump45', 'bizon', 'm249', 'negev', 'awp', 'kar98k', 'm870', 'spas12', 'deagle', 'usp', 'glock', 'fiveseven', 'zephyr', 'm9', 'frag', 'sticky', 'bombcar', 'airstrike']);
 
 /**
  * Old gun ids and the one each now counts as (round 82): the M4A1-S merged into the M4A1, the USP-S became the

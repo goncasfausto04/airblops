@@ -17,7 +17,7 @@
  */
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
-import { DEFAULT_LOADOUT, MAX_OWN, PERKS, bodyOf, fragsOf } from '../core/loadouts.js';
+import { DEFAULT_LOADOUT, MAX_OWN, PERKS, GRENADES, bodyOf, countOf } from '../core/loadouts.js';
 import { Keybinds } from '../core/keybinds.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
@@ -54,7 +54,7 @@ function cardHtml(l, place) {
   return `<div class="cd-head"><h3>${U.esc(l.name)}</h3></div>` +
     part('Primary', ...gun(l.primary)) + part('Secondary', ...gun(l.secondary)) +
     part('Perk', `${svg(PERK_ICONS[l.perk])}${U.esc(PERKS[l.perk].name)}`, U.esc(PERKS[l.perk].desc)) +
-    part('Body', body.name, `${body.hp} HP · ${Math.round(body.speed * 100)}% speed`) + part('Frags', fragsOf(l)) +
+    part('Body', body.name, `${body.hp} HP · ${Math.round(body.speed * 100)}% speed`) + part('Grenades', [l.lethal, l.tactical].map((g) => `${GRENADES[g].short} ×${countOf(l, g)}`).join(' · ')) +
     `<div class="lo-row"><small>Rewards</small><div class="lo-kills">${REWARDS.filter((r) => l.streaks.includes(r.id)).map((r) => `<span title="${r.name}">${svg(r.icon)}<b>${kills[r.id]}</b></span>`).join('')}</div></div>` +
     (place === PAUSE ? `<span class="lo-note">To edit it, press ${U.esc(Keybinds.name('loadout'))} the next time you die.</span>` : '<button class="lo-edit" data-act="edit">Edit loadout</button>');
 }

@@ -263,6 +263,19 @@
 .scr-edit .le-parts { display: block; }
 .scr-edit .cd-custom { position: static; display: block; margin-bottom: 6px; padding: 2px 0; }
 .scr-edit:not([data-gun]) { cursor: default; }
+/* (the primaries, by class: one line each, the guns of the open class set in under its name) */
+#edit-list:has(.le-group) .class-item { grid-template-columns: 30px auto minmax(0, 1fr); padding-top: 8px; padding-bottom: 8px; }
+#edit-list:has(.le-group) .ci-num { grid-row: auto; }
+#edit-list:has(.le-group) .ci-meta { grid-column: auto; text-align: right; }
+#edit-list .class-item.le-group { grid-template-columns: auto minmax(0, 1fr) 12px; }
+#edit-list .le-group ~ [data-choice] { width: calc(100% - 16px); margin-left: 16px; }
+.le-group::after { grid-column: 3; content: '›'; font: 700 20px/1 var(--font-display); text-align: center; color: var(--faint); pointer-events: none; }   /* (its column named: stretched over an empty one, the turned arrow would lie over the guns) */
+#edit-list .le-group .ci-meta { margin-left: -5px; font-size: 11px; }
+.le-group[aria-expanded="true"] { color: var(--text); background: rgba(255, 255, 255, 0.1); }
+.le-group[aria-expanded="true"]::after { transform: rotate(90deg); color: var(--accent); }
+.le-group.holds { border-left-color: var(--accent); }
+@media (max-height: 700px) { #edit-list:has(.le-group) .class-item { padding-top: 5px; padding-bottom: 5px; } }
+.scr-edit .col-left { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
 .scr-edit .pg-row s { margin-right: 9px; font-weight: 400; color: var(--faint); }
 .le-name { width: 100%; height: auto; box-sizing: border-box; margin-bottom: 6px; padding: 5px 8px; font: 700 32px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; }
 .le-remove { align-self: flex-start; padding: 8px 2px; background: none; border: 0; font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }

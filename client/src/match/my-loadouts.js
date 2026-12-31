@@ -77,7 +77,7 @@ function edit(id, change) {
     if (l.id !== id) return l;
     const next = cleanLoadout({ ...l, ...change }, id);
     next.name = cleanName(change.name) || l.name;
-    for (const k of ['primary', 'secondary', 'perk', 'body']) if (k in change && next[k] !== change[k]) next[k] = l[k];
+    for (const k of ['primary', 'secondary', 'lethal', 'tactical', 'perk', 'body']) if (k in change && next[k] !== change[k]) next[k] = l[k];
     if (change.streaks && !(change.streaks.length === next.streaks.length && next.streaks.every((s) => change.streaks.includes(s)))) next.streaks = l.streaks;
     return next;
   };

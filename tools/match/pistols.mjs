@@ -20,14 +20,14 @@ try {
     const { Bots, Loadouts, Player } = window.airblops, own = Loadouts.list()[0];
     Player.setGod(true);
     return {
-      bot: Bots.list.some((b) => b.weaponId === 'glock'),
+      bots: Bots.list.map((b) => b.weaponId),
       owned: [['m4a1', 'usp'], ['awp', 'glock'], ['m249', 'deagle']].map(([primary, secondary]) => {
         Player.loadout({ ...own, primary, secondary });
         return Player.ownedWeapons().join();
       })
     };
   });
-  assert.ok(pairs.bot, 'seven bots include a Glock');
+  assert.ok(pairs.bots.length === 7 && new Set(pairs.bots).size === 7, `seven bots, seven different guns (${pairs.bots})`);
   assert.deepEqual(pairs.owned, ['m4a1,usp', 'awp,glock', 'm249,deagle']);
   for (const [gun, skin, rounds, stock] of [['usp', 'woodland', 18, 12], ['glock', 'gold', 33, 17]]) {
     await page.evaluate((id) => {

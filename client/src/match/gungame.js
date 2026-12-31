@@ -50,7 +50,7 @@ import { U } from '../core/utils.js';
 import { Net } from '../net/net.js';
 import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
-import { GUNGAME, START, advance, compareStandings, demote, gunAt, hasWon, killsFor, makeOrder, validOrder } from './gungame-rules.js';
+import { GUNGAME, START, advance, compareStandings, demote, gunAt, hasWon, killsFor, makeOrder, validOrder, packOrder, unpackOrder } from './gungame-rules.js';
 
 const G = S.game, P = S.player;
 G.gg = null;
@@ -165,9 +165,6 @@ function setOrder(order) {
 function setPlace(who, place, kills) { who.gg = { place, kills }; }
 
 // ---- On a game server (see the top) ----
-/** The list in a message: each gun's number in GUNGAME.guns (the knife goes without saying). */
-const packOrder = (order) => order.slice(0, LAST).map((gun) => GUNGAME.guns.indexOf(gun)).join('');
-const unpackOrder = (o) => [...o].map((i) => GUNGAME.guns[i]).concat(GUNGAME.knife);
 const keyOf = (id) => `${id.n} ${id.at} ${id.o}`;
 /** Of two matches going on, does `a` keep its players? The later number, then the one begun first. */
 const beats = (a, b) => (a.n - b.n || b.at - a.at || (a.o < b.o ? 1 : a.o > b.o ? -1 : 0)) > 0;

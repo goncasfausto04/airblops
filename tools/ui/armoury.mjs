@@ -110,7 +110,7 @@ check(Math.abs(await yaw() - before) > 0.7, `dragging turns it (${before?.toFixe
 await shot('turned');
 
 // Every gun and every skin
-for (const gun of ['aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'm9', 'm4a1']) { await pick(gun); if (gun === 'awp') { await see('titanium'); await shot('awp_titanium'); } if (gun === 'deagle') { await see('arctic'); await shot('deagle_arctic'); } }
+for (const gun of ['aug', 'g3', 'scar', 'mp5k', 'ump45', 'bizon', 'm249', 'negev', 'awp', 'kar98k', 'm870', 'spas12', 'deagle', 'usp', 'glock', 'fiveseven', 'm9', 'm4a1']) { await pick(gun); if (gun === 'awp') { await see('titanium'); await shot('awp_titanium'); } if (gun === 'deagle') { await see('arctic'); await shot('deagle_arctic'); } }
 check(!errors.length, 'every gun shows');
 
 // The loadout screen's operator and the match carry it; what isn't looked at any more is gone

@@ -22,6 +22,7 @@
 import * as THREE from 'three';
 import { Assets } from '../assets/index.js';
 import { Sfx } from '../audio/sfx.js';
+import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
@@ -42,7 +43,7 @@ const VMS = { pos: new THREE.Vector3(), rot: new THREE.Vector3(), sprint: 0, sli
 /** Recoil impulses per sound profile: [push back, muzzle rise]. */
 /** The steepest muzzle-down pitch a pose may reach (radians; see the end of animate()). */
 const MAX_DIP = 0.45;
-const KICK = { rifle: [0.5, 2.0], bullpup: [0.42, 1.6], smg: [0.38, 1.6], lmg: [0.5, 1.9], sniper: [1.5, 6.5], shotgun: [1.4, 6.0], magnum: [1.2, 8.0], pistol: [0.6, 3.6], glock: [0.5, 2.8], ion: [0.8, 4.6] };
+const KICK = { rifle: [0.5, 2.0], bullpup: [0.42, 1.6], battle: [0.66, 2.7], scar: [0.62, 2.4], smg: [0.38, 1.6], ump: [0.46, 1.8], bizon: [0.4, 1.4], lmg: [0.5, 1.9], negev: [0.44, 1.6], sniper: [1.5, 6.5], boltrifle: [1.35, 5.2], shotgun: [1.4, 6.0], autoshotgun: [1.15, 4.6], magnum: [1.2, 8.0], pistol: [0.6, 3.6], glock: [0.5, 2.8], fiveseven: [0.45, 2.5], ion: [0.8, 4.6] };
 const _e = new THREE.Euler();
 const PUMP = 0.064;   // the M870's pump travel: its rear stops just short of the receiver (models/m870.js)
 const SWING = { x: 0, y: 0, z: 0, rx: 0, ry: 0, rz: 0 };   // knife swing offsets, unsmoothed
@@ -68,7 +69,7 @@ function equip(weaponId, look = Armoury.look(weaponId)) {
   parts = model.userData.parts;
   Reload.init(weaponId, parts, model.userData.info.hands);
   Ion.init(parts);
-  if (weaponId === 'm870' && parts.leftHand) {
+  if (Config.WEAPONS[weaponId].shellReload && parts.leftHand) {
     const shell = new THREE.Group();
     const body = new THREE.Mesh(Assets.cylGeo(0.0098, 0.0098, 0.05, 12), Assets.gun.shellRed);
     const base = new THREE.Mesh(Assets.cylGeo(0.0102, 0.0102, 0.012, 12), Assets.gun.brass); base.position.y = -0.031;
@@ -99,7 +100,7 @@ function fire(wep) {
   }
   if (wep.energy) Ion.fire();
   if (!wep.boltAction && !wep.pumpAction && !wep.isMelee && !wep.energy) {
-    ejectShell(wep.pistol ? 'pistol' : 'rifle');
+    ejectShell(wep.pistol ? 'pistol' : wep.pellets ? 'shell' : 'rifle');
   }
 }
 
@@ -257,6 +258,15 @@ function animate(dt, pl, wep, speedH) {
     pz -= (bullpup ? 0.22 - 0.055 * forward : 0.093) * tilt;
     Reload.magazine(P, pl, p, wep.pistol);
   }
+  if (P.clip) P.clip.visible = false;
+  if (pl.reloading && wep.clipReload && P.clip) {
+    // muzzle up and the open top turned to the eyes, where the clip goes in
+    const p = 1 - pl.reloadTimer / pl.reloadDuration;
+    const tilt = U.smooth(U.seg(p, 0, 0.14)) * (1 - U.smooth(U.seg(p, 0.86, 1)));
+    rz += 0.2 * tilt; rx += 0.1 * tilt; ry += 0.1 * tilt;
+    px -= 0.03 * tilt; py -= 0.012 * tilt; pz -= 0.06 * tilt;
+    Reload.clip(P, p);
+  }
   if (P.handShell) P.handShell.visible = false;
   if (wep.shellReload && pl.reloading) {
     const tilt = Reload.shell(P, pl);
@@ -276,11 +286,11 @@ function animate(dt, pl, wep, speedH) {
     if (P.leftHand) P.leftHand.position.z += off * PUMP;
     rx -= 0.05 * off; pz += 0.012 * off;
   }
-  if (wep.pistol && P.slide) {
-    const lock = pl.reloading && pl.reloadEmpty
+  if (P.slide) {   // a pistol's slide, or the SPAS-12's bolt
+    const lock = wep.pistol && pl.reloading && pl.reloadEmpty
       ? 1 - U.smooth(U.seg(1 - pl.reloadTimer / pl.reloadDuration, 0.74, 0.77))
       : Number(pl.slideLocked);
-    P.slide.position.z += 0.027 * Math.max(pl.slideKick, lock);
+    P.slide.position.z += (wep.boltTravel || 0.027) * Math.max(pl.slideKick, lock);
   }
   const sw = SWING; sw.x = sw.y = sw.z = sw.rx = sw.ry = sw.rz = 0;
   if (wep.isMelee && P.knifeRoot) {

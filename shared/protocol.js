@@ -90,8 +90,9 @@
  *             (`die`, with the killer's id), a bot killed a player (`killed`, to the
  *             host, which counts it, with the weapon), the host stops hosting (`bye`)
  *   nade      grenades and the airstrike (see NADE_EVENTS): a throw (everyone flies
- *             the grenade), its explosion (the thrower decides where and whom it
- *             hurts), an airstrike flyover
+ *             the grenade), where a sticky charge stuck and on whom (`stick`), its explosion (the thrower decides where and whom it
+ *             hurts), an airstrike flyover. `kind`: frag, flash (hurts nobody; each client works
+ *             out its own blinding) or air (a bomb with no throw)
  *   car       a bomb car (free-for-all; see CAR_EVENTS): where its driver has it, 20 times a
  *             second (the first one puts it on the others' screens, so a late joiner gets it too),
  *             shot down, or gone. A `hit` on it has a `to`: its driver, who keeps its health.
@@ -115,7 +116,19 @@
  * not simulate the match, so a clever cheat inside those limits still works.
  */
 
-/** v24: `mk2` in `state` (the gun in hand is overhauled: the others see its engraving).
+/** v25: the Five-seveN (gun id 'fiveseven', a longer gun game list) and its shot sound.
+ * v25 also: gun game's list (`gg.o`) is a base-36 digit per gun, up to MAX_PLACE of them.
+ * v25 also: the G3 (gun id 'g3', shot sound 'battle').
+ * v25 also: the UMP45 (gun id 'ump45', shot sound 'ump').
+ * v25 also: the PP-Bizon (gun id and shot sound 'bizon').
+ * v25 also: the SCAR-H (gun id and shot sound 'scar').
+ * v25 also: the Kar98k (gun id 'kar98k', shot sound 'boltrifle').
+ * v25 also: the flash grenade (`kind` 'flash' in `nade`).
+ * v25 also: the stun grenade (`kind` 'stun' in `nade`).
+ * v25 also: the sticky charge (`kind` 'sticky' and the event 'stick' in `nade`).
+ * v25 also: the SPAS-12 (gun id 'spas12', shot sound 'autoshotgun').
+ * v25 also: the Negev (gun id and shot sound 'negev').
+ * v24: `mk2` in `state` (the gun in hand is overhauled: the others see its engraving).
  * v23: the bomb car (`car`); gun game (the 'gg' mode, `gg` in `state`, places in the bots' roster, the weapon in `killed`).
  * v22: zombies in the Oriente station.
  * v21: the Oriente station, for free-for-all servers.
@@ -125,7 +138,7 @@
  * v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 24;
+export const PROTOCOL_VERSION = 25;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -187,11 +200,14 @@ export const BSTATE_STRIDE = 10;
 export const BSHOT_STRIDE = 5;
 export const MAX_SYNCED_BOTS = 8;
 export const MAX_BOT_SHOTS = 16;
+/** Gun game: the last place a message can carry (the list, client/src/match/gungame-rules.js, must stay shorter). */
+export const MAX_PLACE = 31;
 export const BOT_FLAGS = Object.freeze({ dead: 1, crouch: 2, sideLeft: 4, styleShift: 3 });   // death style 0..2 in bits 3-4
 export const SHOT_FLAGS = Object.freeze({ wall: 1, body: 2, head: 4 });
 export const BEVENTS = Object.freeze(['hit', 'dmg', 'die', 'killed', 'bye']);
 /** Grenades and the airstrike: thrown (flies on every screen), exploded, airstrike flyover. */
-export const NADE_EVENTS = Object.freeze(['throw', 'boom', 'jet']);
+export const NADE_EVENTS = Object.freeze(['throw', 'stick', 'boom', 'jet']);
+const NADE_KINDS = Object.freeze(['frag', 'sticky', 'flash', 'stun', 'air']);
 /** The bomb car: driving, shot down (a harmless pop), gone without one (it blew up, or its driver died or left), hit. */
 export const CAR_EVENTS = Object.freeze(['move', 'pop', 'gone', 'hit']);
 /** Its health, and so the most that one hit on it takes. */
@@ -212,7 +228,7 @@ export const ERROR = Object.freeze({
 });
 
 /** Sound profiles a `shoot` message may ask for (Config.WEAPONS[*].audio). */
-const SHOT_SOUNDS = Object.freeze(['rifle', 'bullpup', 'smg', 'lmg', 'sniper', 'shotgun', 'magnum', 'pistol', 'glock', 'knife', 'ion', 'slash']);
+const SHOT_SOUNDS = Object.freeze(['rifle', 'bullpup', 'battle', 'scar', 'smg', 'ump', 'bizon', 'lmg', 'negev', 'sniper', 'boltrifle', 'shotgun', 'autoshotgun', 'magnum', 'pistol', 'glock', 'fiveseven', 'knife', 'ion', 'slash']);
 
 // ---------------------------------------------------------------------------
 // Room codes and names
@@ -311,9 +327,23 @@ const isPeerId = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,24}$/.test(v)
 /** A short lower-case word (zombies event kinds, weapon ids, power-up names). */
 const word = (v) => (typeof v === 'string' && /^[a-z0-9]{1,16}$/.test(v) ? v : '');
 
-/** Gun game in a `state` (see the top): the last place is 9; more winners than people and bots there can't be. */
+/**
+ * What a sticky charge holds on to, in a `nade` `stick`: the way out of the surface (n), and on a person or a car
+ * (`on`: a peer id, or a bot's number; never `to`, which would keep the message from everyone else) which of its
+ * hitboxes, and where on it (o); n is then as that hitbox sees it.
+ */
+const stuck = (m) => ({
+  nx: num(m.nx, -1, 1), ny: num(m.ny, -1, 1), nz: num(m.nz, -1, 1),
+  ...((m.what === 'bot' ? Number.isInteger(m.on) : ['peer', 'car'].includes(m.what) && isPeerId(m.on)) ? {
+    what: m.what, on: m.what === 'bot' ? int(m.on, 0, 9999) : m.on, part: int(m.part, 0, 31),
+    ox: num(m.ox, -3, 3), oy: num(m.oy, -3, 3), oz: num(m.oz, -3, 3)
+  } : {})
+});
+
+/** Gun game in a `state` (see the top): `o` is the list, a base-36 digit per gun; more winners than people and bots there can't be. */
+const gunList = (v) => (typeof v === 'string' && v.length <= MAX_PLACE && /^[a-z0-9]+$/.test(v) ? v : '');
 const gunGame = (g) => ({
-  n: int(g.n, 0, 9999), at: int(g.at, 0, 1e13), o: word(g.o), p: int(g.p, 0, 9), k: int(g.k, 0, 9),
+  n: int(g.n, 0, 9999), at: int(g.at, 0, 1e13), o: gunList(g.o), p: int(g.p, 0, MAX_PLACE), k: int(g.k, 0, 9),
   ...(Array.isArray(g.w) && g.w.length ? { w: g.w.slice(0, MAX_PLAYERS_PER_ROOM + MAX_SYNCED_BOTS).filter(isPeerId), t: flag(g.t) } : {})
 });
 
@@ -374,7 +404,7 @@ const GAME_MESSAGES = {
     ...(Array.isArray(m.r) ? {
       r: m.r.slice(0, MAX_SYNCED_BOTS).filter(Array.isArray)
         .map((e) => [int(e[0], 0, 9999), cleanName(e[1], 'Bot'), word(e[2]) || 'm4a1', int(e[3], 0, 9), int(e[4], 0, 9),
-          ...(e.length > 5 ? [int(e[5], 0, 9), int(e[6], 0, 9)] : [])])
+          ...(e.length > 5 ? [int(e[5], 0, MAX_PLACE), int(e[6], 0, 9)] : [])])
     } : {})
   }),
   [MSG.BEVENT]: (m) => (BEVENTS.includes(m.ev) ? {
@@ -394,7 +424,8 @@ const GAME_MESSAGES = {
     vx: num(m.vx, -80, 80), vy: num(m.vy, -80, 80), vz: num(m.vz, -80, 80),
     fuse: num(m.fuse, 0, 5),
     r: num(m.r, 0, 12, 7),
-    kind: m.kind === 'air' ? 'air' : 'frag'
+    kind: NADE_KINDS.includes(m.kind) ? m.kind : 'frag',
+    ...(m.ev === 'stick' ? stuck(m) : {})
   } : null),
   [MSG.CAR]: (m) => {
     if (!CAR_EVENTS.includes(m.ev)) return null;

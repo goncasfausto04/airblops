@@ -14,7 +14,7 @@
 import { Config } from '../../core/config.js';
 import { extended, mountForegrip, mountSight, sightOf } from '../attachments.js';
 import { M } from '../kit.js';
-import { frontPost, peepSight } from '../optics.js';
+import { frontPost, ringSight } from '../optics.js';
 
 const SUPPORT = {
   grip: { pose: 'm4GripL', pos: [-0.0139, -0.081, -0.1886], palm: [0.9553, 0, -0.2955], fingers: [-0.2955, 0, -0.9553], elbow: [-0.0831, -0.1533, 0.1154] },
@@ -110,7 +110,7 @@ export function buildM4(K, R, parts, look = null) {
   // back-up sights, front and rear: up when they are the sight, folded under an optic
   const gun = 'm4a1', sight = sightOf(gun, look);
   if (sight === 'iron') {
-    peepSight(K, R, Config.WEAPONS[gun].sightY, 0.0375, 0.06);
+    ringSight(K, R, Config.WEAPONS[gun].sightY, 0.0375, 0.06);
     frontPost(K, R, Config.WEAPONS[gun].sightY, 0.0375, -0.385);
   } else if (fine) {
     K.box(R, 0.024, 0.008, 0.024, M.polymer, 0, 0.0415, 0.06, 0.0015);

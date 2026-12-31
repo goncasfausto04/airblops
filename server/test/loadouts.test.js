@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Config } from '../../client/src/core/config.js';
 import {
-  BODIES, DEFAULT_LOADOUT, NAME_MAX, PERKS, PRIMARIES, REWARDS_PICKED, SECONDARIES, STREAKS, bodyOf, cleanLoadout, cleanName, copyLoadout, fragsOf, sameLoadout
+  BODIES, DEFAULT_LOADOUT, NAME_MAX, PERKS, PRIMARIES, REWARDS_PICKED, SECONDARIES, STREAKS, bodyOf, cleanLoadout, cleanName, copyLoadout, countOf, sameLoadout
 } from '../../client/src/core/loadouts.js';
 
 test('the default loadout is the A320 Striker, and is made of parts that exist', () => {
-  assert.deepEqual(DEFAULT_LOADOUT, { id: 'default', name: 'A320 Striker', primary: 'm4a1', secondary: 'usp', perk: 'sleight', body: 'regular', streaks: ['uav', 'afterburner', 'bombcar'] });
-  assert.deepEqual([bodyOf(DEFAULT_LOADOUT).hp, bodyOf(DEFAULT_LOADOUT).speed, fragsOf(DEFAULT_LOADOUT)], [100, 0.95, 2]);
+  assert.deepEqual(DEFAULT_LOADOUT, { id: 'default', name: 'A320 Striker', primary: 'm4a1', secondary: 'usp', lethal: 'frag', tactical: 'flash', perk: 'sleight', body: 'regular', streaks: ['uav', 'afterburner', 'bombcar'] });
+  assert.deepEqual([bodyOf(DEFAULT_LOADOUT).hp, bodyOf(DEFAULT_LOADOUT).speed, countOf(DEFAULT_LOADOUT, 'frag'), countOf(DEFAULT_LOADOUT, 'flash')], [100, 0.95, 2, 1]);
   assert.deepEqual(cleanLoadout(DEFAULT_LOADOUT, 'default'), DEFAULT_LOADOUT);
   assert.equal(DEFAULT_LOADOUT.streaks.length, REWARDS_PICKED);
 });
@@ -26,13 +26,16 @@ test('no body is better than another: more health is always less speed', () => {
 });
 
 test('only Danger close carries a third frag', () => {
-  for (const perk of Object.keys(PERKS)) assert.equal(fragsOf({ ...DEFAULT_LOADOUT, perk }), perk === 'danger' ? 3 : 2, perk);
+  for (const perk of Object.keys(PERKS)) {
+    const l = { ...DEFAULT_LOADOUT, perk }, more = perk === 'danger' ? 1 : 0;
+    assert.deepEqual(['frag', 'sticky', 'flash', 'stun'].map((g) => countOf(l, g)), [2 + more, 1 + more, 1, 1], perk);
+  }
 });
 
 test('a saved loadout is made safe: what is not a part any more becomes the default\'s', () => {
-  const mine = { name: 'Mine', primary: 'awp', secondary: 'glock', perk: 'flak', body: 'heavy', streaks: ['airstrike', 'uav', 'bombcar'] };
+  const mine = { name: 'Mine', primary: 'awp', secondary: 'glock', lethal: 'sticky', tactical: 'stun', perk: 'flak', body: 'heavy', streaks: ['airstrike', 'uav', 'bombcar'] };
   assert.deepEqual(cleanLoadout({ ...mine, id: 'x', extra: 1 }, 'own-1'), { ...mine, id: 'own-1', streaks: ['uav', 'bombcar', 'airstrike'] });
-  assert.deepEqual(cleanLoadout({ primary: 'usp', secondary: 'awp', perk: 'toString', body: 7, streaks: 'uav' }, 'own-2'), { ...DEFAULT_LOADOUT, id: 'own-2', name: 'Loadout' });
+  assert.deepEqual(cleanLoadout({ primary: 'usp', secondary: 'awp', lethal: 'flash', tactical: 'frag', perk: 'toString', body: 7, streaks: 'uav' }, 'own-2'), { ...DEFAULT_LOADOUT, id: 'own-2', name: 'Loadout' });
   for (const streaks of [['uav'], ['uav', 'uav', 'uav'], [...STREAKS], ['uav', 'bombcar', 'nuke']]) assert.deepEqual(cleanLoadout({ ...mine, streaks }, 'a').streaks, DEFAULT_LOADOUT.streaks);
   for (const nothing of [null, undefined, 3, 'text', []]) assert.equal(cleanLoadout(nothing, 'a'), null);
 });
@@ -47,7 +50,7 @@ test('an edited loadout is another one, whatever its id; a copy is its own', () 
   const own = DEFAULT_LOADOUT, copy = copyLoadout(own);
   assert.ok(sameLoadout(own, copy));
   assert.ok(sameLoadout(own, { ...copy, streaks: [...copy.streaks].reverse() }), 'the order of the rewards says nothing');
-  const edits = { name: 'Mine', primary: 'awp', secondary: 'glock', perk: 'flak', body: 'heavy', streaks: ['uav', 'bombcar', 'airstrike'] };
+  const edits = { name: 'Mine', primary: 'awp', secondary: 'glock', lethal: 'sticky', tactical: 'stun', perk: 'flak', body: 'heavy', streaks: ['uav', 'bombcar', 'airstrike'] };
   for (const [part, value] of Object.entries(edits)) assert.ok(!sameLoadout(own, { ...copy, [part]: value }), part);
   assert.ok(!sameLoadout(own, null) && !sameLoadout(null, null));
   copy.streaks.pop();

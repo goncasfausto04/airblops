@@ -39,6 +39,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Gun game (`match/gungame*.js`), a bot changing gun, bots with the knife | `node --test match/gungame.test.mjs`; `match/gungame.mjs` (against bots); `match/gungame-online.mjs` if the places, the net code or the bot host changed |
 | Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`, `match/my-loadouts.js`, `app/loadouts.js`) | `match/loadouts.mjs` (what each part does, an edited copy); `ui/loadouts.mjs` (the screen, saving, the picker); `ui/loadout-edit.mjs` (the Edit screen); `ui/attachments.mjs` for the chips |
 | The bomb car, or how a drive takes over the camera and keys | `match/bomb-car.mjs` (alone, then two browsers on its own server) |
+| The sticky charge | `match/sticky.mjs` (alone, then two browsers on its own server) |
 | Melee, walls, swipes | `match/melee.mjs` |
 | A sound | the `check-sound` skill |
 | A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/bench.mjs` (the model alone), `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |

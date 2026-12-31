@@ -174,6 +174,19 @@ export function peepSight(K, parent, sy, baseTop, z) {
   K.cylX(p, 0.0028, 0.0028, 0.003, M.steelDark, 0.0132, b + 0.003, z, 12);   // windage knob
 }
 
+/** M4A1, AUG and SCAR-H rear sight: a ring with a 6 mm aperture on a slim tapering stem, so the target's surroundings stay in view. */
+export function ringSight(K, parent, sy, baseTop, z) {
+  const p = plain(parent), b = baseTop + 0.0065, h = sy - b, r = 0.0042, n = K.lod ? 8 : 26, a0 = -Math.PI / 2 + 0.42;
+  const arc = Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (2 * Math.PI - 0.84) * i / n; return [r * Math.cos(a), h + r * Math.sin(a), 0]; });
+  const m = K.lod ? 8 : 28;
+  const hole = Array.from({ length: m }, (_, i) => { const a = 2 * Math.PI * i / m; return [0.003 * Math.cos(a), h + 0.003 * Math.sin(a), 0]; });
+  K.section(p, `ring_${mm(h)}`, [[-0.0036, 0], [0.0036, 0], [0.0016, h * 0.45, 0.004], ...arc, [-0.0016, h * 0.45, 0.004]], 0.003, M.steelDark, { y: b, z, edge: 0.0004, holes: [hole] });
+  K.section(p, 'ring_foot', [[-0.0125, 0], [0.0125, 0], [0.0125, 0.0035, 0.001], [0.0065, 0.0068, 0.001], [-0.0065, 0.0068, 0.001], [-0.0125, 0.0035, 0.001]], 0.018, M.steelDark, { y: baseTop, z, edge: 0.0007 });
+  if (K.lod) return;
+  K.cylX(p, 0.0022, 0.0022, 0.0105, M.steel, 0, b + 0.0012, z, 12);                                // the hinge pin
+  K.cylX(p, 0.0032, 0.0032, 0.003, M.steelDark, 0.0136, baseTop + 0.003, z + 0.002, 14);           // windage knob
+}
+
 /**
  * A rifle's front sight: a square-topped post whose tip is at sy (w wide: wider on the long guns, so it
  * still shows at their sight radius) rising out of a U of protecting wings a little taller than it, a
@@ -220,6 +233,26 @@ export function hoodedPost(K, parent, sy, z) {
   if (!K.lod) K.cylZ(p, 0.00055, 0.00055, 0.0006, M.tritium, 0, sy - 0.0012, z + 0.001, 10);
 }
 
+/** PP-Bizon, rear: a tangent leaf on its block, a square notch in its raised end (top at sy), the range slider across it. */
+export function notchLeaf(K, parent, sy, baseTop, z) {
+  const p = plain(parent), h = sy - baseTop, g = 0.0023, nb = h - 0.0036;
+  K.shape(p, `nleaf_ramp_${mm(h)}`, [[-0.02, -0.001], [-0.02, 0.0024, 0.001], [-0.0015, h - 0.0062], [0.0025, h - 0.0062], [0.0042, -0.001]], 0.0118, M.steelDark, { y: baseTop, z, edge: 0.0006 });
+  K.section(p, `nleaf_${mm(h)}`, [[-0.0092, h * 0.52, 0.0012], [0.0092, h * 0.52, 0.0012], [0.0092, h - 0.0022, 0.002], [0.0064, h, 0.0008], [g, h, 0.0002], [g, nb, 0.0004],
+    [-g, nb, 0.0004], [-g, h, 0.0002], [-0.0064, h, 0.0008], [-0.0092, h - 0.0022, 0.002]], 0.0034, M.steelDark, { y: baseTop, z: z + 0.0015, edge: 0.0004 });
+  if (K.lod) return;
+  K.box(p, 0.0182, 0.0046, 0.0062, M.steelDark, 0, baseTop + h * 0.42, z - 0.0085, 0.001);   // slider
+  [-1, 1].forEach((s) => K.sph(p, 0.0006, M.tritium, s * 0.0045, sy - 0.0023, z + 0.0032, 10, 8));
+}
+
+/** PP-Bizon, front: a round-shouldered post (its tip at sy) between two ears that curve in over it without closing. */
+export function earedPost(K, parent, sy, baseTop, z) {
+  const p = plain(parent), h = sy - baseTop, H = h + 0.0036;
+  K.section(p, `eared_${mm(h)}`, [[-0.0088, -0.001], [0.0088, -0.001], [0.0106, h * 0.55, 0.004], [0.0082, H, 0.0012], [0.006, H + 0.0004, 0.0006], [0.0082, h * 0.6, 0.004], [0.0066, 0.0026, 0.002],
+    [-0.0066, 0.0026, 0.002], [-0.0082, h * 0.6, 0.004], [-0.006, H + 0.0004, 0.0006], [-0.0082, H, 0.0012], [-0.0106, h * 0.55, 0.004]], 0.009, M.steelDark, { y: baseTop, z, edge: 0.0005 });
+  K.section(p, `eared_post_${mm(h)}`, [[-0.0023, 0.002], [0.0023, 0.002], [0.002, h, 0.0003], [-0.002, h, 0.0003]], 0.004, M.steelDark, { y: baseTop, z, edge: 0.0003, seg: 1 });
+  if (!K.lod) K.cylZ(p, 0.0009, 0.0009, 0.0008, M.tritium, 0, sy - 0.0018, z + 0.002, 10);
+}
+
 /**
  * The machine gun's rear: a tall leaf hinged on the feed cover, its aperture at sy, the range knob on its
  * right. No ears: it folds forward.
@@ -262,38 +295,86 @@ export function frontBlade(K, parent, sy, baseTop, z) {
 }
 
 /**
- * ACOG-style prism sight: a squared body on a flat base with a cross-bolt clamp, a flared objective
- * bell forward, a short eyepiece behind, the fibre-optic strip along the top, turrets top and right,
- * dark glass front and back. Fully aimed, the view is the overlay in player.js (scope: 'acog').
+ * ACOG-style prism sight (round 155): a housing that swells from the eyepiece to a big objective whose hood is cut
+ * at a slant, the red fibre strip along its top, capped turrets top and right, on a two-legged rail mount with a
+ * thumb nut on the left. Hollow, so it is aimed through like the red dot: the bore widens toward the front to keep
+ * its walls out of the view, and an amber chevron, its tip on the aim point, stands near the front glass. No tinted
+ * glass on the shooter's side. The world model's is solid. It grows forward from z, never back: bolts and clips are there.
  */
+const ACOG = { back: 0.048, bore: [0.0195, 0.0228], neck: -0.03, glass: -0.055 };
 export function acog(K, parent, sy, z, railTop) {
-  const p = plain(parent);
-  const r = 0.0165, bodyLen = 0.084;
-  // base: a clamp on the rail and a block up to the body
-  K.box(p, 0.03, 0.008, 0.06, M.alloy, 0, railTop + 0.004, z + 0.004, 0.0015);
-  const neck = sy - r - railTop - 0.004;
-  K.section(p, 'acog_neck', [[-0.012, 0], [0.012, 0], [0.0095, neck + 0.004, 0.002], [-0.0095, neck + 0.004, 0.002]], 0.052, M.alloy, { y: railTop + 0.006, z: z + 0.004, edge: 0.0015 });
-  // body: a rounded square tube
-  K.section(p, 'acog_body', [[-r, -r, 0.006], [r, -r, 0.006], [r, r * 0.8, 0.008], [r * 0.55, r + 0.002, 0.006], [-r * 0.55, r + 0.002, 0.006], [-r, r * 0.8, 0.008]], bodyLen, M.alloy, { y: sy, z, edge: 0.002 });
-  // objective bell (toward -Z) and eyepiece (toward +Z)
-  K.lathe(p, 'acog_obj', [[0, 0], [0.0155, 0], [0.0165, 0.004], [0.0215, 0.026], [0.0222, 0.03], [0.0222, 0.044], [0.0205, 0.047], [0.0185, 0.047], [0.0185, 0.043], [0, 0.043]],
-    M.alloy, 0, sy, z - bodyLen / 2 + 0.002, K.lod ? 10 : 28);
-  const eye = z + bodyLen / 2 + 0.028;   // the eyepiece's back face (a lathe runs toward -Z)
-  K.lathe(p, 'acog_eye', [[0, 0.003], [0.013, 0.003], [0.0135, 0], [0.0175, 0], [0.0185, 0.004], [0.0185, 0.022], [0.0175, 0.026], [0.015, 0.03], [0, 0.03]],
-    M.rubber, 0, sy, eye, K.lod ? 10 : 24);
-  if (!K.lod) {
-    // fibre strip on top, turrets, the clamp's cross-bolt and its nut
-    K.box(p, 0.009, 0.004, 0.062, M.polymer, 0, sy + r + 0.004, z - 0.004, 0.0012);
-    K.box(p, 0.0034, 0.0012, 0.056, M.fiber, 0, sy + r + 0.0062, z - 0.004, 0.0004);
-    K.cylY(p, 0.0072, 0.0072, 0.007, M.alloy, 0, sy + r + 0.0045, z + 0.031, 16);
-    K.cylX(p, 0.0072, 0.0072, 0.007, M.alloy, r + 0.0035, sy, z + 0.012, 16);
-    K.cylX(p, 0.0032, 0.0032, 0.038, M.steel, 0, railTop + 0.003, z - 0.012, 10);
-    K.cylX(p, 0.0058, 0.0058, 0.005, M.steelDark, 0.0172, railTop + 0.003, z - 0.012, 6);
-    K.add(p, Assets.getGeo('acog_lens_f', () => new THREE.CircleGeometry(0.0185, 24)), M.lensDark, 0, sy, z - bodyLen / 2 - 0.0415, 0, Math.PI, 0);
-    K.add(p, Assets.getGeo('acog_lens_r', () => new THREE.CircleGeometry(0.0145, 24)), M.lensDark, 0, sy, eye - 0.0028);
-    // the amber chevron seen in the eyepiece (1 mm off the glass), so it reads as a sight and not a hole
-    K.add(p, Assets.getGeo('acog_chev', () => new THREE.CircleGeometry(0.0014, 3, Math.PI / 2)), M.fiber, 0, sy, eye - 0.0018);
+  const p = plain(parent), fine = !K.lod, eye = z + ACOG.back;
+  // the housing's outside, front to back: [z, half width, bottom, top, power, slant]
+  const skin = [[-0.066, 0.0292, -0.0282, 0.0306, 2.2, 0.01], [-0.05, 0.0288, -0.0278, 0.0302, 2.3, 0.006], [-0.034, 0.0268, -0.026, 0.0284, 2.6, 0.001], [-0.02, 0.0252, -0.0246, 0.0272, 3, 0],
+    [0.006, 0.0243, -0.0238, 0.026, 3.3, 0], [0.02, 0.0238, -0.0234, 0.025, 3, 0], [0.027, 0.0224, -0.0224, 0.0232, 2.4, 0]];
+  const n = fine ? 40 : 8;
+  const ring = ([dz, w, lo, hi, pow, slant]) => ({ z: dz, pts: Array.from({ length: n }, (_, i) => {
+    const a = 2 * Math.PI * (i + 0.5) / n, c = Math.cos(a), q = Math.sin(a), e = 2 / pow;
+    const y = (lo + hi) / 2 + (hi - lo) / 2 * Math.sign(q) * Math.abs(q) ** e;
+    return [w * Math.sign(c) * Math.abs(c) ** e, y, -slant * y / 0.029];
+  }) });
+  const round = (dz, r, slant = 0) => [dz, r, -r, r, 2, slant];
+  const rings = fine ? [round(ACOG.neck, ACOG.bore[1]), round(-0.036, 0.0246, 0.001), round(-0.066, 0.0272, 0.01), [-0.0672, 0.0279, -0.0274, 0.0289, 2.1, 0.01], ...skin, round(0.0275, 0.02)] : skin;
+  K.loft(p, 'acog_body3', rings.map(ring), M.alloy, { y: sy, z, open: fine, crease: 40 });
+  K.lathe(p, 'acog_eye3', fine ? [[0.0194, 0.0006], [0.0204, 0], [0.0226, 0], [0.0238, 0.0012], [0.0238, 0.0052], [0.0229, 0.006], [0.0229, 0.0074], [0.0238, 0.0082], [0.0238, 0.0122], [0.0229, 0.013], [0.0229, 0.0144],
+    [0.0236, 0.0152], [0.0236, 0.0186], [0.0222, 0.0225], [0.0194, 0.0225], [0.0194, 0.0006]] : [[0, 0.003], [0.0195, 0], [0.0238, 0.001], [0.0238, 0.0186], [0.0222, 0.0225], [0, 0.0225]], M.rubber, 0, sy, eye, fine ? 40 : 10);
+  // the mount: jaws over the rail, two legs up into the housing's wall (not through it: they would show in the window)
+  const legs = sy - 0.0235 - railTop - 0.008;
+  K.section(p, 'acog_jaws', [[-0.0158, -0.0042], [-0.0158, 0.0058, 0.001], [-0.0125, 0.0092, 0.001], [0.0125, 0.0092, 0.001], [0.0158, 0.0058, 0.001], [0.0158, -0.0042], [0.0122, -0.0042], [0.0122, 0.0003], [-0.0122, 0.0003], [-0.0122, -0.0042]],
+    0.07, M.alloy, { y: railTop, z: z - 0.002, edge: 0.0008 });
+  K.shape(p, `acog_legs2_${mm(legs)}`, [[0.031, 0], [0.024, legs + 0.0017], [-0.032, legs - 0.0008], [-0.036, 0]], 0.02, M.alloy,
+    { y: railTop + 0.008, z, edge: 0.0012, holes: fine ? [[[0.013, 0.0014], [0.008, legs - 0.001, 0.001], [-0.013, legs - 0.001, 0.001], [-0.019, 0.0014]]] : undefined });
+  const strip = 0.066, tilt = 0.068, sz = z - 0.031, sTop = sy + 0.0286;   // the fibre strip: its middle, following the housing's slope
+  K.box(p, 0.0112, 0.0056, strip, M.steelDark, 0, sTop - 0.0008, sz, 0.0014, tilt);
+  if (!fine) {
+    K.box(p, 0.0046, 0.002, strip - 0.008, M.fiberRed, 0, sTop + 0.0022, sz, 0, tilt);
+    K.cylY(p, 0.0092, 0.0092, 0.012, M.alloy, 0, sy + 0.031, z + 0.0135);
+    K.cylX(p, 0.0092, 0.0092, 0.011, M.alloy, 0.0285, sy, z + 0.004);
+    return;
   }
+  // the bore, from the eyepiece's lip to where the hood's own inner wall starts, and the coated front glass (seen from the front only)
+  const len = ACOG.back - 0.0006 - ACOG.neck;
+  K.add(p, Assets.cylGeo(ACOG.bore[0], ACOG.bore[1], len, 40, true), innerDark, 0, sy, z + ACOG.neck + len / 2, Math.PI / 2, 0, 0);
+  K.add(p, Assets.getGeo('acog_front', () => new THREE.CircleGeometry(0.0262, 36)), M.lens, 0, sy, z + ACOG.glass - 0.001, 0, Math.PI, 0);
+  // the fibre in its clear tube, held by a clip at each end and one between
+  K.add(p, Assets.cylGeo(0.0024, 0.0024, strip - 0.006, 14), M.fiberRed, 0, sTop + 0.0018, sz, Math.PI / 2 + tilt, 0, 0);
+  [-0.0295, 0.0295].forEach((o) => K.box(p, 0.0088, 0.0036, 0.0052, M.steelDark, 0, sTop + 0.0028 - o * tilt, sz + o, 0.001, tilt));
+  // a knurled cap (one mesh) with a coin slot, on a collar: dir 0 up, 1 right, -1 left
+  const knob = (key, r, h, dir, x, y, zz, slot = true) => {
+    const m = K.section(p, key, Array.from({ length: 48 }, (_, i) => { const a = 2 * Math.PI * i / 48, q = i % 4 < 2 ? r : r - 0.0006; return [q * Math.cos(a), q * Math.sin(a), 0]; }), h, M.steelDark, { edge: 0.0006, seg: 1 });
+    m.position.set(x, y, zz);
+    if (dir) m.rotation.y = dir * Math.PI / 2; else m.rotation.x = -Math.PI / 2;
+    if (!slot) return;
+    const d = h / 2 + 0.0001;
+    if (dir) K.box(p, 0.0004, 0.0016, r * 1.3, M.inset, x + dir * d, y, zz, 0); else K.box(p, r * 1.3, 0.0004, 0.0016, M.inset, x, y + d, zz, 0);
+  };
+  K.cylY(p, 0.0102, 0.0112, 0.006, M.alloy, 0, sy + 0.0268, z + 0.0135, 28);
+  knob('acog_cap', 0.0094, 0.0075, 0, 0, sy + 0.0333, z + 0.0135);
+  K.cylX(p, 0.0102, 0.0112, 0.006, M.alloy, 0.0255, sy, z + 0.004, 28);
+  knob('acog_cap', 0.0094, 0.0075, 1, 0.032, sy, z + 0.004);
+  // cast panels on the housing's sides, with a blank data plate on the left; the mount's screws and its thumb nut
+  [-1, 1].forEach((s) => K.shape(p, 'acog_panel', [[0.018, -0.0125, 0.002], [0.018, 0.0125, 0.003], [-0.016, 0.0135, 0.003], [-0.02, 0.002, 0.004], [-0.011, -0.0125, 0.003]], 0.0032, M.alloy, { x: s * 0.0243, y: sy, z, edge: 0.0009 }));
+  [0.0045, 0.0012, -0.0021].forEach((y, i) => K.box(p, 0.0003, 0.0009, 0.019 - i * 0.004, M.inset, -0.026, sy + y, z - i * 0.002, 0));
+  [-0.023, 0.021].forEach((o) => {
+    K.cylX(p, 0.0036, 0.0036, 0.0016, M.steel, 0.0163, railTop + 0.0012, z + o, 18);
+    K.box(p, 0.0003, 0.0011, 0.0056, M.inset, 0.0172, railTop + 0.0012, z + o, 0, 0.6);
+  });
+  K.cylX(p, 0.0048, 0.0048, 0.004, M.steel, -0.0174, railTop + 0.0018, z - 0.022, 18);
+  knob('acog_nut', 0.0082, 0.0078, -1, -0.0232, railTop + 0.0018, z - 0.022);
+  // the chevron over two drop marks, each on a dark edge so it shows against bright walls
+  const glass = z + ACOG.glass;
+  const chevron = (key, w, h, t, top) => Assets.getGeo(key, () => {   // t: its thickness down the middle
+    const c = new THREE.Shape(), leg = w * t / h;
+    [[0, top], [w, top - h], [w - leg, top - h], [0, top - t], [leg - w, top - h], [-w, top - h]].forEach(([x, y], k) => (k ? c.lineTo(x, y) : c.moveTo(x, y)));
+    return new THREE.ShapeGeometry(c);
+  });
+  K.add(p, chevron('acog_chev_edge', 0.0039, 0.0043, 0.0023, 0.0005), M.inset, 0, sy, glass + 0.0004);
+  K.add(p, chevron('acog_chev2', 0.0031, 0.0034, 0.0013, 0), M.fiber, 0, sy, glass + 0.0008);
+  const mark = (w, h) => Assets.getGeo(`acog_mark_${mm(w)}_${mm(h)}`, () => new THREE.PlaneGeometry(w, h));   // like the chevron, seen from behind only
+  [[0.0024, 0.0056], [0.0016, 0.0082]].forEach(([w, d]) => {
+    K.add(p, mark(w + 0.0006, 0.001), M.inset, 0, sy - d, glass + 0.0004);
+    K.add(p, mark(w, 0.0005), M.fiber, 0, sy - d, glass + 0.0008);
+  });
 }
 
 /**

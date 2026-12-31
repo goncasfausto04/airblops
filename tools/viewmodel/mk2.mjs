@@ -11,7 +11,7 @@
 import fs from 'node:fs';
 import { openGame, outDir, sleep } from '../lib/game.mjs';
 
-const ids = (process.argv[2] || 'm4a1,aug,mp5k,m249,awp,m870,deagle,usp,glock,zephyr').split(','), out = outDir('mk2', process.argv[3]), quality = process.argv[4] || 'HIGH';
+const ids = (process.argv[2] || 'm4a1,aug,g3,scar,mp5k,ump45,bizon,m249,negev,awp,kar98k,m870,spas12,deagle,usp,glock,fiveseven,zephyr').split(','), out = outDir('mk2', process.argv[3]), quality = process.argv[4] || 'HIGH';
 fs.mkdirSync(out, { recursive: true });
 const LOOKS = {
   own: { mk2: true }, before: {}, arctic: { skin: 'arctic', mk2: true }, gold: { skin: 'gold', mk2: true },

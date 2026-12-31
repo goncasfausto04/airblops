@@ -35,6 +35,8 @@
  *                                 it changes at the bot's next update, or as it respawns if it is dead; the last call wins
  *   damage(bot, dmg, attacker, dir, zone) -> killed?
  *   hearNoise(pos, radius)
+ *   blind(bot, seconds)           a flash grenade: it loses its target and stands there, seeing and shooting nothing
+ *   stun(bot, seconds)            a stun grenade: it goes on fighting, slow and with hardly any aim
  *   Mirrors (another player runs the bots):
  *     addMirror(scene, { id, name, weaponId, skin, tone }), setMirrorState(bot, state),
  *     rosterEntry(bot) (with the gun it is about to have), updateMirror(dt, cameraPos), showShot(bot, end, flags, cameraPos), adopt() (we run them now)
@@ -49,11 +51,12 @@ import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { World } from '../world/index.js';
 import { KNIFE, chase, isBackstab, sameLevel, stabChance, stabPause } from './knife.js';
+import { STUN, daze, slowed } from '../match/stun-rules.js';
 
 const bots = [];
 const BOT_NAMES = ['A350_Ghost', 'Beluga_XL', 'A380_Titan', 'Toulouse_01', 'Hamburg_FAL', 'A321_Neo', 'Getafe_Ops', 'Filton_Wing', 'Mobile_AL', 'Tianjin_04', 'Broughton_W', 'Blagnac_Six'];
-const BOT_WEAPONS = ['m4a1', 'mp5k', 'awp', 'm870', 'm249', 'aug', 'glock'];   // what a bot may start a free-for-all with
-const HELD = new Set([...BOT_WEAPONS, 'usp', 'deagle', 'm9']);                      // what a bot can have in its hands
+const BOT_WEAPONS = ['m4a1', 'mp5k', 'ump45', 'bizon', 'awp', 'm870', 'spas12', 'm249', 'negev', 'aug', 'g3', 'scar', 'kar98k', 'glock'];   // what a bot may start a free-for-all with
+const HELD = new Set([...BOT_WEAPONS, 'usp', 'fiveseven', 'deagle', 'm9']);                      // what a bot can have in its hands
 const FFA_SKINS = ['B', 'C', 'D', 'E'];
 const _d = new THREE.Vector3(), _e = new THREE.Vector3();
 let botSkill = 1, nextId = 1, startWeapon = null, names = BOT_NAMES.slice();
@@ -78,7 +81,7 @@ function make(scene, { id, name, weaponId, skin, tone, team = 'B' }) {
     path: null, pathIdx: 0, goal: null, repathT: 0, route: null, holdT: 0, scanT: 0,
     strafeDir: Math.random() < 0.5 ? -1 : 1, strafeT: 0, crouch: 0, wantCrouch: false, crouchT: 0,
     mag: Config.WEAPONS[weaponId].magSize, reloadT: 0, fireCd: 1 + Math.random(), burst: 0, kick: 0,
-    stuckT: 0, stuckPos: new THREE.Vector3(), flinch: 0, stepAcc: 0,
+    stuckT: 0, stuckPos: new THREE.Vector3(), flinch: 0, stepAcc: 0, blindT: 0, stunT: 0,
     kills: 0, deaths: 0, score: 0, skill: botSkill * (0.88 + Math.random() * 0.24), lastAttacker: null,
     nextWeapon: null,                                                    // waiting for the next update (setWeapon)
     swingT: 1, strikeT: 0, direct: false, chase: { of: null, best: 0, t: 0 },   // the knife: its stab, a clear run, the chase
@@ -164,7 +167,7 @@ function respawnBot(b, ctx, initial = false) {
   b.hp = b.maxHp; b.dead = false; b.deathT = 0;
   b.target = null; b.targetVisible = false; b.hasLastSeen = false; b.investigate = null;
   b.path = null; b.route = null; b.holdT = initial ? Math.random() * 1.5 : 0; b.goal = null;
-  b.mag = Config.WEAPONS[b.weaponId].magSize; b.reloadT = 0; b.fireCd = 0.8; b.crouch = 0; b.flinch = 0;
+  b.mag = Config.WEAPONS[b.weaponId].magSize; b.reloadT = 0; b.fireCd = 0.8; b.crouch = 0; b.flinch = 0; b.blindT = 0; b.stunT = 0;
   b.group.visible = true; b.group.position.copy(b.pos); b.group.rotation.y = b.yaw;
   Characters.animate(b.rig, 0.016, { speed: 0, crouch: 0, pitch: 0 });
 }
@@ -180,6 +183,21 @@ function hearNoise(pos, radius) {
     b.investigate = pos.clone(); b.alertUntil = now + 4;
     if (!b.route) b.holdT = 0;
   }
+}
+
+/** A flash grenade blinds one of our bots (a weaker one never shortens it). */
+function blind(b, seconds) {
+  if (b.dead || b.mirror) return;
+  b.blindT = Math.max(b.blindT, seconds);
+  b.target = null; b.targetVisible = false; b.hasLastSeen = false; b.burst = 0; b.strikeT = 0;
+}
+
+/** A stun grenade dazes one of our bots (a weaker one never shortens it): slow, no aim, but it still sees and fights. */
+function stun(b, seconds) {
+  if (b.dead || b.mirror) return;
+  b.stunT = Math.max(b.stunT, seconds);
+  b.burst = 0; b.aimTime = 0; b.flinch = 1;
+  b.fireCd = Math.max(b.fireCd, STUN.botHold);
 }
 
 /** Apply damage; returns true if the bot died (death pose chosen from the hit direction). */
@@ -532,7 +550,7 @@ function fireAt(b, ctx, now, dist) {
   if (self && !ctx.player.grounded) p *= 0.7;
   if (crouched) p *= 0.85;
   if (Math.hypot(b.vel.x, b.vel.z) > 1.5) p *= 0.85;
-  p *= Math.max(0.2, 1 - b.flinch * 1.2);
+  p *= Math.max(0.2, 1 - b.flinch * 1.2) * slowed(daze(b.stunT), STUN.botAim);
   if (wep.isSniper) p = Math.min(0.85, p * 1.55);
   if (wep.pellets) p = Math.min(0.9, p * (dist < 9 ? 1.8 : 0.9));
   p = Math.min(0.82, p);
@@ -560,7 +578,7 @@ function fireAt(b, ctx, now, dist) {
     return;
   }
   let dmg = Config.damageAt(wep, dist) * (wep.pellets ? Math.min(wep.pellets, 2 + Math.round(9 / Math.max(1, dist * 0.6))) : 1);
-  dmg *= (head ? Math.min(2, wep.headMult) : 1) * (wep.isSniper ? 0.78 : 0.62);
+  dmg *= (head ? Math.min(2, wep.headMult) : 1) * (wep.isSniper ? 0.78 : wep.pellets ? 0.44 : 0.62);   // (a bot's blast never kills a player at 100 health with one body shot)
   if (self) ctx.damagePlayer(Math.round(dmg), b, wep.name, _mz, head);
   else if (b.targetKind === 'peer') { Effects.bodyHit(_aim, _d, head); ctx.hitPeer(tgt, Math.round(dmg), b, wep.name, _mz, head); }
   else {
@@ -620,9 +638,14 @@ function update(dt, ctx) {
     }
     b.flinch = Math.max(0, b.flinch - dt * 2.4);
     b.kick = Math.max(0, b.kick - dt * 10);
+    const dazed = daze(b.stunT);
+    b.stunT = Math.max(0, b.stunT - dt);
     b.senseT -= dt;
-    if (b.senseT <= 0) { b.senseT = 0.12 + Math.random() * 0.06; perceive(b, ctx, now); }
-    think(b, dt, ctx, now);
+    if (b.blindT > 0) { b.blindT -= dt; b.mode = 'blind'; }
+    else {
+      if (b.senseT <= 0) { b.senseT = 0.12 + Math.random() * 0.06; perceive(b, ctx, now); }
+      think(b, dt, ctx, now);
+    }
 
     // ---- Movement intent ----
     _move.set(0, 0, 0);
@@ -641,7 +664,7 @@ function update(dt, ctx) {
         b.strafeT -= dt;
         if (b.strafeT <= 0) { b.strafeT = 0.6 + Math.random() * 1.1; b.strafeDir = Math.random() < 0.75 ? -b.strafeDir : b.strafeDir; b.wantCrouch = !wep.pellets && Math.random() < (wep.isSniper ? 0.6 : 0.22); }
         const sx = Math.cos(faceYaw), sz = -Math.sin(faceYaw);
-        const pref = wep.isSniper ? 0 : (wep.pellets || wep.id === 'mp5k' || wep.pistol ? 7 : 22);
+        const pref = wep.isSniper ? 0 : (wep.pellets || wep.id === 'mp5k' || wep.id === 'ump45' || wep.id === 'bizon' || wep.pistol ? 7 : 22);
         let fwd = 0;
         if (pref && dist > pref + 4) fwd = 1; else if (dist < 4.5) fwd = -0.6;
         if (b.wantCrouch && !fwd) { speed = 0; }
@@ -654,12 +677,12 @@ function update(dt, ctx) {
         b.crouch += ((b.route && b.holdT > 0 ? 0.6 : 0) - b.crouch) * Math.min(1, dt * 6);
       }
     } else {
-      b.pitch *= 1 - Math.min(1, dt * 4);
+      b.pitch += ((b.mode === 'blind' ? -0.6 : 0) - b.pitch) * Math.min(1, dt * 4);   // (blinded: the head goes down)
       b.crouch += (0 - b.crouch) * Math.min(1, dt * 5);
       if (b.mode === 'route') {
         if (b.holdT > 0) { b.holdT -= dt; b.crouch = Math.max(b.crouch, 0); }
         else speed = followRoute(b, dt, _move);
-      } else speed = followPath(b, _move);
+      } else if (b.mode !== 'blind') speed = followPath(b, _move);
       if (knife && speed > 0) speed = b.mode === 'route' ? KNIFE.route : KNIFE.cruise;
       if (speed > 0) faceYaw = Math.atan2(-_move.x, -_move.z);
       else {
@@ -671,10 +694,11 @@ function update(dt, ctx) {
     }
     if (faceYaw !== null) {
       const d = angDiff(faceYaw, b.yaw);
-      b.yaw += Math.sign(d) * Math.min(Math.abs(d), (b.mode === 'engage' ? 7.5 : 5) * dt);
+      b.yaw += Math.sign(d) * Math.min(Math.abs(d), (b.mode === 'engage' ? 7.5 : 5) * slowed(dazed, STUN.turn) * dt);
     }
 
     // ---- Integrate ----
+    speed *= slowed(dazed, STUN.move);
     const tvx = _move.x * speed, tvz = _move.z * speed;
     const acc = Math.min(1, dt * 9);
     b.vel.x += (tvx - b.vel.x) * acc; b.vel.z += (tvz - b.vel.z) * acc;
@@ -702,7 +726,8 @@ function update(dt, ctx) {
     b.group.rotation.y = b.yaw;
     const hs = moved / Math.max(dt, 1e-4);
     const moveAng = hs > 0.3 ? angDiff(Math.atan2(-(b.pos.x - px), -(b.pos.z - pz)), b.yaw) : 0;
-    Characters.animate(b.rig, dt, { speed: hs, moveAng, crouch: b.crouch, pitch: b.pitch, flinch: b.flinch, kick: b.kick, swing: b.swingT });
+    const reel = dazed * Math.sin(now * 3.1 + b.pos.x);   // (dazed: the head hangs and rolls)
+    Characters.animate(b.rig, dt, { speed: hs, moveAng, crouch: b.crouch, pitch: b.pitch - dazed * 0.35 + reel * 0.12, flinch: Math.max(b.flinch, dazed * 0.45), kick: b.kick, swing: b.swingT });
 
     // footsteps
     if (res.grounded) footsteps(b, hs, dt, ctx.cameraPos);
@@ -732,7 +757,7 @@ function update(dt, ctx) {
         if (b.burst <= 0) b.burst = wep.auto ? 3 + Math.floor(Math.random() * 4) : 1;
         b.burst--;
         if (wep.isSniper) b.fireCd = 1.9 + Math.random() * 0.9;
-        else if (wep.pellets) b.fireCd = 1.0 + Math.random() * 0.4;
+        else if (wep.pellets) b.fireCd = (wep.pumpAction ? 1.0 : 0.6) + Math.random() * 0.4;
         else if (b.burst > 0) b.fireCd = wep.fireRate * (1.3 + Math.random() * 0.4);
         else b.fireCd = (wep.auto ? 0.35 : wep.fireRate * 1.6) + Math.random() * 0.45;
       }
@@ -849,7 +874,7 @@ function adopt() {
     b.net = null;
     b.target = null; b.targetVisible = false; b.hasLastSeen = false; b.investigate = null;
     b.path = null; b.route = null; b.pendingRoute = null; b.goal = null; b.holdT = 0.3;
-    b.mag = Config.WEAPONS[b.weaponId].magSize; b.reloadT = 0; b.fireCd = 0.6; b.velY = 0;
+    b.mag = Config.WEAPONS[b.weaponId].magSize; b.reloadT = 0; b.fireCd = 0.6; b.velY = 0; b.blindT = 0; b.stunT = 0;
     b.skill = botSkill * (0.88 + Math.random() * 0.24);
     resetKnife(b);
     b.group.visible = true;
@@ -862,6 +887,6 @@ function adopt() {
 function setSkill(skill) { botSkill = skill; }
 
 export const Bots = {
-  list: bots, spawn, add, duel, randomName, remove, clear, update, damage, hearNoise, byId, setSkill, setStartWeapon, setWeapon,
+  list: bots, spawn, add, duel, randomName, remove, clear, update, damage, hearNoise, blind, stun, byId, setSkill, setStartWeapon, setWeapon,
   addMirror, rosterEntry, setMirrorState, updateMirror, showShot, adopt
 };

@@ -27,14 +27,15 @@
  * Grenades and the airstrike are shared too (`nade` messages): everyone sees the
  * grenade fly, the plane pass and the blast; the thrower decides the damage
  * (bots through BotSync.hit, other players with a `hit` that carries `blast`,
- * on which the victim's flak jacket applies).
+ * on which the victim's flak jacket applies). A flash grenade hurts nobody: each client
+ * works out its own blinding, and that of the bots it runs (flash-rules.js).
  *
  * API
  *   start(), leave(), update(dt), finish({ headline, sub, win, delay })
  *   onPlayerKill(bot, weaponName, head), onPeerKill(victimName, weaponName, head)
  *   damagePlayer(amount, attacker, weaponName, fromPos, head)
  *   peerHit(dmg, peer, weaponName, head, blast)   another player's hit on us (blast: { x, y, z } | null)
- *   launchGrenade(pos, vel, fuse)    the local player's throw (Player)
+ *   launchGrenade(pos, vel, fuse, kind)   the local player's throw (Player): 'frag' | 'flash'
  *   onNade(from, msg)                another player's grenade, blast or airstrike flyover
  *   callAirstrike()                  9-kill streak reward (key X; free-for-all only, as the bomb car: bomb-car.js)
  *   explosion(pos, opts)             a blast of ours: a grenade, an airstrike's bomb, the bomb car
@@ -64,6 +65,10 @@ import { Spectate } from '../zombies/spectate.js';
 import { ARENA } from './arena-rules.js';
 import { Arena } from './arena.js';
 import { BombCar } from './bomb-car.js';
+import { FLASH, strength } from './flash-rules.js';
+import { STICKY } from './sticky-rules.js';
+import { Sticky } from './sticky.js';
+import { STUN, stunSeconds } from './stun-rules.js';
 import { GUNGAME, START, compareStandings } from './gungame-rules.js';
 import { GunGame } from './gungame.js';
 import { Loadouts } from './my-loadouts.js';
@@ -71,7 +76,7 @@ import { Progress } from './progress.js';
 
 const P = S.player;
 const G = S.game;
-const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3();
+const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _look = new THREE.Vector3();
 let endTimer = 0;
 let pendingResult = null;   // { headline, sub, win } while the end banner is showing
 const flights = [], planes = [];   // airstrike flyovers in progress (ours carries bombs) and their pooled planes
@@ -172,6 +177,8 @@ function leave() {
   BotSync.stop();
   G.phase = 'menu'; G.paused = G.lobby = false;
   P.firing = false; P.ads = false;
+  Player.blind(0);
+  Player.stun(0);
   Input.clear();
   Bots.clear();
   Effects.clear();
@@ -225,6 +232,8 @@ function showResults() {
   UI.matchProgress(Progress.last(), Progress.current());
   G.phase = 'results'; G.lobby = false;
   P.firing = false; P.ads = false;
+  Player.blind(0);
+  Player.stun(0);
   BotSync.stop();
   BombCar.clear();
   Net.flushState();
@@ -393,18 +402,21 @@ const flakJacket = () => Player.perkOf('blast');
 /**
  * The local player's grenade or airstrike bomb went off: effects for everyone
  * (a `nade` boom), damage decided here. opts: { radius, damage, weaponName,
- * friendly (spares us), id (our grenade's id), kind ('frag' | 'air') }.
+ * friendly (spares us), id (our grenade's id), kind ('frag' | 'sticky' | 'air'),
+ * on (whoever wears the charge: all of the damage, nothing shields them), out (away from what it is stuck to) }.
  */
 function explosion(pos, opts = {}) {
   const radius = opts.radius || Player.perkOf('blastRadius');
   const damage = opts.damage || 160;
   const weaponName = opts.weaponName || 'Frag grenade';
   blastEffects(pos, radius);
-  Net.send({ type: MSG.NADE, ev: 'boom', id: opts.id || 0, x: pos.x, y: pos.y, z: pos.z, r: radius, kind: opts.kind === 'air' ? 'air' : 'frag' });
+  Net.send({ type: MSG.NADE, ev: 'boom', id: opts.id || 0, x: pos.x, y: pos.y, z: pos.z, r: radius, kind: opts.kind || 'frag' });
   if (G.mode === 'ZM') Zombies.blast(pos, radius, damage, null, opts.kind === 'air' ? 'airstrike' : 'frag');
 
-  _v1.copy(pos).y += 0.35;   // blast origin slightly above ground for line-of-sight tests
+  if (opts.out) _v1.copy(pos).addScaledVector(opts.out, 0.3);
+  else _v1.copy(pos).y += 0.35;   // blast origin slightly above ground for line-of-sight tests
   const reach = (o) => {     // distance to o's chest if the blast reaches it, else -1
+    if (o === opts.on) return 0;
     _v2.set(o.pos.x, o.pos.y + (o.prone ? Config.PHYS.chestProne : 1), o.pos.z);
     const d = _v2.distanceTo(pos);
     return d <= radius && World.lineClear(_v1, _v2) ? d : -1;
@@ -435,6 +447,70 @@ function explosion(pos, opts = {}) {
   if (d >= 0) damagePlayer(Math.round(damage * 0.72 * Math.pow(1 - d / radius, 0.8) * flakJacket()), P, weaponName, pos);
 }
 
+/**
+ * A flash grenade goes off, ours or another player's: everyone with a clear line to it is blinded, us too.
+ * Our own sight and the bots we run are decided here; for the rest it only tells the thrower (a hitmarker).
+ */
+function flashBurst(pos, own) {
+  Effects.flashBurst(pos);
+  Sfx.play('flash_bang', { pos, important: true });
+  Bots.hearNoise(pos, FLASH.noise);
+  _v1.copy(pos).y += 0.2;
+  const seconds = (eye, look) => {
+    _v3.subVectors(_v1, eye);
+    const d = _v3.length();
+    const s = strength(d, d > 0.01 ? _v3.dot(look) / d : 1);
+    return s && World.lineClear(_v1, eye) ? s * FLASH.time : 0;
+  };
+  const theirs = (o, eyeY) => seconds(_v2.set(o.pos.x, o.pos.y + eyeY, o.pos.z), _look.set(-Math.sin(o.yaw), 0, -Math.cos(o.yaw)));
+  let caught = false;
+  for (const b of Bots.list) {
+    const t = b.dead ? 0 : theirs(b, b.crouch > 0.5 ? 1.08 : 1.58);
+    if (!t) continue;
+    caught = true;
+    if (!b.mirror) Bots.blind(b, t);
+  }
+  if (own) {
+    Net.matchPeers().forEach((p) => { if (!p.dead && theirs(p, p.prone ? Config.PHYS.eyeProne : p.crouch > 0.5 ? 1.15 : 1.6)) caught = true; });
+    if (caught) UI.hitmarker(false, false);
+  }
+  if (P.dead || G.phase !== 'playing') return;
+  const cam = S.three.camera;   // (the bomb car's while we drive it)
+  const t = seconds(_v2.copy(cam.position), cam.getWorldDirection(_look));
+  if (t) Player.blind(t);
+}
+
+/**
+ * A stun grenade goes off, ours or another player's: everyone near with a clear line to it is dazed, us too.
+ * As with the flash, each client decides for its own player and the bots it runs (stun-rules.js).
+ */
+function stunBurst(pos, own) {
+  Effects.stunBurst(pos);
+  Effects.addShake(0.7 * Math.max(0, 1 - S.three.camera.position.distanceTo(pos) / 14));
+  Sfx.play('stun_bang', { pos, important: true });
+  Bots.hearNoise(pos, STUN.noise);
+  _v1.copy(pos).y += 0.35;
+  const seconds = (o) => {   // to the chest: a low wall covers whoever is down behind it
+    _v2.set(o.pos.x, o.pos.y + (o.prone ? Config.PHYS.chestProne : o.crouching || o.crouch > 0.5 ? 0.8 : 1.2), o.pos.z);
+    const s = stunSeconds(_v2.distanceTo(_v1));
+    return s && World.lineClear(_v1, _v2) ? s : 0;
+  };
+  let caught = false;
+  for (const b of Bots.list) {
+    const t = b.dead ? 0 : seconds(b);
+    if (!t) continue;
+    caught = true;
+    if (!b.mirror) Bots.stun(b, t);
+  }
+  if (own) {
+    Net.matchPeers().forEach((p) => { if (!p.dead && seconds(p)) caught = true; });
+    if (caught) UI.hitmarker(false, false);
+  }
+  if (P.dead || G.phase !== 'playing') return;
+  const t = seconds(P);
+  if (t) Player.stun(t);
+}
+
 /** Another player's hit on us (gunfire, knife, shuriken, or their blast). */
 function peerHit(dmg, peer, weaponName, head, blast) {
   if (blast) damagePlayer(Math.max(1, Math.round(dmg * flakJacket())), peer, weaponName, blast, false);
@@ -442,14 +518,30 @@ function peerHit(dmg, peer, weaponName, head, blast) {
 }
 
 /** The local player's grenade leaves the hand: it flies on everyone's screen. */
-function launchGrenade(pos, vel, fuse) {
+function launchGrenade(pos, vel, fuse, kind = 'frag') {
   nadeSeq = (nadeSeq + 1) % 9999999;
-  Effects.spawnGrenade(pos, vel, 'player', fuse, nadeSeq);
-  Net.send({ type: MSG.NADE, ev: 'throw', id: nadeSeq, x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, fuse });
+  if (kind === 'sticky') fuse = STICKY.flight;
+  const g = Effects.spawnGrenade(pos, vel, 'player', fuse, nadeSeq, kind);
+  if (kind === 'sticky') Sticky.arm(g, S.three.camera.position);
+  Net.send({ type: MSG.NADE, ev: 'throw', id: nadeSeq, x: pos.x, y: pos.y, z: pos.z, vx: vel.x, vy: vel.y, vz: vel.z, fuse, kind });
 }
 
 /** Effects.update: one of our grenades went off. */
-const onGrenade = (pos, owner, id) => explosion(pos, { id });
+function onGrenade(pos, owner, id, kind, grenade) {
+  if (kind === 'sticky') {
+    const { name: weaponName, damage, radius } = STICKY;
+    explosion(pos, { id, kind, weaponName, damage, radius: radius[Player.hasPerk('danger') ? 1 : 0], on: Sticky.victim(grenade), out: Sticky.normal(grenade) });
+    return;
+  }
+  if (kind === 'stun') {
+    Net.send({ type: MSG.NADE, ev: 'boom', id, x: pos.x, y: pos.y, z: pos.z, kind });
+    stunBurst(pos, true);
+    return;
+  }
+  if (kind !== 'flash') { explosion(pos, { id }); return; }
+  Net.send({ type: MSG.NADE, ev: 'boom', id, x: pos.x, y: pos.y, z: pos.z, kind });
+  flashBurst(pos, true);
+}
 function onBounce(pos, surface, speed) {
   Sfx.play('nade_bounce', { pos, surface, volume: Math.min(0.34, 0.11 + 0.026 * speed) });
 }
@@ -460,10 +552,17 @@ function onNade(from, msg) {
   const key = `${from}:${msg.id}`;
   if (msg.ev === 'throw') {
     Sfx.play('nade_throw', { pos: msg });
-    Effects.spawnGrenade(_v1.set(msg.x, msg.y, msg.z), _v2.set(msg.vx, msg.vy, msg.vz), 'remote', msg.fuse, key);
+    const g = Effects.spawnGrenade(_v1.set(msg.x, msg.y, msg.z), _v2.set(msg.vx, msg.vy, msg.vz), 'remote', msg.fuse, key, msg.kind);
+    if (msg.kind === 'sticky') Sticky.arm(g);
+  } else if (msg.ev === 'stick') {
+    const g = Effects.grenades.find((n) => n.id === key && n.kind === 'sticky');
+    if (g) Sticky.onStick(g, msg);
   } else if (msg.ev === 'boom') {
-    if (msg.kind === 'frag') Effects.removeGrenade(key);
-    blastEffects(new THREE.Vector3(msg.x, msg.y, msg.z), msg.r);
+    if (msg.kind !== 'air') Effects.removeGrenade(key);
+    const at = new THREE.Vector3(msg.x, msg.y, msg.z);
+    if (msg.kind === 'flash') flashBurst(at, false);
+    else if (msg.kind === 'stun') stunBurst(at, false);
+    else blastEffects(at, msg.r);
   } else if (msg.ev === 'jet') {
     flyover(msg.z, null);
   }

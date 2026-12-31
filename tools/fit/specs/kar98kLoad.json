@@ -1,0 +1,1 @@
+{"geo": "out/reload-geo/clip.json", "side": -1, "palm": [0.5, -0.866, 0], "fingers": [0.78, 0.45, -0.43], "anchor": [-0.017, 0, -0.075], "at": [-0.002, 0.0765, -0.066], "thumb": {"weapon": [-0.006, 0.073, -0.05], "facing": [0.5, -0.8, 0], "surface": true, "along": [0.8, -0.2, -0.4], "maxCurl": 1.0, "minCurl": 0.1}, "ext": 10, "dev": 0, "reach": 0.32, "contact": 0.001}

@@ -10,11 +10,19 @@
 const GUNS = {
   rifle:   { core: 'rifle',  speed: 1,    level: 1,    snap: [0.07, 0.0014], thump: [0.05, 98, 0.016], action: null,                        tail: [0.12, 0.27, 0.135, 1750], len: 0.75 },
   bullpup: { core: 'rifle',  speed: 0.91, level: 0.88, snap: [0.26, 0.0021], thump: [0.19, 91, 0.018], action: [0.19, 1830, 0.021, 0.061], tail: [0.40, 0.48, 0.165, 1330], len: 0.92 },
+  scar:    { core: 'rifle',  speed: 0.80, level: 0.90, snap: [0.34, 0.0023], thump: [0.32, 78, 0.024], action: [0.20, 1560, 0.024, 0.070], tail: [0.62, 0.62, 0.205, 1290], len: 1.10 },
+  battle:  { core: 'rifle',  speed: 0.8,  level: 0.92, snap: [0.42, 0.0022], thump: [0.4, 78, 0.024], action: [0.2, 1560, 0.022, 0.064], tail: [0.72, 0.7, 0.2, 1300], len: 1.15 },
   smg:     { core: 'pistol', speed: 1.16, level: 0.55, snap: [0.63, 0.0012], thump: [0.43, 122, 0.012], action: [0.16, 2220, 0.014, 0.041], tail: [0.44, 0.37, 0.108, 1570], len: 0.60 },
+  ump:     { core: 'pistol', speed: 0.84, level: 0.70, snap: [0.36, 0.0019], thump: [0.66, 94, 0.017], action: [0.15, 1580, 0.020, 0.058], tail: [0.46, 0.42, 0.132, 1300], len: 0.74 },
+  bizon:   { core: 'pistol', speed: 1.03, level: 0.58, snap: [0.55, 0.0013], thump: [0.5, 108, 0.014], action: [0.2, 1880, 0.018, 0.052], tail: [0.46, 0.4, 0.118, 1480], len: 0.66 },
   lmg:     { core: 'rifle',  speed: 0.85, level: 0.8,  snap: [0.53, 0.0018], thump: [0.27, 85, 0.023], action: [0.21, 1430, 0.019, 0.051], tail: [0.75, 0.68, 0.172, 1290], len: 1.05 },
+  negev:   { core: 'rifle',  speed: 0.96, level: 0.76, snap: [0.62, 0.0015], thump: [0.21, 97, 0.018], action: [0.25, 1750, 0.016, 0.043], tail: [0.62, 0.55, 0.150, 1420], len: 0.92 },
   sniper:  { core: 'sniper', speed: 0.96, level: 0.88, snap: [0.77, 0.0022], thump: [0.60, 66, 0.04], action: null,                        tail: [1.92, 1.36, 0.425, 1380], len: 2.40 },
+  boltrifle: { core: 'sniper', speed: 1.1, level: 0.8, snap: [0.74, 0.0021], thump: [0.52, 76, 0.031], action: null,                      tail: [1.5, 1.12, 0.33, 1420], len: 1.85 },
   shotgun: { core: 'shotgun', speed: 0.94, level: 0.83, snap: [0.63, 0.0028], thump: [0.55, 71, 0.033], action: null,                       tail: [1.24, 1.02, 0.260, 1080], len: 1.60 },
+  autoshotgun: { core: 'shotgun', speed: 1.07, level: 0.78, snap: [0.68, 0.0024], thump: [0.48, 82, 0.026], action: [0.23, 1480, 0.034, 0.092], tail: [0.92, 0.8, 0.19, 1220], len: 1.25 },
   glock:   { core: 'pistol', speed: 1.09, level: 0.56, snap: [0.72, 0.0011], thump: [0.39, 141, 0.011], action: [0.14, 2880, 0.014, 0.043], tail: [0.4, 0.31, 0.102, 1710], len: 0.56 },
+  fiveseven: { core: 'pistol', speed: 1.2, level: 0.72, snap: [0.78, 0.0012], thump: [0.42, 134, 0.012], action: [0.13, 2700, 0.015, 0.046], tail: [0.52, 0.44, 0.122, 1850], len: 0.64 },
   pistol:  { core: 'pistol', speed: 0.95, level: 0.66, snap: [0.63, 0.0014], thump: [0.36, 119, 0.012], action: [0.13, 2530, 0.017, 0.051], tail: [0.39, 0.40, 0.124, 1450], len: 0.70 },
   magnum:  { core: 'sniper', speed: 1.28, level: 0.68, snap: [0.67, 0.0019], thump: [0.58, 80, 0.025], action: [0.20, 1690, 0.026, 0.085], tail: [1.15, 0.78, 0.187, 1310], len: 1.22 }
 };
@@ -31,11 +39,19 @@ const QUIET = {
   // the ones a screw-on suppressor makes (round 78; shared/attachments.js), built by the same rule from the two above:
   // a bigger round, a lower and longer thump and gas; the bolt and the pump work by hand (no action)
   bullpup: { snap: [1.45, 0.0038], thump: [0.82, 80, 0.015], gas: [0.6, 0.007, 0.014, 1450, 10500, 4400], action: [0.6, 0.032, 0.066], tail: [0.035, 0.12], len: 0.6 },
+  scar:    { snap: [1.55, 0.0041], thump: [0.92, 74, 0.017], gas: [0.62, 0.008, 0.016, 1400, 10300, 4100], action: [0.62, 0.034, 0.074], tail: [0.04, 0.14], len: 0.65 },
+  battle:  { snap: [1.6, 0.0041], thump: [0.95, 75, 0.017], gas: [0.63, 0.009, 0.016, 1400, 10500, 4100], action: [0.6, 0.032, 0.068], tail: [0.04, 0.14], len: 0.7 },
   smg:     { snap: [1.0, 0.0026], thump: [0.6, 100, 0.012], gas: [0.62, 0.008, 0.012, 1600, 11000, 4800], action: [0.5, 0.024, 0.05], tail: [0.03, 0.1], len: 0.5 },
+  ump:     { snap: [1.05, 0.003], thump: [0.72, 88, 0.014], gas: [0.66, 0.010, 0.016, 1500, 10000, 4400], action: [0.52, 0.030, 0.062], tail: [0.03, 0.1], len: 0.52 },
+  bizon:   { snap: [1.05, 0.0028], thump: [0.66, 92, 0.013], gas: [0.62, 0.009, 0.013, 1500, 10500, 4600], action: [0.56, 0.028, 0.058], tail: [0.03, 0.1], len: 0.52 },
   lmg:     { snap: [1.5, 0.004], thump: [0.9, 78, 0.016], gas: [0.62, 0.008, 0.015, 1400, 10500, 4200], action: [0.6, 0.028, 0.058], tail: [0.04, 0.13], len: 0.65 },
+  negev:   { snap: [1.4, 0.0036], thump: [0.8, 85, 0.014], gas: [0.6, 0.007, 0.013, 1500, 10800, 4500], action: [0.62, 0.024, 0.05], tail: [0.035, 0.12], len: 0.58 },
   sniper:  { snap: [1.8, 0.0045], thump: [1.1, 68, 0.022], gas: [0.7, 0.012, 0.022, 1300, 10500, 3800], action: null, tail: [0.05, 0.2], len: 0.9 },
+  boltrifle: { snap: [1.7, 0.0043], thump: [1.0, 73, 0.02], gas: [0.66, 0.010, 0.019, 1350, 10500, 4000], action: null, tail: [0.045, 0.17], len: 0.8 },
   shotgun: { snap: [1.2, 0.004], thump: [1.15, 72, 0.024], gas: [0.85, 0.016, 0.03, 1100, 9000, 3200], action: null, tail: [0.05, 0.2], len: 0.9 },
+  autoshotgun: { snap: [1.15, 0.0037], thump: [1.05, 80, 0.021], gas: [0.78, 0.013, 0.025, 1200, 9500, 3500], action: [0.6, 0.036, 0.092], tail: [0.045, 0.16], len: 0.75 },
   glock:   { snap: [0.87, 0.002], thump: [0.6, 108, 0.012], gas: [0.68, 0.011, 0.016, 1800, 9500, 4700], action: [0.49, 0.026, 0.053], tail: [0.024, 0.08], len: 0.42 },
+  fiveseven: { snap: [0.95, 0.002], thump: [0.55, 112, 0.012], gas: [0.7, 0.010, 0.016, 1800, 10500, 4800], action: [0.48, 0.028, 0.056], tail: [0.026, 0.09], len: 0.43 },
   magnum:  { snap: [1.3, 0.003], thump: [0.85, 82, 0.018], gas: [0.8, 0.014, 0.024, 1500, 10000, 4000], action: [0.4, 0.036, 0.09], tail: [0.04, 0.15], len: 0.6 }
 };
 

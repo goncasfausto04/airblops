@@ -15,14 +15,17 @@
  *   ionBurst(pos, color)                  a turning swirl of ion light and sparks
  *   explosion(pos, radius)                fireball, smoke, debris, scorch, light, shake
  *   bloaterBurst(pos, shake)              a zombies bloater bursting: gore, bile, a sick cloud and light
- *   spawnGrenade(pos, vel, owner, fuse, id)   physical grenade; explodes via update()'s callback
+ *   flashBurst(pos)                       a flash grenade: white light, sparks and a little smoke (blinding: match.js)
+ *   stunBurst(pos)                        a stun grenade: a thump, a low ring of dust (the daze: match.js)
+ *   spawnGrenade(pos, vel, owner, fuse, id, kind)   physical grenade ('frag' | 'flash'); explodes via update()'s callback
+ *                                         ('sticky' too: a grenade given a step(g, dt) flies its own way, match/sticky.js)
  *                                         (owner 'remote': another player's, which never explodes
  *                                         here: their `boom` removes it with removeGrenade(id))
  *   ejectShell(pos, kind)                 brass in the first-person scene
  *   shatterAlong(a, b), shatterNear(p, r) break windows on a shot's path / in a blast (shards, sound);
  *                                         shatterAlong returns how many broke
  *   shuriken(from, to, o)                 spinning thrown star; o.onStep(a, b) sees each flight step
- *   update(dt, onExplode(pos, owner, id), onBounce(pos, surface, speed)), clear(), removeGrenade(id)
+ *   update(dt, onExplode(pos, owner, id, kind, grenade), onBounce(pos, surface, speed)), clear(), removeGrenade(id)
  *   grenades (live list), shake() / addShake(v)
  * ========================================================================== */
 import * as THREE from 'three';
@@ -31,6 +34,7 @@ import { Sfx } from '../audio/sfx.js';
 import { U } from '../core/utils.js';
 import { starGeometry } from '../weapons/models/shuriken.js';
 import { World } from '../world/index.js';
+import { stickyModel } from './sticky-model.js';
 
 let scene = null, vmScene = null;
 const tracers = [], bolts = [], swirls = [], bursts = [], scorches = [], puffs = [], fireballs = [], flashes = [], grenades = [], shells = [];
@@ -296,13 +300,46 @@ function explosion(p, radius = 7) {
   }
   particles(sparkSys, p, 46, 11, 0xffb347, 0.9, 1.0, 1.3);
   particles(debrisSys, p, 36, 8, 0x3b3631, 1.1, 1.0, 1.4);
-  boomLight.position.copy(p).y += 1.0; boomLight.intensity = 9;
+  boomLight.position.copy(p).y += 1.0; boomLight.intensity = 9; boomLight.color.setHex(0xff9a40);
   const sc = scorches[scIdx++ % scorches.length];
   sc.position.set(p.x, 0.02, p.z); sc.scale.setScalar(radius * 0.55); sc.visible = p.y < 0.6;
   shake = Math.max(shake, 1.0);
 }
 
 /** A bloater bursting (zombies): gore and bile thrown out, a flash of sick light, a yellow-green cloud that hangs. */
+function flashBurst(p) {
+  for (let i = 0; i < 2; i++) {
+    const F = fireballs[mIdx++ % fireballs.length];
+    F.sp.position.copy(p).y += 0.15;
+    F.vel.set(0, 0, 0);
+    F.life = F.max = 0.16 + i * 0.1; F.base = 4.2 - i * 2;
+    F.mat.rotation = Math.random() * 6.28; F.mat.color.setHex(0xf4f8ff);
+    F.sp.visible = true;
+  }
+  for (let i = 0; i < 7; i++) {
+    _v.set(p.x + (Math.random() - 0.5) * 0.5, p.y + 0.1 + Math.random() * 0.4, p.z + (Math.random() - 0.5) * 0.5);
+    puff(_v, { size: 0.6 + Math.random() * 0.4, grow: 2, life: 1.2 + Math.random() * 0.8, alpha: 0.42, color: 0xdfe2e4, rise: 0.6, spread: 1.2 });
+  }
+  particles(sparkSys, p, 30, 8, 0xf2f6ff, 0.45, 1.0, 0.9);
+  boomLight.position.copy(p).y += 0.6; boomLight.intensity = 12; boomLight.color.setHex(0xeaf2ff);
+}
+
+/** A stun grenade: a thump more than a blast. A low ring of dust runs out over the floor, a few embers, hardly any light. */
+function stunBurst(p) {
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2 + Math.random() * 0.2;
+    _v2.set(Math.cos(a), 0.04, Math.sin(a));
+    _v.copy(p).addScaledVector(_v2, 0.35).y += 0.12;
+    puff(_v, { size: 0.75 + Math.random() * 0.3, grow: 3, life: 0.8 + Math.random() * 0.35, alpha: 0.8, color: i % 3 ? 0xb9b4a8 : 0x8fa3ad, rise: 0.15, spread: 0.3, dir: _v2, push: 6.5 + Math.random() * 1.5 });
+  }
+  for (let i = 0; i < 5; i++) {
+    _v.set(p.x + (Math.random() - 0.5) * 0.4, p.y + 0.2 + Math.random() * 0.3, p.z + (Math.random() - 0.5) * 0.4);
+    puff(_v, { size: 0.7, grow: 1.8, life: 1.3 + Math.random() * 0.5, alpha: 0.45, color: 0x7f868a, rise: 0.8, spread: 0.6 });
+  }
+  particles(sparkSys, p, 22, 6, 0xffc46a, 0.5, 0.8, 1.1);
+  boomLight.position.copy(p).y += 0.6; boomLight.intensity = 3.5; boomLight.color.setHex(0xffd9a0);
+}
+
 function bloaterBurst(p, shakeAmount = 0) {
   // a wet splat, not fire: thick bile and blood thrown out fast, then a sick cloud hanging after
   for (let i = 0; i < 10; i++) {
@@ -377,7 +414,7 @@ function updateStars(dt) {
 }
 
 // ---------- Grenades ----------
-let nadeProto = null;
+let nadeProto = null, flashProto = null;
 function nadeModel() {
   if (!nadeProto) {
     const g = new THREE.Group();
@@ -390,11 +427,48 @@ function nadeModel() {
   }
   return nadeProto.clone();
 }
-function spawnGrenade(pos, vel, owner, fuse = 2.2, id = null) {
-  const mesh = nadeModel();
+/** The flash grenade: a slim steel tube full of holes between two six-sided caps, nothing like the round frag. */
+function flashModel() {
+  if (!flashProto) {
+    const g = new THREE.Group();
+    const M = Assets.gun;
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+    add(Assets.cylGeo(0.027, 0.027, 0.1, 14), M.steel, 0, 0, 0);
+    [-0.056, 0.056].forEach((y) => add(Assets.cylGeo(0.036, 0.036, 0.02, 6), M.steelDark, 0, y, 0));
+    for (let row = 0; row < 3; row++) for (let i = 0; i < 6; i++) {
+      const a = (i + (row % 2) / 2) / 6 * Math.PI * 2;
+      add(Assets.boxGeo(0.011, 0.016, 0.004), M.polymer, Math.sin(a) * 0.027, (row - 1) * 0.027, Math.cos(a) * 0.027).rotation.y = a;
+    }
+    add(Assets.cylGeo(0.013, 0.016, 0.026, 10), M.steel, 0, 0.078, 0);
+    add(Assets.boxGeo(0.012, 0.085, 0.005), M.steel, 0, 0.048, 0.043).rotation.x = -0.14;
+    flashProto = Assets.bakeGroup(g, true);
+  }
+  return flashProto.clone();
+}
+/** The stun grenade: a fat dark canister with three raised bands, a brass one in the middle, and a domed base. */
+let stunProto = null;
+function stunModel() {
+  if (!stunProto) {
+    const g = new THREE.Group();
+    const M = Assets.gun;
+    const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };
+    add(Assets.cylGeo(0.04, 0.04, 0.086, 18), M.polymer, 0, 0, 0);
+    add(Assets.sphGeo(0.04, 18, 10), M.polymer, 0, -0.043, 0).scale.y = 0.4;
+    [-0.029, 0.029].forEach((y) => add(Assets.cylGeo(0.0445, 0.0445, 0.013, 18), M.steelDark, 0, y, 0));
+    add(Assets.cylGeo(0.0435, 0.0435, 0.017, 18), M.brass, 0, 0, 0);
+    add(Assets.cylGeo(0.024, 0.036, 0.014, 18), M.steelDark, 0, 0.05, 0);
+    add(Assets.cylGeo(0.013, 0.015, 0.024, 10), M.steel, 0, 0.069, 0);
+    add(Assets.boxGeo(0.014, 0.008, 0.052), M.steel, 0, 0.083, 0.021);
+    add(Assets.boxGeo(0.014, 0.075, 0.005), M.steel, 0, 0.049, 0.05).rotation.x = -0.06;
+    stunProto = Assets.bakeGroup(g, true);
+  }
+  return stunProto.clone();
+}
+function spawnGrenade(pos, vel, owner, fuse = 2.2, id = null, kind = 'frag') {
+  const mesh = kind === 'flash' ? flashModel() : kind === 'stun' ? stunModel() : kind === 'sticky' ? stickyModel() : nadeModel();
   mesh.position.copy(pos);
   scene.add(mesh);
-  const g = { mesh, vel: vel.clone(), fuse, owner, id, spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8), contact: { speed: 0, surface: null } };
+  const g = { mesh, vel: vel.clone(), fuse, owner, id, kind, spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8), contact: { speed: 0, surface: null } };
   grenades.push(g);
   return g;
 }
@@ -512,7 +586,8 @@ function update(dt, onExplode, onBounce) {
     const g = grenades[i];
     g.fuse -= dt;
     g.contact.speed = 0;
-    const sub = 3;
+    if (g.step) g.step(g, dt);
+    const sub = g.step ? 0 : 3;
     for (let k = 0; k < sub; k++) {
       const h = dt / sub;
       g.vel.y -= 16 * h;
@@ -520,16 +595,18 @@ function update(dt, onExplode, onBounce) {
       World.collideSphere(g.mesh.position, 0.07, g.vel, 0.38, g.contact);
     }
     if (g.contact.speed > 2.2) onBounce?.(g.mesh.position, g.contact.surface, g.contact.speed);
-    if (g.mesh.position.y <= 0.08) { g.vel.x *= 1 - dt * 3; g.vel.z *= 1 - dt * 3; }
-    g.mesh.rotation.x += g.spin.x * dt * Math.min(1, g.vel.length() / 4);
-    g.mesh.rotation.z += g.spin.z * dt * Math.min(1, g.vel.length() / 4);
+    if (!g.step && g.mesh.position.y <= 0.08) { g.vel.x *= 1 - dt * 3; g.vel.z *= 1 - dt * 3; }
+    if (!g.step) {
+      g.mesh.rotation.x += g.spin.x * dt * Math.min(1, g.vel.length() / 4);
+      g.mesh.rotation.z += g.spin.z * dt * Math.min(1, g.vel.length() / 4);
+    }
     if (g.owner === 'remote') {
       if (g.fuse < -REMOTE_GRACE) { scene.remove(g.mesh); grenades.splice(i, 1); }
     } else if (g.fuse <= 0) {
       const pos = g.mesh.position.clone();
       scene.remove(g.mesh);
       grenades.splice(i, 1);
-      onExplode(pos, g.owner, g.id);
+      onExplode(pos, g.owner, g.id, g.kind, g);
     }
   }
   updateStars(dt);
@@ -559,7 +636,7 @@ function clear() {
 }
 
 export const Effects = {
-  init, initFirstPerson, tracer, impact, sparks, bodyHit, muzzle, lightFlash, ionFlash, ionBolt, ionBurst, explosion, bloaterBurst, spawnGrenade, removeGrenade, ejectShell, update, clear,
+  init, initFirstPerson, tracer, impact, sparks, bodyHit, muzzle, lightFlash, ionFlash, ionBolt, ionBurst, explosion, flashBurst, stunBurst, bloaterBurst, spawnGrenade, removeGrenade, ejectShell, update, clear,
   shatterAlong, shatterNear, shuriken,
   grenades, shake: () => shake, addShake: (v) => { shake = Math.max(shake, v); }
 };

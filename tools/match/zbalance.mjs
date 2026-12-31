@@ -18,9 +18,9 @@ import { openGame, sleep } from '../lib/game.mjs';
 import { zombieHealth, zombiesInRound, spawnDelay, speedTier, zombieDamage, CRATE_POOL } from '../../client/src/zombies/rules.js';
 
 const WEAPONS = {   // the stats the table needs (client/src/core/config.js)
-  usp: { damage: 34, headMult: 2.1 }, deagle: { damage: 56, headMult: 2.2 }, mp5k: { damage: 25, headMult: 1.6 },
-  m4a1: { damage: 30, headMult: 1.8 }, aug: { damage: 31, headMult: 1.8 }, m249: { damage: 28, headMult: 1.6 },
-  awp: { damage: 115, headMult: 2.5 }, m870: { damage: 17 * 9, headMult: 1.35 }, zephyr: { damage: 800, headMult: 1.5 }
+  usp: { damage: 34, headMult: 2.1 }, deagle: { damage: 56, headMult: 2.2 }, mp5k: { damage: 25, headMult: 1.6 }, ump45: { damage: 34, headMult: 1.5 }, bizon: { damage: 26, headMult: 1.6 },
+  m4a1: { damage: 30, headMult: 1.8 }, aug: { damage: 31, headMult: 1.8 }, g3: { damage: 42, headMult: 1.8 }, scar: { damage: 34, headMult: 1.8 }, m249: { damage: 28, headMult: 1.6 }, negev: { damage: 24, headMult: 1.6 },
+  awp: { damage: 115, headMult: 2.5 }, kar98k: { damage: 130, headMult: 2 }, m870: { damage: 24 * 9, headMult: 1.35 }, spas12: { damage: 19 * 8, headMult: 1.3 }, zephyr: { damage: 800, headMult: 1.5 }
 };
 const lastRound = (dmg) => { if (dmg < zombieHealth(1)) return 0; let r = 1; while (r < 99 && zombieHealth(r + 1) <= dmg) r++; return r; };
 
@@ -46,7 +46,8 @@ const CASES = [
   { gun: 'deagle', round: 4, zone: 'head', kill: true }, { gun: 'deagle', round: 5, zone: 'head', kill: false },
   { gun: 'awp', round: 4, zone: 'body', kill: true }, { gun: 'awp', round: 5, zone: 'body', kill: false },
   { gun: 'awp', round: 10, zone: 'head', kill: true }, { gun: 'awp', round: 11, zone: 'head', kill: false },
-  { gun: 'm870', round: 5, zone: 'body', kill: true, near: 3 }, { gun: 'm870', round: 9, zone: 'body', kill: false, near: 3 }   // near: the pellets spread (all nine on the body reach round 6)
+  { gun: 'm870', round: 5, zone: 'body', kill: true, near: 3 }, { gun: 'm870', round: 9, zone: 'body', kill: false, near: 3 },   // near: the pellets spread (all nine on the body reach round 6)
+  { gun: 'spas12', round: 3, zone: 'body', kill: true, near: 3 }, { gun: 'spas12', round: 7, zone: 'body', kill: false, near: 3 }
 ];
 const map = process.argv[2] || 'ponte';
 const { browser, page, errors } = await openGame({ map, mode: 'ZM' });

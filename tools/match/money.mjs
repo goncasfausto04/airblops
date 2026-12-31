@@ -126,7 +126,7 @@ async function shoot(gun, zone, hp, tier = 0) {
 
 const paid = {};
 console.log('');
-for (const gun of ['usp', 'deagle', 'mp5k', 'm870', 'm4a1', 'aug', 'm249', 'awp', 'zephyr']) {
+for (const gun of ['usp', 'deagle', 'mp5k', 'ump45', 'bizon', 'm870', 'spas12', 'm4a1', 'aug', 'g3', 'scar', 'm249', 'negev', 'awp', 'kar98k', 'zephyr']) {
   await page.evaluate((gun) => window.airblops.Player.giveWeapon(gun), gun);
   await sleep(1300);   // the draw
   const hit = await shoot(gun, 'body', 1e5);
@@ -143,6 +143,7 @@ const fat = await shoot('zephyr', 'body', 1, TIERS.indexOf('bloater'));
 check(fat?.dead && fat.paid === killPoints(fat.zone, true), `a bloater (${fat?.zone}) pays ${fat?.paid}`);
 // Many bullets for one zombie with round 10's health: the weakest gun is paid for the kill, no more
 await page.evaluate(() => window.airblops.Player.giveWeapon('mp5k')); await sleep(1300);
+await page.waitForFunction(() => window.airblops.Horde.list.some((z) => !z.dead && z.tier !== 3), { timeout: 60000 });   // the last one may have ended the round
 const from = await earned();
 const many = await page.evaluate((hp) => {
   const A = window.airblops, z = A.Horde.list.find((z) => !z.dead && z.tier !== 3);

@@ -1,0 +1,1 @@
+{"geo": "out/reload-geo/negev.json", "side": -1, "palm": [0, 1, 0], "fingers": [0.28, 0, -0.96], "anchor": [-0.017, 0, -0.062], "at": [-0.001, -0.168, -0.1], "thumb": {"weapon": [-0.052, -0.13, -0.105], "facing": [1, 0, 0], "along": [0.3, 0.4, -0.8], "maxCurl": 0.8}, "ext": 25, "dev": -10, "reach": 0.32, "contact": 0.0026}

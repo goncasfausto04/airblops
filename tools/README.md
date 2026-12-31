@@ -20,6 +20,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `match/movement.mjs` | checks strides and sounds at three frame rates, wall stops, stance clearance, jumping, landing, shot acoustics, grenade releases and bounces |
 | `match/melee.mjs [map]` | the knife hits a bot in the open and misses one behind a wall, breaks a glass pane in reach (skipped on a map where it finds none: the airport), and zombies still hit a player in the open; exits 1 on a failure |
 | `match/money.mjs [map] [--table]` | zombies money: a modelled run on each map (the round each thing becomes affordable, alone and with friends; what ammo costs against what its kills pay), then real shots: hits pay nothing, every gun is paid the same for a kill, a bloater more, Double Points double; exits 1 on a failure |
+| `match/shotguns.mjs [json]` | what a shotgun's blast is worth at each distance, hip and aimed (average damage, one- and two-blast kills), against the automatics; fails if one is not the quickest at 3 m. The JSON tries other numbers |
 | `match/zbalance.mjs [map] [--table]` | zombies balance: the round table from `zombies/rules.js` (health, horde size, kind mix, crate odds, the last round each gun kills in one shot), then real single shots at live zombies that check those kills (the USP headshot in round 2 but not 3, the AWP body shot in round 6 but not 7…); exits 1 on a failure |
 | `match/admin.mjs [outdir]` | the admin panel: only an admin account opens it with `?admin=0`, anyone on the dev server without it (with `SERVER=<url> ADMIN=user:pass [PLAYER=user:pass]` a real login on that server, else `Net.admin` stubbed), every switch and tool in both modes, every gun from its button; and the runners' and sprinters' cries (at most two, quiet when they walk or the match is left); exits 1 on a failure |
 | `match/pistols.mjs [outdir]` | pistols beside a primary, Glock bot, legacy USP skin and magazine, aimed shots and arena pistol loadouts |
@@ -27,6 +28,10 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `match/arena-online.mjs [outdir]` | arena 1v1 between two browsers on a server it starts itself: waiting, prone hitboxes, rounds, trades, time-up, dropped connections, rematch, leaving |
 | `match/loadouts.mjs [--save]` | the parts of a loadout: six of them with every gun, perk and body, measured (health, frags, speeds, perks and blasts, against `loadouts.before.json`; `--save` writes that file again), no effect in the arena, gun game and zombies, an edited copy waits for the next spawn, each perk and body works alone, and a streak gives only the loadout's rewards |
 | `match/bomb-car.mjs [outdir]` | the bomb car: alone against bots (earned, driven, walls, the camera, blown up on a bot, running out, the driver killed), then between two browsers on a server it starts itself (`CAR_PORT`, default 8801): seen, shot down, hurting the other player, joining late, leaving; exits 1 on a failure |
+| `match/sticky.mjs [outdir]` | the sticky charge: alone against bots (a wall, the ground, a window that breaks, a bot, its beeps and fuse, the loadout's count, its own thrower), then between two browsers on a server it starts itself (`STICKY_PORT`, default 8803): the same place for both, the warning, the kill; exits 1 on a failure |
+| `match/flash.mjs [outdir]` | the flash grenade: thrown with its key, blinding by distance, view and cover, bots losing their target, clearing on a respawn and on leaving, one in the arena and none in gun game or zombies |
+| `match/flash-online.mjs [outdir]` | the flash grenade between two browsers on a server it starts itself (`FLASH_PORT`, default 8806): seen flying, blinding the other player, hurting nobody |
+| `node --test match/flash.test.mjs` | the flash grenade's pure rules: strength by distance and view, how the white clears |
 | `node --test match/arena.test.mjs` | the arena's pure rules: who wins a round, the gun bag |
 | `match/gungame.mjs [outdir] [map] [seconds]` | gun game against bots, from the menu: the gun after each step, knife kills sending people back, bots changing gun and fighting with the knife, the win, and the longest frame while guns change |
 | `match/gungame-online.mjs [outdir]` | gun game between three browsers on a server it starts itself (`GG_PORT`, default 8802): one list, places on every screen, knife kills, joining late, bots and their host leaving, knife wins, matches that overlap or begin together, time up; exits 1 on a failure |
@@ -74,6 +79,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `world/escape.mjs [visits]` | tries to get out of the A350's flight deck with random walks, sprints, crawls and jumps through the real movement resolver (exit 1 if anyone does) |
 | `viewmodel/shots.mjs [ids\|all]` | each weapon at the hip and aiming |
 | `viewmodel/irons.mjs [ids] [outdir]` | each gun's own iron sights at the hip and aiming, plus a 2× crop of the sight picture with a red cross at screen centre (the AWP with its irons on); exits 1 on a page error |
+| `match/stun.mjs [outdir]`, `match/stun-online.mjs [outdir]` | the stun grenade: thrown with its key, how long it dazes by distance and cover, how slowly we walk and turn, a dazed bot, the models side by side; the second, between two browsers on its own server (port 8793). `node --test match/stun.test.mjs` for the rules alone |
 | `viewmodel/mk2.mjs [ids] [outdir] [quality]` | overhauled guns (default: all) by night and day, at the hip and aimed: their own finish, over skins, with attachments, and frames of each being drawn and fired; `LOOKS=own,parts` for only some looks; exits 1 if the engraving or the violet flash is missing |
 | `viewmodel/zephyr.mjs [outdir] [quality] [map] [mode]` | the Zephyr alive, plain and Mk II: strips of it firing, landing a bolt, reloading and aimed; exits 1 if the fan stands still, the flash or bolt never shows, a bolt stays behind, or the tube doesn't go dark and light again in a reload |
 | `viewmodel/studio.mjs spec.json` | viewmodel close-ups from any angle (see the file's header for the spec) |
@@ -87,6 +93,7 @@ singleplayer match. Output goes to `tools/out/` (git-ignored) unless you pass a 
 | `viewmodel/pen.mjs [ids\|all]` | how far the gloves go into each gun, in the browser (`HOLD=bolt:0.3` or `pump:0.5`: with that action frozen part way) |
 | `viewmodel/bench.mjs [ids] [outdir]` | a gun alone in even light, one sheet from every side, to judge the model (`LOOK`, `WORLD=1` the soldiers' version, `BACK=0.027` slide back, `AT`/`FROM`/`SPAN` a close-up) |
 | `viewmodel/calls.mjs [ids\|all]` | what each gun costs to draw: meshes (draw calls) and triangles in the hands, triangles on a soldier. Compare before and after a model change |
+| `match/kar98k.mjs` | the Kar98k's one-shot chest kills against every body type, near and far, plain and suppressed |
 | `viewmodel/dump.mjs [ids\|all]` | each gun's viewmodel triangles and hands spec, as JSON, for the fit tools |
 | `fit/check-hand.mjs out/geo/<id>.json` | the same check as `pen.mjs`, offline and per finger, for iterating on a pose |
 | `fit/close-hand.mjs fit/specs/<id>.json` | fits a hand from a spec: slides the palm to contact, closes the fingers, solves the thumb, derives the elbow (see the file's header); with `keep` it solves only the thumb of a hand already in place |
@@ -144,7 +151,8 @@ and 25° of ulnar deviation is as far as a real wrist goes comfortably.
 ### Reload grips
 
 Dump the gun with `node viewmodel/dump.mjs <id> out/reload-geo`. For the M870 also run
-`SHELL=1 node viewmodel/dump.mjs m870 out/reload-geo` to include the shell against the loading port.
+`SHELL=1 node viewmodel/dump.mjs m870 out/reload-geo` to include the shell against the loading port
+(for the Kar98k it shows the clip in its guides, and writes `clip.json`).
 Use `fit/close-hand.mjs` with the corresponding Load, Action or Cover spec. The pose goes in
 `weapons/poses.js` and the hand in `weapons/reload-grips.js`. The optional `clearance` in a handle
 spec keeps the fingers outside the receiver over the stroke. Run `node viewmodel/reloads.mjs`

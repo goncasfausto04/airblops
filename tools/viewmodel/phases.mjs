@@ -28,7 +28,7 @@ for (const move of moves) {
       const P = window.airblops.S.player;
       if (kind.startsWith('reload')) {
         P.reloading = true; P.reloadEmpty = kind === 'reload!'; P.reloadFlags = {};
-        if (P.slots[P.activeSlot].id === 'm870') {
+        if (window.airblops.Config.WEAPONS[P.slots[P.activeSlot].id].shellReload) {
           P.shellPhase = 'insert'; P.shellDur = SLOW; P.shellTimer = SLOW * (1 - t);
           return;
         }

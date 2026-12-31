@@ -35,7 +35,7 @@ for (const name of names) {
       const [type, kind, sup] = name.split(':');
       Sfx.setWorld({ mapId: () => 'aeroporto', shotSpace: () => ({ indoor: sup === 'indoor', muffled: sup === 'muffled' }) });
       Sfx.setListener({ x: 0, y: 1.6, z: 0 }, 0);
-      const positional = /^(z_|shot|ion_burst|explosion|nade_bounce|impact|glass)/.test(type);
+      const positional = /^(z_|shot|ion_burst|explosion|flash_bang|stun_bang|nade_bounce|impact|glass)/.test(type);
       if (type === 'scream') {   // the held scream: frames every 1/60 s for 5 s, then the frames stop and it fades by itself
         const h = Sfx.scream({ shrill: kind === 'shrill' });
         for (let s = 0; s < 5; s += 1 / 60) h?.set({ x: 0, y: 1.6, z: -6 }, 1, s);

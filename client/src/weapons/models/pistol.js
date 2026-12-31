@@ -1,5 +1,5 @@
 /**
- * What the USP and Glock 17 share: the contact surfaces fitted to uspR and uspL (frame sides, guard,
+ * What the USP, Glock 17 and Five-seveN share: the contact surfaces fitted to uspR and uspL (frame sides, guard,
  * trigger, grip), the magazine lean, the two-hand hold, and the way a slide is put together. Each gun's
  * outlines, rail and controls live in its own builder.
  *

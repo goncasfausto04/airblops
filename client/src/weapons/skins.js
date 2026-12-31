@@ -22,18 +22,26 @@ import { SKINS } from '@shared/skins.js';
 import { Assets } from '../assets/index.js';
 
 const G = Assets.gun;
-const HARD = [G.alloy, G.cerakote, G.stainless, G.brushed, G.stainDark, G.blade], SOFT = [G.polymer, G.polymerTan, G.odGreen];
+const HARD = [G.alloy, G.cerakote, G.stainless, G.brushed, G.stainDark, G.blade], SOFT = [G.polymer, G.polymerTan, G.odGreen, G.walnut];
 /** Per gun: materials painted besides HARD and SOFT (or kept plain), and where it starts and ends along z (metres). */
 const GUNS = {
   m4a1: { span: [-0.54, 0.27] },
   aug: { also: [G.steelDark], span: [-0.45, 0.375] },
+  scar: { also: [G.steelDark], span: [-0.55, 0.33] },
+  g3: { also: [G.steelDark], span: [-0.6, 0.34] },
   mp5k: { also: [G.steelDark], span: [-0.32, 0.2] },
+  ump45: { span: [-0.32, 0.33] },
+  bizon: { also: [G.steelDark], span: [-0.36, 0.34] },
   m249: { also: [G.steelDark, G.phosphate], span: [-0.66, 0.34] },
+  negev: { also: [G.steelDark], span: [-0.68, 0.4] },
   awp: { also: [G.steelDark, G.phosphate], span: [-0.73, 0.36] },
+  kar98k: { also: [G.steelDark], span: [-0.77, 0.35] },
   m870: { also: [G.steelDark, G.phosphate], span: [-0.61, 0.33] },
+  spas12: { also: [G.steel, G.steelDark, G.phosphate], span: [-0.625, 0.34] },
   deagle: { span: [-0.18, 0.09] },
   usp: { also: [G.steel, G.steelDark], span: [-0.135, 0.09] },
   glock: { also: [G.steel, G.steelDark], span: [-0.13, 0.09] },
+  fiveseven: { also: [G.steel, G.steelDark], span: [-0.14, 0.09] },
   m9: { not: [G.stainless], span: [-0.18, 0.02] },   // (the ground edge stays bright)
   zephyr: { also: [G.enamelRed], span: [-0.22, 0.09] }   // (Mk II only: it takes no skins, and its rings and bell stay chrome)
 };
@@ -46,12 +54,20 @@ const MK2 = {
   m4a1: { mark: [-0.063, -0.0385, 0.016], ends: [0.31, -0.06] },
   usp: { mark: [0.026, 0.005, 0.011], ends: [0.034, -0.026] },
   aug: { mark: [0.236, -0.008, 0.024], ends: [0.262, -0.03] },
+  scar: { mark: [-0.071, -0.0345, 0.016], ends: [0.31, -0.052] },
+  g3: { mark: [-0.008, -0.0148, 0.011], ends: [0.11, -0.022] },
   mp5k: { mark: [-0.008, -0.0148, 0.011], ends: [0.11, -0.022] },
+  ump45: { mark: [0.07, 0.0135, 0.0085], ends: [0.1, -0.022] },
+  bizon: { mark: [0.086, -0.0065, 0.013], ends: [0.12, -0.022] },
   m249: { mark: [0.045, 0.008, 0.026], ends: [0.1, -0.042] },
+  negev: { mark: [0.045, 0.002, 0.024], ends: [0.1, -0.042] },
   awp: { mark: [-0.045, -0.0245, 0.014], ends: [0.2, -0.054] },
+  kar98k: { mark: [-0.075, -0.026, 0.016], ends: [0.3, -0.036] },
   m870: { mark: [0.028, -0.001, 0.02], ends: [0.225, -0.034] },
+  spas12: { mark: [0.045, 0.004, 0.016], ends: [0.08, -0.03] },
   deagle: { mark: [0.022, 0.019, 0.012], ends: [0.04, -0.026] },
   glock: { mark: [0.02, 0.007, 0.014], ends: [0.038, -0.022] },
+  fiveseven: { mark: [0.028, 0.0036, 0.011], ends: [0.04, -0.022] },
   zephyr: { mark: [0.044, 0.042, 0.013], ends: [0.074, -0.022] }
 };
 

@@ -1,9 +1,10 @@
 /**
  * The Edit loadout screen: the slots of the loadout picked on the left, what is looked at in the middle, and what it does
- * on the right. In the middle: a gun hangs (backdrop.js, kind 'edit': drag to turn it), a perk or a reward shows its
+ * on the right. In the middle: a gun hangs (backdrop.js, kind 'edit': drag to turn it), a grenade, a perk or a reward shows its
  * icon, and for the body the operator stands there.
  *
  * A slot opens its choices. Resting on one shows it, with its numbers against what is in the loadout; a click puts it in.
+ * The primaries come by class: a click on a class opens it and closes the one before. The slot opens on the class of its gun.
  * Rewards are always three of the four: a click on one of the three leaves it out, and the fourth comes in.
  * The name is typed at the top. A loadout of one's own can be deleted, the default put back as it came.
  *
@@ -19,7 +20,7 @@
 import { applyAttachments } from '@shared/attachments.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
-import { BODIES, PERKS, PERK_NUMBERS, PRIMARIES, SECONDARIES, STREAKS, bodyOf } from '../core/loadouts.js';
+import { BODIES, GRENADES, LETHALS, PERKS, PERK_NUMBERS, PRIMARIES, PRIMARY_CLASSES, SECONDARIES, STREAKS, TACTICALS, bodyOf, countOf } from '../core/loadouts.js';
 import { U } from '../core/utils.js';
 import { Armoury } from '../match/armoury.js';
 import { Loadouts } from '../match/my-loadouts.js';
@@ -28,7 +29,7 @@ import { REWARDS } from '../ui/streaks.js';
 import { loadoutParts, wireLoadout, wireTurning } from './armoury.js';
 import { setBackdrop, setBackdropGun } from './backdrop.js';
 import { queueLoadout } from './loadouts.js';
-import { PERK_ICONS } from './perk-icons.js';
+import { GRENADE_ICONS, PERK_ICONS } from './perk-icons.js';
 
 const STATS = [['Damage', 'damage'], ['Fire rate', 'rate'], ['Range', 'range'], ['Mobility', 'mobility']];
 const REST = 90;           // ms on a choice before it is shown: passing over the list doesn't build every gun
@@ -36,6 +37,7 @@ const SURE = 4000;         // ms the second click on Delete or Reset may take
 
 let slot = 'primary', choosing = false, seen = null, resting = 0;   // (seen: what is looked at, null for what is in the slot)
 let sure = false, forget = 0;
+let group = -1;            // the class of guns that is open (-1: none)
 
 const kills = Config.MATCH.streaks;
 const gunName = (id) => U.esc(Config.WEAPONS[id].name);
@@ -80,7 +82,10 @@ const PERK_ROWS = {
   marathon: (l) => row('Sprint', ...['marathonMult', 'sprintMult'].map((k) => `${(speedOf(l.body, l) * Config.PHYS[k]).toFixed(1)} m/s`)) +
     perkRow('Slide', 'slide', seconds) + perkRow('Taking out a gun', 'draw', seconds),
   flak: () => perkRow('Damage from explosions', 'blast', percent),
-  danger: () => perkRow('Frags', 'frags', String) + perkRow('Blast radius', 'blastRadius', (v) => `${v} m`),
+  danger: (l) => {
+    const g = GRENADES[l.lethal];
+    return row(`Carried · ${g.name}`, g.carried[1], g.carried[0]) + row('Blast radius', `${g.radius[1]} m`, `${g.radius[0]} m`);
+  },
   silence: () => perkRow('Your footsteps', 'steps', percent) + row('Bots hear you sprint', 'No', 'Yes')
 };
 
@@ -91,6 +96,14 @@ function bodyPanel(id, now, l) {
   const b = BODIES[id], was = BODIES[now], speed = (k) => `${speedOf(k, l).toFixed(1)} m/s`;
   return head('Body', b.name) + `<div>${bar('Health', b.hp, was.hp, 130)}${bar('Speed', Math.round(b.speed * 100), Math.round(was.speed * 100), 105)}</div>` +
     `<div>${row('Health', b.hp, was.hp)}${row(`Walking · ${gunName(l.primary)}`, speed(id), speed(now))}</div>` + note('More health is always less speed.');
+}
+
+/** What a grenade does, against the one in the loadout. */
+function grenadePanel(id, now, l) {
+  const g = GRENADES[id], was = GRENADES[now], radius = (n) => `${[n.radius].flat().at(l.perk === 'danger' ? -1 : 0)} m`;
+  return head(LETHALS.includes(id) ? 'Lethal' : 'Tactical', g.name) + note(g.desc) +
+    `<div>${row('Carried', countOf(l, id), countOf(l, now))}${row('Fuse', `${g.fuse} s`, `${was.fuse} s`)}${g.radius ? row('Blast radius', radius(g), radius(was)) : ''}</div>` +
+    (id === now ? '' : note(`Click to put it in, instead of the ${was.name.toLowerCase()}.`));
 }
 
 const swapNote = (id, l) => (!l.streaks.includes(id) ? 'Left out. To bring it in, click the one to leave out instead.'
@@ -105,13 +118,21 @@ const gunSlot = (label, ids) => ({
   label, ids, name: gunName, meta: (id) => U.esc(Config.WEAPONS[id].category), value: (l, s) => gunName(l[s]), gun: (id) => id, panel: gunPanel
 });
 
+const grenadeSlot = (label, ids) => ({
+  label, ids, name: (id) => GRENADES[id].name, meta: (id) => `${GRENADES[id].fuse} s fuse`, value: (l, s) => `${GRENADES[l[s]].name} ×${countOf(l, l[s])}`,
+  big: (id) => svg(GRENADE_ICONS[id]), panel: grenadePanel
+});
+
 /**
  * Each slot: its name, its choices, a choice's name and small print, what the slots list says it holds, its panel
- * (id, the one in the loadout, the loadout), and what stands in the middle: a gun, a big icon, or the operator.
+ * (id, the one in the loadout, the loadout), what stands in the middle (a gun, a big icon, or the operator),
+ * and its choices by class (groups) when there are many.
  */
 const SLOTS = {
-  primary: gunSlot('Primary', PRIMARIES),
+  primary: { ...gunSlot('Primary', PRIMARIES), groups: PRIMARY_CLASSES },
   secondary: gunSlot('Secondary', SECONDARIES),
+  lethal: grenadeSlot('Lethal', LETHALS),
+  tactical: grenadeSlot('Tactical', TACTICALS),
   perk: {
     label: 'Perk', ids: Object.keys(PERKS), name: (id) => U.esc(PERKS[id].name), meta: (id) => U.esc(PERKS[id].desc), value: (l) => U.esc(PERKS[l.perk].name),
     big: (id) => svg(PERK_ICONS[id]),
@@ -138,10 +159,25 @@ const item = (attrs, num, name, meta, on) =>
 
 const slotsHtml = (l) => Object.entries(SLOTS).map(([id, s], i) => item(`data-slot-open="${id}"`, i + 1, s.value(l, id), s.label, id === slot)).join('');
 
-const choicesHtml = (l) => SLOTS[slot].ids.map((id, i) => {
+const choices = (l, ids) => ids.map((id, i) => {
   const on = isIn(l, id), left = slot === 'streaks' && !on;
   return item(`data-choice="${id}" aria-pressed="${on}"`, i + 1, SLOTS[slot].name(id), SLOTS[slot].meta(id) + (on && slot !== 'perk' ? ' · in this loadout' : left ? ' · left out' : ''), on);
 }).join('');
+
+/** The class that holds the gun of the loadout. */
+const groupOf = (l) => (SLOTS[slot].groups ?? []).findIndex((g) => g.ids.includes(l[slot]));
+
+/** A class: its name, then the guns in it, in small print while it is closed. */
+function groupHtml(l, g, i) {
+  const open = i === group;
+  return `<button class="class-item le-group${groupOf(l) === i ? ' holds' : ''}" data-group="${i}" aria-expanded="${open}"><span class="ci-name">${g.name}</span>` +
+    `<span class="ci-meta">${open ? '' : g.ids.map(SLOTS[slot].name).join(' · ')}</span></button>${open ? choices(l, g.ids) : ''}`;
+}
+
+function choicesHtml(l) {
+  const { groups, ids } = SLOTS[slot];
+  return groups ? groups.map((g, i) => groupHtml(l, g, i)).join('') : choices(l, ids);
+}
 
 /** The middle and the panel; the list stays, so the pointer and the keyboard keep their place. */
 function show() {
@@ -208,11 +244,12 @@ function onClick(e) {
   clearTimeout(resting);
   Sfx.play('ui');
   calm();
-  const { slotOpen, choice } = b.dataset;
-  if (slotOpen) { slot = slotOpen; choosing = true; } else choose(choice);
+  const { slotOpen, choice, group: opened } = b.dataset;
+  if (opened) group = +opened === group ? -1 : +opened;
+  else if (slotOpen) { slot = slotOpen; choosing = true; group = groupOf(Loadouts.current()); } else choose(choice);
   seen = slot === 'streaks' && choice ? choice : null;   // (a reward clicked stays in the middle: it isn't "the one in the slot")
   draw();
-  U.$('edit-list').querySelector(slotOpen ? '.on' : `[data-choice="${choice}"]`)?.focus({ preventScroll: true });
+  U.$('edit-list').querySelector(opened ? `[data-group="${opened}"]` : slotOpen ? '.on' : `[data-choice="${choice}"]`)?.focus({ preventScroll: true });
 }
 
 function calm() { clearTimeout(forget); sure = false; }

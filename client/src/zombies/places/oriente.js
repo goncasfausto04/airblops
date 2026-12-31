@@ -38,6 +38,7 @@ const wallBuys = [
   { id: 'm870', price: 600, x: -13.96, y, z: 15.85, nx: 1, nz: 0 },                  // the command post, beside its side door
   { id: 'deagle', price: 800, x: 16.8, y, z: 15.76, nx: 0, nz: -1 },                 // the south lift
   { id: 'mp5k', price: 1000, x: -13, y, z: 4.44, nx: 0, nz: -1, ...centre },         // a container
+  { id: 'ump45', price: 1200, x: -27.5, y, z: 4.44, nx: 0, nz: -1, ...centre },        // the container west of it
   { id: 'm4a1', price: 1300, x: 25, y, z: -4.44, nx: 0, nz: 1, ...centre },          // a goods wagon
   { id: 'aug', price: 1500, x: 13.96, y, z: -15.85, nx: -1, nz: 0, ...north },       // the café, beside its side door
   { id: 'awp', price: 1750, x: -16.8, y, z: -15.76, nx: 0, nz: 1, ...north },        // the north lift

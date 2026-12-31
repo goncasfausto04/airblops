@@ -21,7 +21,7 @@
 import { Config } from '../../core/config.js';
 import { extended, mountSight, sightOf } from '../attachments.js';
 import { M } from '../kit.js';
-import { frontPost, plain } from '../optics.js';
+import { frontPost, ringSight } from '../optics.js';
 
 // The stock behind the grip, as ovals along the gun: [z, bottom, top, half width, power].
 const BODY = [
@@ -68,19 +68,6 @@ function curve(P, k) {
     }
   }
   return [...out, P[P.length - 1]];
-}
-
-/** The rear sight: a ring with a 6 mm aperture on a slim tapering stem, so the target's surroundings stay in view. */
-function ringSight(K, parent, sy, baseTop, z) {
-  const p = plain(parent), b = baseTop + 0.0065, h = sy - b, r = 0.0042, n = K.lod ? 8 : 26, a0 = -Math.PI / 2 + 0.42;
-  const arc = Array.from({ length: n + 1 }, (_, i) => { const a = a0 + (2 * Math.PI - 0.84) * i / n; return [r * Math.cos(a), h + r * Math.sin(a), 0]; });
-  const m = K.lod ? 8 : 28;
-  const hole = Array.from({ length: m }, (_, i) => { const a = 2 * Math.PI * i / m; return [0.003 * Math.cos(a), h + 0.003 * Math.sin(a), 0]; });
-  K.section(p, 'aug_ring', [[-0.0036, 0], [0.0036, 0], [0.0016, h * 0.45, 0.004], ...arc, [-0.0016, h * 0.45, 0.004]], 0.003, M.steelDark, { y: b, z, edge: 0.0004, holes: [hole] });
-  K.section(p, 'aug_rfoot', [[-0.0125, 0], [0.0125, 0], [0.0125, 0.0035, 0.001], [0.0065, 0.0068, 0.001], [-0.0065, 0.0068, 0.001], [-0.0125, 0.0035, 0.001]], 0.018, M.steelDark, { y: baseTop, z, edge: 0.0007 });
-  if (K.lod) return;
-  K.cylX(p, 0.0022, 0.0022, 0.0105, M.steel, 0, b + 0.0012, z, 12);                                // the hinge pin
-  K.cylX(p, 0.0032, 0.0032, 0.003, M.steelDark, 0.0136, baseTop + 0.003, z + 0.002, 14);           // windage knob
 }
 
 export function buildAUG(K, R, parts, look = null) {

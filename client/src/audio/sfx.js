@@ -39,11 +39,19 @@ const L = { x: 0, y: 1.6, z: 0, yaw: 0 };
 const SHOT = {
   rifle:   { vol: 0.84, rev: 0.12,  quiet: 0.53 },
   bullpup: { vol: 0.84, rev: 0.12,  quiet: 0.53 },
+  scar:    { vol: 0.90, rev: 0.14,  quiet: 0.56 },
+  battle:  { vol: 0.93, rev: 0.15,  quiet: 0.58 },
   smg:     { vol: 0.56, rev: 0.08,  quiet: 0.46 },
+  ump:     { vol: 0.55, rev: 0.09,  quiet: 0.47 },
+  bizon:   { vol: 0.56, rev: 0.09,  quiet: 0.47 },
   lmg:     { vol: 0.92, rev: 0.12,  quiet: 0.56 },
+  negev:   { vol: 0.89, rev: 0.12,  quiet: 0.54 },
   sniper:  { vol: 0.98, rev: 0.26,  quiet: 0.75 },
+  boltrifle: { vol: 0.95, rev: 0.20, quiet: 0.68 },
   shotgun: { vol: 0.89, rev: 0.20,  quiet: 0.70 },
+  autoshotgun: { vol: 0.84, rev: 0.17, quiet: 0.66 },
   glock:   { vol: 0.46, rev: 0.075, quiet: 0.44 },
+  fiveseven: { vol: 0.52, rev: 0.085, quiet: 0.44 },
   pistol:  { vol: 0.44, rev: 0.08,  quiet: 0.44 },
   magnum:  { vol: 1.00, rev: 0.17,  quiet: 0.65 },
   ion:     { vol: 0.59, rev: 0.25 }
@@ -118,9 +126,9 @@ function setListener(pos, yaw) {
 // for immediate warnings before the usual 90-source limit. A local shot or
 // explosion explicitly marked important still plays as before.
 const DETAIL = new Set(['impact', 'glass', 'shell_drop', 'crate_tick']);
-const WARNING = new Set(['knife_slash', 'knife_hit', 'nade_throw', 'footstep', 'land', 'shot', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'nade_bounce', 'whiz', 'car_pop']);
+const WARNING = new Set(['knife_slash', 'knife_hit', 'nade_throw', 'footstep', 'land', 'shot', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'nade_bounce', 'sticky_set', 'sticky_beep', 'whiz', 'car_pop']);
 const FEEDBACK = new Set(['hurt', 'down', 'revive', 'hit', 'headshot', 'kill']);
-const PROBE = new Set(['knife_slash', 'knife_hit', 'nade_throw', 'ion_burst', 'footstep', 'land', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'z_groan', 'z_gurgle', 'nade_bounce', 'explosion', 'car_pop']);
+const PROBE = new Set(['knife_slash', 'knife_hit', 'nade_throw', 'ion_burst', 'footstep', 'land', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'z_groan', 'z_gurgle', 'nade_bounce', 'sticky_set', 'explosion', 'flash_bang', 'stun_bang', 'car_pop']);
 
 // A short dip in incidental sounds, including ones already playing. Keep their
 // reverb sends in step and never cancel the initial gain event in Firefox.
@@ -408,7 +416,7 @@ function warmSounds() {
     if (i < FAR_TAKES) jobs.push(() => addTake(kind, sup, true));
   }
   for (let i = 0; i < 4; i++) {
-    jobs.push(() => addFoley('explosion', 'concrete'), () => addFoley('glass', 'glass'));
+    jobs.push(() => addFoley('explosion', 'concrete'), () => addFoley('glass', 'glass'), () => addFoley('flash_bang', 'concrete'), () => addFoley('stun_bang', 'concrete'));
   }
   const next = () => { const job = jobs.shift(); if (job) { job(); setTimeout(next, 15); } };
   setTimeout(next, 200);
@@ -535,7 +543,7 @@ function passBy(from, end, eye) {
 
 // A heavy catch moves more slowly. Keep the two recordings at their native
 // rate and vary playback, leaving the action and its timing to the animation.
-const SPEED = { glock: 1.28, pistol: 1.15, magnum: 0.88, rifle: 1, bullpup: 0.91, smg: 1.09, lmg: 0.70, sniper: 0.81, ion: 1.17 };
+const SPEED = { glock: 1.28, fiveseven: 1.21, pistol: 1.15, magnum: 0.88, rifle: 1, bullpup: 0.91, battle: 0.84, scar: 0.86, smg: 1.09, ump: 0.97, bizon: 0.97, lmg: 0.70, negev: 0.78, sniper: 0.81, autoshotgun: 0.86, boltrifle: 0.93, ion: 1.17 };
 const parts = new Map();
 function part(out, t, name, rate, level) {
   if (!parts.has(name)) {
@@ -562,11 +570,11 @@ function magazine(out, t, kind, insert) {
     return;
   }
   part(out, t, insert ? 'latch' : 'dry', speed, insert ? 0.89 : 0.68);
-  const polymer = kind === 'bullpup' || kind === 'glock';
+  const polymer = kind === 'bullpup' || kind === 'ump' || kind === 'glock' || kind === 'fiveseven';
   const hz = speed * (polymer ? 790 : 1220);
   noise(out, t, (insert ? 0.07 : 0.15) / speed, { type: 'bandpass', freq: hz, freqEnd: hz * (insert ? 1.6 : 0.53), vol: 0.48 });
   if (insert) clack(out, t + 0.019 / speed, hz, polymer ? 0.58 : 0.81);
-  if (kind === 'lmg') {
+  if (kind === 'lmg' || kind === 'negev') {
     for (let i = 0; i < 4; i++) part(out, t + 0.045 + i * 0.031, 'dry', 0.8 + Math.random() * 0.45, 0.41 - i * 0.07);
   }
 }
@@ -634,6 +642,20 @@ function play(type, opts = {}) {
       foley(chain(pos, overlap ? 0.59 : 0.82, 0.51), t, type);
       break;
     }
+    case 'flash_bang': foley(chain(pos, 0.72, 0.42), t, type); break;
+    case 'stun_bang': foley(chain(pos, 0.72, 0.36), t, type); break;
+    case 'dazed': {   // stunned: a low hum, two notes beating slowly against each other, gone with the daze (opts.duration, seconds)
+      const out = chain(null, 0.11, 0), time = opts.duration || 2;
+      tone(out, t, time, { f0: 196, vol: 0.6, attack: 0.25 });
+      tone(out, t, time * 0.9, { f0: 198.2, vol: 0.5, attack: 0.3 });
+      break;
+    }
+    case 'ears': {   // blinded by a flash grenade: a soft low ringing that dies away with it (opts.duration, seconds)
+      const out = chain(null, 0.09, 0), time = opts.duration || 2;
+      tone(out, t, time, { f0: 940, vol: 0.6, attack: 0.18 });
+      tone(out, t, time * 0.8, { f0: 943.5, vol: 0.4, attack: 0.25 });
+      break;
+    }
     case 'car_pop': {   // the bomb car shot down: a cork's pop, a crack of plastic, and the battery fizzling out
       const out = chain(pos, 0.6, 0.08);
       tone(out, t, 0.09, { type: 'sine', f0: 420, f1: 190, vol: 0.95 });
@@ -683,6 +705,14 @@ function play(type, opts = {}) {
       part(out, t + 0.064, 'latch', 0.71, 0.75); clack(out, t + 0.08, 1000, 0.85);
       noise(out, t + 0.16, 0.08, { type: 'bandpass', freq: 650, freqEnd: 1050, q: 1.3, vol: 0.8 });
       part(out, t + 0.23, 'dry', 0.74, 0.82); clack(out, t + 0.24, 1250, 0.99);
+      break;
+    }
+    case 'clip_in': {      // the clip seats in its guides, then five rounds are thumbed down past the lips
+      const out = chain(pos, 0.24, 0.04);
+      part(out, t, 'latch', 1.22, 0.5); clack(out, t, 1750, 0.5);
+      noise(out, t + 0.17, 0.2, { type: 'bandpass', freq: 1500, freqEnd: 700, q: 1.2, vol: 0.5 });
+      for (let i = 0; i < 5; i++) part(out, t + 0.18 + i * 0.037, 'dry', 1.25 - i * 0.06, 0.3 + i * 0.05);
+      clack(out, t + 0.375, 980, 0.6);
       break;
     }
     case 'shell_in': {
@@ -773,6 +803,19 @@ function play(type, opts = {}) {
       const out = chain(pos, 0.24, 0.07);
       noise(out, t, 0.22, { freq: 1050, freqEnd: 380, vol: 0.95, attack: 0.018 });
       part(out, t + 0.022, 'latch', 1.19, 0.73);
+      break;
+    }
+    case 'sticky_set': {   // the glue slaps on, then the clips bite (into something hard)
+      const out = chain(pos, 0.34, 0.06);
+      noise(out, t, 0.1, { freq: 760, freqEnd: 210, vol: 1, attack: 0.002 });
+      tone(out, t, 0.1, { f0: opts.body ? 120 : 165, vol: 0.6 });
+      part(out, t + 0.035, opts.body ? 'dry' : 'latch', 1.1, opts.body ? 0.4 : 0.8);
+      break;
+    }
+    case 'sticky_beep': {
+      const out = chain(pos, 0.2, 0.05);
+      tone(out, t, 0.055, { type: 'triangle', f0: 1180, vol: 0.55, attack: 0.003 });
+      tone(out, t, 0.055, { f0: 1770, vol: 0.18, attack: 0.003 });
       break;
     }
     case 'nade_bounce': {

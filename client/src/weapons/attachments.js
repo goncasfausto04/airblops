@@ -29,21 +29,29 @@ import { acog, holoSight, miniDot, redDot } from './optics.js';
  * where railTop is the slide's top; `at`: heights kept from when that sight was the gun's own, so it looks
  * as it did) and the suppressor's (z where its back end sits, the bore's height, radius, length; the flash
  * hider and compensator go over the same spot, a little slimmer). The gun's own sight keeps the height in
- * Config.WEAPONS; `iron` is the AWP's iron sights' (an attachment there), `ironZ` the eye's distance through them.
+ * Config.WEAPONS; `iron` is the AWP's and the Kar98k's iron sights' (an attachment there), `ironZ` the eye's distance through them.
  */
 const MOUNTS = {
   m4a1: { sight: { z: -0.03, railTop: 0.0375, at: { holo: 0.0705 } }, sup: { z: -0.47, y: 0, r: 0.0178, len: 0.179 } },
   aug: { sight: { z: -0.03, railTop: 0.0375 }, sup: { z: -0.382, y: 0, r: 0.0178, len: 0.179 } },
+  scar: { sight: { z: -0.03, railTop: 0.0375 }, sup: { z: -0.485, y: 0, r: 0.0185, len: 0.182 } },
+  g3: { sight: { z: -0.035, railTop: 0.0405 }, sup: { z: -0.535, y: 0.002, r: 0.0185, len: 0.185 } },
   mp5k: { sight: { z: -0.02, railTop: 0.0405, at: { reddot: 0.07 } }, sup: { z: -0.295, y: 0.002, r: 0.0168, len: 0.15 } },
+  ump45: { sight: { z: -0.03, railTop: 0.0385 }, sup: { z: -0.292, y: 0, r: 0.0188, len: 0.165 } },
+  bizon: { sight: { z: -0.01, railTop: 0.0405 }, sup: { z: -0.322, y: 0.002, r: 0.0168, len: 0.16 } },
   m249: { sight: { z: -0.045, railTop: 0.0655, at: { holo: 0.0935 } }, sup: { z: -0.6, y: 0.004, r: 0.0195, len: 0.17 } },
+  negev: { sight: { z: -0.05, railTop: 0.0635 }, sup: { z: -0.61, y: 0.004, r: 0.019, len: 0.175 } },
   awp: { sight: { z: -0.055, railTop: 0.0255 }, iron: 0.038, ironZ: -0.12, sup: { z: -0.655, y: 0, r: 0.019, len: 0.17 } },
+  kar98k: { sight: { z: -0.2015, railTop: 0.0265 }, iron: 0.0335, ironZ: -0.13, sup: { z: -0.756, y: 0, r: 0.0172, len: 0.17 } },
   m870: { sight: { z: -0.03, railTop: 0.0345 }, sup: { z: -0.585, y: 0.007, r: 0.0172, len: 0.16 } },
+  spas12: { sight: { z: -0.03, railTop: 0.0345 }, sup: { z: -0.604, y: 0.007, r: 0.0172, len: 0.16 } },
   deagle: { sight: { z: 0.052, railTop: 0.031, slide: true }, sup: { z: -0.172, y: 0.0085, r: 0.0175, len: 0.13 } },
   usp: { sight: { z: 0.046, railTop: 0.027, slide: true }, sup: { z: -0.125, y: 0.007, r: 0.0162, len: 0.172 } },
-  glock: { sight: { z: 0.046, railTop: 0.022, slide: true }, sup: { z: -0.122, y: 0.009, r: 0.015, len: 0.13 } }
+  glock: { sight: { z: 0.046, railTop: 0.022, slide: true }, sup: { z: -0.122, y: 0.009, r: 0.015, len: 0.13 } },
+  fiveseven: { sight: { z: 0.047, railTop: 0.0245, slide: true }, sup: { z: -0.132, y: 0.008, r: 0.0152, len: 0.14 } }
 };
 /** Optical centre above the rail (or the slide, for the pistols' small dot) of each sight that can be put on. */
-const RISE = { reddot: 0.0325, holo: 0.033, acog: 0.036, dotPistol: 0.0215 };
+const RISE = { reddot: 0.0325, holo: 0.033, acog: 0.04, dotPistol: 0.0215 };
 
 export function sightOf(gun, look) {
   const own = FITS[gun]?.sight[0] ?? 'iron';
@@ -141,6 +149,8 @@ export function stats(gun, look) {
     if (out !== def) out.sightY = sightY(gun, sightOf(gun, look));
     // aiming through the irons brings the eye to them (ironZ); an optic keeps its own eye relief (adsZ)
     if (out !== def) out.ironZ = sightOf(gun, look) === 'iron' ? (def.ironZ ?? MOUNTS[gun]?.ironZ ?? null) : null;
+    // the ACOG's eyepiece 15 cm from the eye at most, so its window is as wide on every gun
+    if (out !== def && out.sight === 'acog') out.adsZ = Math.max(out.adsZ, -(0.198 + MOUNTS[gun].sight.z));
     statsCache.set(key, out);
   }
   return out;

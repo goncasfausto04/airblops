@@ -15,6 +15,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openGame, outDir, sleep } from '../lib/game.mjs';
+import { GUNGAME } from '../../client/src/match/gungame-rules.js';
+
+const LAST = GUNGAME.count - 1;   // the knife's place
 
 const dir = outDir('gungame-online', process.argv[2]);
 fs.mkdirSync(dir, { recursive: true });
@@ -98,7 +101,7 @@ const id = await a.get(async () => {
 const join = async (p) => { await p.get(async (id) => { const { Net } = window.airblops; Net.joinServer(id); while (!Net.server()) await new Promise((r) => setTimeout(r, 50)); }, id); await sleep(500); };
 await a.start(); await sleep(1500);
 let sa = await a.state(), sb, sc;
-check(sa.order.split(' ').length === 10 && sa.order.endsWith('m9') && sa.role === 'host', `Ana alone has a list (${sa.order})`);
+check(sa.order.split(' ').length === GUNGAME.count && sa.order.endsWith('m9') && sa.role === 'host', `Ana alone has a list (${sa.order})`);
 await join(b);
 let first = await b.start();
 check(first.order === sa.order && first.gun === sa.order.split(' ')[0], `Rui starts with it, the first gun in hand from the first frame (${first.gun})`);
@@ -179,7 +182,7 @@ check((await roles()).hosts === 1, 'and still one host');
 
 // --- the knife wins, and the winner leaves at once
 await slots(2); await a.until((s) => s.bots === '');
-await a.place(9); await sleep(300);
+await a.place(LAST); await sleep(300);
 await b.get(() => { window.airblops.S.player.god = false; });
 await a.get(() => { const { S, Match } = window.airblops; const t = setInterval(() => { if (S.game.phase === 'ending') { clearInterval(t); window.__won = S.player.gg.kills; Match.leave(); } }, 1); });
 await a.kill(b);
@@ -204,7 +207,7 @@ await c.start(); await sleep(1500);
 await slots(5); ({ host } = await roles());
 await host.until((s) => s.bots.split(', ').length === 2); await sleep(500);
 guest = host === b ? c : b;
-await host.get(() => { const { Bots } = window.airblops; Bots.list[0].gg = { place: 9, kills: 0 }; Bots.setWeapon(Bots.list[0], 'm9'); });
+await host.get((n) => { const { Bots } = window.airblops; Bots.list[0].gg = { place: n, kills: 0 }; Bots.setWeapon(Bots.list[0], 'm9'); }, LAST);
 botId = await host.get(() => window.airblops.Bots.list[0].id);
 const botName = await host.get(() => window.airblops.Bots.list[0].name);
 await guest.get(() => { window.airblops.S.player.god = false; }); await alive(guest);
@@ -221,7 +224,7 @@ check(ends.filter((s) => s.role === 'host').length === 1 && ends.every((s) => s.
 // --- Rui's connection is down while a match ends and the next begins
 const old = ends[1].match;
 await b.place(4); await b.cut(true); await sleep(500);
-await a.place(9); await sleep(300); await a.kill(c);
+await a.place(LAST); await sleep(300); await a.kill(c);
 [sa, sc] = await Promise.all([a, c].map((p) => p.until((s) => s.phase === 'results', 8000)));
 check(/Victory/i.test(sa.title) && sa.rows.includes('Eva_Teste') && /Ana_Teste.*Finished/.test(sc.rows), `a winner who stays is in the others' results ("${sa.title}", "${sc.title}")`);
 sb = await b.state();

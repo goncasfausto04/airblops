@@ -19,7 +19,7 @@
  * API
  *   reset(), loadout(l), chooseLoadout(l) (in a match: equipped at the next spawn; core/loadouts.js),
  *   switchSlot(n), cycleSlot(dir), toggleProne(), spawnAt(spawn), update(dt)
- *   startReload(), throwGrenade(), inspect(), quickKnife(), ninja() (free-for-all cheat: shuriken in slot 4)
+ *   startReload(), throwGrenade() (the lethal one), throwTactical(), blind(seconds) (a flash grenade; 0 clears it), stun(seconds) (a stun grenade; the same), inspect(), quickKnife(), ninja() (free-for-all cheat: shuriken in slot 4)
  *   setGod(on), setNoclip(on), setInfiniteAmmo(on), adminGive(id, up)
  *                               admin panel (testing); each marks the match P.cheated
  *   Lean: Q / E held (read here through Input); P.leanAmt is what the walls allowed
@@ -44,13 +44,15 @@ import { BotSync } from '../bots/sync.js';
 import { Config } from '../core/config.js';
 import { Input } from '../core/input.js';
 import { Keybinds } from '../core/keybinds.js';
-import { bodyOf, copyLoadout, fragsOf, perkNumber, sameLoadout } from '../core/loadouts.js';
+import { GRENADES, bodyOf, copyLoadout, countOf, perkNumber, sameLoadout } from '../core/loadouts.js';
 import { S, isLive } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Effects } from '../effects/effects.js';
 import { ARENA } from '../match/arena-rules.js';
 import { Armoury } from '../match/armoury.js';
 import { BombCar } from '../match/bomb-car.js';
+import { whiteness } from '../match/flash-rules.js';
+import { STUN, daze, slowed } from '../match/stun-rules.js';
 import { GUNGAME } from '../match/gungame-rules.js';
 import { Match } from '../match/match.js';
 import { Net } from '../net/net.js';
@@ -87,7 +89,8 @@ function createState() {
     grounded: true, crouching: false, crouchAmt: 0, prone: false, wantProne: false, proneAmt: 0, sprinting: false,
     sliding: false, slideTimer: 0, slideDir: new THREE.Vector3(), slideSpeed: 0, crouchHeld: false, sprintHeld: false, jumpHeld: false,
     // inventory
-    slots: { 1: null, 2: null, 3: null, 4: null }, order: [1, 2, 3, 4], activeSlot: 1, lastSlot: 2, grenades: 2, maxGrenades: 2,
+    slots: { 1: null, 2: null, 3: null, 4: null }, order: [1, 2, 3, 4], activeSlot: 1, lastSlot: 2,
+    lethal: 'frag', grenades: 2, maxGrenades: 2, tactical: 'flash', tacticals: 0, maxTacticals: 0,   // the two grenades (ids of GRENADES) and how many are left
     // weapon state (read by Viewmodel)
     ads: false, adsProgress: 0, firing: false, fireCooldown: 0, lastShotT: -9,
     reloading: false, reloadTimer: 0, reloadDuration: 1, reloadEmpty: false, reloadFlags: {},
@@ -95,7 +98,9 @@ function createState() {
     action: null, actionT: 0, actionDur: 1, actionFlags: {},
     drawTimer: 0, drawDur: 0.38, inspectTimer: 0, meleeTimer: 0, meleeDur: 0.42, meleeHeavy: false, meleePending: -1,
     knifeBack: null,   // quick knife (F): { slot, swung, wait } — swing, then back to that gun
-    throwT: 0, nadeSpawned: false, starT: 0, slideKick: 0, slideLocked: false, breath: 4, breathOut: 0,
+    throwT: 0, throwKind: 'frag', nadeSpawned: false, starT: 0, slideKick: 0, slideLocked: false, breath: 4, breathOut: 0,
+    blindT: 0,   // seconds of a flash grenade's blinding left
+    stunT: 0, dazed: 0,   // seconds of a stun grenade's daze left, and how strong it is now (0..1)
     // camera feel
     recoilPitch: 0, recoilYaw: 0, punchPitch: 0, punchYaw: 0, roll: 0, bobPhase: 0, stepCount: 0, landDip: 0, swayX: 0, swayY: 0,
     // scoring & streak rewards
@@ -133,6 +138,7 @@ function reset() {
     crouching: false, prone: false, wantProne: false, sliding: false, team: 'A', nextLoadout: null, down: false,
     lean: 0, leanAmt: 0, god: false, noclip: false, infAmmo: false, cheated: false, frozen: false, ceasefire: false
   });
+  blind(0); stun(0);
   P.perks.clear();
   P.slots[4] = null;
   P.order = [1, 2, 3, 4];
@@ -149,6 +155,12 @@ function armed(id) {
   return look ? { id, mag: wep.magSize, wep, look } : { id, mag: wep.magSize };
 }
 
+/** The grenades taken along: ids of GRENADES, and how many of each. */
+function carry(lethal, n, tactical = 'flash', m = 0) {
+  P.lethal = lethal; P.maxGrenades = P.grenades = n;
+  P.tactical = tactical; P.maxTacticals = P.tacticals = m;
+}
+
 /** Equip a loadout: health, weapons, grenades, viewmodel. */
 function loadout(l) {
   P.loadout = copyLoadout(l);
@@ -157,7 +169,7 @@ function loadout(l) {
   P.slots[2] = armed(l.secondary);
   P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 2;
-  P.maxGrenades = P.grenades = fragsOf(l);
+  carry(l.lethal, countOf(l, l.lethal), l.tactical, countOf(l, l.tactical));
   equipCurrent();
 }
 
@@ -174,7 +186,7 @@ function equipCurrent() {
   P.drawDur = perkOf('draw');
   P.drawTimer = P.drawDur;
   P.adsProgress = 0;
-  P.slideLocked = !!(currentWeapon().pistol && slot.mag === 0);
+  P.slideLocked = !!((currentWeapon().pistol || currentWeapon().boltTravel) && slot.mag === 0);
 }
 
 function switchSlot(n) {
@@ -223,7 +235,8 @@ function spawnAt(sp) {
   else if (S.game.mode === 'FFA') [1, 2].forEach((n) => { if (P.slots[n]) P.slots[n] = armed(P.slots[n].id); });   // the Armoury may have changed
   P.pos.set(sp.x, sp.y ?? 0.05, sp.z); P.vel.set(0, 0, 0); P.smoothY = P.pos.y;
   P.yaw = sp.yaw ?? 0; P.pitch = 0;
-  P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades;
+  P.hp = P.maxHp; P.dead = false; P.grenades = P.maxGrenades; P.tacticals = P.maxTacticals;
+  blind(0); stun(0);
   P.recoilPitch = P.recoilYaw = P.punchPitch = P.punchYaw = 0;
   // Nothing in progress at the moment of death carries over: no grenade leaving the hand at the
   // spawn, no slide in the old direction, no crouch or lean, no pending return from a quick knife
@@ -255,25 +268,25 @@ function setupZombies() {
   P.maxHp = ZM.playerHp; P.hp = P.maxHp;
   P.slots[1] = zombieSlot('usp'); P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 };
   P.activeSlot = 1; P.lastSlot = 3;
-  P.maxGrenades = ZM.maxGrenades; P.grenades = ZM.grenades;
+  carry('frag', ZM.maxGrenades); P.grenades = ZM.grenades;
   equipCurrent();
 }
 
-/** Arena 1v1: the round's gun, the knife and the frags, the same for both players; no loadout, so no perk. */
+/** Arena 1v1: the round's gun, the knife and the grenades, the same for both players; no loadout, so no perk. */
 function setupArena(gunId) {
   P.loadout = P.nextLoadout = null;
   P.maxHp = ARENA.hp; P.hp = P.maxHp;
   P.slots[1] = { id: gunId, mag: Config.WEAPONS[gunId].magSize }; P.slots[2] = null; P.slots[3] = { id: 'm9', mag: 0 }; P.slots[4] = null;
   P.activeSlot = 1; P.lastSlot = 3;
-  P.maxGrenades = ARENA.grenades; P.grenades = ARENA.grenades;
+  carry('frag', ARENA.grenades, 'flash', ARENA.flashes);
   equipCurrent();
 }
 
-/** Gun game: the step's gun and the knife (only the knife on the last step); no loadout, no frags. */
+/** Gun game: the step's gun and the knife (only the knife on the last step); no loadout, no grenades. */
 function setupGunGame(gunId) {
   P.loadout = P.nextLoadout = null;
   P.maxHp = GUNGAME.hp; P.hp = P.maxHp;
-  P.maxGrenades = 0; P.grenades = 0;
+  carry('frag', 0);
   P.slots[4] = null;
   putStepGun(gunId);
   equipCurrent();
@@ -367,7 +380,7 @@ function setDowned(on) {
 // ------------------------------------------------------------------
 function look(dx, dy) {
   const fovK = camera().fov / Math.max(40, Config.settings.fov);   // slower when zoomed in
-  const sens = 0.0021 * Config.settings.sensitivity * fovK;
+  const sens = 0.0021 * Config.settings.sensitivity * fovK * slowed(P.dazed, STUN.turn);
   P.yaw -= dx * sens;
   P.pitch = U.clamp(P.pitch - dy * sens * (Config.settings.invertY ? -1 : 1), -1.45, 1.45);
   P.swayX = U.clamp(P.swayX - dx * sens * 0.13, -0.035, 0.035);
@@ -471,7 +484,7 @@ function fire(carry = 0) {
   P.pitch = U.clamp(P.pitch + kick * 0.38, -1.45, 1.45);       // permanent climb the player pulls down
   P.recoilYaw += (Math.random() - 0.45) * wep.recoilSide * 2;
   Viewmodel.fire(wep);
-  if (wep.pistol) { P.slideKick = 1; if (slot.mag === 0) P.slideLocked = true; }
+  if (wep.pistol || wep.boltTravel) { P.slideKick = 1; if (slot.mag === 0) P.slideLocked = true; }
 
   // Bolt / pump cycle after the shot; auto-reload when empty
   if (wep.boltAction) startAction('bolt', perkOf('bolt'));
@@ -500,7 +513,7 @@ function traceShots(wep, cam, muzzle, slot) {
     const wallDist = wall ? wall.dist : 220;
     const wallPoint = wall ? wall.point.clone() : null, wallNormal = wall ? wall.normal.clone() : null, surface = wall ? wall.surface : null;
     raycaster.set(cam.position, _dir); raycaster.far = wallDist;
-    const hit = targets.length ? raycaster.intersectObjects(targets, false)[0] : null;
+    const struckAll = targets.length ? raycaster.intersectObjects(targets, false) : [], hit = struckAll[0] || null;
     const zh = zm ? Zombies.raycast(cam.position, _dir, hit ? hit.distance : wallDist) : null;
     let end, strike;
     if (zh && wep.energy) end = zh.point;   // a bolt hurts when it gets there (boltLands)
@@ -520,8 +533,13 @@ function traceShots(wep, cam, muzzle, slot) {
       Effects.impact(end, _v3.copy(_dir).negate(), 'metal', { decal: false });
     } else if (hit) {
       const owner = hit.object.userData.ownerBot || hit.object.userData.ownerPeer;
-      const zone = hit.object.userData.hitZone;
-      const mult = zone === 'head' ? wep.headMult : zone === 'limb' ? 0.8 : 1;
+      let zone = hit.object.userData.hitZone;
+      // a full-power round (limbMult) goes through an arm held in front of the chest: what lies behind it counts
+      if (zone === 'limb' && wep.limbMult) {
+        const own = (o) => (o.userData.ownerBot || o.userData.ownerPeer) === owner && o.userData.hitZone === 'body';
+        if (struckAll.some((h) => own(h.object))) zone = 'body';
+      }
+      const mult = zone === 'head' ? wep.headMult : zone === 'limb' ? wep.limbMult ?? 0.8 : 1;
       const e = hits.get(owner) || { dmg: 0, head: false, peer: !!hit.object.userData.ownerPeer };
       e.dmg += Config.damageAt(wep, hit.distance) * mult;
       e.head = e.head || zone === 'head';
@@ -728,12 +746,45 @@ function resolveMelee() {
   else UI.hitmarker(backstab, false);
 }
 
-function throwGrenade() {
-  if (P.dead || P.down || P.ceasefire || P.grenades <= 0 || P.throwT > 0 || !isLive()) return;
-  if (!P.infAmmo) P.grenades--;
-  P.throwT = THROW_TIME; P.nadeSpawned = false;
+/** Throw a grenade; `carried` is the count it comes out of. */
+function throwOne(kind, carried) {
+  if (P.dead || P.down || P.ceasefire || P[carried] <= 0 || P.throwT > 0 || !isLive()) return;
+  if (!P.infAmmo) P[carried]--;
+  P.throwT = THROW_TIME; P.throwKind = kind; P.nadeSpawned = false;
   stopActions();
   Sfx.play('nade_pin');
+}
+
+const throwGrenade = () => throwOne(P.lethal, 'grenades');
+const throwTactical = () => throwOne(P.tactical, 'tacticals');
+
+/** Blinded by a flash grenade for this long (a weaker one never shortens it); 0: we can see again. */
+function blind(seconds) {
+  if (seconds > P.blindT) Sfx.play('ears', { duration: seconds, important: true });
+  P.blindT = seconds ? Math.max(P.blindT, seconds) : 0;
+  UI.blind(whiteness(P.blindT));
+}
+
+/** Our sight comes back (at once, nearly, when we die). */
+function updateBlind(dt) {
+  if (P.blindT <= 0) return;
+  P.blindT = Math.max(0, P.blindT - dt * (P.dead ? 5 : 1));
+  UI.blind(whiteness(P.blindT));
+}
+
+/** Dazed by a stun grenade for this long (a weaker one never shortens it): slow legs and hands, a sway; 0: we are fine again. */
+function stun(seconds) {
+  if (seconds > P.stunT) { Sfx.play('dazed', { duration: seconds, important: true }); P.sliding = false; }
+  P.stunT = seconds ? Math.max(P.stunT, seconds) : 0;
+  P.dazed = daze(P.stunT);
+  UI.stun(P.dazed);
+}
+
+function updateStun(dt) {
+  if (P.stunT <= 0) return;
+  P.stunT = Math.max(0, P.stunT - dt * (P.dead ? 5 : 1));
+  P.dazed = daze(P.stunT);
+  UI.stun(P.dazed);
 }
 
 function releaseGrenade() {
@@ -742,7 +793,7 @@ function releaseGrenade() {
   _right.set(1, 0, 0).applyQuaternion(cam.quaternion);
   _v1.copy(cam.position).addScaledVector(_dir, 0.5).addScaledVector(_right, 0.12);
   _v2.copy(_dir).multiplyScalar(15).add(_v3.set(P.vel.x * 0.6, 1.5, P.vel.z * 0.6));
-  Match.launchGrenade(_v1, _v2, 2.1);   // flies on the other players' screens too
+  Match.launchGrenade(_v1, _v2, GRENADES[P.throwKind].fuse, P.throwKind);   // flies on the other players' screens too
   Sfx.play('nade_throw');
 }
 
@@ -767,7 +818,7 @@ function updateMovement(dt, wep) {
   if (P.noclip) return flyNoclip(dt, fwdIn, sideIn, crouchKey, shiftKey);
   // Only a new sprint request cancels prone. Holding steady aim or going
   // prone mid-sprint should not immediately stand the player back up.
-  const sprint = shiftKey && fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0 && !P.down;
+  const sprint = shiftKey && fwdIn > 0 && !P.ads && !P.firing && P.grounded && P.meleeTimer <= 0 && P.throwT <= 0 && !P.down && P.dazed < STUN.noSprint;
   if ((sprint && !P.sprintHeld) || (crouchKey && !P.crouchHeld)) P.wantProne = false;
   P.sprintHeld = sprint;
   if (P.wantProne && P.grounded && !P.down) {
@@ -811,6 +862,7 @@ function updateMovement(dt, wep) {
   if (P.sprinting) target = base * (hasPerk('marathon') ? PH.marathonMult : PH.sprintMult);
   else if (P.crouching) target = base * (P.down ? 0.2 : P.prone ? PH.crawlMult : PH.crouchMult);
   if (P.adsProgress > 0.3) target *= U.lerp(1, 0.62, P.adsProgress);
+  target *= slowed(P.dazed, STUN.move);
   _fwd.set(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
   _right.set(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
   if (P.sliding) { P.vel.x = P.slideDir.x * P.slideSpeed; P.vel.z = P.slideDir.z * P.slideSpeed; }
@@ -822,7 +874,7 @@ function updateMovement(dt, wep) {
     P.vel.x = U.lerp(P.vel.x, _wish.x * target, accel);
     P.vel.z = U.lerp(P.vel.z, _wish.z * target, accel);
   }
-  if (go && Input.held('jump') && P.grounded && !P.jumpHeld && !P.down && !P.prone) {
+  if (go && Input.held('jump') && P.grounded && !P.jumpHeld && !P.down && !P.prone && P.dazed < STUN.noSprint) {
     if (P.crouching && canStand()) P.crouching = false;
     if (!P.crouching) { P.vel.y = PH.jumpSpeed; P.grounded = false; P.sliding = false; Sfx.play('jump', { surface: World.floorSurface(P.pos) }); }
   }
@@ -966,15 +1018,20 @@ function updateWeapon(dt, wep, slot, shiftKey) {
 function updateMagReload(dt, wep, slot) {
   P.reloadTimer -= dt;
   const p = 1 - P.reloadTimer / P.reloadDuration, F = P.reloadFlags;
-  const belt = wep.id === 'm249';
+  const belt = wep.id === 'm249' || wep.id === 'negev';
   const cue = (at, sound) => {
     if (p > at && !F[sound]) { F[sound] = true; Sfx.play(sound, { kind: wep.audio }); }
   };
-  if (belt) cue(0.08, 'cover_up');
-  cue(0.2, 'mag_out');
-  cue(0.58, 'mag_in');
-  if (belt) cue(0.71, 'cover_down');
-  if (P.reloadEmpty) {
+  if (wep.clipReload) {
+    // (where Reload.clip has them)
+    cue(0.08, 'bolt_up'); cue(0.15, 'bolt_back'); cue(0.46, 'clip_in'); cue(0.72, 'bolt_fwd');
+  } else {
+    if (belt) cue(0.08, 'cover_up');
+    cue(0.2, 'mag_out');
+    cue(0.58, 'mag_in');
+    if (belt) cue(0.71, 'cover_down');
+  }
+  if (P.reloadEmpty && !wep.clipReload) {
     const at = belt ? 0.827 : 0.74;
     if (wep.boltAction) {
       // The AWP repeats cycleBolt from reload.js over the last part of the reload.
@@ -993,7 +1050,7 @@ function updateMagReload(dt, wep, slot) {
   }
 }
 
-/** Shotgun: start -> insert one shell per cycle -> end (pump if it was empty). */
+/** Shotgun: start -> insert one shell per cycle -> end (pump, or let the bolt go, if it was empty). */
 function updateShellReload(dt, wep, slot) {
   P.shellTimer -= dt;
   if (P.shellTimer > 0) return;
@@ -1006,7 +1063,8 @@ function updateShellReload(dt, wep, slot) {
     else P.shellTimer = P.shellDur;
   } else {
     P.reloading = false; P.shellPhase = null;
-    if (P.shellWasEmpty) { startAction('pump', 0.56); P.actionFlags.noEject = true; }
+    if (P.shellWasEmpty && wep.pumpAction) { startAction('pump', 0.56); P.actionFlags.noEject = true; }
+    else if (P.slideLocked) { P.slideLocked = false; Sfx.play('bolt_fwd'); Viewmodel.rack(); }
   }
 }
 
@@ -1043,6 +1101,12 @@ function updateCamera(dt, wep, move, aim) {
     swayP = (Math.sin(now * 0.9) * 0.0032 + Math.sin(now * 2.3) * 0.0012) * amp;
     swayY = (Math.sin(now * 0.63 + 1) * 0.0038 + Math.cos(now * 1.7) * 0.0012) * amp;
   }
+  let reel = 0;   // dazed: the view drifts and tips slowly, and the aim with it
+  if (P.dazed > 0) {
+    swayP += Math.sin(now * 1.9) * 0.014 * P.dazed;
+    swayY += Math.sin(now * 1.3 + 0.7) * 0.02 * P.dazed;
+    reel = Math.sin(now * 1.55) * 0.045 * P.dazed;
+  }
   P.roll = U.lerp(P.roll, (-move.sideIn * 0.012 + P.swayX * 0.22) * (1 - P.adsProgress) + (P.sliding ? 0.07 : 0), Math.min(1, dt * 8));
 
   const raisedEye = U.lerp(PH.eyeStand, PH.eyeCrouch, P.crouchAmt) - (P.down ? 0.5 : 0);
@@ -1067,10 +1131,10 @@ function updateCamera(dt, wep, move, aim) {
   cam.rotation.set(
     U.clamp(P.pitch + P.recoilPitch + P.punchPitch + swayP + (shake > 0 ? (Math.random() - 0.5) * shake * 0.02 : 0), -1.5, 1.5),
     P.yaw + P.recoilYaw + P.punchYaw + swayY,
-    P.roll - P.leanAmt * LEAN_ANGLE * 0.6);
+    P.roll + reel - P.leanAmt * LEAN_ANGLE * 0.6);
 
   const baseFov = Config.settings.fov + (P.sprinting ? 6 : 0) + (P.sliding ? 9 : 0);
-  const adsFov = wep.isSniper || wep.scope ? wep.adsFov : wep.adsFov * (Config.settings.fov / 80);
+  const adsFov = wep.isSniper ? wep.adsFov : wep.adsFov * (Config.settings.fov / 80);
   const fov = U.lerp(baseFov, adsFov, U.smooth(P.adsProgress));
   if (Math.abs(cam.fov - fov) > 0.01) { cam.fov = U.lerp(cam.fov, fov, Math.min(1, dt * 18)); cam.updateProjectionMatrix(); }
   Sfx.setListener(cam.position, P.yaw);
@@ -1078,9 +1142,8 @@ function updateCamera(dt, wep, move, aim) {
 
 function updateFeedback(dt, wep, slot, move, aim) {
   const cam = camera();
-  const scoped = (wep.isSniper || wep.scope) && P.adsProgress > 0.88;
-  if (!wep.isSniper) UI.scope(scoped, '', wep.scope);
-  else UI.scope(scoped, aim.holding ? 'Holding breath' : P.breathOut > 0 ? 'Out of breath' : `Hold ${Keybinds.name('sprint')} to steady`);
+  const scoped = wep.isSniper && P.adsProgress > 0.88;
+  UI.scope(scoped, aim.holding ? 'Holding breath' : P.breathOut > 0 ? 'Out of breath' : `Hold ${Keybinds.name('sprint')} to steady`);
   Viewmodel.setVisible(!scoped);
   const showCrosshair = !scoped && !wep.isMelee && P.adsProgress < 0.55 && P.throwT <= 0;
   if (showCrosshair) {
@@ -1117,6 +1180,8 @@ function updateDeathCam(dt) {
 }
 
 function update(dt) {
+  updateBlind(dt);
+  updateStun(dt);
   if (P.dead) { updateDeathCam(dt); return; }
   if (P.god) P.hp = P.maxHp;
   if (!P.down && S.game.mode !== 'AR' && P.hp < P.maxHp && S.game.clock - P.lastDamageAt > Config.MATCH.regenDelay) P.hp = Math.min(P.maxHp, P.hp + Config.MATCH.regenRate * dt);
@@ -1133,7 +1198,7 @@ function update(dt) {
 }
 
 export const Player = {
-  reset, loadout, chooseLoadout, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, inspect, quickKnife, ninja,
+  hitTargets, reset, loadout, chooseLoadout, switchSlot, pickSlot, placeWeapon, cycleSlot, spawnAt, update, toggleProne, startReload, throwGrenade, throwTactical, blind, stun, inspect, quickKnife, ninja,
   look, setAds, setFiring, stopActions, setDriving, currentWeapon, currentSlot, hasPerk, perkOf, slotSize,
   setupZombies, setupArena, setupGunGame, setStepGun, giveWeapon, fullSize, slotFor, takeWeapon, dropWeapon, removeWeapon, findWeapon, ownedWeapons, ammoFull, fillAmmo, refillAmmo, setDowned,
   setGod, setNoclip, setInfiniteAmmo, adminGive

@@ -14,7 +14,7 @@ const IDS = [
   'hud', 'minimap', 'hud-fps', 'hud-score', 'hud-time', 'hud-tags', 'hud-streaks', 'killfeed', 'banner', 'hud-hp', 'hud-hp-bar', 'hud-class',
   'hud-ammo', 'hud-mag', 'hud-mag-size', 'hud-weapon', 'hud-next', 'hud-slots', 'hud-nades', 'crosshair', 'hitmarker', 'kill-pop',
   'progress', 'progress-label', 'progress-bar', 'hint', 'dmg-arcs', 'scope', 'scope-breath', 'death', 'death-killer',
-  'death-detail', 'death-timer', 'death-next', 'death-loadout', 'death-key', 'pointer-hint', 'scoreboard', 'sb-title', 'sb-time', 'sb-body', 'pause', 'loadout', 'results', 'res-sub', 'res-title', 'res-mode', 'res-stats', 'res-body', 'lobby', 'map-preview', 'toast', 'fx-damage', 'fx-lowhp', 'fx-flash', 'fx-death', 'boot', 'login',
+  'death-detail', 'death-timer', 'death-next', 'death-loadout', 'death-key', 'pointer-hint', 'scoreboard', 'sb-title', 'sb-time', 'sb-body', 'pause', 'loadout', 'results', 'res-sub', 'res-title', 'res-mode', 'res-stats', 'res-body', 'lobby', 'map-preview', 'toast', 'fx-damage', 'fx-lowhp', 'fx-flash', 'fx-blind', 'fx-stun', 'fx-death', 'boot', 'login',
   'sb-head', 'res-head', 'res-note',
   'zm', 'zm-round', 'zm-left', 'zm-team', 'zm-pops', 'zm-perks', 'zm-powers', 'zm-prompt', 'zm-prompt-text',
   'admin', 'admin-tag', 'zm-prompt-bar', 'zm-prompt-fill', 'zm-down', 'zm-down-text', 'records', 'rec-me', 'rec-zm', 'rec-mp',

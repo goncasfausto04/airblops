@@ -6,24 +6,36 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-31', title: 'Custom loadouts, new zombies and new combat sounds', notes: [
+  { date: '2026-12-31', title: 'Eight new guns, new grenades, custom loadouts and new zombies', notes: [
+    'New rifles: the G3, a hard-hitting battle rifle with 20 rounds and a heavy kick, and the SCAR-H, which hits harder than the M4A1 and is lighter and quicker to aim than the G3.',
+    'New sniper rifle: the Kar98k, a bolt-action with a 4x sight. One shot to the chest kills at any distance; with a suppressor, only up close.',
+    'New submachine guns: the UMP45, slow and hard-hitting, kills in three shots up close. The PP-Bizon has 64 rounds in a drum under the barrel, so you\'ll hardly ever need to reload.',
+    'New light machine gun: the Negev. It fires faster than the M249 but hits softer, with a 150-round drum and a slow reload.',
+    'New shotgun: the semi-automatic SPAS-12. Eight shells, fired as fast as you can pull the trigger.',
+    'New pistol: the Five-seveN. 20 rounds, quick and accurate, with little kick.',
+    'Both shotguns now win up close. The M870 kills with one blast to about 7 m from the hip, further when aimed; the SPAS-12 to about 5 m.',
+    'Your loadout now has a lethal and a tactical grenade. Lethal: frags, or the new sticky charge, which holds on to walls, windows and people and goes off after a second and a half.',
+    'Tactical, thrown with Y: a flash that blinds whoever is looking at it, or a stun that makes anyone close by walk, turn and aim slowly for up to 4 seconds.',
+    'The ACOG has a new, larger body and a stronger zoom, and no longer blacks out the screen: you aim through the sight itself, with everything around it still in view.',
+    'The M4A1 has a slimmer rear sight, like the AUG\'s, so you see more around your target.',
+    'Gun game now picks nine guns at random for each match, new ones included.',
     'Free-for-all: the six classes are gone. Make up to five loadouts of your own: main gun, pistol, perk, body type and three of the four killstreak rewards. Give each one a name.',
     'Everyone starts with the A320 Striker, and it can be changed too. Press New loadout to copy the one selected.',
-    'Edit loadout has its own screen: see each gun, perk, body and reward up close, compare it with what you have, and click to put it in.',
+    'Edit loadout has its own screen: see each gun, perk, body and reward up close, compare it with what you have, and click to put it in. Main guns are sorted by class: assault rifles, SMGs, LMGs, sniper rifles and shotguns.',
     'Every gun, perk and body type is open from level 1. Attachments still open with kills, and skins are still bought.',
     'Four body types: Light, Regular, Sturdy and Heavy. The more health, the slower you run.',
-    'Everyone carries 2 frags, or 3 with the Danger close perk.',
+    'If you pick frags you carry 2, or 3 with the Danger close perk.',
     'Change your loadout from the pause menu, or with M while you are dead. It comes with your next spawn.',
     'Every fifth level now pays 500 credits more.',
     'Loadouts are saved in this browser, so for now they don\'t follow you to another computer.',
-    'Zombies: you now see the glowing Mk II engraving on your teammates\' overhauled guns.',
     'Zombies have new bodies: torn clothes, hi-vis vests, bare ribs and swollen bellies instead of boxes. Each walks its own way: some limp, some drag an arm, and the fast ones flail or sprint with their claws out.',
     'Zombies react to where you hit them, stumble from heavy hits, and fall in different ways: thrown back by a blast, onto their knees, or diving forward when you stop one at a run.',
     'Zombies: only kills pay now, the same with every gun: 60 for the body, 100 for the head, 130 with the knife, 50 with a blast, and 40 more for a bloater. Hits no longer pay.',
     'Zombies: ammo costs about half of what it did, and less than that for overhauled guns. Bringing back a teammate costs 1,000 instead of 2,000.',
     'Footsteps, slides and landings change with the surface under you. Listen for the difference between a metal staircase and carpet.',
     'Grenades have a new pin pull, throw and blast. You can hear what they bounce off, and a grenade rolling along the floor stays quiet.',
-    'New sounds for knife swings, bullet impacts and breaking glass. A bullet stopped by a wall in front of you no longer whistles past your ear.'
+    'New sounds for knife swings, bullet impacts and breaking glass. A bullet stopped by a wall in front of you no longer whistles past your ear.',
+    'Zombies: you now see the glowing Mk II engraving on your teammates\' overhauled guns.'
   ] },
   { date: '2026-12-30', title: 'Gun game, a bomb car, zombies that climb and better nights', notes: [
     'New mode, alone or with friends: Gun game. Everyone climbs the same list of nine guns, in a new order every match. Two kills give you the next gun, and the first kill with the knife at the end wins.',

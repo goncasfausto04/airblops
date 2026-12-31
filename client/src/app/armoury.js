@@ -110,6 +110,7 @@ function changes(slot, id) {
   if (b.spreadAds !== a.spreadAds) out.push(`aimed spread ${Math.round((b.spreadAds / a.spreadAds - 1) * 100)}%`);
   if (b.adsFov !== a.adsFov) out.push(`zoom ×${(80 / a.adsFov).toFixed(2)} → ×${(80 / b.adsFov).toFixed(2)}`);
   if (b.rangeEnd !== a.rangeEnd) out.push(`damage falls off over ${m(a)} → ${m(b)}`);
+  if (b.damage !== a.damage) out.push(`damage ${a.damage} → ${b.damage}`);
   if (b.damageMin !== a.damageMin) out.push(`far damage ${Math.round(a.damageMin)} → ${Math.round(b.damageMin)}`);
   const pct = (k) => Math.round((b[k] / a[k] - 1) * 100), sign = (n) => (n > 0 ? `+${n}%` : `${n}%`);
   if (b.recoilKick !== a.recoilKick) out.push(`kick ${sign(pct('recoilKick'))}`);

@@ -1,7 +1,19 @@
 /**
  * The perks' icons, drawn for this game: PERK_ICONS[perk] is the inside of a 24 × 24 SVG in the text's colour, like the
  * killstreak rewards' (REWARDS in ui/streaks.js). A new perk of core/loadouts.js needs one here.
+ * GRENADE_ICONS[grenade]: the same for GRENADES of core/loadouts.js.
  */
+export const GRENADE_ICONS = Object.freeze({
+  // a round body, its lever and ring
+  frag: '<path fill-rule="evenodd" d="M12 8.200a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM8 12.400h3.200v2.400H7.200zM12.800 12.400H16l.8 2.400h-4zM7.200 16.400h4v3.200H8.600zM12.800 16.400h4l-1.400 3.200h-2.600z"/><path d="M9.800 3.600h4.400v3.800H9.800zM14.800 3.600h2l3 7-1.500.8-3.500-6z"/><path fill-rule="evenodd" d="M6.400 1.400a3 3 0 1 0 0 6 3 3 0 0 0 0-6zm0 1.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/>',
+  // a charge on a wall, its lamp lit
+  sticky: '<path d="M2 1.800h3.200v20.400H2z"/><path fill-rule="evenodd" d="M6.400 6h7.400l3.400 3v6l-3.400 3H6.400zM11.600 9.800a2.200 2.200 0 1 0 0 4.400 2.200 2.200 0 0 0 0-4.400z"/><path d="M18.600 11.200h4v1.600h-4zM17.900 7.600 21 5.400l.9 1.300-3.100 2.200zM17.900 16.400l.9-1.300 3.100 2.200-.9 1.300z"/>',
+  // a tube with holes, and rays
+  flash: '<path fill-rule="evenodd" d="M8 7.400h8v14.800H8zM10 10v2.600h1.400V10zm2.600 0v2.600H14V10zM10 14.200v2.600h1.400v-2.600zm2.600 0v2.600H14v-2.600z"/><path d="M9.400 4.200h5.200v2.200H9.400zM11.200.6h1.600V3h-1.600zM5.400 2.200l1.200-1.100 1.800 2-1.200 1.100zM17.400 1.100l1.200 1.100-1.800 2-1.200-1.100zM2.600 9h3.600v1.600H2.600zM17.800 9h3.600v1.600h-3.600zM3 15.600l3.200-1 .5 1.500-3.200 1zM17.800 14.600l3.200 1-.5 1.500-3.200-1z"/>',
+  // a tube between shock waves
+  stun: '<path d="M9 6.600h6v12H9zM10 3.200h4v2.400h-4zM9.600 19.600h4.800v1.600H9.600z"/><path d="M6.900 7.400 5.700 6.500C3.500 10 3.500 15.200 5.700 18.700l1.200-.9c-1.700-3-1.700-7.400 0-10.400zM17.100 7.400l1.200-.9c2.200 3.500 2.200 8.700 0 12.200l-1.200-.9c1.700-3 1.700-7.400 0-10.400zM3.700 4.900 2.500 4C-.5 9-.5 16.200 2.500 21.200l1.200-.9C1.100 15.900 1.100 9.300 3.700 4.900zM20.300 4.900l1.200-.9c3 5 3 12.200 0 17.200l-1.200-.9c2.600-4.400 2.600-11 0-15.400z"/>'
+});
+
 export const PERK_ICONS = Object.freeze({
   // a magazine going in fast
   sleight: '<path fill-rule="evenodd" d="M10.5 6.5h8.2l1.8 14-8.4 1.5zM13 9.5l.3 2 4.2-.4-.2-1.6zm.6 4 .3 2 4.2-.5-.2-1.7zm.6 4 .3 2 4.2-.6-.2-1.7z"/><path d="M11.4 5.3 12 2.6h1.6l.7 2.7zM15 5.3l.6-2.7h1.6l.7 2.7zM2 8h6v1.6H2zM4 12.2h5v1.6H4zM2 16.4h7.6V18H2z"/>',

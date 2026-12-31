@@ -32,9 +32,9 @@ const before = { sfx: old('sfx.js')?.toString(), shots: old('gunshots.js')?.toSt
 if (!before.sfx) throw Error('Missing audio/sfx.js at ' + ref);
 
 const LEAD = 1;   // s first with one faint click in it: the compressor starts closed and opens only while something plays (cut from the files)
-const GUNS = [['M4A1', 'rifle', 0, 0.082], ['M4A1-S', 'rifle', 1, 0.092], ['AUG', 'bullpup', 0, 0.088], ['AUG suppressed', 'bullpup', 1, 0.088], ['MP5K', 'smg', 0, 0.066], ['M249', 'lmg', 0, 0.074], ['AWP', 'sniper', 0, 1.25],
-  ['M870', 'shotgun', 0, 0.82], ['Desert Eagle', 'magnum', 0, 0.3], ['USP', 'pistol', 0, 0.14], ['USP suppressed', 'pistol', 1, 0.14],
-  ['Glock 17', 'glock', 0, 0.11], ['Glock suppressed', 'glock', 1, 0.11], ['Zephyr', 'ion', 0, 0.22]];
+const GUNS = [['M4A1', 'rifle', 0, 0.082], ['M4A1-S', 'rifle', 1, 0.092], ['AUG', 'bullpup', 0, 0.088], ['AUG suppressed', 'bullpup', 1, 0.088], ['G3', 'battle', 0, 0.12], ['G3 suppressed', 'battle', 1, 0.12], ['SCAR-H', 'scar', 0, 0.108], ['SCAR-H suppressed', 'scar', 1, 0.108], ['MP5K', 'smg', 0, 0.066], ['UMP45', 'ump', 0, 0.105], ['UMP45 suppressed', 'ump', 1, 0.105], ['PP-Bizon', 'bizon', 0, 0.084], ['PP-Bizon suppressed', 'bizon', 1, 0.084], ['M249', 'lmg', 0, 0.074], ['Negev', 'negev', 0, 0.063], ['Negev suppressed', 'negev', 1, 0.063], ['AWP', 'sniper', 0, 1.25], ['Kar98k', 'boltrifle', 0, 0.91], ['Kar98k suppressed', 'boltrifle', 1, 0.91],
+  ['M870', 'shotgun', 0, 0.82], ['SPAS-12', 'autoshotgun', 0, 0.3], ['SPAS-12 suppressed', 'autoshotgun', 1, 0.3], ['Desert Eagle', 'magnum', 0, 0.3], ['USP', 'pistol', 0, 0.14], ['USP suppressed', 'pistol', 1, 0.14],
+  ['Glock 17', 'glock', 0, 0.11], ['Glock suppressed', 'glock', 1, 0.11], ['Five-seveN', 'fiveseven', 0, 0.125], ['Five-seveN suppressed', 'fiveseven', 1, 0.125], ['Zephyr', 'ion', 0, 0.22]];
 const rows = [];
 for (const [name, kind, sup, rate] of GUNS) {
   const shots = rate > 0.5 ? 2 : rate > 0.12 ? 4 : 12;
@@ -53,9 +53,9 @@ for (const type of ['z_climb', 'z_rise', 'z_groan']) {
 }
 // Progress cues from player.js, starting at the first audible movement.
 for (const [name, kind, length, end] of [['M4A1', 'rifle', 2.45, 'charge'], ['USP', 'pistol', 1.85, 'slide_rel'],
-  ['AUG', 'bullpup', 2.8, 'charge'], ['MP5K', 'smg', 2.15, 'charge'], ['Glock 17', 'glock', 1.7, 'slide_rel'],
-  ['Desert Eagle', 'magnum', 2.15, 'slide_rel'], ['Zephyr', 'ion', 2.6, 'slide_rel'], ['M249', 'lmg', 4.6, 'charge']]) {
-  const belt = kind === 'lmg', start = belt ? 0.08 : 0.2;
+  ['AUG', 'bullpup', 2.8, 'charge'], ['G3', 'battle', 3, 'charge'], ['MP5K', 'smg', 2.15, 'charge'], ['UMP45', 'ump', 2.35, 'charge'], ['PP-Bizon', 'bizon', 2.95, 'charge'], ['Glock 17', 'glock', 1.7, 'slide_rel'],
+  ['Desert Eagle', 'magnum', 2.15, 'slide_rel'], ['Zephyr', 'ion', 2.6, 'slide_rel'], ['M249', 'lmg', 4.6, 'charge'], ['Negev', 'negev', 5.6, 'charge']]) {
+  const belt = kind === 'lmg' || kind === 'negev', start = belt ? 0.08 : 0.2;
   const sequence = [[0.2, 'mag_out'], [0.58, 'mag_in'], [belt ? 0.827 : 0.74, end]];
   if (belt) { sequence.unshift([0.08, 'cover_up']); sequence.splice(3, 0, [0.71, 'cover_down']); }
   const sounds = seq(...sequence.map(([at, type]) => [type, (at - start) * length, kind]));

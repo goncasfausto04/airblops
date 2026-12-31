@@ -5,6 +5,7 @@
  *   node viewmodel/pen.mjs [ids|all] [step]     step: test every nth vertex (4)
  *
  * HOLD=bolt:0.3 (or pump:0.5) freezes that action at that point of it, for the hand on the bolt or the pump.
+ * HOLD=reload:0.5 (reload!:0.5 for an empty one) does it to a reload, for a hand that passes an optic.
  *
  * After a fit expect 1-2 mm on a few vertices (the glove's mesh grid is 2.4 mm).
  */
@@ -16,7 +17,9 @@ const ids = !process.argv[2] || process.argv[2] === 'all' ? await weaponIds(page
 for (const id of ids) {
   await equip(page, id, 800);
   if (process.env.HOLD) {
-    await page.evaluate(([kind, t]) => { const P = window.airblops.S.player; P.action = kind; P.actionDur = 1000; P.actionT = 1000 * t; P.actionFlags = {}; }, process.env.HOLD.split(':'));
+    await page.evaluate(([kind, t]) => { const P = window.airblops.S.player;
+      if (kind.startsWith('reload')) { P.reloading = true; P.reloadEmpty = kind === 'reload!'; P.reloadFlags = {}; P.reloadDuration = 2500; P.reloadTimer = 2500 * (1 - t); return; }
+      P.action = kind; P.actionDur = 1000; P.actionT = 1000 * t; P.actionFlags = {}; }, process.env.HOLD.split(':'));
     await sleep(500);
   }
   const res = await page.evaluate(async (threeUrl, step) => {

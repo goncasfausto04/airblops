@@ -12,8 +12,8 @@ export const ARENA = Object.freeze({
   countdown: 3, time: 90, pause: 3.2,
   trade: 0.4,        // after a death, this long for the other one's to arrive: both dead is a draw
   gone: 5,           // an opponent missing this long has left
-  hp: 100, grenades: 1,
-  guns: Object.freeze(['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock'])
+  hp: 100, grenades: 1, flashes: 1,
+  guns: Object.freeze(['m4a1', 'aug', 'g3', 'scar', 'mp5k', 'ump45', 'bizon', 'm249', 'negev', 'awp', 'kar98k', 'm870', 'spas12', 'deagle', 'usp', 'glock', 'fiveseven'])
 });
 
 export function makeBag(random = Math.random) {

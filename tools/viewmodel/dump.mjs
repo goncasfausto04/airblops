@@ -24,6 +24,7 @@ for (const id of ids) {
       parts.handShell.visible = true;
       parts.handShell.position.set(0, -0.041, -0.083);
     }
+    if (shell && parts.clip) parts.clip.visible = true;   // (the Kar98k's clip, for kar98kLoad: writes clip.json)
     model.updateMatrixWorld(true);
     const inv = new THREE.Matrix4().copy(model.matrixWorld).invert();
     const handObjs = ['rightHand', 'leftHand', 'rightArm', 'leftArm'].map((k) => parts[k]).filter(Boolean);
@@ -41,7 +42,7 @@ for (const id of ids) {
     });
     return { hands: info.hands, meshes };
   }, threeUrl, process.env.SHELL === '1');
-  fs.writeFileSync(`${out}/${process.env.SHELL === '1' && id === 'm870' ? 'shell' : id}.json`, JSON.stringify(data));
+  fs.writeFileSync(`${out}/${process.env.SHELL === '1' ? { m870: 'shell', kar98k: 'clip' }[id] || id : id}.json`, JSON.stringify(data));
   console.log(id, data.meshes.length, 'meshes', data.meshes.reduce((s, m) => s + m.tris.length / 9, 0), 'triangles');
 }
 await browser.close();

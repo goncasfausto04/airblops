@@ -54,7 +54,7 @@ test('hits: only between two players of the same match, with a real weapon of th
 
 test('gun game: any gun on the list at any moment, and nothing the mode does not have', () => {
   const s = scene('gg');
-  for (const name of ['M4A1', 'USP', 'Glock 17', 'AWP', 'M870']) assert.ok(s.hit(s.a, s.b, { weaponName: name }), `${name}, one right after the other`);
+  for (const name of ['M4A1', 'USP', 'Glock 17', 'Five-seveN', 'AWP', 'M870']) assert.ok(s.hit(s.a, s.b, { weaponName: name }), `${name}, one right after the other`);
   assert.equal(s.hit(s.a, s.b, { weaponName: 'Knife (backstab)', dmg: 200 }).dmg, 200);
   for (const name of ['Shuriken', 'Zephyr']) assert.equal(s.hit(s.a, s.b, { weaponName: name }), null, name);
   for (const name of ['Frag grenade', 'A400M airstrike', 'Bomb car']) assert.equal(s.hit(s.a, s.b, { weaponName: name, blast: true }), null, name);
@@ -68,8 +68,9 @@ test('hits: damage is cut to the weapon, headshots only when it says so', () => 
   const s = scene();
   assert.equal(s.hit(s.a, s.b, { dmg: 300 }).dmg, 30);
   assert.equal(s.hit(s.a, s.b, { dmg: 300, head: true }).dmg, 54);
-  assert.equal(s.hit(s.a, s.b, { dmg: 153, weaponName: 'M870' }).dmg, 153, 'all nine pellets');
+  assert.equal(s.hit(s.a, s.b, { dmg: 216, weaponName: 'M870' }).dmg, 216, 'all nine pellets');
   assert.equal(s.hit(s.a, s.b, { dmg: 300, weaponName: 'Frag grenade', blast: true }).dmg, 116);
+  assert.equal(s.hit(s.a, s.b, { dmg: 300, weaponName: 'Sticky charge', blast: true }).dmg, 144);
   const car = { dmg: 300, weaponName: 'Bomb car', blast: true };
   assert.equal(s.hit(s.a, s.b, car).dmg, 145);
   assert.equal(s.hit(s.a, s.b, { ...car, blast: false }), null, 'it only explodes');

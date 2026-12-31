@@ -40,11 +40,11 @@ try {
         equip(w.id, empty ? 0 : w.magSize - 1);
         Player.startReload();
         finish();
-        const expected = w.shellReload ? Array(empty ? w.magSize : 1).fill('shell_in') : ['mag_out', 'mag_in'];
-        if (w.id === 'm249') { expected.unshift('cover_up'); expected.push('cover_down'); }
-        if (empty && !w.energy) {
+        const expected = w.clipReload ? ['bolt_up', 'bolt_back', 'clip_in', 'bolt_fwd'] : w.shellReload ? Array(empty ? w.magSize : 1).fill('shell_in') : ['mag_out', 'mag_in'];
+        if (w.id === 'm249' || w.id === 'negev') { expected.unshift('cover_up'); expected.push('cover_down'); }
+        if (empty && !w.energy && !w.clipReload) {
           if (w.boltAction) expected.push('bolt_up', 'bolt_back', 'bolt_fwd');
-          else expected.push(w.shellReload ? 'pump' : w.pistol ? 'slide_rel' : 'charge');
+          else expected.push(w.shellReload ? (w.id === 'spas12' ? 'bolt_fwd' : 'pump') : w.pistol ? 'slide_rel' : 'charge');
         }
         const cues = sounds.filter(({ type }) => type !== 'footstep' && type !== 'land');
         check(cues.map((s) => s.type).join() === expected.join(), w.id + ' reload ' + JSON.stringify(cues));
@@ -52,7 +52,7 @@ try {
         reloads++;
       }
     }
-    for (const [id, kind] of [['awp', 'sniper'], ['m870', 'shell'], ['usp', 'pistol'], ['zephyr', null]]) {
+    for (const [id, kind] of [['awp', 'sniper'], ['kar98k', 'sniper'], ['m870', 'shell'], ['usp', 'pistol'], ['zephyr', null]]) {
       equip(id, 3);
       const surface = World.floorSurface(p.pos);
       Player.setFiring(true); Player.setFiring(false);
@@ -79,7 +79,7 @@ try {
     const fired = [];
     ctx.createBufferSource = function () { const src = create.call(this); fired.push(src); return src; };
     const banks = {};
-    for (const kind of ['rifle', 'smg', 'lmg', 'ion']) {
+    for (const kind of ['rifle', 'smg', 'lmg', 'negev', 'ion']) {
       fired.length = 0;
       for (let i = 0; i < 32; i++) Sfx.play('shot', { kind, important: true });
       const takes = fired.map((src) => src.buffer);

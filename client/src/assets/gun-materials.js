@@ -41,6 +41,14 @@ const fabric = pixelTex(64, (u, v, x, y) => {
 const nylon = fabric.clone();
 nylon.repeat.set(110, 110); nylon.needsUpdate = true;
 
+/** Oiled walnut: figure and pores stretched along v (the gun's length on a loft). */
+const walnutGrain = pixelTex(256, (u, v, x, y) => {
+  const wander = fbm(u * 4, v * 4, 4, 7, 3), line = fbm(u * 32 + wander * 5, v * 32, 32, 11, 2), broad = fbm(u * 8 + wander * 3, v * 8, 8, 5, 3);
+  const pore = fbm(u * 64, v * 16, 64, 17, 1) > 0.8 ? 0.8 : 1;
+  const k = (0.34 + 0.4 * line + 0.62 * broad) * pore + (hash(x, y, 3) - 0.5) * 0.04;
+  return [138 * k, 88 * k, 57 * k].map((c) => Math.max(0, Math.min(255, c)));
+}, { repeat: [9, 1.2] });
+
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const gunMats = {
   steel:      std({ color: 0x45484d, metalness: 0.8, roughness: 0.4, roughnessMap: gunNoise }),        // parkerised / nitrided steel
@@ -54,6 +62,7 @@ export const gunMats = {
   odGreen:    std({ color: 0x46523a, metalness: 0.04, roughness: 0.82 }),
   odFabric:   std({ color: 0x5c5a43, metalness: 0.0, roughness: 0.95, bumpMap: nylon, bumpScale: 0.0012 }),
   webbing:    std({ color: 0x3d3c2b, metalness: 0.0, roughness: 0.95, bumpMap: nylon, bumpScale: 0.0015 }),
+  walnut:     std({ color: 0xad9a88, metalness: 0.0, roughness: 0.5, map: walnutGrain }),                     // oiled wood (the Kar98k's stock)
   rubber:     std({ color: 0x222326, metalness: 0.0, roughness: 0.88, bumpMap: stipple, bumpScale: 0.004 }),
   gripChecker:std({ color: 0x1d1e20, metalness: 0.0, roughness: 0.74, bumpMap: checker, bumpScale: 0.003 }),   // moulded nylon, checkered
   enamelRed:  std({ color: 0x9e101c, metalness: 0.3, roughness: 0.26, envMapIntensity: 0.9 }),                // crimson (the Zephyr)
@@ -71,6 +80,7 @@ export const gunMats = {
   reticle:    new THREE.MeshBasicMaterial({ color: 0xff2a1f, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
   tritium:    new THREE.MeshBasicMaterial({ color: 0x7dff9a }),
   fiber:      new THREE.MeshBasicMaterial({ color: 0xff8f1f }),
+  fiberRed:   std({ color: 0xc81e1a, metalness: 0, roughness: 0.18, emissive: 0x6a0806 }),               // the ACOG's light strip
   blade:      std({ color: 0xdfe3e7, metalness: 1.0, roughness: 0.16 }),
   glove:      std({ color: 0x5a5142, metalness: 0.0, roughness: 0.88, bumpMap: fabric, bumpScale: 0.0015 }),
   glovePalm:  std({ color: 0x3a322a, metalness: 0.0, roughness: 0.62 }),

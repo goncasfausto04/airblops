@@ -1,8 +1,8 @@
 // Skins: the shared rules of buying and the /account/skin route.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { applyReport, cleanReport, emptyProgress } from '../../shared/progress.js';
-import { MASTERY_GUNS, SKINS, SKIN_GUNS, buySkin, goldProgress, hasDiamond, ownsSkin, skinKills, skinsOpened } from '../../shared/skins.js';
+import { GUNS, applyReport, cleanReport, emptyProgress } from '../../shared/progress.js';
+import { DIAMOND_GOLDS, MASTERY_GUNS, SKINS, SKIN_GUNS, buySkin, goldProgress, hasDiamond, ownsSkin, skinKills, skinsOpened } from '../../shared/skins.js';
 import { loadConfig } from '../src/config.js';
 import { createProgress } from '../src/progress.js';
 import { createAirblopsServer } from '../src/server.js';
@@ -16,7 +16,11 @@ test('the shop: kills and prices of todo.md', () => {
   assert.deepEqual(Object.entries(SKINS).map(([id, s]) => [id, s.kills, s.price]),
     [['woodland', 10, 250], ['desert', 20, 250], ['arctic', 40, 400], ['ramp', 60, 600], ['azulejo', 90, 1000], ['titanium', 120, 1500],
       ['gold', 150, null], ['diamond', 0, null]]);
-  assert.deepEqual(SKIN_GUNS, ['m4a1', 'aug', 'mp5k', 'm249', 'awp', 'm870', 'deagle', 'usp', 'glock', 'm9']);
+  // every loadout gun and the knife, once each (new guns join by themselves); never the crate's own or a grenade
+  assert.equal(new Set(SKIN_GUNS).size, SKIN_GUNS.length);
+  assert.deepEqual(SKIN_GUNS.filter((g) => !GUNS.includes(g)), []);
+  assert.deepEqual(['m4a1', 'awp', 'fiveseven', 'm9'].filter((g) => !SKIN_GUNS.includes(g)), []);
+  assert.deepEqual(['zephyr', 'frag', 'bombcar', 'airstrike'].filter((g) => SKIN_GUNS.includes(g)), []);
   assert.deepEqual(Object.keys(SKINS).filter((s) => !SKINS[s].earned).map((s) => skinKills('m9', s)), [4, 7, 14, 20, 30, 40]);
   assert.deepEqual(skinsOpened('awp', 15, 45), ['desert', 'arctic']);
   assert.deepEqual(skinsOpened('frag', 0, 999), []);
@@ -28,11 +32,12 @@ test('gold and diamond: earned by kills and headshots with each gun, never bough
   assert.ok(ownsSkin({ ...emptyProgress(), guns: { m9: [50, 0, 0, 0] } }, 'm9', 'gold'));
   assert.deepEqual(goldProgress({ ...emptyProgress(), guns: { awp: [140, 25, 105, 59] } }, 'awp'),
     { kills: 150, heads: 30, needKills: 150, needHeads: 30, done: true });
-  const golds = { ...emptyProgress(), guns: Object.fromEntries(MASTERY_GUNS.map((g) => [g, [150, 30, 0, 0]])) };
+  const golds = { ...emptyProgress(), guns: Object.fromEntries(MASTERY_GUNS.slice(0, DIAMOND_GOLDS + 1).map((g) => [g, [150, 30, 0, 0]])) };
   assert.ok(hasDiamond(golds) && ownsSkin(golds, 'm9', 'diamond'));
-  golds.guns.m870 = [150, 29, 0, 0];
-  assert.ok(hasDiamond(golds), 'Glock gold counts toward the eight');
-  delete golds.guns.glock;
+  const [one, two] = MASTERY_GUNS;
+  golds.guns[one] = [150, 29, 0, 0];
+  assert.ok(hasDiamond(golds), 'enough golds, whichever guns they are on');
+  delete golds.guns[two];
   assert.ok(!hasDiamond(golds) && !ownsSkin(golds, 'm4a1', 'diamond'));
   assert.equal(buySkin(at(999, 99999, {}, 999), 'awp', 'gold').error, 'unknown');
   assert.equal(buySkin(at(999, 99999, {}, 999), 'awp', 'diamond').error, 'unknown');

@@ -94,6 +94,8 @@
 #fx-damage { background: radial-gradient(circle at center, transparent 50%, rgba(170, 20, 20, 0.6) 100%); transition: opacity 0.18s; }
 #fx-lowhp { background: radial-gradient(circle at center, transparent 42%, rgba(110, 10, 10, 0.55) 90%); transition: opacity 0.4s; }
 #fx-flash { background: #fff6e0; }
+#fx-blind { background: #f3f5f4; z-index: 19; }   /* over the scope, under the HUD */
+#fx-stun { background: radial-gradient(ellipse at center, transparent 30%, rgba(28, 38, 48, 0.42) 66%, rgba(12, 17, 23, 0.86) 100%); }
 #fx-death { background: radial-gradient(circle at center, rgba(40, 0, 0, 0.1), rgba(90, 10, 10, 0.45)); }
 
 /* Admin switches in use (testing) */
