@@ -40,7 +40,7 @@ To compare with the sounds before round 154, run `ONLY='Steps|Movement|Impacts|M
 
 ## Next listening test
 
-Follow [section 5 of the to-do list](../todo.md#5-sound) for the order. Start with the mix on the apron and inside the A350. The wind dulls as you step inside. A hand scrapes the stairs outside, then stops. A short breath and two uneven footfalls tell you something made it into the cabin. The swing should be audible even if you dodge. Every nearby sound in this sequence belongs to an actual zombie.
+Follow [the Sound section of the to-do list](../todo.md#sound) for the order. Start with the mix on the apron and inside the A350. The wind dulls as you step inside. A hand scrapes the stairs outside, then stops. A short breath and two uneven footfalls tell you something made it into the cabin. The swing should be audible even if you dodge. Every nearby sound in this sequence belongs to an actual zombie.
 
 ## Original review · 22 December 2026
 

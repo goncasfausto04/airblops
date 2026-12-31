@@ -23,6 +23,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | The soldiers (`characters/`) | `characters/studio.mjs` and look at the pictures; `characters/holes.mjs` (40 cases ok) if a mesh changed; `characters/hitboxes.mjs` against the version before if the rig or `motion.js` changed |
 | Anything in a match | `match/botmatch.mjs ponte` and `aeroporto` (no page errors; draw calls); `MODE=ZM` for zombies |
 | Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
+| What zombies pay, zombies prices, ammo | `match/money.mjs` (when things are affordable, every gun paid the same) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
 | How zombies look, walk, swing, react to hits or fall | `match/zlooks.mjs` (look at the sheets), then `match/kinds.mjs` and `match/melee.mjs`; if the bodies changed, `match/flicker.mjs zombies` and `ui/pictures.mjs --save` for the pictures with zombies |
 | Zombies zones, doors, racks, crate spots, entries, or cover near them | `match/zones.mjs <map>` (every area sealed until its door is bought; exits 1 on a wrong place) |
@@ -36,8 +37,9 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Gun game (`match/gungame*.js`), a bot changing gun, bots with the knife | `node --test match/gungame.test.mjs`; `match/gungame.mjs` (against bots); `match/gungame-online.mjs` if the places, the net code or the bot host changed |
-| Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`, `match/my-loadouts.js`, `app/loadouts.js`) | `match/loadouts.mjs` (what each part does, an edited copy); `ui/loadouts.mjs` (the screen, saving, the picker); `ui/attachments.mjs` for the chips |
+| Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`, `match/my-loadouts.js`, `app/loadouts.js`) | `match/loadouts.mjs` (what each part does, an edited copy); `ui/loadouts.mjs` (the screen, saving, the picker); `ui/loadout-edit.mjs` (the Edit screen); `ui/attachments.mjs` for the chips |
 | The bomb car, or how a drive takes over the camera and keys | `match/bomb-car.mjs` (alone, then two browsers on its own server) |
+| The sticky charge | `match/sticky.mjs` (alone, then two browsers on its own server) |
 | Melee, walls, swipes | `match/melee.mjs` |
 | A sound | the `check-sound` skill |
 | A gun model, grip or hand pose | the `fit-hand` skill; `viewmodel/bench.mjs` (the model alone), `viewmodel/shots.mjs`, `viewmodel/pen.mjs` |

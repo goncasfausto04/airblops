@@ -54,6 +54,13 @@ OPEN
 
 -- HOW THE MAPS LOOK --
 
+-- GUNS --
+
+18. Kar98k: the glove dips about 6 mm into the gun at one point while working the bolt (measured, 2026-12-31)
+   See:   cd tools, then node viewmodel/phases.mjs bolt with the Kar98k in hand
+   Where: client/src/weapons/poses.js, reload-grips.js (kar98kAction)
+
+
 NOT CHECKED (may be fine)
 
 - Co-op zombies with two browsers: zombies leaping at a player on something they can't climb (added 2026-12-29). Only
@@ -64,3 +71,8 @@ NOT CHECKED (may be fine)
     too weak. The numbers are in client/src/match/gungame-rules.js and client/src/bots/knife.js;
   - over the real internet, on Render;
   - how the change of gun sounds.
+- The big weapons update (round 155, added 2026-12-31):
+  - nobody has judged the new guns' and grenades' sounds by ear, only by measurement;
+  - a sticky charge stuck to a bomb car, and joining a match while one is stuck to somebody;
+  - the grenade names at the bottom right of the screen look faint over bright ground;
+  - the holo sight on the Kar98k, and whether the eight guns feel balanced against each other with friends.
