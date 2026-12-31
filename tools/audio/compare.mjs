@@ -8,6 +8,7 @@
  * An absolute path to a saved audio/ directory also works in place of a git ref.
  * ONLY=<regexp> renders only the matching rows (ONLY='one shot|Reload'). ONLY=Space
  * tests direction, cover and reflections with identical source takes and matched playback levels.
+ * ONLY='Steps|Movement|Impact|Melee|Frag|Mix' covers contact sounds and the full-volume mix.
  * Needs ffmpeg for the loudness (LUFS); serve the folder with any static server to listen.
  */
 import fs from 'node:fs';
@@ -27,7 +28,7 @@ const old = (f) => {
 // Resolve Vite's inline imports from the same revision as the sound code.
 const recordings = old('recordings.js')?.toString().replace(/import (\w+) from '\.\/(clips\/\w+\.wav)\?inline';/g,
   (_, id, path) => `const ${id} = 'data:audio/wav;base64,${old(path).toString('base64')}';`);
-const before = { sfx: old('sfx.js')?.toString(), shots: old('gunshots.js')?.toString(), space: old('space.js')?.toString(), recordings };
+const before = { sfx: old('sfx.js')?.toString(), shots: old('gunshots.js')?.toString(), space: old('space.js')?.toString(), foley: old('foley.js')?.toString(), recordings };
 if (!before.sfx) throw Error('Missing audio/sfx.js at ' + ref);
 
 const LEAD = 1;   // s first with one faint click in it: the compressor starts closed and opens only while something plays (cut from the files)
@@ -86,6 +87,43 @@ for (const [name, map, indoor] of [['Apron', 'aeroporto', false], ['A350 cabin',
     cue('shot', 1.5, -4, { kind: 'rifle', indoor })], { map, indoor }]);
 }
 
+// Movement and impact tests use gameplay levels before matching playback.
+// The real stride is measured in match/movement.mjs.
+const floorTypes = ['concrete', 'wood', 'metal', 'glass', 'fabric'];
+const event = (type, delay, opts = {}) => [type, { delay: LEAD + delay, ...opts }];
+for (const surface of floorTypes) {
+  const local = (speed, gap, count) => Array.from({ length: count }, (_, i) =>
+    event('footstep', gap * i, { surface, volume: speed ? 0.15 : 0.09, sprint: speed }));
+  rows.push(['Steps', surface + ' walk', local(false, 0.31, 5)],
+    ['Movement', surface + ' slide and landing', [event('slide', 0, { surface }), event('land', 1, { surface })]],
+    ['Impacts', surface, Array.from({ length: 4 }, (_, i) => event('impact', i * 0.24, { surface, volume: 0.16, ricochet: true }))]);
+  if (surface === 'concrete') rows.push(['Steps', 'sprint', local(true, 0.205, 8)]);
+}
+rows.push(['Movement', 'crawl, jump and landing', [
+  event('footstep', 0, { crawl: true, volume: 0.038 }), event('footstep', 0.49, { crawl: true, volume: 0.038 }),
+  event('jump', 1.1), event('land', 1.8)
+]], ['Steps', 'other player from left to right', Array.from({ length: 7 }, (_, i) =>
+  event('footstep', i * 0.3, { surface: 'wood', pos: [i * 1.6 - 4.8, 0, -3], volume: 0.26 }))],
+['Impacts', 'glass, then three panes', [0, 1, 1.01, 1.02].map((t) => cue('glass', t, -4))],
+['Impacts', 'near miss on each side', [-1, 1].map((x, i) => event('whiz', 0.56 * i, { pos: [x, 1.6, 0] }))],
+['Melee', 'knife, light and heavy', [event('knife_slash', 0), event('knife_hit', 0.13), event('knife_slash', 0.76, { heavy: true }), event('knife_hit', 1.02)]],
+['Melee', 'knife inspection', seq(['knife_inspect', 0])],
+['Melee', 'shuriken on wood and metal', [event('shuriken', 0), event('shuriken_hit', 0.21, { surface: 'wood' }),
+  event('shuriken', 0.82), event('shuriken_hit', 1.03, { surface: 'metal' })]],
+['Frag', 'pin and release', seq(['nade_pin', 0], ['nade_throw', 0.22])],
+['Frag', 'concrete, wood, metal, glass, fabric', floorTypes.map((surface, i) => cue('nade_bounce', 0.43 * i, -3, { surface }))],
+['Frag', 'blast at 6 m', [cue('explosion', 0, -6)]],
+['Frag', 'throw to detonation', [event('nade_pin', 0), event('nade_throw', 0.22), cue('nade_bounce', 0.89, -6),
+  cue('nade_bounce', 1.35, -8, { volume: 0.18 }), cue('explosion', 2.32, -9)]],
+['Mix', 'steps during gunfire', [
+  ...Array.from({ length: 8 }, (_, i) => event('footstep', 0.3 * i, { surface: 'concrete', pos: [i * 1.4 - 4.9, 0, -2], volume: 0.26 })),
+  ...Array.from({ length: 6 }, (_, i) => event('shot', 0.38 + i * 0.082, { kind: 'rifle', pos: [6, 1.6, -13], volume: 0.9 })),
+  cue('explosion', 1.33, -14)
+]],
+['Mix', 'steps through breaking glass', [cue('glass', 0, -5), cue('glass', 0.01, -5),
+  ...Array.from({ length: 5 }, (_, i) => event('footstep', 0.15 + i * 0.28, { surface: 'metal', pos: [2, 0, -3], volume: 0.32 })),
+  cue('nade_bounce', 0.8, -4), cue('explosion', 1.76, -6)]]);
+
 const only = process.env.ONLY && new RegExp(process.env.ONLY);
 
 const { browser, page, errors } = await openGame({ start: false });
@@ -99,10 +137,15 @@ const render = (events, which, n, scene) => page.evaluate(async ({ events, src, 
     if (src) {
       let code = src.sfx.replace("'../core/config.js'", `'${base}/src/core/config.js'`);
       if (src.shots) code = code.replace("'./gunshots.js'", `'${url(src.shots)}'`);
+      if (src.foley) code = code.replace("'./foley.js'", `'${url(src.foley)}'`);
       if (src.space) code = code.replace("'./space.js'", `'${url(src.space)}'`);
       if (src.recordings) code = code.replace("'./recordings.js'", `'${url(src.recordings)}'`);
       else if (events[0][0] === 'mag_out' && events[0][1].kind === 'ion') {
         events.push(['slide_rel', { delay: 1 + 0.54 * 2.6 }]);   // formerly treated as a pistol
+      }
+      // A grenade used the knife swing until it got its own release cue.
+      if (!src.sfx.includes("'nade_throw'")) {
+        for (const event of events) if (event[0] === 'nade_throw') event[0] = 'knife_slash';
       }
       at = url(code);
     }

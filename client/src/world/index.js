@@ -82,7 +82,7 @@
  *   shotSpace(source, listener?) -> { indoor, muffled }
  *   resolveMovement(pos, radius, height, velY) -> { velY, grounded, floorY }   (mutates pos)
  *   raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface } | null
- *   lineClear(a, b), sunVisible(p), collideSphere(pos, r, vel, bounce)
+ *   lineClear(a, b), sunVisible(p), collideSphere(pos, r, vel, bounce, contact?)
  *   findPath(sx, sz, tx, tz) -> Vector3[] | null, randomFreePoint()
  *   navFree(x, z), nearestFreePoint(x, z), setBlocked(minX, minZ, maxX, maxZ, on)   (zombies-mode blockers)
  *   flowField(tx, tz, field?), flowStep(field, x, z, out)     (one distance map per chased player)

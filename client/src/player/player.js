@@ -492,6 +492,7 @@ function traceShots(wep, cam, muzzle, slot) {
   const zm = zombies(), dmgMult = slot.up ? OVERHAUL.damage : 1;
   const spread = currentSpread(wep);
   const pellets = wep.pellets || 1;
+  let struck = false;   // the first actual strike, even if pellet zero missed
   for (let i = 0; i < pellets; i++) {
     const a = Math.random() * Math.PI * 2, r = Math.sqrt(Math.random()) * spread;
     _dir.set(Math.cos(a) * r, Math.sin(a) * r, -1).normalize().applyQuaternion(cam.quaternion);
@@ -501,7 +502,7 @@ function traceShots(wep, cam, muzzle, slot) {
     raycaster.set(cam.position, _dir); raycaster.far = wallDist;
     const hit = targets.length ? raycaster.intersectObjects(targets, false)[0] : null;
     const zh = zm ? Zombies.raycast(cam.position, _dir, hit ? hit.distance : wallDist) : null;
-    let end;
+    let end, strike;
     if (zh && wep.energy) end = zh.point;   // a bolt hurts when it gets there (boltLands)
     else if (zh) {
       const e = hits.get(zh.zombie) || { dmg: 0, head: false, zombie: true, zone: zh.zone };
@@ -515,6 +516,7 @@ function traceShots(wep, cam, muzzle, slot) {
       e.dmg += Config.damageAt(wep, hit.distance);
       hits.set(car, e);
       end = hit.point;
+      strike = 'metal';
       Effects.impact(end, _v3.copy(_dir).negate(), 'metal', { decal: false });
     } else if (hit) {
       const owner = hit.object.userData.ownerBot || hit.object.userData.ownerPeer;
@@ -529,10 +531,14 @@ function traceShots(wep, cam, muzzle, slot) {
     } else if (wallPoint) {
       end = wallPoint;
       if (!wep.energy) {
+        strike = surface || 'concrete';
         Effects.impact(wallPoint, wallNormal, surface);
-        if (i === 0) Sfx.play('impact', { pos: wallPoint, surface, volume: 0.16, ricochet: surface === 'metal' });
       }
     } else end = _v3.copy(cam.position).addScaledVector(_dir, 120);
+    if (!struck && strike) {
+      Sfx.play('impact', { pos: end, surface: strike, volume: 0.16, ricochet: strike === 'metal' });
+      struck = true;
+    }
     Effects.shatterAlong(cam.position, end);
     if (wep.energy) {
       // the burst a hand's breadth back along the shot, off the wall or out of the zombie
@@ -608,7 +614,7 @@ function throwStar(wep) {
     if (w) {
       const point = w.point.clone(), normal = w.normal.clone();
       Effects.impact(point, normal, w.surface, { decal: false });
-      Sfx.play('shuriken_hit', { pos: point });
+      Sfx.play('shuriken_hit', { pos: point, surface: w.surface });
       return { point, normal };
     }
     return null;
@@ -624,6 +630,7 @@ function starHit(hit, wep, dir) {
   if (ud.ownerCar && isLive()) {
     P.shotsHit++;
     Effects.impact(hit.point, _v3.copy(dir).negate(), 'metal', { decal: false });
+    Sfx.play('shuriken_hit', { pos: hit.point, surface: 'metal' });
     BombCar.hit(ud.ownerCar, wep.damage);
     return;
   }
@@ -662,7 +669,7 @@ function melee(heavy) {
   P.meleePending = heavy ? 0.26 : 0.13;   // the hit lands mid-swing
   P.inspectTimer = 0;
   if (P.knifeBack) P.knifeBack.swung = true;
-  Sfx.play('knife_slash');
+  Sfx.play('knife_slash', { heavy });
 }
 
 /** Knife hit check: closest enemy inside a cone in front of the camera. Backstabs kill. */
@@ -702,6 +709,7 @@ function resolveMelee() {
     });
     if (!car) return;
     Effects.impact(_v2.copy(car.pos).setY(car.pos.y + 0.2), _v1.copy(_fwd).negate(), 'metal', { decal: false });
+    Sfx.play('knife_hit', { pos: car.pos, surface: 'metal' });
     BombCar.hit(car, P.meleeHeavy ? wep.heavyDamage : wep.damage);
     return;
   }
@@ -735,7 +743,7 @@ function releaseGrenade() {
   _v1.copy(cam.position).addScaledVector(_dir, 0.5).addScaledVector(_right, 0.12);
   _v2.copy(_dir).multiplyScalar(15).add(_v3.set(P.vel.x * 0.6, 1.5, P.vel.z * 0.6));
   Match.launchGrenade(_v1, _v2, 2.1);   // flies on the other players' screens too
-  Sfx.play('knife_slash');
+  Sfx.play('nade_throw');
 }
 
 // ------------------------------------------------------------------
@@ -777,7 +785,7 @@ function updateMovement(dt, wep) {
     P.slideTimer = perkOf('slide');
     P.slideDir.set(P.vel.x / hs, 0, P.vel.z / hs);
     P.slideSpeed = Math.max(hs, 7 * (zombies() ? ZM.playerSpeed : 1)) * 1.35;
-    Sfx.play('slide');
+    Sfx.play('slide', { surface: World.floorSurface(P.pos) });
   }
   P.crouchHeld = crouchKey;
   if (P.sliding) {
@@ -816,7 +824,7 @@ function updateMovement(dt, wep) {
   }
   if (go && Input.held('jump') && P.grounded && !P.jumpHeld && !P.down && !P.prone) {
     if (P.crouching && canStand()) P.crouching = false;
-    if (!P.crouching) { P.vel.y = PH.jumpSpeed; P.grounded = false; P.sliding = false; Sfx.play('jump'); }
+    if (!P.crouching) { P.vel.y = PH.jumpSpeed; P.grounded = false; P.sliding = false; Sfx.play('jump', { surface: World.floorSurface(P.pos) }); }
   }
   P.jumpHeld = Input.held('jump');
 
@@ -860,7 +868,7 @@ function updateMovement(dt, wep) {
     if (step !== P.stepCount) {
       P.stepCount = step;
       const volume = P.prone ? 0.038 : P.crouching ? 0.05 : P.sprinting ? 0.15 : 0.09;
-      Sfx.play('footstep', { surface: World.floorSurface(P.pos), crawl: P.prone, volume: volume * perkOf('steps') });
+      Sfx.play('footstep', { surface: World.floorSurface(P.pos), crawl: P.prone, sprint: P.sprinting, volume: volume * perkOf('steps') });
     }
   }
   const strafe = walking ? U.clamp((dx * _right.x + dz * _right.z) / (dt * base), -1, 1) : 0;

@@ -9,7 +9,7 @@
  *         'view' (what stops a camera: shots, and what a map marks `view`)
  *     The returned object is reused: copy what you need before the next call.
  * lineClear(a, b), sunVisible(p)
- * collideSphere(pos, r, vel, bounce) -> hit?   (grenades; mutates pos and vel)
+ * collideSphere(pos, r, vel, bounce, contact?) -> hit?   (grenades; mutates pos and vel)
  */
 import * as THREE from 'three';
 import { Config } from '../core/config.js';
@@ -182,8 +182,9 @@ export function sunVisible(p) {
   return !raycast(p, SUN_DIR, 120, 'sun', true);
 }
 
-// Sphere vs boxes (grenades): pushes out and reflects velocity
-export function collideSphere(pos, r, vel, bounce = 0.4) {
+// The caller can accumulate the strongest inward contact over several
+// substeps in { speed: 0, surface: null }. Tangential travel is silent.
+export function collideSphere(pos, r, vel, bounce = 0.4, contact) {
   let hit = false;
   for (let i = 0, n = colliders.length; i < n; i++) {
     const c = colliders[i];
@@ -208,11 +209,21 @@ export function collideSphere(pos, r, vel, bounce = 0.4) {
     pos.x += wnx * push; pos.y += ny * push; pos.z += wnz * push;
     const vn = vel.x * wnx + vel.y * ny + vel.z * wnz;
     if (vn < 0) {
+      if (contact && -vn > contact.speed) {
+        contact.speed = -vn;
+        contact.surface = (ny > 0.7 && c.topSurface) || c.surface;
+      }
       vel.x -= (1 + bounce) * vn * wnx; vel.y -= (1 + bounce) * vn * ny; vel.z -= (1 + bounce) * vn * wnz;
       vel.multiplyScalar(0.8);
       hit = true;
     }
   }
-  if (pos.y < r) { pos.y = r; if (vel.y < 0) { vel.y *= -bounce; vel.x *= 0.72; vel.z *= 0.72; hit = true; } }
+  if (pos.y < r) {
+    pos.y = r;
+    if (vel.y < 0) {
+      if (contact && -vel.y > contact.speed) { contact.speed = -vel.y; contact.surface = 'concrete'; }
+      vel.y *= -bounce; vel.x *= 0.72; vel.z *= 0.72; hit = true;
+    }
+  }
   return hit;
 }

@@ -152,7 +152,7 @@ export function animateRemotePlayer(p, dt) {
   if (p.step !== p.lastStep) {
     const contact = p.step === ((p.lastStep + 1) & 255);
     p.lastStep = p.step;
-    if (contact && !fallen && S.three.camera.position.distanceTo(p.pos) < 26) {
+    if (contact && p.group.visible && !fallen && S.three.camera.position.distanceTo(p.pos) < 26) {
       const surface = World.floorSurface(p.targetPos);
       if (surface) Sfx.play('footstep', { pos: p.pos, surface, crawl: p.prone, volume: p.prone ? 0.06 : p.crouch ? 0.1 : 0.26 });
     }

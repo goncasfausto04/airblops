@@ -1,9 +1,13 @@
 /**
- * Short edited CC0 layers for shots and handling (sources in docs/audio-plan.md).
+ * Short edited CC0 layers for shots, handling and steps (sources in docs/audio-plan.md).
  * Vite embeds these PCM WAVs. Decode only on first use, synchronously, so even
  * the first shot and offline renders have the same sound without a fetch.
  * clip(name) -> { data: Float32Array, rate } in the clip's original mono format.
  */
+import step1 from './clips/step1.wav?inline';
+import step2 from './clips/step2.wav?inline';
+import step3 from './clips/step3.wav?inline';
+import step4 from './clips/step4.wav?inline';
 import rifle1 from './clips/rifle1.wav?inline';
 import rifle2 from './clips/rifle2.wav?inline';
 import rifle3 from './clips/rifle3.wav?inline';
@@ -14,7 +18,7 @@ import shotgun from './clips/shotgun.wav?inline';
 import dry from './clips/dry.wav?inline';
 import latch from './clips/latch.wav?inline';
 
-const sources = { rifle1, rifle2, rifle3, rifle4, pistol, sniper, shotgun, dry, latch };
+const sources = { rifle1, rifle2, rifle3, rifle4, pistol, sniper, shotgun, dry, latch, step1, step2, step3, step4 };
 const clips = new Map();
 
 export function clip(name) {

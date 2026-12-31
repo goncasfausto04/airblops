@@ -28,6 +28,16 @@ The nine 32 kHz mono PCM files total 161,622 bytes and add about 131 kB to the g
 
 For review, run `audio/compare.mjs` from `tools/` against the previous version and try the M4A1 and MP5K bursts on headphones and laptop speakers. Compare a single AWP shot outside and in the cabin, then the M249 cover and Zephyr cell swap. The listening page matches each pair by its loudest 400 ms except the full-volume Mix rows. Check the printed levels for the actual gameplay balance.
 
+## Movement and impact sounds
+
+The four `step1` to `step4` WAVs in [clips](../client/src/audio/clips) come from [walk C](audio/walk-c.flac), which blends [FOSSarts’ CC0 footsteps](https://freesound.org/people/FOSSarts/sounds/740419/) with synthesis. Each holds one 320 ms shoe contact at 24 kHz. The four files total 61,616 bytes and add about 55 kB to the gzipped client. Vite embeds all four for offline play.
+
+The player’s stride controls the timing. A landing pairs two contacts. Slides and crawls use the scuff at the end of each recording. The same surface shapes footsteps, bullet strikes and grenade bounces. The pin and throw reuse the dry and latch recordings above. Broken glass, blast pressure, debris and the other new layers are synthesised.
+
+Dead Silence keeps its local volume multiplier and its effect on bot detection. Remote footsteps still follow the step counter and stance. The network sends no perk or sprint flag.
+
+To compare with the sounds before round 154, run `ONLY='Steps|Movement|Impacts|Melee|Frag|Mix' node audio/compare.mjs 234edf6` from `tools/`. Try the other player crossing from left to right, then listen for the same movement during gunfire. The Mix rows keep gameplay levels. The other pairs match the loudest 400 ms.
+
 ## Next listening test
 
 Follow [section 5 of the to-do list](../todo.md#5-sound) for the order. Start with the mix on the apron and inside the A350. The wind dulls as you step inside. A hand scrapes the stairs outside, then stops. A short breath and two uneven footfalls tell you something made it into the cabin. The swing should be audible even if you dodge. Every nearby sound in this sequence belongs to an actual zombie.

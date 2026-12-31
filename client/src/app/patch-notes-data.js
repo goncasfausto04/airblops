@@ -6,7 +6,7 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-31', title: 'Make your own loadouts, new zombies and zombies money', notes: [
+  { date: '2026-12-31', title: 'Custom loadouts, new zombies and new combat sounds', notes: [
     'Free-for-all: the six classes are gone. Make up to five loadouts of your own: main gun, pistol, perk, body type and three of the four killstreak rewards. Give each one a name.',
     'Everyone starts with the A320 Striker, and it can be changed too. Press New loadout to copy the one selected.',
     'Edit loadout has its own screen: see each gun, perk, body and reward up close, compare it with what you have, and click to put it in.',
@@ -20,7 +20,10 @@ export const PATCH_NOTES = [
     'Zombies have new bodies: torn clothes, hi-vis vests, bare ribs and swollen bellies instead of boxes. Each walks its own way: some limp, some drag an arm, and the fast ones flail or sprint with their claws out.',
     'Zombies react to where you hit them, stumble from heavy hits, and fall in different ways: thrown back by a blast, onto their knees, or diving forward when you stop one at a run.',
     'Zombies: only kills pay now, the same with every gun: 60 for the body, 100 for the head, 130 with the knife, 50 with a blast, and 40 more for a bloater. Hits no longer pay.',
-    'Zombies: ammo costs about half of what it did, and less than that for overhauled guns. Bringing back a teammate costs 1,000 instead of 2,000.'
+    'Zombies: ammo costs about half of what it did, and less than that for overhauled guns. Bringing back a teammate costs 1,000 instead of 2,000.',
+    'Footsteps, slides and landings change with the surface under you. Listen for the difference between a metal staircase and carpet.',
+    'Grenades have a new pin pull, throw and blast. You can hear what they bounce off, and a grenade rolling along the floor stays quiet.',
+    'New sounds for knife swings, bullet impacts and breaking glass. A bullet stopped by a wall in front of you no longer whistles past your ear.'
   ] },
   { date: '2026-12-30', title: 'Gun game, a bomb car, zombies that climb and better nights', notes: [
     'New mode, alone or with friends: Gun game. Everyone climbs the same list of nine guns, in a new order every match. Two kills give you the next gun, and the first kill with the knife at the end wins.',

@@ -7,6 +7,7 @@
  * API
  *   Sfx.unlock()                  create/resume the AudioContext (only runs after a user gesture, unless the browser allows autoplay)
  *   Sfx.play(name, opts)          opts: { pos, volume, kind, suppressed, surface, delay, important }
+ *   Sfx.passBy(from, end, eye)   a bullet's closest approach on the actual shot segment
  *   Sfx.setWorld(World)           enable map acoustics (optional for offline renders)
  *   Sfx.setListener(pos, yaw)     listener position & heading
  *   Sfx.setVolume(v)              master volume 0..1
@@ -24,12 +25,13 @@
  * ========================================================================== */
 import { Config } from '../core/config.js';
 import { GUN_KINDS, renderShot } from './gunshots.js';
+import { FOLEY_RATE, renderFoley } from './foley.js';
 import { clip } from './recordings.js';
 import { createSpace } from './space.js';
 
 let ctx = null, master = null, reverbIn = null, noiseBuffer = null;
 let space, world, details, detailSend, ambience;
-let voices = 0, lastKill = -Infinity;
+let voices = 0, lastKill = -Infinity, lastPane = -Infinity, lastBlast = -Infinity, lastRicochet = -Infinity;
 const L = { x: 0, y: 1.6, z: 0, yaw: 0 };
 
 // Levels for a loud report, its reverb send and the original suppressed mix.
@@ -96,7 +98,7 @@ function unlock() {
     noiseBuffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const nd = noiseBuffer.getChannelData(0);
     for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-    warmShots();
+    warmSounds();
   }
   // resume() is refused (and its promise may reject) until the page has had a user gesture
   if (ctx.state !== 'running' && ctx.state !== 'closed') { try { ctx.resume().catch(() => {}); } catch (e) {} }
@@ -112,13 +114,13 @@ function setListener(pos, yaw) {
   space?.listen(L, yaw, world);
 }
 
-// Counts are live sources (one breaking pane alone uses eleven). Leave capacity
+// Counts are live sources. A whole pane now uses one. Leave capacity
 // for immediate warnings before the usual 90-source limit. A local shot or
 // explosion explicitly marked important still plays as before.
 const DETAIL = new Set(['impact', 'glass', 'shell_drop', 'crate_tick']);
-const WARNING = new Set(['footstep', 'land', 'shot', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'nade_bounce', 'whiz', 'car_pop']);
+const WARNING = new Set(['knife_slash', 'knife_hit', 'nade_throw', 'footstep', 'land', 'shot', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'nade_bounce', 'whiz', 'car_pop']);
 const FEEDBACK = new Set(['hurt', 'down', 'revive', 'hit', 'headshot', 'kill']);
-const PROBE = new Set(['ion_burst', 'footstep', 'land', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'z_groan', 'z_gurgle', 'nade_bounce', 'explosion', 'car_pop']);
+const PROBE = new Set(['knife_slash', 'knife_hit', 'nade_throw', 'ion_burst', 'footstep', 'land', 'z_snarl', 'z_swipe', 'z_climb', 'z_rise', 'z_burst', 'z_groan', 'z_gurgle', 'nade_bounce', 'explosion', 'car_pop']);
 
 // A short dip in incidental sounds, including ones already playing. Keep their
 // reverb sends in step and never cancel the initial gain event in Firefox.
@@ -135,7 +137,7 @@ function output(pos, vol, rev, type, opts, detail) {
   const g = ctx.createGain();
   let node = g;
   const shot = type === 'shot';
-  const physical = pos || shot || type === 'footstep' || type === 'land';
+  const physical = pos || shot || type === 'footstep' || type === 'land' || type === 'slide' || type === 'jump';
   if (pos) {
     // Gun sites already probed both paths. Only probe other significant sounds.
     const lift = type === 'footstep' || type === 'land' ? 0.14 : type === 'z_swipe' || type === 'z_snarl' ? 1.2 : 0;
@@ -398,14 +400,17 @@ function addTake(kind, sup, far) {
   return takes.get(key);
 }
 
-/** Render every gun's takes a few ms at a time, while the menu is up (a shot fired before its turn renders its own first take). */
-function warmShots() {
+/** Spread the longest renders over menu frames. Earlier playback fills its own bank on demand. */
+function warmSounds() {
   const jobs = [];
   for (let i = 0; i < SHOT_TAKES; i++) for (const [kind, sup] of GUN_KINDS) {
-    jobs.push([kind, sup, false]);
-    if (i < FAR_TAKES) jobs.push([kind, sup, true]);
+    jobs.push(() => addTake(kind, sup, false));
+    if (i < FAR_TAKES) jobs.push(() => addTake(kind, sup, true));
   }
-  const next = () => { const j = jobs.shift(); if (j) { addTake(...j); setTimeout(next, 15); } };
+  for (let i = 0; i < 4; i++) {
+    jobs.push(() => addFoley('explosion', 'concrete'), () => addFoley('glass', 'glass'));
+  }
+  const next = () => { const job = jobs.shift(); if (job) { job(); setTimeout(next, 15); } };
   setTimeout(next, 200);
 }
 
@@ -486,25 +491,46 @@ function melody(dest, t, notes, beat, o = {}) {
   notes.forEach(([semi, at, len]) => tone(dest, t + at * beat, len * beat, { type: o.type || 'triangle', f0: 440 * Math.pow(2, semi / 12), vol: o.vol ?? 0.5, attack: o.attack || 0.004 }));
 }
 
-// Sole contact, material resonance and the following scuff share the same strike.
-const CONTACT = {
-  concrete: { grit: 1250, body: 125, level: 1 },
-  wood: { grit: 790, body: 168, level: 0.95, ring: 320 },
-  metal: { grit: 2050, body: 138, level: 0.9, ring: 870 },
-  glass: { grit: 2400, body: 145, level: 0.8, ring: 1640 },
-  fabric: { grit: 520, body: 94, level: 0.65 }
-};
-
-function contact(chain, t, pos, opts, land) {
-  const mat = CONTACT[opts.surface] || CONTACT.concrete;
-  const out = chain(pos, (opts.volume ?? (land ? 0.22 : 0.16)) * mat.level, 0.05);
-  const k = 0.91 + Math.random() * 0.18;
-  if (!opts.crawl) {
-    tone(out, t, land ? 0.13 : 0.065, { f0: mat.body * k * (land ? 0.72 : 1), f1: 48, vol: land ? 0.65 : 0.48 });
-    if (mat.ring) tone(out, t, land ? 0.23 : 0.14, { f0: mat.ring * k, vol: land ? 0.21 : 0.13 });
+// Grow each bank one contact at a time. Avoid playing a repeated take on
+// consecutive steps. Reuse the same buffers for local and positional playback.
+const foleyBanks = new Map();
+const floors = { concrete: 1, wood: 0.95, metal: 0.9, glass: 0.8, fabric: 0.65 };
+const impactLevels = { concrete: 0.72, wood: 0.31, metal: 1, glass: 0.93, fabric: 0.28 };
+function addFoley(type, surface) {
+  const key = type + '/' + surface;
+  if (!foleyBanks.has(key)) foleyBanks.set(key, []);
+  const bank = foleyBanks.get(key);
+  if (bank.length < 4) {
+    const data = renderFoley(type, surface, bank.length, clip);
+    const buf = ctx.createBuffer(1, data.length, FOLEY_RATE);
+    buf.getChannelData(0).set(data);
+    bank.push(buf);
   }
-  noise(out, t, opts.crawl ? 0.26 : land ? 0.15 : 0.085, { type: 'bandpass', freq: mat.grit * k, q: 1, vol: 0.86, attack: opts.crawl ? 0.04 : 0.002 });
-  if (land || opts.crawl) noise(out, t + 0.04, 0.14, { freq: mat.grit * 1.4, vol: 0.42 });
+  return bank;
+}
+
+function foley(out, t, type, surface = 'concrete', speed = 1) {
+  const bank = addFoley(type, surface);
+  const index = bank.last === undefined ? 0 : (bank.last + 1 + Math.floor(Math.random() * (bank.length - 1))) % bank.length;
+  bank.last = index;
+  const src = ctx.createBufferSource();
+  src.buffer = bank[index]; src.playbackRate.value = speed * (0.95 + Math.random() * 0.1);
+  src.connect(out); src.start(t);
+  voices++; src.onended = () => { voices--; };
+}
+
+// The shot ends at the first obstacle. Project onto that finite segment so
+// a bullet stopped in front of the camera never whistles behind the wall.
+function passBy(from, end, eye) {
+  const x = end.x - from.x, y = end.y - from.y, z = end.z - from.z;
+  const length2 = x * x + y * y + z * z;
+  const along = (eye.x - from.x) * x + (eye.y - from.y) * y + (eye.z - from.z) * z;
+  if (along <= 0 || along >= length2) return;
+  const u = along / length2;
+  const pos = { x: from.x + x * u, y: from.y + y * u, z: from.z + z * u };
+  const miss = Math.hypot(pos.x - eye.x, pos.y - eye.y, pos.z - eye.z);
+  if (miss >= 2.2 || Math.hypot(end.x - eye.x, end.y - eye.y, end.z - eye.z) < 1.4) return;
+  play('whiz', { pos, volume: 0.49 - 0.1 * miss });
 }
 
 // A heavy catch moves more slowly. Keep the two recordings at their native
@@ -593,13 +619,19 @@ function play(type, opts = {}) {
       click(out, t + 0.046, 4300, 0.52, 0.055);
       break;
     }
-    case 'footstep': case 'land': contact(chain, t, pos, opts, type === 'land'); break;
+    case 'footstep': case 'land': case 'jump': case 'slide': {
+      const kind = opts.crawl ? 'crawl' : type;
+      const base = type === 'land' ? 0.24 : type === 'jump' ? 0.075 : 0.16;
+      const level = type === 'footstep' ? (pos ? 0.84 : 0.69) : 0.94;
+      const vol = (opts.volume ?? base) * level * (floors[opts.surface] ?? 1);
+      const speed = type === 'land' ? 0.88 : opts.sprint ? 1.1 : 1;
+      foley(chain(pos, vol, 0.05), t, kind, opts.surface, speed);
+      break;
+    }
     case 'explosion': {
-      const out = chain(pos, 0.83, 0.65);
-      noise(out, t, 1.4, { type: 'lowpass', freq: 1400, freqEnd: 120, vol: 1.0 });
-      tone(out, t, 0.7, { type: 'sine', f0: 72, f1: 22, vol: 1.05 });
-      noise(out, t + 0.03, 0.35, { type: 'highpass', freq: 2200, vol: 0.35 });
-      for (let i = 0; i < 5; i++) click(out, t + 0.15 + Math.random() * 0.6, 1800 + Math.random() * 2500, 0.18, 0.04);
+      const overlap = t - lastBlast < 0.2;
+      lastBlast = t;
+      foley(chain(pos, overlap ? 0.59 : 0.82, 0.51), t, type);
       break;
     }
     case 'car_pop': {   // the bomb car shot down: a cork's pop, a crack of plastic, and the battery fizzling out
@@ -696,49 +728,58 @@ function play(type, opts = {}) {
       break;
     }
     case 'whiz': {
-      const out = chain(pos, 0.42, 0.02);
-      noise(out, t, 0.16, { type: 'bandpass', freq: 4200, freqEnd: 900, q: 4, vol: 0.9, attack: 0.03 });
+      const out = chain(pos, opts.volume ?? 0.39, 0.04);
+      noise(out, t, 0.057, { type: 'highpass', freq: 3300, vol: 0.46, attack: 0.003 });
+      noise(out, t + 0.006, 0.14, { type: 'bandpass', freq: 2350, freqEnd: 510, q: 1.2, vol: 0.84, attack: 0.012 });
       break;
     }
     case 'impact': {
-      const out = chain(pos, opts.volume ?? 0.22, 0.05);
-      const surf = opts.surface || 'concrete';
-      if (surf === 'metal') {
-        tone(out, t, 0.12, { type: 'triangle', f0: 2600 + Math.random() * 1600, f1: 1800, vol: 0.5 });
-        click(out, t, 3800, 0.6);
-      } else if (surf === 'wood') {
-        noise(out, t, 0.06, { type: 'bandpass', freq: 900, q: 1.4, vol: 0.9 });
-      } else if (surf === 'glass') {
-        for (let i = 0; i < 4; i++) tone(out, t + i * 0.02, 0.08, { type: 'sine', f0: 3500 + Math.random() * 3000, vol: 0.25 });
-      } else if (surf === 'fabric') {
-        noise(out, t, 0.095, { freq: 720, vol: 0.82 });
-        noise(out, t + 0.012, 0.09, { type: 'bandpass', freq: 1900, vol: 0.23 });
-      } else if (surf === 'flesh') {
-        noise(out, t, 0.06, { type: 'lowpass', freq: 600, vol: 0.9 });
-      } else {
-        noise(out, t, 0.07, { type: 'bandpass', freq: 1700, q: 0.9, vol: 0.9 });
+      const out = chain(pos, (opts.volume ?? 0.22) * (impactLevels[opts.surface] ?? 0.72), 0.055);
+      foley(out, t, type, opts.surface);
+      if (opts.ricochet && opts.surface === 'metal' && t - lastRicochet > 0.22 && Math.random() < 0.27) {
+        lastRicochet = t;
+        noise(out, t + 0.018, 0.17, { type: 'bandpass', freq: 3700, freqEnd: 1300, q: 5, vol: 0.49 });
       }
-      // Splinters and stone chips settle after the initial strike.
-      if (surf === 'wood' || surf === 'concrete') {
-        const f = surf === 'wood' ? 740 : 2100;
-        for (let i = 0; i < 3; i++) noise(out, t + 0.045 + i * 0.049 + Math.random() * 0.03, 0.046,
-          { type: 'bandpass', freq: f * (0.8 + Math.random() * 0.6), q: 1.8, vol: 0.32 / (i + 1) });
-      }
-      if (surf === 'metal' && opts.ricochet && Math.random() < 0.35) tone(out, t + 0.02, 0.28, { type: 'sine', f0: 3200, f1: 1100, vol: 0.18 });
       break;
     }
-    case 'knife_slash': { const out = chain(null, 0.35, 0.04); noise(out, t, 0.2, { type: 'bandpass', freq: 600, freqEnd: 3200, q: 1.6, vol: 0.8, attack: 0.04 }); break; }
-    case 'knife_hit': { const out = chain(null, 0.45, 0.04); noise(out, t, 0.08, { type: 'lowpass', freq: 900, vol: 0.9 }); tone(out, t, 0.08, { type: 'sine', f0: 160, f1: 60, vol: 0.7 }); break; }
-    case 'knife_inspect': {   // the blade turning in the hand: a soft scrape and a faint ring
-      const out = chain(null, 0.22, 0.05);
-      noise(out, t + 0.12, 0.3, { type: 'bandpass', freq: 2600, freqEnd: 4200, q: 2.5, vol: 0.35, attack: 0.08 });
-      tone(out, t + 0.16, 0.5, { type: 'sine', f0: 3100, vol: 0.06 });
+    case 'knife_slash': {
+      const out = chain(pos, 0.34, 0.04);
+      const n = opts.heavy ? 1.65 : 1;
+      noise(out, t, 0.16 * n, { type: 'bandpass', freq: 570, freqEnd: 1720, q: 0.7, vol: 0.65, attack: 0.028 * n });
+      noise(out, t + 0.046 * n, 0.126, { type: 'bandpass', freq: 1850, freqEnd: 4400, q: 1.2, vol: 0.48, attack: 0.024 });
       break;
     }
-    case 'nade_pin': { const out = chain(null, 0.3, 0.03); click(out, t, 4200, 0.8); tone(out, t + 0.02, 0.08, { type: 'triangle', f0: 5400, vol: 0.2 }); break; }
-    case 'nade_bounce': { const out = chain(pos, 0.3, 0.05); tone(out, t, 0.08, { type: 'triangle', f0: 1700 + Math.random() * 500, f1: 1200, vol: 0.6 }); click(out, t, 1400, 0.5); break; }
-    case 'slide': { const out = chain(null, 0.2, 0.02); noise(out, t, 0.42, { type: 'bandpass', freq: 700, freqEnd: 350, q: 0.8, vol: 0.8, attack: 0.03 }); break; }
-    case 'jump': { const out = chain(null, 0.12, 0.01); noise(out, t, 0.08, { type: 'bandpass', freq: 600, q: 1, vol: 0.6 }); break; }
+    case 'knife_hit': {
+      const out = chain(pos, 0.38, 0.05);
+      foley(out, t, 'impact', opts.surface || 'flesh', 0.82);
+      tone(out, t, 0.094, { f0: 115, vol: 0.48 });
+      break;
+    }
+    case 'knife_inspect': {
+      const out = chain(null, 0.21, 0.05);
+      noise(out, t + 0.11, 0.24, { type: 'bandpass', freq: 1600, freqEnd: 3900, q: 1.45, vol: 0.27, attack: 0.068 });
+      part(out, t + 0.17, 'dry', 1.38, 0.29);
+      tone(out, t + 0.18, 0.24, { f0: 2350, vol: 0.043 });
+      break;
+    }
+    case 'nade_pin': {
+      const out = chain(null, 0.23, 0.035);
+      part(out, t, 'dry', 1.26, 0.79);
+      noise(out, t + 0.015, 0.12, { type: 'bandpass', freq: 2050, freqEnd: 3650, vol: 0.45, attack: 0.02 });
+      tone(out, t + 0.054, 0.108, { f0: 2910, vol: 0.105 });
+      break;
+    }
+    case 'nade_throw': {
+      const out = chain(pos, 0.24, 0.07);
+      noise(out, t, 0.22, { freq: 1050, freqEnd: 380, vol: 0.95, attack: 0.018 });
+      part(out, t + 0.022, 'latch', 1.19, 0.73);
+      break;
+    }
+    case 'nade_bounce': {
+      const out = chain(pos, (opts.volume ?? 0.3) * (floors[opts.surface] ?? 1), 0.07);
+      foley(out, t, type, opts.surface);
+      break;
+    }
     case 'streak': {
       const out = chain(null, 0.22, 0.15);
       [660, 880, 1320].forEach((f, i) => tone(out, t + i * 0.09, 0.22, { type: 'triangle', f0: f, vol: 0.6 }));
@@ -751,22 +792,25 @@ function play(type, opts = {}) {
       break;
     }
     case 'glass': {
-      const out = chain(pos, opts.volume ?? 0.75, 0.35);
-      noise(out, t, 0.32, { type: 'highpass', freq: 2600, vol: 0.7 });
-      noise(out, t, 0.12, { type: 'bandpass', freq: 1400, q: 0.8, vol: 0.5 });
-      for (let i = 0; i < 9; i++) tone(out, t + 0.03 + Math.random() * 0.55, 0.09 + Math.random() * 0.1, { type: 'sine', f0: 2600 + Math.random() * 4200, vol: 0.12 + Math.random() * 0.1 });
+      // A blast can break an entire wall at once. Keep the first shower
+      // and only the individual cracks of the other panes.
+      const shower = t - lastPane > 0.11;
+      if (shower) lastPane = t;
+      const out = chain(pos, (opts.volume ?? 0.68) * (shower ? 1 : 0.29), 0.19);
+      foley(out, t, shower ? 'glass' : 'impact', 'glass');
       break;
     }
     case 'shuriken': {
-      const out = chain(pos, opts.volume ?? 0.4, 0.05);
-      noise(out, t, 0.22, { type: 'bandpass', freq: 2200, freqEnd: 700, q: 2.5, vol: 0.8, attack: 0.02 });
-      tone(out, t, 0.05, { type: 'triangle', f0: 3600, vol: 0.12 });
+      const out = chain(pos, opts.volume ?? 0.35, 0.05);
+      for (let i = 0; i < 3; i++) noise(out, t + i * 0.027, 0.115, {
+        type: 'bandpass', freq: 3200 - 480 * i, freqEnd: 940, q: 1.3, vol: 0.66 - i * 0.12, attack: 0.009
+      });
       break;
     }
     case 'shuriken_hit': {
-      const out = chain(pos, opts.volume ?? 0.45, 0.08);
-      click(out, t, 3800, 0.9, 0.025);
-      tone(out, t, 0.18, { type: 'triangle', f0: 2100, f1: 1900, vol: 0.25 });
+      const out = chain(pos, opts.volume ?? 0.32, 0.075);
+      foley(out, t, 'impact', opts.surface);
+      tone(out, t, 0.105, { f0: 1780 + 300 * Math.random(), vol: 0.17 });
       break;
     }
     case 'ui': { const out = chain(null, 0.18, 0); tone(out, t, 0.05, { type: 'triangle', f0: 1400, vol: 0.6 }); break; }
@@ -965,4 +1009,4 @@ function play(type, opts = {}) {
   }
 }
 
-export const Sfx = { unlock, play, scream, carMotor, carPop, setListener, setWorld, mapId: () => world?.mapId(), setVolume, setAmbience, bus };
+export const Sfx = { unlock, play, passBy, scream, carMotor, carPop, setListener, setWorld, mapId: () => world?.mapId(), setVolume, setAmbience, bus };

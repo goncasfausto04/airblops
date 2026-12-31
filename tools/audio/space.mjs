@@ -105,6 +105,16 @@ try {
       Sfx.play(name, { pos: point });
       return sources - was;
     };
+    const pass = (end, offset) => {
+      const was = sources;
+      const at = (x) => apron.clone().set(apron.x + x, apron.y, apron.z + offset);
+      Sfx.passBy(at(-5), at(end), apron);
+      return sources - was;
+    };
+    result.stopped = pass(-1, 1) + pass(0, 0) + pass(5, 3);
+    result.passed = pass(5, 1);
+    result.pane = count('glass');
+    result.pop = count('car_pop');
     for (let i = 0; i < 80; i++) count('crate_tick');
     result.detail = count('crate_tick') + count('glass') + count('impact') + count('z_die', apron.clone().setZ(3));
     result.warn = ['z_swipe', 'nade_bounce', 'hurt', 'footstep'].map((name) => count(name));
@@ -117,6 +127,7 @@ try {
   assert.ok(!r.apron && r.cabin && r.wall && !r.aisle && r.hitPreserved);
   assert.ok(r.front > r.rear * 3 && r.rear > r.blocked);
   assert.ok(r.bedGain < 0.001 && r.heartbeat >= 2);
+  assert.ok(r.stopped === 0 && r.passed > 0 && r.pane === 1 && r.pop > 0);
   assert.ok(r.detail === 0 && r.warn.every((n) => n > 0));
   // Free-for-all has an extra row of pause buttons.
   await page.evaluate(() => {

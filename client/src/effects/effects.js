@@ -22,7 +22,7 @@
  *   shatterAlong(a, b), shatterNear(p, r) break windows on a shot's path / in a blast (shards, sound);
  *                                         shatterAlong returns how many broke
  *   shuriken(from, to, o)                 spinning thrown star; o.onStep(a, b) sees each flight step
- *   update(dt, onExplode(pos, owner, id), onBounce), clear(), removeGrenade(id)
+ *   update(dt, onExplode(pos, owner, id), onBounce(pos, surface, speed)), clear(), removeGrenade(id)
  *   grenades (live list), shake() / addShake(v)
  * ========================================================================== */
 import * as THREE from 'three';
@@ -394,7 +394,7 @@ function spawnGrenade(pos, vel, owner, fuse = 2.2, id = null) {
   const mesh = nadeModel();
   mesh.position.copy(pos);
   scene.add(mesh);
-  const g = { mesh, vel: vel.clone(), fuse, owner, id, spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8), bounces: 0 };
+  const g = { mesh, vel: vel.clone(), fuse, owner, id, spin: new THREE.Vector3(Math.random() * 8, Math.random() * 8, Math.random() * 8), contact: { speed: 0, surface: null } };
   grenades.push(g);
   return g;
 }
@@ -511,14 +511,15 @@ function update(dt, onExplode, onBounce) {
   for (let i = grenades.length - 1; i >= 0; i--) {
     const g = grenades[i];
     g.fuse -= dt;
+    g.contact.speed = 0;
     const sub = 3;
     for (let k = 0; k < sub; k++) {
       const h = dt / sub;
       g.vel.y -= 16 * h;
       g.mesh.position.addScaledVector(g.vel, h);
-      const speed = g.vel.length();
-      if (World.collideSphere(g.mesh.position, 0.07, g.vel, 0.38) && speed > 2.2 && onBounce) onBounce(g.mesh.position);
+      World.collideSphere(g.mesh.position, 0.07, g.vel, 0.38, g.contact);
     }
+    if (g.contact.speed > 2.2) onBounce?.(g.mesh.position, g.contact.surface, g.contact.speed);
     if (g.mesh.position.y <= 0.08) { g.vel.x *= 1 - dt * 3; g.vel.z *= 1 - dt * 3; }
     g.mesh.rotation.x += g.spin.x * dt * Math.min(1, g.vel.length() / 4);
     g.mesh.rotation.z += g.spin.z * dt * Math.min(1, g.vel.length() / 4);

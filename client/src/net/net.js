@@ -132,9 +132,10 @@ const handlers = {
       case MSG.SHOOT: {
         const a = new THREE.Vector3(msg.fx, msg.fy, msg.fz), b = new THREE.Vector3(msg.tx, msg.ty, msg.tz);
         const p = peers.get(from);
-        if (msg.kind === 'slash') {   // a knife's stab: the arm moves and glass breaks, nothing to hear
+        if (msg.kind === 'slash') {   // a knife swing carries no hit result
           Effects.shatterAlong(a, b);
           if (p) p.swingT = 0;
+          if (p?.inMatch && sameMode(p) && a.distanceTo(S.three.camera.position) < 4) Sfx.play('knife_slash', { pos: a });
           break;
         }
         if (p && p.inMatch && sameMode(p)) callbacks.onPeerShot?.(p, a, msg.sup);
@@ -148,6 +149,7 @@ const handlers = {
           break;
         }
         remoteImpact(a, b);
+        if (p?.inMatch && sameMode(p)) Sfx.passBy(a, b, S.three.camera.position);
         Effects.tracer(a, b, 0x86efac);
         if (!msg.sup) Effects.muzzle(a, 0.9, true);
         Sfx.play('shot', { ...World.shotSpace(a, S.three.camera.position), kind: msg.kind, suppressed: msg.sup, pos: a, volume: 0.9 });

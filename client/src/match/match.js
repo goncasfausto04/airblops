@@ -450,12 +450,16 @@ function launchGrenade(pos, vel, fuse) {
 
 /** Effects.update: one of our grenades went off. */
 const onGrenade = (pos, owner, id) => explosion(pos, { id });
+function onBounce(pos, surface, speed) {
+  Sfx.play('nade_bounce', { pos, surface, volume: Math.min(0.34, 0.11 + 0.026 * speed) });
+}
 
 /** Another player's grenade, blast or airstrike flyover (the damage reaches us as a `hit`). */
 function onNade(from, msg) {
   if (!isLiveMatch()) return;
   const key = `${from}:${msg.id}`;
   if (msg.ev === 'throw') {
+    Sfx.play('nade_throw', { pos: msg });
     Effects.spawnGrenade(_v1.set(msg.x, msg.y, msg.z), _v2.set(msg.vx, msg.vy, msg.vz), 'remote', msg.fuse, key);
   } else if (msg.ev === 'boom') {
     if (msg.kind === 'frag') Effects.removeGrenade(key);
@@ -560,7 +564,7 @@ function update(dt) {
   Player.update(dt);
   if (P.dead && P.respawnTimer <= 0 && !G.lobby && G.phase === 'playing') { Player.spawnAt(pickSpawn(P.team, P)); UI.death(null); }
   BotSync.update(dt, botContext());
-  Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
+  Effects.update(dt, onGrenade, onBounce);
   updateFlights(dt);
   Net.update(dt);
   BombCar.update(dt);   // (after Player: the camera is the car's while we drive it)
@@ -574,7 +578,7 @@ function update(dt) {
 function updateZombies(dt) {
   Player.update(dt);
   Zombies.update(dt);
-  Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
+  Effects.update(dt, onGrenade, onBounce);
   Net.update(dt);
   Spectate.update(dt);
   UI.hud(P, G, Player.currentWeapon(), Player.currentSlot());
@@ -585,7 +589,7 @@ function updateZombies(dt) {
 function updateArena(dt) {
   Player.update(dt);
   Arena.update(dt, botContext());
-  Effects.update(dt, onGrenade, (p) => Sfx.play('nade_bounce', { pos: p }));
+  Effects.update(dt, onGrenade, onBounce);
   Net.update(dt);
   UI.hud(P, G, Player.currentWeapon(), Player.currentSlot(), { ...Arena.score(), note: Arena.note() });
   UI.minimap(P, G, Bots.list, Net.peers, false);

@@ -55,7 +55,7 @@ const BOT_NAMES = ['A350_Ghost', 'Beluga_XL', 'A380_Titan', 'Toulouse_01', 'Hamb
 const BOT_WEAPONS = ['m4a1', 'mp5k', 'awp', 'm870', 'm249', 'aug', 'glock'];   // what a bot may start a free-for-all with
 const HELD = new Set([...BOT_WEAPONS, 'usp', 'deagle', 'm9']);                      // what a bot can have in its hands
 const FFA_SKINS = ['B', 'C', 'D', 'E'];
-const _d = new THREE.Vector3(), _e = new THREE.Vector3(), _f = new THREE.Vector3();
+const _d = new THREE.Vector3(), _e = new THREE.Vector3();
 let botSkill = 1, nextId = 1, startWeapon = null, names = BOT_NAMES.slice();
 const _move = new THREE.Vector3(), _eye = new THREE.Vector3(), _tp = new THREE.Vector3(), _mz = new THREE.Vector3(), _aim = new THREE.Vector3();
 
@@ -556,7 +556,7 @@ function fireAt(b, ctx, now, dist) {
   shotEffects(b, _mz, end, ctx.cameraPos);
   if (!landed) {
     if (wallHit) wallImpact(wallHit, ctx.cameraPos);
-    whiz(_mz, _d, ctx.cameraPos);
+    Sfx.passBy(_mz, end, ctx.cameraPos);
     return;
   }
   let dmg = Config.damageAt(wep, dist) * (wep.pellets ? Math.min(wep.pellets, 2 + Math.round(9 / Math.max(1, dist * 0.6))) : 1);
@@ -589,21 +589,12 @@ function footsteps(b, speed, dt, cameraPos) {
   b.stepAcc %= 1.7;
   if (cameraPos.distanceTo(b.pos) >= 26) return;
   const surface = World.floorSurface(b.pos);
-  if (surface) Sfx.play('footstep', { pos: b.pos, surface, volume: 0.32 });
+  if (surface) Sfx.play('footstep', { pos: b.pos, surface, sprint: speed > 6, volume: 0.32 });
 }
 
 function wallImpact(hit, cameraPos) {
   Effects.impact(hit.point, hit.normal, hit.surface);
   if (cameraPos.distanceTo(hit.point) < 10) Sfx.play('impact', { pos: hit.point, surface: hit.surface, ricochet: true });
-}
-
-/** Near miss: the crack of a bullet passing the camera. */
-function whiz(from, dir, cameraPos) {
-  _f.subVectors(cameraPos, from);
-  const along = _f.dot(dir);
-  if (along <= 0) return;
-  _e.copy(from).addScaledVector(dir, along);
-  if (_e.distanceTo(cameraPos) < 2.2) Sfx.play('whiz', { pos: _e });
 }
 
 /** World position of a bot's muzzle. */
@@ -837,7 +828,7 @@ function showShot(b, end, flags, cameraPos) {
     const wall = World.raycast(_mz, _d, dist + 0.5, true);
     if (wall) wallImpact(wall, cameraPos);
   }
-  whiz(_mz, _d, cameraPos);
+  Sfx.passBy(_mz, end, cameraPos);
 }
 
 /** A stab of the host's bot: the arm moves, glass in its reach breaks, and blood if it landed. */
