@@ -11,7 +11,7 @@
  *   hasCoat(gun, look)                        does this look ({ skin, mk2 }) paint anything on this gun?
  *   isMk2(gun, look)                          does it show the Mk II engraving (zombies' overhauled guns)?
  *   tickMk2(dt)                               moves the light along the engraving
- *   wakeMk2()                                 a Mk II gun is drawn: its engraving lights up from the back to the muzzle
+ *   wakeMk2()                                 our Mk II gun is drawn: its engraving lights up from the back to the muzzle (not other people's)
  *
  * The pattern is projected in the gun's frame at rest, so it runs on across parts, and a slide or a magazine carries its
  * own piece of it along. A part is left out by putting it in a group with userData.plain (optics.js does).
@@ -261,6 +261,7 @@ const ENGRAVE = /* glsl */`
 const mkTime = { value: 0 };
 const WAKE = 0.5, WAKE_WAIT = 0.26;   // seconds the light takes along the gun, and before it sets off (the gun is nearly up)
 const mkWake = { value: 2 };           // 0 at the back, 1 past the muzzle; 2: awake
+const awake = { value: 2 };            // a gun in someone else's hands (skinned): drawing ours must not dim it
 export function wakeMk2() { mkWake.value = -WAKE_WAIT / WAKE; }
 export function tickMk2(dt) {
   mkTime.value = (mkTime.value + dt) % (Math.PI * 2000 / 1.7);
@@ -293,7 +294,7 @@ export function coatMaterial(paint, look, gun, skinned = false) {
   mat.userData.skin = { paint, skin, mk2, gun };
   mat.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, { uSkNoise: { value: noise }, uSkC: { value: pal }, uSkSpan: { value: new THREE.Vector2(...span) } });
-    if (mk2) Object.assign(sh.uniforms, { uMkT: mkTime, uMkWake: mkWake, uMkAt: { value: new THREE.Vector3(...MK2[gun].mark) }, uMkEnd: { value: new THREE.Vector2(...MK2[gun].ends) } });
+    if (mk2) Object.assign(sh.uniforms, { uMkT: mkTime, uMkWake: skinned ? awake : mkWake, uMkAt: { value: new THREE.Vector3(...MK2[gun].mark) }, uMkEnd: { value: new THREE.Vector2(...MK2[gun].ends) } });
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 skP; attribute vec3 skN;\nvarying vec3 vSkP; varying vec3 vSkN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSkP = skP; vSkN = skN;');

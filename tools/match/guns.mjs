@@ -7,6 +7,7 @@
  * Ana drops a gun with its key and Rui takes it with the rounds, reserve and overhaul it had; both asking at once gives
  * it to one; with two guns it is a swap and the old one lies there; going down before the answer leaves it on the ground;
  * an upstairs drop stays upstairs and one against a wall stays on this side; a player who joins later sees the guns.
+ * An overhauled gun shows its Mk II engraving in a teammate's hands, and stops when a plain one of the same kind replaces it.
  * The inventory: its key, then a number, moves the weapon in hand; the keys, the wheel and the HUD follow.
  * Exits 1 on a failure or page error.
  */
@@ -124,7 +125,23 @@ check(once, 'both press at once: one of them gets it, every time');
 
 // A swap, with an overhauled gun
 await a.get(() => window.airblops.Player.setupZombies()); await b.get(() => window.airblops.Player.setupZombies());
-await a.give('mp5k', 7, 21, true); await a.key('KeyH');
+await a.give('mp5k', 7, 21, true);
+// (first, how it looks in her hands: Rui stands at her side, and draws his own gun, which must not dim hers)
+const engraved = (p) => p.get(() => {
+  const mate = window.airblops.Net.matchPeers()[0]; let n = 0;
+  mate.group.traverse((o) => { if (o.isMesh && o.material.userData.skin?.mk2) n++; });
+  return { gun: mate.weaponId, mk2: !!mate.look?.mk2, meshes: n };
+});
+const seenAs = async (gun, mk2) => { const end = Date.now() + 3000; let s; do { s = await engraved(b); if (s.gun === gun && s.mk2 === mk2) break; await sleep(50); } while (Date.now() < end); return s; };
+let look = await seenAs('mp5k', true);
+check(look.gun === 'mp5k' && look.mk2 && look.meshes > 0, `Rui sees the Mk II engraving on Ana's gun (${JSON.stringify(look)})`);
+sa = await a.state(); const wasAt = (await b.state()).pos, yaw = await a.get(() => window.airblops.S.player.yaw);
+const side = [sa.pos[0] - Math.cos(yaw) * 1.3 - Math.sin(yaw) * 0.6, sa.pos[1], sa.pos[2] + Math.sin(yaw) * 1.3 - Math.cos(yaw) * 0.6];
+await b.put(...side); await b.face([sa.pos[0] - Math.sin(yaw) * 0.3, sa.pos[1] + 1.2, sa.pos[2] - Math.cos(yaw) * 0.3]); await sleep(900); await b.shot('6-mk2-in-her-hands');
+await a.give('mp5k', 7, 21); look = await seenAs('mp5k', false);
+check(!look.mk2 && look.meshes === 0, `a plain MP5K in its place: no engraving (${JSON.stringify(look)})`);
+await b.put(...wasAt); await a.get(() => window.airblops.Player.setupZombies());
+await a.give('mp5k', 7, 21, true); await settle(); await a.key('KeyH');
 await b.give('awp', 3, 9);
 sb = await b.until((s) => s.ground.length === 1, 3000); await b.face(sb.ground[0].pos); await settle();
 sb = await b.until((s) => /Swap/.test(s.prompt), 3000); await b.shot('2-swap');

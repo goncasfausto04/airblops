@@ -27,13 +27,14 @@ test('state messages keep only known fields with clamped values', () => {
   const m = sanitizeGameMessage({
     type: 'state', name: 'Bob', team: 'Z', x: 1e9, y: NaN, z: -3, yaw: 'left', pitch: 9,
     crouch: 1, prone: true, step: 777, lean: 7, dead: 'yes', inMatch: true, kills: 3.6, deaths: -4, extra: '<script>', __proto__: { admin: true },
-    mode: 'battle-royale', score: 1e12, skin: 'GOLD!', sight: 'reddot', grip: 'foregrip', lvl: 250
+    mode: 'battle-royale', score: 1e12, skin: 'GOLD!', sight: 'reddot', grip: 'foregrip', mk2: 'yes', lvl: 250
   });
   assert.deepEqual(m, {
-    type: 'state', name: 'Bob', team: 'A', weaponId: '', skin: '', sight: 'reddot', muzzle: '', mag: '', grip: 'foregrip', lvl: 99, x: 500, y: 0, z: -3, yaw: 0, pitch: 2,
+    type: 'state', name: 'Bob', team: 'A', weaponId: '', skin: '', sight: 'reddot', muzzle: '', mag: '', grip: 'foregrip', mk2: false, lvl: 99, x: 500, y: 0, z: -3, yaw: 0, pitch: 2,
     crouch: true, prone: true, step: 255, lean: 1, dead: false, inMatch: true, mode: 'mp', down: false, hp: 0, kills: 4, deaths: 0, score: 99999999
   });
   assert.equal(sanitizeGameMessage({ type: 'state', mode: 'zm', down: true }).mode, 'zm');
+  assert.equal(sanitizeGameMessage({ type: 'state', mode: 'zm', mk2: true }).mk2, true);
   assert.equal(sanitizeGameMessage({ type: 'state', lean: -0.4 }).lean, -0.4);
   const duel = sanitizeGameMessage({ type: 'state', mode: 'ar', hp: 63.2 });
   assert.deepEqual([duel.mode, duel.hp], ['ar', 63]);

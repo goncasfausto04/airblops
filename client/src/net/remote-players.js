@@ -8,7 +8,7 @@
  * the ground like a fallen one until revived. The avatar holds the weapon the peer
  * has out (state.weaponId: primaries, pistols, the knife, the shuriken) as its owner
  * set it up in the Armoury (skin and attachments, from state; only what is real and
- * fits is shown); a switch of either rebuilds the character, since its arms are baked
+ * fits is shown), with the Mk II engraving if it is overhauled; a switch of either rebuilds the character, since its arms are baked
  * round the gun's grips (well under 1 ms: even a quick stab shows the knife). A knife's
  * stab (`swingT` set to 0 by Net) moves the arm. The name tag carries the account's level (state.lvl).
  */
@@ -22,6 +22,7 @@ import { Config } from '../core/config.js';
 import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Weapons } from '../weapons/index.js';
+import { isMk2 } from '../weapons/skins.js';
 
 /** Floating callsign above the avatar, with the level in a box on its left (lvl 0: no account, no box). */
 function makeNameSprite(text, color, lvl = 0) {
@@ -44,11 +45,11 @@ function makeNameSprite(text, color, lvl = 0) {
 }
 const tagColor = (mode) => (mode === 'zm' ? '#3fb27f' : '#f26464');   // team-mate or opponent, as on the minimap
 
-/** The look a peer's gun is shown with: its skin and attachments if they are real and fit that gun, else null. */
+/** The look a peer's gun is shown with: its skin and attachments if they are real and fit that gun, and the Mk II engraving; else null. */
 function avatarLook(id, s) {
-  const skin = SKIN_GUNS.includes(id) && Object.hasOwn(SKINS, s.skin) ? s.skin : null, look = { skin };
+  const skin = SKIN_GUNS.includes(id) && Object.hasOwn(SKINS, s.skin) ? s.skin : null, look = { skin, mk2: isMk2(id, s) };
   for (const slot of SLOTS) look[slot] = s[slot] && fits(id, slot, s[slot]) ? s[slot] : null;
-  return skin || SLOTS.some((k) => look[k]) ? look : null;
+  return skin || look.mk2 || SLOTS.some((k) => look[k]) ? look : null;
 }
 
 /** The weapon an avatar shows: the peer's own if the game knows it (an unknown id shows an M4). */

@@ -310,10 +310,10 @@ function send(msg) {
 /** What others see of us: the look of the weapon in `slot` and the level, read again every 2 s or when the weapon changes (not per snapshot). */
 let shown = null;
 function showing(slot) {
-  const t = U.now(), id = slot ? slot.id : 'm4a1';
-  if (!shown || shown.id !== id || t - shown.at > 2) {
+  const t = U.now(), id = slot ? slot.id : 'm4a1', mk2 = !!(slot?.look ? slot.look.mk2 : slot?.up);   // (as Player equips it)
+  if (!shown || shown.id !== id || shown.mk2 !== mk2 || t - shown.at > 2) {
     const look = slot?.look || Armoury.look(id);
-    shown = { id, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '', grip: look?.grip || '',
+    shown = { id, mk2, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '', grip: look?.grip || '',
       lvl: session ? Progress.current()?.level ?? 0 : 0 };
   }
   return shown;
@@ -321,9 +321,9 @@ function showing(slot) {
 
 /** Our state snapshot (position, aim, stance, mode, score, the weapon in hand and its look, the level). */
 function sendState() {
-  const player = S.player, { id: weaponId, skin, sight, muzzle, mag, grip, lvl } = showing(player.slots[player.activeSlot]);
+  const player = S.player, { id: weaponId, skin, sight, muzzle, mag, grip, mk2, lvl } = showing(player.slots[player.activeSlot]);
   send({
-    type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, lvl,
+    type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, mk2, lvl,
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
     crouch: !!player.crouching, prone: !!player.prone, step: player.stepCount & 255, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
     mode: modeKey(), down: !!player.down, hp: Math.max(0, Math.ceil(player.hp)),

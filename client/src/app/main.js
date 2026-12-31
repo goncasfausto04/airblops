@@ -40,6 +40,7 @@ import { Viewmodel } from '../player/viewmodel.js';
 import { UI } from '../ui/index.js';
 import { Characters } from '../characters/characters.js';
 import { Weapons } from '../weapons/index.js';
+import { tickMk2 } from '../weapons/skins.js';
 import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
@@ -93,7 +94,11 @@ function frame(ms, last) {
   if (mapLoading()) { syncMusic(); return; }   // (the loading screen covers everything, and the map is wanted soon)
   const dt = Math.min(0.05, Math.max(0.0001, (ms - last) / 1000));
   // (the admin panel's slow motion is for singleplayer: on a server the others' time doesn't slow)
-  if (isLive() || sharedPause()) Match.update(Net.inServer() ? dt : dt * S.admin.timeScale);
+  if (isLive() || sharedPause()) {
+    const step = Net.inServer() ? dt : dt * S.admin.timeScale;
+    Match.update(step);
+    tickMk2(step);   // (here, not with the viewmodel: teammates' guns keep glowing while we are dead and watching them)
+  }
   else if (S.game.phase === 'menu' || S.game.phase === 'results') { menuCamera(ms); Effects.update(dt, () => {}, null); }
   // The loadout screen over a match, while dead: its camera after the match's own, and the respawn counts down in a pause too
   if (S.game.lobby) { menuCamera(ms); if (!sharedPause()) S.player.respawnTimer -= dt; }
