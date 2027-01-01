@@ -166,7 +166,7 @@
 .rec-me div { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .rec-me small { font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
 .rec-me b { font-weight: 600; font-size: 13px; text-align: right; }
-.rec-boards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.rec-boards { display: grid; gap: 12px; }   /* (one under the other: side by side, there is no room for a name) */
 .rec-list { margin: 6px 0 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: 12px; }
 .rec-list li { display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; color: var(--muted); }
 .rec-list li i { font-style: normal; color: var(--faint); }
@@ -201,14 +201,7 @@
 .class-item:disabled { cursor: not-allowed; }
 .class-item:disabled:hover { background: rgba(10, 11, 13, 0.6); color: var(--muted); }
 
-/* Progress: the level card on the start screen and the pay on the results screen */
-.pg { display: flex; flex-direction: column; gap: 8px; }
-.pg-level { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
-.pg-level > b { font: 700 44px/0.9 var(--font-display); color: var(--accent); font-variant-numeric: tabular-nums; }
-.pg-line { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--muted); }
-.pg-line span:last-child { font-variant-numeric: tabular-nums; }
-.pg-bar { display: block; height: 6px; margin-top: 6px; background: rgba(255, 255, 255, 0.14); }
-.pg-bar b { display: block; height: 100%; background: var(--accent); }
+/* A name and its value (the Edit loadout screen) */
 .pg-row { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; color: var(--muted); }
 .pg-row b { color: var(--text); font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
 .match-opts { margin-top: 6px; gap: 10px; }
@@ -231,9 +224,6 @@
 .cd-pick:hover { color: var(--text); background: rgba(255, 255, 255, 0.14); }
 .cd-pick:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .cd-pick[aria-pressed="true"] { color: var(--text); border-color: var(--accent); background: rgba(242, 179, 61, 0.2); }
-.cd-pick[data-state="locked"], .cd-pick[data-state="guest"], .cd-pick[data-state="unknown"] { opacity: 0.5; }
-.cd-pick small { margin-left: 5px; font-size: 11px; color: var(--faint); }
-.cd-pick small::after { content: ' kills'; }
 /* The loadout card (app/loadouts.js): what is in the loadout, and Edit */
 .lo-card { gap: 0; }
 .lo-card .cd-head { margin-bottom: 12px; }
@@ -310,7 +300,7 @@
 .as-art { height: 27px; background: linear-gradient(120deg, #35383c, #17181a) center / cover; }
 .as-name { font: 700 19px/1.1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; }
 .as-state { font: 500 14px/1 var(--font-display); letter-spacing: 0.06em; text-transform: uppercase; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.arm-skin[data-state="buy"] .as-state, .arm-skin[data-state="equipped"] .as-state { color: var(--accent); }
+.arm-skin[data-state="on"] .as-state { color: var(--accent); }
 .arm-tabs button { flex: 1; }
 .arm-panel[data-tab="skins"] .arm-part-tab, .arm-panel[data-tab="parts"] .arm-skin-tab { display: none; }
 .arm-slot { margin: 6px 0 1px; font: 500 12px/1 var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
@@ -323,17 +313,10 @@
   .arm-skins:has([data-slot="grip"]) .arm-part { padding-block: 3px; }
 }
 .arm-part .as-name { font-size: 17px; }
-.arm-part[data-state="on"] .as-state { color: var(--accent); }
-.arm-part[data-state="locked"] .as-name, .arm-part[data-state="guest"] .as-name { opacity: 0.6; }
 .arm-desc b { color: var(--text); font-weight: 600; }
 .arm-skin[data-v="gold"] .as-name { color: #e8c15a; }
 .arm-skin[data-v="diamond"] .as-name { color: #a9e4ff; }
-.arm-skin[data-state="earn"] .as-state, .arm-skin[data-state="locked"] .as-state { color: var(--faint); }
 .arm-desc { margin: 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--muted); }
-.arm-note { margin: 0; font-size: 13px; color: #ff9a9d; }
-.arm-note:empty { display: none; }
-.arm-account { display: flex; justify-content: space-between; gap: 12px; padding-top: 10px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
-.arm-account b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* The briefings (a wider column than the class list, so all seven tips fit above the deploy bar) */
 .scr-zm .col-left, .scr-ar .col-left, .scr-gg .col-left { width: 440px; }

@@ -1,46 +1,41 @@
 /**
- * Weapon attachments: what each one is, how many kills with a gun open it on that gun, the guns it fits
- * and what it does to a gun's numbers. Pure data and functions, shared like skins.js; attachments are
- * never bought, so the server has nothing to decide (the kills it keeps per gun are all: gunKills in
- * progress.js), and which ones are on a gun is the browser's business (client/src/match/armoury.js).
- * How they look is client/src/weapons/attachments.js.
+ * Weapon attachments: what each one is, the guns it fits and what it does to a gun's numbers. Every one is open
+ * to everyone from the start. Pure data and functions, shared like skins.js; which ones are on a gun is the
+ * browser's business (client/src/match/armoury.js). How they look is client/src/weapons/attachments.js.
  *
- *   ATTACHMENTS                       { [id]: { slot, name, kills, up, down, pistol? } }, in the order they open
+ *   ATTACHMENTS                       { [id]: { slot, name, up, down, pistol? } }
  *                                     (pistol: { up, down } said instead on a pistol)
  *   SIGHTS                            names of every sight, the guns' own ones included (iron, scope)
  *   FITS                              { [gun]: { sight: [own, ...others], muzzle, mag, grip? } }: muzzle true when the
  *                                     muzzle devices fit, mag the rounds of
  *                                     an extended magazine (0: none fits), grip true for the vertical foregrip
  *   SLOTS                             ['sight', 'muzzle', 'mag', 'grip']
- *   attachmentsOpened(gun, from, to)  ids of the attachments that fit the gun and open between from (not
- *                                     included) and to kills with it
  *   choices(gun, slot)                what can go in a slot of that gun: [null (its own part), ...ids]
  *   fits(gun, slot, id)               can it go there? (null, its own part, always can)
- *   unlocked(id, kills)               open after that many kills with the gun? (null always is)
- *   cleanPicks(gun, picks, kills)     { sight, muzzle, mag, grip } with only what fits and is open (null: its own)
+ *   cleanPicks(gun, picks)            { sight, muzzle, mag, grip } with only what fits (null: its own)
  *   applyAttachments(def, picks)      a copy of Config.WEAPONS[gun] changed by the picks (or def itself if none)
  *
- * Each attachment has a downside (the flash hider's is only the slot it takes), so using a gun more gives a
- * choice rather than a better gun. A gun's
+ * Each attachment has a downside (the flash hider's is only the slot it takes), so they give a choice rather
+ * than a better gun. A gun's
  * own sight is iron sights (the AWP's is its scope, the Kar98k's a 4x ACOG) and its numbers are tuned with it: putting it back
- * changes nothing, and it is never locked. Iron sights are an attachment only on those two. The AWP's every
+ * changes nothing. Iron sights are an attachment only on those two. The AWP's every
  * sight but the scope makes it aim like a rifle (no scope view, no breath hold: `unscoped` below).
  */
 export const SLOTS = Object.freeze(['sight', 'muzzle', 'mag', 'grip']);
 
 export const ATTACHMENTS = Object.freeze({
-  flashhider: { slot: 'muzzle', name: 'Flash hider', kills: 5, up: 'Hardly any flash in your view.', down: 'Takes the muzzle: no suppressor or compensator.' },
-  reddot: { slot: 'sight', name: 'Red dot', kills: 10, up: 'Aims faster.', down: 'No zoom.', pistol: { up: 'Steadier aim.', down: 'Aims slower.' } },
-  iron: { slot: 'sight', name: 'Iron sights', kills: 15, up: 'Sees the whole field.', down: 'No zoom.' },
-  suppressor: { slot: 'muzzle', name: 'Suppressor', kills: 25, up: 'Quiet, no flash, off the minimap.', down: 'Less range.' },
-  foregrip: { slot: 'grip', name: 'Vertical foregrip', kills: 30, up: 'Less vertical recoil.', down: 'Slightly slower movement.' },
-  extmag: { slot: 'mag', name: 'Extended magazine', kills: 40, up: 'More rounds.', down: 'Slower reload.' },
-  holo: { slot: 'sight', name: 'Holographic sight', kills: 60, up: 'Steadier aim, a little zoom.', down: 'Aims a little slower.' },
-  compensator: { slot: 'muzzle', name: 'Compensator', kills: 80, up: 'Much less recoil.', down: 'Aims a little slower, and a bigger flash.' },
-  acog: { slot: 'sight', name: 'ACOG', kills: 110, up: 'Real zoom.', down: 'Aims slower.' }
+  flashhider: { slot: 'muzzle', name: 'Flash hider', up: 'Hardly any flash in your view.', down: 'Takes the muzzle: no suppressor or compensator.' },
+  reddot: { slot: 'sight', name: 'Red dot', up: 'Aims faster.', down: 'No zoom.', pistol: { up: 'Steadier aim.', down: 'Aims slower.' } },
+  iron: { slot: 'sight', name: 'Iron sights', up: 'Sees the whole field.', down: 'No zoom.' },
+  suppressor: { slot: 'muzzle', name: 'Suppressor', up: 'Quiet, no flash, off the minimap.', down: 'Less range.' },
+  foregrip: { slot: 'grip', name: 'Vertical foregrip', up: 'Less vertical recoil.', down: 'Slightly slower movement.' },
+  extmag: { slot: 'mag', name: 'Extended magazine', up: 'More rounds.', down: 'Slower reload.' },
+  holo: { slot: 'sight', name: 'Holographic sight', up: 'Steadier aim, a little zoom.', down: 'Aims a little slower.' },
+  compensator: { slot: 'muzzle', name: 'Compensator', up: 'Much less recoil.', down: 'Aims a little slower, and a bigger flash.' },
+  acog: { slot: 'sight', name: 'ACOG', up: 'Real zoom.', down: 'Aims slower.' }
 });
 
-/** The muzzle slot's devices, in the order they open. */
+/** The muzzle slot's devices, in the order they are listed. */
 const MUZZLES = ['flashhider', 'suppressor', 'compensator'];
 
 /** Every sight's name, the guns' own ones too. */
@@ -87,11 +82,6 @@ const EFFECTS = {
   compensator: { recoilKick: 0.78, recoilSide: 0.7, adsTime: 1.05 }
 };
 
-export function attachmentsOpened(gun, from, to) {
-  return Object.keys(ATTACHMENTS).filter((id) => from < ATTACHMENTS[id].kills && ATTACHMENTS[id].kills <= to &&
-    SLOTS.some((slot) => choices(gun, slot).includes(id)));
-}
-
 const fit = (gun) => (Object.hasOwn(FITS, gun) ? FITS[gun] : null);
 
 export function choices(gun, slot) {
@@ -105,14 +95,13 @@ export function choices(gun, slot) {
 }
 
 export const fits = (gun, slot, id) => id === null || choices(gun, slot).includes(id);
-export const unlocked = (id, kills) => id === null || (Object.hasOwn(ATTACHMENTS, id) && kills >= ATTACHMENTS[id].kills);
 
-export function cleanPicks(gun, picks, kills) {
+export function cleanPicks(gun, picks) {
   const out = { sight: null, muzzle: null, mag: null, grip: null };
   if (!picks || typeof picks !== 'object') return out;
   for (const slot of SLOTS) {
     const id = Object.hasOwn(picks, slot) ? picks[slot] : null;
-    if (typeof id === 'string' && fits(gun, slot, id) && unlocked(id, kills)) out[slot] = id;
+    if (typeof id === 'string' && fits(gun, slot, id)) out[slot] = id;
   }
   return out;
 }

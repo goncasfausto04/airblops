@@ -29,7 +29,6 @@ import { drive } from './drive.js';
 import { banner, blind, crosshair, damage, death, deathTimer, flash, fps, hint, hitmarker, hud, initHud, killfeed, progress, scope, stun, toast } from './hud.js';
 import { drawMapPreview, initMap, minimap } from './map.js';
 import { results, resultsNote, scoreboard } from './menus.js';
-import { matchProgress, progressCard } from './progress.js';
 import { adminTag, isOpen, overlay, pointerHint, setScreen } from './screens.js';
 import { inventory, records, spectate, zombies, zombiesMode, zombiesPoints } from './zombies.js';
 
@@ -42,6 +41,6 @@ function init() {
 
 export const UI = {
   init, setScreen, overlay, isOpen, hud, fps, banner, toast, killfeed, hitmarker, damage, flash, blind, stun,
-  progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, matchProgress, progressCard, pointerHint, minimap, drawMapPreview,
+  progress, hint, crosshair, scope, death, deathTimer, scoreboard, results, resultsNote, pointerHint, minimap, drawMapPreview,
   zombiesMode, zombies, zombiesPoints, inventory, spectate, drive, records, adminTag
 };

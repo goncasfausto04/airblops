@@ -69,7 +69,7 @@ for (const map of only) {
       const own = (file) => import(performance.getEntriesByType('resource').map((e) => e.name).find((n) => new URL(n).pathname === file) || file);
       const { createRemotePlayer, animateRemotePlayer } = await own('/src/net/remote-players.js'), { Spectate } = await own('/src/zombies/spectate.js');
       S.admin.freeze = true; Horde.reset(); Zombies.admin.doors(); P.god = true;
-      const p = createRemotePlayer(S.three.scene, 'mate', { name: 'Ana', team: 'A', weaponId: 'm4a1', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, step: 0, hp: 100, lvl: 1, mode: 'zm', inMatch: true, dead: false, crouch: false, prone: false });
+      const p = createRemotePlayer(S.three.scene, 'mate', { name: 'Ana', team: 'A', weaponId: 'm4a1', x: 0, y: 0, z: 0, yaw: 0, pitch: 0, step: 0, hp: 100, mode: 'zm', inMatch: true, dead: false, crouch: false, prone: false });
       Net.peers.set('mate', p);
       Net.update = (dt) => { p.group.visible = true; animateRemotePlayer(p, dt); };   // (offline it does nothing)
       P.dead = true; P.respawnTimer = 1e9;

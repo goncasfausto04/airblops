@@ -126,21 +126,6 @@ test('kills: only after a recent hit, and each death uses its hits up', () => {
   assert.equal(says(s.b, 'a'), null, 'too long ago');
 });
 
-test('a match against real players is one the server saw, used up by one report', () => {
-  const s = scene();
-  const left = (key) => { let n = 0; while (n < 20 && s.referee.metPlayer(key)) n++; return n; };
-  assert.equal(left('stranger'), 1, 'not seen since the server started: maybe before');
-  assert.equal(left('stranger'), 0);
-  s.state(s.a);
-  assert.equal(left('key-a'), 2, 'this match, and one from before the server started');
-  s.state(s.a);
-  assert.equal(left('key-a'), 0, 'the same match does not count twice');
-  s.state(s.a, { inMatch: false });
-  s.clock.t += 30_000;
-  s.state(s.a);
-  assert.equal(left('key-a'), 1, 'the next one does');
-});
-
 test('runs: the time a round needs, and what a horde can give', () => {
   assert.ok(minRunSeconds(10) > 240 && minRunSeconds(10) < 480, `round 10: ${minRunSeconds(10)}`);
   assert.equal(judgeRun({ round: 30, score: 1, kills: 1 }, { seconds: 600 }), null);

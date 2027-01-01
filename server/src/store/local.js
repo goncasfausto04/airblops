@@ -14,34 +14,22 @@
  *   records(key) -> { kills, deaths, zombies: { round, score, kills, games } }
  *   leaderboards(limit) -> { zombies: [{ username, round, score, kills }], players: [{ username, kills, deaths }] }
  *                          admin accounts are left out (their own records() still has everything)
- * Progress (server/src/progress.js; clock: how far the time of the reported matches has run, ms; claimed: how many
- * of the recorded kills have been paid, null for progress saved before that was kept):
- *   progress(key) -> { xp, credits, guns, skins, clock, claimed }
- *   pay(key, reportId, apply) -> { progress, duplicate }, or null if apply(progress, kills) returned null (nothing is
- *                                kept; kills: the account's recorded kills of real players);
- *                                a report id already paid for this account changes nothing
- *   change(key, apply) -> the progress after apply(progress) (or as it was, if that returned null); one step, as pay is
  */
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
-import { emptyProgress, migrateProgress } from '../../../shared/progress.js';
 
 const emptyRecord = () => ({ kills: 0, deaths: 0, zmRound: 0, zmScore: 0, zmKills: 0, zmGames: 0 });
-/** Paid report ids are forgotten after this long (a client gives up on a report before then). */
-export const PAYMENT_DAYS = 90;
 /** Is run a better than the best so far (higher round, then more points)? */
 export const betterRun = (a, best) => a.round > best.round || (a.round === best.round && a.score > best.score);
 
 export function createLocalStore(file = null) {
-  let data = { nextId: 1, accounts: [], stats: {}, progress: {}, payments: {} };
+  let data = { nextId: 1, accounts: [], stats: {} };
   let loading = null;
 
   const load = () => (loading ??= (async () => {
     if (!file) return;
     try { data = JSON.parse(await readFile(file, 'utf8')); } catch (err) { if (err.code !== 'ENOENT') throw err; }
     data.stats ??= {};   // files written before records existed
-    data.progress ??= {};
-    data.payments ??= {};
   })());
 
   async function save() {
@@ -52,8 +40,6 @@ export function createLocalStore(file = null) {
   }
 
   const publicAccount = (a) => ({ id: a.id, username: a.username, passwordHash: a.passwordHash, admin: !!a.admin });
-  // (the defaults fill in what progress saved by an older server lacks; old gun ids move to the new ones)
-  const progressOf = (key) => migrateProgress({ ...emptyProgress(), clock: 0, claimed: data.progress[key] ? null : 0, ...data.progress[key] });
   const record = (key) => (data.stats[key] ??= emptyRecord());
   const nameOf = (key) => data.accounts.find((a) => a.key === key)?.username ?? key;
 
@@ -107,31 +93,6 @@ export function createLocalStore(file = null) {
         .sort((a, b) => b.kills - a.kills || b.kills / Math.max(1, b.deaths) - a.kills / Math.max(1, a.deaths)).slice(0, limit)
         .map((r) => ({ username: nameOf(r.key), kills: r.kills, deaths: r.deaths }));
       return { zombies, players };
-    },
-    async progress(key) {
-      await load();
-      return progressOf(key);
-    },
-    async pay(key, reportId, apply) {
-      await load();
-      const paid = (data.payments[key] ??= {}), now = Date.now();
-      const before = progressOf(key);
-      if (Object.hasOwn(paid, reportId)) return { progress: before, duplicate: true };
-      const after = apply(before, data.stats[key]?.kills ?? 0);
-      if (!after) return null;
-      for (const [id, at] of Object.entries(paid)) if (now - at > PAYMENT_DAYS * 86_400_000) delete paid[id];
-      paid[reportId] = now;
-      data.progress[key] = after;
-      await save();
-      return { progress: after, duplicate: false };
-    },
-    async change(key, apply) {
-      await load();
-      const before = progressOf(key), after = apply(before);
-      if (!after) return before;
-      data.progress[key] = after;
-      await save();
-      return after;
     },
     async close() {}
   };

@@ -23,10 +23,6 @@
  *        admin: the server says this account may open the admin panel (never stored in the browser)
  *   records(httpBase, token) -> Promise<{ username, me, zombies, players } | null>
  *   reportZombies(httpBase, token, { round, score, kills }) -> Promise<{ best, improved } | null>
- *   progress(httpBase, token, report?) -> Promise<{ ok, status, data }>   XP, level, credits, kills per gun; with a
- *        report (shared/progress.js), pay it first. status 0: no answer
- *   buySkin(httpBase, token, gun, skin) -> Promise<{ ok, status, data }>   data: { progress, bought }, or when the
- *        account can't have it (409) { error, message, progress }
  *   servers(httpBase, token) -> Promise<{ ok: true, servers } | { ok: false, expired }>   the server browser
  *   savedSession() -> { token, username } | null
  *   saveSession({ token, username }, remember), clearSession()
@@ -119,23 +115,6 @@ export async function reportZombies(httpBase, token, run) {
     return null;
   }
 }
-
-/** A request whose answer is the account's progress, also when the server says no and why. */
-async function progressPost(httpBase, path, body) {
-  try {
-    const res = await fetch(httpBase + path, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
-      cache: 'no-store', signal: AbortSignal.timeout(20_000)
-    });
-    const data = await res.json().catch(() => null);
-    return { ok: res.ok && !!data?.progress, status: res.status, data };
-  } catch {
-    return { ok: false, status: 0, data: null };
-  }
-}
-
-export const progress = (httpBase, token, report) => progressPost(httpBase, ACCOUNT_PATHS.progress, { token, report });
-export const buySkin = (httpBase, token, gun, skin) => progressPost(httpBase, ACCOUNT_PATHS.skin, { token, gun, skin });
 
 /** The open game servers. `expired` when the server no longer accepts the login. */
 export async function servers(httpBase, token) {

@@ -1,22 +1,21 @@
 /**
- * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): a guest sees
- * them all locked, kills with a gun open them on that gun one by one, they show on the Armoury's gun and in hand, the Edit loadout screen's chips
+ * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): every
+ * part that fits a gun is open to a guest and to a new account, they show on the Armoury's gun and in hand, the Edit loadout screen's chips
  * change them (and its Customize opens the Armoury on that gun, Back returning there), a free-for-all match
  * carries their numbers (the ACOG's zoom, the extended magazine, the suppressor), dying and pressing the
  * loadout key opens the loadout screen over the same match to change them, zombies leave them off, and
- * logging out takes them away. It also takes a picture of every gun with everything that fits on it.
+ * logging out goes back to the guest's own. It also takes a picture of every gun with everything that fits on it.
  *
  *   node ui/attachments.mjs [outdir] [width] [height]       defaults: tools/out/attachments 1280 720
  *
- * The account's kills per gun are written into the scratch file while the server is down. Exits 1 on a failure or page error.
+ * Exits 1 on a failure or page error.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { openGame, openGunClass, outDir, sleep } from '../lib/game.mjs';
-import { FITS, applyAttachments, attachmentsOpened } from '../../shared/attachments.js';
-import { gunKills } from '../../shared/progress.js';
+import { FITS, applyAttachments, choices } from '../../shared/attachments.js';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
 const dir = outDir('attachments', dirArg);
@@ -31,7 +30,6 @@ async function serve() {
   });
   for (let i = 0; i < 50; i++) { try { if ((await fetch(`${SERVER}/status`)).ok) break; } catch { await sleep(100); } }
 }
-const stop = async () => { server.kill(); await sleep(500); };
 process.on('exit', () => { server.kill(); fs.rmSync(scratch, { recursive: true, force: true }); });
 await serve();
 
@@ -43,7 +41,7 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
   const holo = applyAttachments(W, { sight: 'holo' }), comp = applyAttachments({ ...W, id: 'm4a1', isSniper: false }, { muzzle: 'compensator' });
   for (const id of ['m4a1', 'm249']) {
     const grip = applyAttachments({ ...W, id }, { grip: 'foregrip' });
-    check(grip.recoilKick === W.recoilKick * 0.85 && grip.moveMult === W.moveMult * 0.97 && attachmentsOpened(id, 29, 30).includes('foregrip'), id + ' foregrip unlock and trade-off');
+    check(grip.recoilKick === W.recoilKick * 0.85 && grip.moveMult === W.moveMult * 0.97 && choices(id, 'grip').includes('foregrip'), id + ' foregrip trade-off');
   }
   check(applyAttachments(W, { grip: 'foregrip' }) === W, 'no foregrip on the AWP');
   const fh = applyAttachments({ ...W, id: 'm4a1', isSniper: false }, { muzzle: 'flashhider' });
@@ -52,13 +50,11 @@ const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL
   check(comp.recoilKick < W.recoilKick && comp.adsTime > W.adsTime && comp.moveMult === W.moveMult, 'the compensator cuts kick and aims a little slower');
   check(['recoilKick', 'recoilSide', 'adsTime', 'moveMult', 'rangeEnd'].every((k) => fh[k] === W[k]), 'the flash hider changes no numbers (only the flash)');
 }
-check(attachmentsOpened('m4a1', 9, 10).join() === 'reddot' && attachmentsOpened('m4a1', 0, 200).length === 8 && attachmentsOpened('awp', 0, 15).includes('iron'),
-  'kills with a gun open its attachments one by one (the AWP\'s iron sights too)');
+check(choices('awp', 'sight').includes('iron'), 'the AWP takes iron sights too');
 for (const gun of ['usp', 'glock', 'fiveseven']) {
-  check(attachmentsOpened(gun, 0, 200).sort().join() === 'compensator,extmag,flashhider,reddot,suppressor', `${gun} opens all pistol parts`);
-  check(attachmentsOpened(gun, 24, 25).join() === 'suppressor', `${gun} earns its suppressor at 25 kills`);
+  const parts = ['sight', 'muzzle', 'mag', 'grip'].flatMap((slot) => choices(gun, slot)).filter(Boolean).sort().join();
+  check(parts === 'compensator,extmag,flashhider,reddot,suppressor', `${gun} takes every pistol part (${parts})`);
 }
-check(gunKills({ guns: { m4a1: [12, 3, 25, 0] } }, 'm4a1') === 14 && gunKills({ guns: {} }, 'm4a1') === 0, 'ten zombies count as one kill');
 
 const { browser, page, errors } = await openGame({ start: false, server: SERVER, width: +w, height: +h, admin: false });
 let n = 0;
@@ -77,47 +73,26 @@ const gunMeshes = () => page.evaluate(() => {
   g?.traverseVisible((o) => { if (o.isMesh) c += (o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count) / 3; });
   return c;
 });
-async function grant(kills) {
-  await stop();
-  const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const guns = Object.fromEntries(Object.entries(kills).map(([gun, n]) => [gun, [n, 0, 0, 0]]));
-  data.progress.ana_teste = { ...data.progress.ana_teste, guns };
-  fs.writeFileSync(file, JSON.stringify(data));
-  await serve();
-  await page.evaluate(() => window.airblops.Progress.refresh()); await sleep(700);
-}
-
-// A guest: the tab is there, everything locked
+// A guest: the tab is there and everything is open
 await page.keyboard.press('3'); await sleep(2500);
 await click('#arm-tabs [data-v="parts"]');
 check(await page.evaluate(() => document.querySelector('.arm-panel').dataset.tab) === 'parts', 'the Attachments tab opens');
-check(await stateOf('sight', '') === 'on' && await stateOf('sight', 'reddot') === 'guest' && await stateOf('muzzle', 'suppressor') === 'guest', 'a guest has the gun as it came');
-await part('sight', 'acog');
-check(/Log in/.test(await text('arm-part-desc')) && await stateOf('sight', '') === 'on', `clicking a locked one only describes it ("${await text('arm-part-desc')}")`);
+check(await stateOf('sight', '') === 'on' && await stateOf('sight', 'reddot') === '' && await stateOf('muzzle', 'suppressor') === '', 'a guest starts with the gun as it came');
+await part('sight', 'holo');
+check(await stateOf('sight', 'holo') === 'on' && await stateOf('sight', '') === '' && /1 attachment/.test(await text('arm-guns')), `one click puts a part on ("${await text('arm-part-desc')}")`);
 await shot('guest');
 
-// An account: no kills, then kills with the M4A1 open its parts (and only its)
+// A new account: its own guns, everything open at once
 await page.evaluate(() => document.getElementById('btn-login').click()); await sleep(400);
 await page.evaluate(() => [...document.querySelectorAll('#login button')].find((b) => /create/i.test(b.textContent) && b.id !== 'login-submit')?.click());
 await sleep(300);
 await page.type('#acc-username', 'Ana_Teste');
 for (const id of ['password', 'confirm']) await page.type(`#acc-${id}`, PASS);
 await click('#login-submit', 2500);
-check(await screen() === 'armoury' && await stateOf('sight', 'reddot') === 'locked', `no kills: locked (${await stateOf('sight', 'reddot')})`);
+check(await screen() === 'armoury' && await stateOf('sight', '') === 'on' && !/attachment/.test(await text('arm-guns')), 'a new account starts with plain guns');
 const plainCount = await gunMeshes();
-await grant({ m4a1: 10 });
-check(await stateOf('sight', 'reddot') === 'open' && await stateOf('muzzle', 'flashhider') === 'open' && await stateOf('muzzle', 'suppressor') === 'locked',
-  '10 kills with the M4A1 open its flash hider and red dot');
-await part('muzzle', 'suppressor');
-check(/25 kills with the M4A1 \(10 so far\)/.test(await text('arm-part-desc')), `a locked one says how many kills it needs ("${await text('arm-part-desc')}")`);
-await pick('mp5k');
-check(await stateOf('sight', 'reddot') === 'locked', 'the MP5K\'s red dot stays locked');
-await pick('m4a1');
-await part('sight', 'reddot');
-check(await stateOf('sight', 'reddot') === 'on' && /1 attachment/.test(await text('arm-guns')), 'it goes on, and the list says so');
-await grant(Object.fromEntries(Object.keys(FITS).map((gun) => [gun, 110])));
 await part('muzzle', 'suppressor'); await part('mag', 'extmag'); await part('sight', 'acog');
-check(await stateOf('sight', 'acog') === 'on' && /3 attachments/.test(await text('arm-guns')), '110 kills: ACOG, suppressor and long magazine on');
+check(await stateOf('sight', 'acog') === 'on' && /3 attachments/.test(await text('arm-guns')), 'ACOG, suppressor and long magazine go straight on');
 check(await gunMeshes() > plainCount, `the Armoury's gun shows them (${plainCount} -> ${await gunMeshes()} triangles)`);
 check(/magazine 30 → 45/i.test(await text('arm-part-desc')) || /zoom/i.test(await text('arm-part-desc')), `the description gives the numbers ("${await text('arm-part-desc')}")`);
 await part('grip', 'foregrip');
@@ -167,7 +142,7 @@ await row('primary');
 check(await screen() === 'edit' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true' && await pressed('grip', 'foregrip') === 'true', `the Edit loadout screen shows what is on the M4A1 (acog ${await pressed('sight', 'acog')})`);
 await shot('loadout_card');
 await click(chip('sight', ''), 600);
-check(await pressed('sight', '') === 'true' && await page.evaluate(() => Object.values(JSON.parse(localStorage.getItem('airblops.attachments'))).every((a) => !a.m4a1?.sight)), 'a chip puts the gun\'s own sight back');
+check(await pressed('sight', '') === 'true' && await page.evaluate(() => !JSON.parse(localStorage.getItem('airblops.attachments')).ana_teste.m4a1.sight), 'a chip puts the gun\'s own sight back');
 await click(chip('sight', 'acog'), 600);
 check(await pressed('sight', 'acog') === 'true', 'and the ACOG on again');
 await row('secondary'); await click('#edit-detail .cd-custom[data-gun="usp"]', 1500);
@@ -254,15 +229,15 @@ check(await page.evaluate(() => window.airblops.S.game.mode === 'ZM' && [1, 2].e
 await page.evaluate(() => window.airblops.Match.leave()); await sleep(1200);
 await page.evaluate(() => { window.airblops.Config.profile.mode = 'FFA'; });
 
-// Logging out takes them away
+// Logging out goes back to what the guest had on
 await home(); await page.keyboard.press('3'); await sleep(2000);
 await click('#btn-logout', 1200);
-await click('#arm-tabs [data-v="parts"]');
-check(!/attachment/.test(await text('arm-guns')) && await stateOf('sight', '') === 'on', 'logged out: no attachments');
+await pick('m4a1'); await click('#arm-tabs [data-v="parts"]');
+check((await text('arm-guns')).match(/attachment/g)?.length === 1 && await stateOf('sight', 'holo') === 'on' && await stateOf('muzzle', '') === 'on', "logged out: the guest's own holo, and nothing of the account's");
 await home(); await click('#play-sp', 700); await click('#mode-mp', 2500); await row('primary');
-check(await page.evaluate((sel) => document.querySelector(sel)?.dataset.state, chip('sight', 'acog')) === 'guest' && await pressed('sight', '') === 'true', 'the Edit loadout screen: a guest sees them locked');
+check(await pressed('sight', 'holo') === 'true', "the Edit loadout screen shows the guest's own too");
 await click(chip('sight', 'acog'), 500);
-check(await pressed('sight', '') === 'true', 'and clicking one changes nothing');
+check(await pressed('sight', 'acog') === 'true', 'and a guest changes it there');
 await shot('loadout_card_guest');
 
 const real = errors.filter((e) => !e.includes(String(PORT)) && !/NetworkError|Cross-Origin/.test(e));

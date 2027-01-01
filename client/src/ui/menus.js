@@ -14,12 +14,11 @@ const finished = (r) => r.place !== undefined && hasWon(r.gg);
 const placeOf = (r) => (finished(r) ? 'Finished' : `${r.place + 1} / ${GUNGAME.count}`);
 const stepGun = (r) => Config.WEAPONS[S.game.gg && gunAt(S.game.gg.order, r.place)]?.name ?? r.weapon;
 
-/** Table rows: the first column is the name (with the account's level, if it has one), `cols` produce the rest. */
+/** Table rows: the first column is the name, `cols` produce the rest. */
 function rowsHtml(rows, cols) {
   return rows.map((r) => {
     const cells = cols.map((c) => `<td>${U.esc(c(r))}</td>`).join('');
-    const lvl = r.level ? `<span class="sb-lvl" title="Level ${r.level}">${r.level}</span>` : '';
-    return `<tr class="${r.me ? 'me' : ''}${finished(r) ? ' won' : ''}"><td>${lvl}${U.esc(r.name)}</td>${cells}</tr>`;
+    return `<tr class="${r.me ? 'me' : ''}${finished(r) ? ' won' : ''}"><td>${U.esc(r.name)}</td>${cells}</tr>`;
   }).join('');
 }
 

@@ -6,7 +6,9 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2026-12-31', title: 'Eight new guns, new grenades, custom loadouts and new zombies', notes: [
+  { date: '2026-12-31', title: 'Everything unlocked, eight new guns, new grenades and custom loadouts', notes: [
+    'Everything is open to everyone, for free: every gun, attachment and skin, gold and diamond too, even without an account. Levels, XP and credits are gone for now.',
+    'Your account still keeps your records: kills and deaths against real players, and your best zombies run, both on the leaderboards.',
     'New rifles: the G3, a hard-hitting battle rifle with 20 rounds and a heavy kick, and the SCAR-H, which hits harder than the M4A1 and is lighter and quicker to aim than the G3.',
     'New sniper rifle: the Kar98k, a bolt-action with a 4x sight. One shot to the chest kills at any distance; with a suppressor, only up close.',
     'New submachine guns: the UMP45, slow and hard-hitting, kills in three shots up close. The PP-Bizon has 64 rounds in a drum under the barrel, so you\'ll hardly ever need to reload.',
@@ -22,11 +24,9 @@ export const PATCH_NOTES = [
     'Free-for-all: the six classes are gone. Make up to five loadouts of your own: main gun, pistol, perk, body type and three of the four killstreak rewards. Give each one a name.',
     'Everyone starts with the A320 Striker, and it can be changed too. Press New loadout to copy the one selected.',
     'Edit loadout has its own screen: see each gun, perk, body and reward up close, compare it with what you have, and click to put it in. Main guns are sorted by class: assault rifles, SMGs, LMGs, sniper rifles and shotguns.',
-    'Every gun, perk and body type is open from level 1. Attachments still open with kills, and skins are still bought.',
     'Four body types: Light, Regular, Sturdy and Heavy. The more health, the slower you run.',
     'If you pick frags you carry 2, or 3 with the Danger close perk.',
     'Change your loadout from the pause menu, or with M while you are dead. It comes with your next spawn.',
-    'Every fifth level now pays 500 credits more.',
     'Loadouts are saved in this browser, so for now they don\'t follow you to another computer.',
     'Zombies have new bodies: torn clothes, hi-vis vests, bare ribs and swollen bellies instead of boxes. Each walks its own way: some limp, some drag an arm, and the fast ones flail or sprint with their claws out.',
     'Zombies react to where you hit them, stumble from heavy hits, and fall in different ways: thrown back by a blast, onto their knees, or diving forward when you stop one at a run.',

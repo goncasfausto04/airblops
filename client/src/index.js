@@ -23,7 +23,7 @@
  *   ui/          DOM: HUD, menus, scoreboard, minimap; fonts.js registers the display face
  *   player/      local player (movement, camera, gunplay) and first-person viewmodel
  *   match/       match flow, scoring, spawns, killstreaks, explosions; arena 1v1's rounds (arena.js);
- *                XP, levels and credits (progress.js), your guns' skins (armoury.js)
+ *                your guns' skins and attachments (armoury.js)
  *   zombies/     co-op zombies mode: rules, horde (host simulation and mirror; climbs to
  *                campers), instanced zombie models, stations (racks, crate, perks, bench,
  *                debris), power-ups, and places/ (where all that goes on each map)
@@ -65,7 +65,6 @@ import { Effects } from './effects/effects.js';
 import { BombCar } from './match/bomb-car.js';
 import { Match } from './match/match.js';
 import { Loadouts } from './match/my-loadouts.js';
-import { Progress } from './match/progress.js';
 import { Net } from './net/net.js';
 import { Player } from './player/player.js';
 import { World } from './world/index.js';
@@ -75,6 +74,6 @@ import { Zombies } from './zombies/index.js';
 Main.boot().then(() => {
   // Debug handle for the browser console and automated tests, there once the menu is: open the page with ?debug
   if (new URLSearchParams(location.search).has('debug')) {
-    window.airblops = { S, Config, World, Bots, BotSync, BombCar, Effects, Net, Match, Loadouts, Player, Progress, Zombies, Horde, Sfx, Announcer };
+    window.airblops = { S, Config, World, Bots, BotSync, BombCar, Effects, Net, Match, Loadouts, Player, Zombies, Horde, Sfx, Announcer };
   }
 });

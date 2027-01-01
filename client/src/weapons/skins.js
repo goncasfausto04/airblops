@@ -1,6 +1,5 @@
 /**
- * How weapon skins look: patterns drawn per pixel over a gun's painted parts (names, levels and prices are in
- * shared/skins.js).
+ * How weapon skins look: patterns drawn per pixel over a gun's painted parts (names are in shared/skins.js).
  *
  *   paintOf(gun, mesh)                        'hard' (metal) | 'soft' (polymer): this mesh takes the paint; null: it stays
  *                                             as it is (sights, bores, glass, rubber, fabric, small steel parts)

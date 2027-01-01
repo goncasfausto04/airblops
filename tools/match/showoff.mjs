@@ -4,16 +4,15 @@
  *
  *   node match/showoff.mjs [outdir]     pictures in tools/out/showoff
  *
- * Ana (level 10, gold earned with the M4A1, a red dot and a suppressor on it) and Rui (level 3) join the same server.
- * Rui's game must have Ana's level and look on her avatar, her M4A1 painted gold with the red dot on it, her level in
- * the tag over her head and on the scoreboard; Ana must see Rui's level, and no skin on his gun. Then Ana takes the
- * skin off (her gun as at a respawn) and Rui's copy of her gun goes back to its own finish. Exits 1 on a failure or page error.
+ * Ana (a gold M4A1 with a red dot, a suppressor and a foregrip) and Rui (his guns as they came) join the same server.
+ * Rui's game must have Ana's look on her avatar, her M4A1 painted gold with the red dot on it, and her name alone on
+ * the scoreboard; Ana must see no skin on Rui's gun. Then Ana takes the skin off (her gun as at a respawn) and Rui's
+ * copy of her gun goes back to its own finish. Exits 1 on a failure or page error.
  */
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { xpToReach } from '../../shared/progress.js';
 import { openGame, outDir, sleep } from '../lib/game.mjs';
 
 const dir = outDir('showoff', process.argv[2]);
@@ -46,23 +45,13 @@ async function player(name) {
 }
 const a = await player('Ana_Teste'), b = await player('Rui_Teste');
 
-// Their progress, written on the server while it is stopped
-server.kill(); await sleep(500);
-const data = JSON.parse(fs.readFileSync(file, 'utf8'));
-data.progress.ana_teste = { ...data.progress.ana_teste, xp: xpToReach(10), credits: 0, guns: { m4a1: [150, 30, 0, 0] } };
-data.progress.rui_teste = { ...data.progress.rui_teste, xp: xpToReach(3), credits: 0, guns: {} };
-fs.writeFileSync(file, JSON.stringify(data));
-await serve();
-for (const p of [a, b]) await p.get(async () => { await window.airblops.Progress.refresh(); });
-await sleep(600);
-
 // (straight into this browser's storage and a reload: an imported Armoury would be a second copy of the module)
 await a.get(() => {
   localStorage.setItem('airblops.armoury', JSON.stringify({ ana_teste: { m4a1: 'gold' } }));
   localStorage.setItem('airblops.attachments', JSON.stringify({ ana_teste: { m4a1: { sight: 'reddot', muzzle: 'suppressor', mag: null, grip: 'foregrip' } } }));
 });
 await a.page.reload({ waitUntil: 'load' });
-await a.page.waitForFunction(() => window.airblops?.World && window.airblops.Net.username() && window.airblops.Progress.current(), { timeout: 30000 });
+await a.page.waitForFunction(() => window.airblops?.World && window.airblops.Net.username(), { timeout: 30000 });
 await sleep(1500);
 const dressed = await a.get(() => window.airblops.Net.username());
 check(dressed === 'Ana_Teste', `Ana is still logged in after the reload (${dressed})`);
@@ -78,7 +67,7 @@ const menu = async (p, open) => {
 await menu(a, true);
 await menu(b, false);
 
-/** What this page knows of the other player: level, look and the skins painted on the avatar's meshes. */
+/** What this page knows of the other player: look and the skins painted on the avatar's meshes. */
 const other = (p) => p.get(() => {
   const peer = window.airblops.Net.matchPeers()[0];
   if (!peer) return null;
@@ -87,18 +76,17 @@ const other = (p) => p.get(() => {
     const s = o.isMesh && o.material?.userData?.skin; if (s) skins.add(`${s.gun}:${s.skin}`);
     if (/reddot|red dot/i.test(o.name || '')) sights.add(o.name);
   });
-  return { level: peer.level, look: peer.look, lookKey: peer.lookKey, gun: peer.weaponId, skins: [...skins].join(' '), parts: [...sights].length };
+  return { look: peer.look, lookKey: peer.lookKey, gun: peer.weaponId, skins: [...skins].join(' '), parts: [...sights].length };
 });
 const until = async (p, fn, ms = 15000) => { const end = Date.now() + ms; let s; do { s = await other(p); if (s && fn(s)) return s; await sleep(200); } while (Date.now() < end); return s; };
 
-let seen = await until(b, (s) => s.level === 10 && s.look?.skin === 'gold');
-check(seen?.level === 10, `Rui sees Ana at level 10 (${seen?.level})`);
-check(seen?.gun === 'm4a1' && seen.look?.skin === 'gold' && seen.look?.sight === 'reddot' && seen.look?.muzzle === 'suppressor' && seen.look?.grip === 'foregrip', `and her look: ${JSON.stringify(seen?.look)}`);
+let seen = await until(b, (s) => s.look?.skin === 'gold');
+check(seen?.gun === 'm4a1' && seen.look?.skin === 'gold' && seen.look?.sight === 'reddot' && seen.look?.muzzle === 'suppressor' && seen.look?.grip === 'foregrip', `Rui has Ana's look: ${JSON.stringify(seen?.look)}`);
 const mine = await a.get(() => JSON.stringify(window.airblops.S.player.slots[1].look));
 check(/"skin":"gold".*"sight":"reddot"/.test(mine), `Ana's own gun has them (${mine})`);
 check(/m4a1:gold/.test(seen?.skins || ''), `her avatar's M4A1 is painted gold (${seen?.skins})`);
-const back = await until(a, (s) => s.level === 3);
-check(back?.level === 3 && !back.look?.skin && back.skins === '', `Ana sees Rui at level 3, his gun as it came (${JSON.stringify(back)})`);
+const back = await until(a, (s) => s.gun === 'm4a1');
+check(back && !back.look?.skin && back.skins === '', `Ana sees Rui's gun as it came (${JSON.stringify(back)})`);
 
 // Rui walks up to Ana and looks at her
 await b.get(() => {
@@ -111,14 +99,13 @@ await a.get(() => { window.airblops.S.player.frozen = true; });
 await sleep(800);
 await b.shot('1-ana-seen-by-rui');
 
-// The scoreboard: the level beside each name
-const levels = (p) => p.get(async () => {
+// The scoreboard: the first column is the name and nothing else (no level beside it)
+const names = await b.get(async () => {
   const { scoreboard } = await import('/src/ui/menus.js');
   scoreboard(true, window.airblops.Match.scoreboard());
-  return [...document.querySelectorAll('#scoreboard .sb-lvl')].map((e) => e.textContent).sort().join(' ');
+  return [...document.querySelectorAll('#scoreboard tr td:first-child')].map((e) => e.innerText.trim());
 });
-const sb = await levels(b);
-check(/10/.test(sb) && /3/.test(sb), `Rui's scoreboard shows both levels (${sb})`);
+check(names.includes('Ana_Teste'), `Rui's scoreboard has Ana's name alone (${names.join(', ')})`);
 await b.shot('2-scoreboard');
 await b.get(async () => { const { scoreboard } = await import('/src/ui/menus.js'); scoreboard(false); });
 

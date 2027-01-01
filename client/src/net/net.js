@@ -44,8 +44,6 @@
  *   beginRun()     a zombies run begins: asks the server for the ticket the run is reported with (keeps
  *                  trying for some minutes: it may be asleep)
  *   reportZombies({ round, score, kills }) -> Promise<{ best, improved } | { refused } | null>
- *   progress(report?) -> Promise<{ ok, status, data }>   the account's progress; match/progress.js is what uses it
- *   buySkin(gun, skin) -> Promise<{ ok, status, data }>   the same, after buying a skin
  *   Accounts (online only; see account.js)
  *   wake() -> Promise<status>  start waking the server (idempotent; call it early)
  *   awake() -> has it answered?   wakeStarted() -> performance.now() of the first wake()
@@ -57,9 +55,7 @@
  *   resume() -> Promise<'ok' | 'none' | 'expired'>   check it with the server
  *   logout(), username() -> name of the logged-in account | null
  *   admin() -> may open the admin panel: the logged-in account's flag (the server's word, from the database).
- *   openAll() -> every skin and attachment open: an admin account, no server, or the dev server (unless ?admin=0)
  *              The dev server (npm run dev) says yes to everyone, logged in or not; ?admin=0 there asks the account
- *   sessionChecked() -> the server has answered for the login (its admin flag is known)
  * ========================================================================== */
 import * as THREE from 'three';
 import { ERROR, MSG } from '@shared/protocol.js';
@@ -70,7 +66,6 @@ import { S } from '../core/state.js';
 import { U } from '../core/utils.js';
 import { Armoury } from '../match/armoury.js';
 import { GunGame } from '../match/gungame.js';
-import { Progress } from '../match/progress.js';
 import { World } from '../world/index.js';
 import * as Account from './account.js';
 import { animateRemotePlayer, applyState, createRemotePlayer, removeRemotePlayer } from './remote-players.js';
@@ -84,7 +79,7 @@ const AVATAR_TIMEOUT = 6;
 
 let transport = null;
 const baseUrl = serverUrl();
-/** Testing on the dev server: always an admin, with every skin and attachment open (?admin=0 turns both off).
+/** Testing on the dev server: always an admin (?admin=0 turns it off).
  * Production builds drop this: DEV is false there. */
 const LOCAL_ADMIN = import.meta.env.DEV && new URLSearchParams(location.search).get('admin') !== '0';
 let session = null;          // { token, username, admin } while logged in (admin from the server, never saved)
@@ -309,23 +304,22 @@ function send(msg) {
   if (target) transport.send(msg);
 }
 
-/** What others see of us: the look of the weapon in `slot` and the level, read again every 2 s or when the weapon changes (not per snapshot). */
+/** What others see of us: the look of the weapon in `slot`, read again every 2 s or when the weapon changes (not per snapshot). */
 let shown = null;
 function showing(slot) {
   const t = U.now(), id = slot ? slot.id : 'm4a1', mk2 = !!(slot?.look ? slot.look.mk2 : slot?.up);   // (as Player equips it)
   if (!shown || shown.id !== id || shown.mk2 !== mk2 || t - shown.at > 2) {
     const look = slot?.look || Armoury.look(id);
-    shown = { id, mk2, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '', grip: look?.grip || '',
-      lvl: session ? Progress.current()?.level ?? 0 : 0 };
+    shown = { id, mk2, at: t, skin: look?.skin || '', sight: look?.sight || '', muzzle: look?.muzzle || '', mag: look?.mag || '', grip: look?.grip || '' };
   }
   return shown;
 }
 
-/** Our state snapshot (position, aim, stance, mode, score, the weapon in hand and its look, the level). */
+/** Our state snapshot (position, aim, stance, mode, score, the weapon in hand and its look). */
 function sendState() {
-  const player = S.player, { id: weaponId, skin, sight, muzzle, mag, grip, mk2, lvl } = showing(player.slots[player.activeSlot]);
+  const player = S.player, { id: weaponId, skin, sight, muzzle, mag, grip, mk2 } = showing(player.slots[player.activeSlot]);
   send({
-    type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, mk2, lvl,
+    type: MSG.STATE, name: player.name, team: player.team, weaponId, skin, sight, muzzle, mag, grip, mk2,
     x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch,
     crouch: !!player.crouching, prone: !!player.prone, step: player.stepCount & 255, lean: Math.round((player.leanAmt || 0) * 100) / 100, dead: player.dead, inMatch: S.game.phase === 'playing' || S.game.phase === 'ending',
     mode: modeKey(), down: !!player.down, hp: Math.max(0, Math.ceil(player.hp)),
@@ -366,16 +360,6 @@ async function beginRun() {
 }
 const reportZombies = (run) => (session && baseUrl ? Account.reportZombies(http(), session.token, { ...run, ticket: runTicket }) : Promise.resolve(null));
 
-async function accountCall(call, ...args) {
-  if (!session || !baseUrl) return { ok: false, status: 401, data: null };
-  const { token } = session;
-  const r = await call(http(), token, ...args);
-  if (r.status === 401 && session && session.token === token) expire();
-  return r;
-}
-const progress = (report) => accountCall(Account.progress, report);
-const buySkin = (gun, skin) => accountCall(Account.buySkin, gun, skin);
-
 /** Avatars of the players in a match of our mode. */
 const matchPeers = () => [...peers.values()].filter((p) => p.inMatch && sameMode(p));
 /** Send our state right away (a match just ended or we left it). */
@@ -387,13 +371,8 @@ export const Net = {
   signup, login, restore, resume, logout,
   username: () => (session ? session.username : null),
   admin: () => LOCAL_ADMIN || !!session?.admin,
-  /** Every skin and attachment open: an admin account (the server's word), a build without a server,
-   * or the dev server (unless ?admin=0). */
-  openAll: () => LOCAL_ADMIN || !baseUrl || !!session?.admin,
-  /** The server has answered for this login (so openAll() is final); false while a saved one waits for resume(). */
-  sessionChecked: () => !!session && session.admin !== undefined,
   selfId: () => (target && transport ? transport.selfId() : null),
-  records, beginRun, reportZombies, progress, buySkin,
+  records, beginRun, reportZombies,
   inServer: () => !!target,
   server: () => (target ? serverInfo : null),
   code: () => (target && serverInfo ? serverInfo.id : null),

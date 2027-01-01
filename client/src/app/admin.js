@@ -13,7 +13,7 @@
  *   Free-for-all: kill every bot
  *   Zombies: points, kill every zombie, every perk, open every door, go down, start a round (host),
  *           drop a power-up (Zombies.admin)
- * Each one marks the match as cheated: a zombies run isn't saved to the records, and no match pays XP.
+ * Each one marks the match as cheated: a zombies run isn't saved to the records.
  *
  * API
  *   wireAdmin()        once, after the menus are wired

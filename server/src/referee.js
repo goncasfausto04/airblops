@@ -3,7 +3,7 @@
  * The shooter's browser still decides its hits; the server refuses the ones that can't have happened.
  *
  *   createReferee({ now })
- *     .state(client, msg)      every `state`: remembers it, and who has been in a match with whom
+ *     .state(client, msg)      every `state`: remembers it, and which zombies game the account is in
  *     .hit(client, msg)        a `hit` to relay (its damage cut to the weapon's), or null to drop it: both have to be
  *                              playing the same match, the sender alive (or only just dead), the weapon known in that
  *                              mode and within its fire rate, a knife close by
@@ -11,12 +11,10 @@
  *                              relayed in the last moments (each death uses its hits up); otherwise null
  *     .horde(client, msg)      every `zstate`: round 0 after a later one means a new game
  *     .run(key)                { seconds, players } of the zombies game this account is in or has just left, or null
- *     .metPlayer(key)          may this account's next match count as one against real players? Uses one match up
  *
  * What it can't see: a bot that aims, walls seen through, positions made up, two accounts that let each other win.
  * The limits lean towards the player: a refused honest hit is worse than a cheater at the very top of what is possible.
- * Everything is in memory. After a restart metPlayer() gives each account one match, since it may have been
- * playing before.
+ * Everything is in memory.
  */
 import { HIT_LIMITS } from './hit-limits.js';
 import { log } from './log.js';
@@ -34,16 +32,12 @@ const BUNCHED_SECONDS = 1.5;
 const KILL_MS = 5000;
 /** A run is reported when it ends, over HTTP: what the room knew is kept this long after the player's last state. */
 const RUN_KEPT_MS = 120_000;
-/** Matches against real players held for reports still on their way, and the shortest time between two of them. */
-const MET_MAX = 5, MET_GAP_MS = 20_000;
 const LOG_GAP_MS = 60_000;
-const FORGET_MS = 24 * 3600_000;
 
 const ROOM_STATE_MODE = { ffa: 'mp', gg: 'gg', ar: 'ar', zm: 'zm' };
 
 export function createReferee({ now = Date.now } = {}) {
-  const infos = new WeakMap();   // client -> { room, last, diedAt, met, buckets, hurtBy, loggedAt }
-  const met = new Map();         // account key -> { matches, at }
+  const infos = new WeakMap();   // client -> { room, last, diedAt, buckets, hurtBy, loggedAt }
   const runs = new Map();        // account key -> { game, at }
   const games = new WeakMap();   // zombies room -> { startedAt, round, players }
 
@@ -51,7 +45,7 @@ export function createReferee({ now = Date.now } = {}) {
   function info(client) {
     let i = infos.get(client);
     if (!i || i.room !== client.room) {
-      i = { room: client.room, last: null, diedAt: 0, met: false, buckets: new Map(), hurtBy: new Map(), loggedAt: i?.loggedAt ?? -Infinity };
+      i = { room: client.room, last: null, diedAt: 0, buckets: new Map(), hurtBy: new Map(), loggedAt: i?.loggedAt ?? -Infinity };
       infos.set(client, i);
     }
     return i;
@@ -70,19 +64,9 @@ export function createReferee({ now = Date.now } = {}) {
     const i = info(client), t = now(), { room } = client;
     if (msg.dead && !i.last?.dead) i.diedAt = t;
     i.last = msg;
-    if (!msg.inMatch) { i.met = false; return; }
-    if (!playing(client)) return;
-    if (room.mode === 'zm') {
-      runs.set(client.key, { game: gameOf(room), at: t });
-      prune(runs, RUN_KEPT_MS);
-    } else if (!i.met) {
-      const m = met.get(client.key);
-      if (m && t - m.at < MET_GAP_MS) return;
-      if (![...room.members.values()].some((o) => o !== client && o.key !== client.key && playing(o))) return;
-      i.met = true;
-      met.set(client.key, { matches: Math.min(MET_MAX, (m?.matches ?? 1) + 1), at: t });
-      prune(met, FORGET_MS);
-    }
+    if (room.mode !== 'zm' || !playing(client)) return;
+    runs.set(client.key, { game: gameOf(room), at: t });
+    prune(runs, RUN_KEPT_MS);
   }
 
   function refusal(client, target, msg) {
@@ -138,12 +122,5 @@ export function createReferee({ now = Date.now } = {}) {
     return r && t - r.at <= RUN_KEPT_MS ? { seconds: (t - r.game.startedAt) / 1000, players: r.game.players } : null;
   }
 
-  function metPlayer(key) {
-    const m = met.get(key) ?? { matches: 1, at: -Infinity };
-    if (m.matches < 1) return false;
-    met.set(key, { ...m, matches: m.matches - 1 });
-    return true;
-  }
-
-  return { state, hit, kill, horde, run, metPlayer };
+  return { state, hit, kill, horde, run };
 }

@@ -10,7 +10,7 @@
  * set it up in the Armoury (skin and attachments, from state; only what is real and
  * fits is shown), with the Mk II engraving if it is overhauled; a switch of either rebuilds the character, since its arms are baked
  * round the gun's grips (well under 1 ms: even a quick stab shows the knife). A knife's
- * stab (`swingT` set to 0 by Net) moves the arm. The name tag carries the account's level (state.lvl).
+ * stab (`swingT` set to 0 by Net) moves the arm.
  */
 import * as THREE from 'three';
 import { SLOTS, fits } from '@shared/attachments.js';
@@ -24,20 +24,14 @@ import { U } from '../core/utils.js';
 import { Weapons } from '../weapons/index.js';
 import { isMk2 } from '../weapons/skins.js';
 
-/** Floating callsign above the avatar, with the level in a box on its left (lvl 0: no account, no box). */
-function makeNameSprite(text, color, lvl = 0) {
+/** Floating callsign above the avatar. */
+function makeNameSprite(text, color) {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const ctx = c.getContext('2d');
   ctx.fillStyle = 'rgba(12, 14, 17, 0.78)'; ctx.fillRect(16, 12, 224, 40);
   ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(16, 12, 224, 40);
-  const left = lvl ? 58 : 16;
-  if (lvl) {
-    ctx.fillStyle = color; ctx.fillRect(16, 12, 42, 40);
-    ctx.fillStyle = '#0c0e11'; ctx.font = '700 22px system-ui, sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(String(lvl), 37, 40, 36);
-  }
   ctx.fillStyle = '#eceef0'; ctx.font = '600 24px system-ui, sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText(text, (left + 240) / 2, 40, 240 - left - 12);
+  ctx.fillText(text, 128, 40, 212);
   const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding;
   const spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false }));
   spr.scale.set(1.55, 0.39, 1); spr.position.y = 2.15;
@@ -88,8 +82,8 @@ export function createRemotePlayer(scene, id, state) {
   const weaponId = avatarWeapon(state.weaponId), look = avatarLook(weaponId, state);
   const pos = new THREE.Vector3(state.x, state.y, state.z);
   const p = {
-    id, name: state.name, team: state.team, weaponId, look, lookKey: Weapons.lookKey(look), level: state.lvl || 0,
-    group: null, rig: null, hitMeshes: [], sprite: makeNameSprite(state.name, tagColor(state.mode), state.lvl),
+    id, name: state.name, team: state.team, weaponId, look, lookKey: Weapons.lookKey(look),
+    group: null, rig: null, hitMeshes: [], sprite: makeNameSprite(state.name, tagColor(state.mode)),
     pos, targetPos: pos.clone(), vel: new THREE.Vector3(),
     yaw: state.yaw, targetYaw: state.yaw, pitch: 0, crouch: state.crouch ? 1 : 0, prone: state.prone, step: state.step, lastStep: state.step, lean: 0, targetLean: 0,
     pose: {}, swingT: SWING, dead: state.dead, deathT: 0, lastSeen: U.now(), kills: 0, deaths: 0,
@@ -115,14 +109,14 @@ export function applyState(p, s) {
   p.targetYaw = s.yaw; p.pitch = s.pitch; p.crouch = s.crouch ? 1 : 0; p.prone = s.prone; p.step = s.step; p.targetLean = s.lean || 0;
   if ((s.dead || s.down) && !(p.dead || p.down)) p.deathT = 0;
   p.dead = s.dead; p.down = s.down; p.team = s.team;
-  if (s.name !== p.name || (s.lvl || 0) !== p.level || s.mode !== p.mode) {   // a new tag (rare: a level up, a mode change)
-    const old = p.sprite, fresh = makeNameSprite(s.name, tagColor(s.mode), s.lvl);
+  if (s.name !== p.name || s.mode !== p.mode) {   // a new tag (rare: a mode change)
+    const old = p.sprite, fresh = makeNameSprite(s.name, tagColor(s.mode));
     fresh.position.copy(old.position); fresh.scale.copy(old.scale); fresh.visible = old.visible;
     old.parent?.add(fresh); old.parent?.remove(old);
     old.material.map.dispose(); old.material.dispose();
     p.sprite = fresh;
   }
-  p.name = s.name; p.level = s.lvl || 0;
+  p.name = s.name;
   p.kills = s.kills; p.deaths = s.deaths; p.score = s.score;
   p.mode = s.mode; p.inMatch = s.inMatch; p.hp = s.hp;
   const w = avatarWeapon(s.weaponId), look = avatarLook(w, s), key = Weapons.lookKey(look);

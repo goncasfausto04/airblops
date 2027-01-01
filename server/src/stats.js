@@ -7,7 +7,6 @@
  *     .records({ token })                         -> { status, body: { me, zombies, players } }
  *     .startRun({ token })                        -> { status, body: { ticket } }   a zombies run begins now
  *     .zombies({ token, round, score, kills, ticket })   -> { status, body: { best, improved } }
- *     .settled()                                  a promise: the kills so far are in the store (progress.js reads them)
  *
  * Kills only arrive here from a victim's own killfeed naming another player of
  * the same room whose hit the server had just relayed (connection.js, referee.js),
@@ -53,8 +52,6 @@ export function createStats({ store, sessions, referee = null, now: clock = Date
   const lastDeath = new Map();   // victim key -> time of the last counted death
   const lastRun = new Map();     // account key -> time of the last accepted run
 
-  const saving = new Set();      // kills on their way to the store
-
   /** Forget old throttle entries so the maps cannot grow without bound. */
   function prune(map, gap) {
     if (map.size < 500) return;
@@ -68,11 +65,9 @@ export function createStats({ store, sessions, referee = null, now: clock = Date
     if (now - (lastDeath.get(victim.key) ?? 0) < DEATH_GAP_MS) return;
     lastDeath.set(victim.key, now);
     prune(lastDeath, DEATH_GAP_MS);
-    const saved = store.recordKill(killer.key, victim.key)
+    store.recordKill(killer.key, victim.key)
       .then(() => log.info('pvp-kill', { killer: killer.name, victim: victim.name }))
-      .catch((err) => log.error('store-error', { op: 'pvp-kill', message: err.message }))
-      .finally(() => saving.delete(saved));
-    saving.add(saved);
+      .catch((err) => log.error('store-error', { op: 'pvp-kill', message: err.message }));
   }
 
   async function records(input) {
@@ -87,8 +82,6 @@ export function createStats({ store, sessions, referee = null, now: clock = Date
       return UNAVAILABLE;
     }
   }
-
-  const settled = () => Promise.all(saving);
 
   async function startRun(input) {
     const s = sessions.verify(input?.token);
@@ -126,5 +119,5 @@ export function createStats({ store, sessions, referee = null, now: clock = Date
     }
   }
 
-  return { pvpKill, records, startRun, zombies, settled };
+  return { pvpKill, records, startRun, zombies };
 }

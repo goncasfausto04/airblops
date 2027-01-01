@@ -37,7 +37,6 @@
  *   onSessionExpired() the server refused our login
  *   setRespawnLobby(open)  dead in free-for-all: the loadout screen over the running match, and back into it (Deploy, Esc)
  *   mapOrder()         { first, last }: the maps ([id, mood]) Main gets ready on the menu, the likeliest to be played first
- *   (the level, the kills that open attachments and the progress card follow match/progress.js through Progress.onChange)
  *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
  */
 import * as THREE from 'three';
@@ -52,7 +51,6 @@ import { DRAFTS, MAPS, MAP_IDS, mapFor } from '../maps/index.js';
 import { placesFor } from '../zombies/places/index.js';
 import { GUNGAME } from '../match/gungame-rules.js';
 import { Match } from '../match/match.js';
-import { Progress } from '../match/progress.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
 import { cutCamera, setBackdrop, setBackdropMap, syncBackdrop } from './backdrop.js';
@@ -207,7 +205,6 @@ export function afterMatch() {
     Net.leave();
   } else go(modeScreen(), false);
   refreshRecords();
-  syncProgress();   // (a level gained, or a login that ended, during the match)
 }
 
 const menuOpen = () => (S.game.phase === 'menu' || S.game.lobby) && !U.$('lobby').hidden;
@@ -383,15 +380,11 @@ function accountChanged() {
   lock.textContent = online() ? 'Account needed' : 'Not available';
   U.$('play-mp').classList.toggle('locked', !user);
   refreshRecords();
-  syncProgress();
-  Progress.refresh();
+  syncGuns();
 }
 
-/** Show the account's level everywhere on the menu, and what depends on its kills. */
-function syncProgress() {
-  const user = !!Net.username();
-  UI.progressCard(Progress.current(), user);
-  UI.matchProgress(Progress.last(), Progress.current());
+/** Another account (or none): what is on the guns and the loadouts are its own, so draw again whatever shows them. */
+function syncGuns() {
   if (screen === 'armoury') syncArmoury();
   if (screen === 'edit') openEdit({ keep: true });
   else if (S.game.phase === 'menu') setBackdrop(BACKDROP[screen]);   // (the loadout screen's operator: its gun, and the skin on it)
@@ -556,7 +549,7 @@ function wireButtons() {
   U.$('play-armoury').onclick = () => go('armoury');
   wireLoadouts((naming) => go('edit', false, { naming }));
   wireLoadoutEdit({ customize, leave: () => go('mp', false) });
-  wireArmoury(() => askLogin(''));
+  wireArmoury();
   U.$('mode-mp').onclick = () => pickMode('ffa');
   U.$('mode-zm').onclick = () => pickMode('zm');
   U.$('mode-ar').onclick = () => pickMode('ar');
@@ -588,7 +581,6 @@ function wireButtons() {
 /** Wire every menu control and put the pictures on the mode tiles. Call once after UI.init() and Net.init(), before placeMenuOperators. */
 export function wireMenus() {
   wireMusicToggle();
-  Progress.onChange(syncProgress);
   wireMatchOptions();
   wireServers(() => go(modeScreen()), pickMode);
   wireButtons();

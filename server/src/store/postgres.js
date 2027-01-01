@@ -20,15 +20,11 @@
  *
  * Records live in airblops_stats, one row per account that has any (kills and
  * deaths against real players, the best zombies run), created on first use too.
- * Progress (XP, credits, kills per gun, bought skins) is in airblops_progress, also one row per
- * account (`claimed`: how many of the recorded kills have been paid; null in rows from
- * before the column); airblops_payments holds the match reports already paid, so that none
- * is paid twice.
+ * airblops_progress and airblops_payments, where they exist, are left from when accounts had XP, credits and bought
+ * skins (until round 156). Nothing here reads, writes or drops them.
  */
 import pg from 'pg';
-import { emptyProgress, migrateProgress } from '../../../shared/progress.js';
 import { log } from '../log.js';
-import { PAYMENT_DAYS } from './local.js';
 
 const SCHEMA = `
 create table if not exists airblops_accounts (
@@ -52,26 +48,7 @@ create table if not exists airblops_stats (
   zm_best_at timestamptz,
   updated_at timestamptz not null default now()
 );
-alter table airblops_stats enable row level security;
-create table if not exists airblops_progress (
-  username_key text primary key references airblops_accounts (username_key) on delete cascade,
-  xp integer not null default 0,
-  credits integer not null default 0,
-  guns jsonb not null default '{}',
-  clock bigint not null default 0,
-  updated_at timestamptz not null default now()
-);
-alter table airblops_progress add column if not exists skins jsonb not null default '{}';
-alter table airblops_progress add column if not exists claimed integer;
-alter table airblops_progress alter column claimed set default 0;
-alter table airblops_progress enable row level security;
-create table if not exists airblops_payments (
-  username_key text not null references airblops_accounts (username_key) on delete cascade,
-  report_id text not null,
-  paid_at timestamptz not null default now(),
-  primary key (username_key, report_id)
-);
-alter table airblops_payments enable row level security;`;
+alter table airblops_stats enable row level security;`;
 
 /** Add one to a counter column of an account's records (the row is created on first use). */
 const bump = (column) => `insert into airblops_stats (username_key, ${column}) values ($1, 1)
@@ -93,10 +70,6 @@ on conflict (username_key) do update set
   updated_at = now()
 returning zm_best_round, zm_best_score, zm_best_kills,
   (select zm_best_round from prev) as prev_round, (select zm_best_score from prev) as prev_score`;
-
-/** A row as progress, under today's gun ids (an old row is moved over when read, and saved so at its next change). */
-const progressRow = (r) => (r ? migrateProgress({ xp: r.xp, credits: r.credits, guns: r.guns, skins: r.skins, clock: Number(r.clock), claimed: r.claimed }) : { ...emptyProgress(), clock: 0, claimed: 0 });
-const READ_PROGRESS = 'select xp, credits, guns, skins, clock, claimed from airblops_progress where username_key = $1';
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const SSL_PARAMS = ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert', 'uselibpqcompat'];
@@ -127,34 +100,6 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
   let ready = null;
   const ensure = () => (ready ??= pool.query(SCHEMA).catch((err) => { ready = null; throw err; }));
   const row = (r) => (r ? { id: String(r.id), username: r.username, passwordHash: r.password_hash, admin: !!r.admin } : null);
-
-  /**
-   * Change an account's progress in one transaction. `work(db, before)` -> { after, result }; without an
-   * `after` everything is rolled back. The account's row is locked, so two changes run one after the other.
-   */
-  async function withProgress(key, work) {
-    await ensure();
-    const db = await pool.connect();
-    let broken;
-    try {
-      await db.query('begin');
-      await db.query('insert into airblops_progress (username_key) values ($1) on conflict do nothing', [key]);
-      const before = progressRow((await db.query(`${READ_PROGRESS} for update`, [key])).rows[0]);
-      const { after, result } = await work(db, before);
-      if (after) {
-        await db.query(
-          'update airblops_progress set xp = $2, credits = $3, guns = $4, skins = $5, clock = $6, claimed = $7, updated_at = now() where username_key = $1',
-          [key, after.xp, after.credits, JSON.stringify(after.guns), JSON.stringify(after.skins), after.clock, after.claimed]);
-      }
-      await db.query(after ? 'commit' : 'rollback');
-      return result;
-    } catch (err) {
-      await db.query('rollback').catch((e) => { broken = e; });
-      throw err;
-    } finally {
-      db.release(broken);   // a connection that can't even roll back is thrown away
-    }
-  }
 
   return {
     kind: 'postgres',
@@ -210,25 +155,6 @@ export function createPostgresStore(url, { caCert = '' } = {}) {
         order by s.kills desc, s.kills::float / greatest(s.deaths, 1) desc limit $1`, [limit]);
       return { zombies: zombies.rows, players: players.rows };
     },
-    async progress(key) {
-      await ensure();
-      return progressRow((await pool.query(READ_PROGRESS, [key])).rows[0]);
-    },
-    pay: (key, reportId, apply) => withProgress(key, async (db, before) => {
-      const { rowCount } = await db.query(
-        'insert into airblops_payments (username_key, report_id) values ($1, $2) on conflict do nothing', [key, reportId]);
-      if (!rowCount) return { result: { progress: before, duplicate: true } };
-      const { rows: [counted] } = await db.query('select kills from airblops_stats where username_key = $1', [key]);
-      const after = apply(before, counted?.kills ?? 0);
-      if (!after) return { result: null };
-      await db.query(
-        'delete from airblops_payments where username_key = $1 and paid_at < now() - make_interval(days => $2)', [key, PAYMENT_DAYS]);
-      return { after, result: { progress: after, duplicate: false } };
-    }),
-    change: (key, apply) => withProgress(key, async (db, before) => {
-      const after = apply(before);
-      return { after, result: after ?? before };
-    }),
     close: () => pool.end()
   };
 }

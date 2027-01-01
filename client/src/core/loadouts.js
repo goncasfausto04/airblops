@@ -7,7 +7,7 @@
  *   perk                 an id of PERKS
  *   body                 an id of BODIES: health and speed, always together
  *   streaks              REWARDS_PICKED of STREAKS, the killstreak rewards it can earn (Config.MATCH.streaks says at how many kills)
- * How many grenades it carries: countOf(loadout, id), one more lethal with Danger close. Every part is open to everyone, whatever their level.
+ * How many grenades it carries: countOf(loadout, id), one more lethal with Danger close. Every part is open to everyone.
  *
  * Pure data and functions (the server's tests load this file in Node). What a perk does is where it happens:
  * ask Player.hasPerk(id), never which loadout it is. The perks of zombies are others (P.perks).

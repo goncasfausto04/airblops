@@ -88,7 +88,7 @@ await page.evaluate(() => {
   const A = window.airblops, orig = A.Zombies.damage;
   A.Player.setGod(true);
   window.__hits = [];
-  A.Zombies.damage = (z, dmg, zone, gun) => { window.__hits.push({ id: z.id, zone }); return orig(z, dmg, zone, gun); };
+  A.Zombies.damage = (z, dmg, zone, from) => { window.__hits.push({ id: z.id, zone }); return orig(z, dmg, zone, from); };
 });
 const earned = () => page.evaluate(() => window.airblops.S.player.score);
 
@@ -150,7 +150,7 @@ const many = await page.evaluate((hp) => {
   if (!z) return null;
   z.hp = z.maxHp = hp;
   let n = 0;
-  while (!z.dead && n < 200) { A.Zombies.damage(z, 25, 'body', 'mp5k'); n++; }
+  while (!z.dead && n < 200) { A.Zombies.damage(z, 25, 'body'); n++; }
   return n;
 }, HP);
 await sleep(120);

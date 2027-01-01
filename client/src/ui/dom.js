@@ -18,7 +18,6 @@ const IDS = [
   'sb-head', 'res-head', 'res-note',
   'zm', 'zm-round', 'zm-left', 'zm-team', 'zm-pops', 'zm-perks', 'zm-powers', 'zm-prompt', 'zm-prompt-text',
   'admin', 'admin-tag', 'zm-prompt-bar', 'zm-prompt-fill', 'zm-down', 'zm-down-text', 'records', 'rec-me', 'rec-zm', 'rec-mp',
-  'progress-card', 'progress-body', 'res-progress',
   'zm-inv', 'zm-inv-list', 'zm-inv-note',
   'spectate', 'spectate-name', 'spectate-state', 'spectate-keys',
   'drive', 'drive-left', 'drive-hp', 'drive-keys'

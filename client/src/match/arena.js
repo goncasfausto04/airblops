@@ -38,7 +38,6 @@ import { UI } from '../ui/index.js';
 import { World } from '../world/index.js';
 import { ARENA, makeBag, roundWinner } from './arena-rules.js';
 import { Match } from './match.js';
-import { Progress } from './progress.js';
 
 const G = S.game, P = S.player;
 /** The bot gets a hint of where the player is this often (seconds), so nobody waits a round out. */
@@ -137,7 +136,6 @@ const countdownBanner = () => UI.banner(`Round ${A.n} · ${gunName()}`, `${P.nam
 function over(winner, why) {
   A.phase = 'over'; A.t = ARENA.pause;
   P.ceasefire = true;
-  if (winner === 'me') Progress.round();
   const score = `${A.wins} – ${A.foeWins}`;
   Sfx.play(winner === 'me' ? 'streak' : 'ui');
   if (Math.max(A.wins, A.foeWins) >= ARENA.wins) {
@@ -271,8 +269,8 @@ const score = () => ({ round: A.n, wins: A.wins, foeWins: A.foeWins, gun: A.gun,
 /** Both players, the leader first. */
 function rows() {
   const foe = A.online ? Net.peers.get(A.foe) : null, weapon = gunName();
-  const list = [{ name: P.name, level: Progress.shownLevel(), me: true, weapon, rounds: A.wins, kills: P.kills, deaths: P.deaths }];
-  if (A.foeName) list.push({ name: A.foeName, level: foe?.level, weapon, rounds: A.foeWins, kills: foe ? foe.kills : P.deaths, deaths: foe ? foe.deaths : P.kills });
+  const list = [{ name: P.name, me: true, weapon, rounds: A.wins, kills: P.kills, deaths: P.deaths }];
+  if (A.foeName) list.push({ name: A.foeName, weapon, rounds: A.foeWins, kills: foe ? foe.kills : P.deaths, deaths: foe ? foe.deaths : P.kills });
   return list.sort((a, b) => b.rounds - a.rounds);
 }
 const scoreboard = () => ({ title: `Arena 1v1 · round ${Math.max(1, A.n)}`, timeLeft: G.timeLeft, mode: 'AR', rows: rows() });

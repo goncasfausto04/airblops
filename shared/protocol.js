@@ -17,8 +17,6 @@
  *   POST /account/session  { token }                            -> 200 { username, admin } | 401
  *                          admin: the account may open the admin panel (a flag set by hand
  *                          in the database; older servers leave it out, which means no)
- *   POST /account/progress { token, report? } -> 200 { progress, paid }: XP, level, credits and kills
- *                          per gun; the report's shape and what it pays are in shared/progress.js
  *   POST /account/records  { token } -> 200 { me, zombies: [...], players: [...] }
  *                          the player's own records and the two leaderboards (best
  *                          zombies runs; kills and K/D against real players)
@@ -61,7 +59,7 @@
  * with a `to` field (a peer id) is delivered to that player only.
  *   state     ~20 Hz snapshot of the sender's player (position, aim, stance, footstep counter mod 256, lean -1..1, mode
  *             'mp' | 'gg' | 'zm' | 'ar', downed flag, health, kills, deaths, points), the gun held and its
- *             look (skin, attachments, Mk II), and the account's level. In gun game also `gg`: which match
+ *             look (skin, attachments, Mk II). In gun game also `gg`: which match
  *             (n, its number on this server; at, when it began; o, its list of guns), where the sender is on the list
  *             (p, k: place from 0, kills there) and, once it is decided, who won (w: ids, several for a
  *             draw, 'bot-<id>' for a bot; t: on time). See client/src/match/gungame.js
@@ -116,7 +114,8 @@
  * not simulate the match, so a clever cheat inside those limits still works.
  */
 
-/** v25: the Five-seveN (gun id 'fiveseven', a longer gun game list) and its shot sound.
+/** v26: the account's level gone from `state` (no levels, XP or credits any more; `/account/progress` and `/account/skin` gone too).
+ * v25: the Five-seveN (gun id 'fiveseven', a longer gun game list) and its shot sound.
  * v25 also: gun game's list (`gg.o`) is a base-36 digit per gun, up to MAX_PLACE of them.
  * v25 also: the G3 (gun id 'g3', shot sound 'battle').
  * v25 also: the UMP45 (gun id 'ump45', shot sound 'ump').
@@ -138,7 +137,7 @@
  * v16: the optional foregrip in player state.
  * v15: the Glock 17 and its shot sound, optional USP suppressor.
  * v14: the AUG (gun id 'aug') and its `bullpup` shot sound. v13: the `slash` shot kind (a knife broke glass: the others break it too, nothing else). v12: gun ids: the M4A1-S gone (merged into the M4A1), the USP-S's id 'usps' now 'usp'. v11: the gun's look (skin, sight, muzzle, mag) and the account's level in `state`. v10: arena 1v1 (the 'ar' mode, `aevent`, health in `state`). v9: the Zephyr (a zombies crate weapon) and its `ion` shot sound. v8: zombies servers keep their map. */
-export const PROTOCOL_VERSION = 25;
+export const PROTOCOL_VERSION = 26;
 
 /** WebSocket endpoint path on the server. */
 export const WS_PATH = '/ws';
@@ -147,8 +146,7 @@ export const STATUS_PATH = '/status';
 /** HTTP endpoints for accounts (POST, JSON bodies). */
 export const ACCOUNT_PATHS = Object.freeze({
   signup: '/account/signup', login: '/account/login', session: '/account/session',
-  records: '/account/records', run: '/account/run', zombies: '/account/zombies', servers: '/account/servers',
-  progress: '/account/progress', skin: '/account/skin'
+  records: '/account/records', run: '/account/run', zombies: '/account/zombies', servers: '/account/servers'
 });
 
 /** Usernames: 3-16 letters, digits, _ or - (they are also the in-game callsign). */
@@ -356,8 +354,8 @@ const GAME_MESSAGES = {
     name: cleanName(m.name),
     team: m.team === 'B' ? 'B' : 'A',
     weaponId: text(m.weaponId, 16),
-    // how that gun looks (ids of shared/skins.js and attachments.js; '' for its own) and the account's level (0: none)
-    skin: word(m.skin), sight: word(m.sight), muzzle: word(m.muzzle), mag: word(m.mag), grip: word(m.grip), mk2: flag(m.mk2), lvl: int(m.lvl, 0, 99),
+    // how that gun looks (ids of shared/skins.js and attachments.js; '' for its own)
+    skin: word(m.skin), sight: word(m.sight), muzzle: word(m.muzzle), mag: word(m.mag), grip: word(m.grip), mk2: flag(m.mk2),
     x: coord(m.x), y: coord(m.y), z: coord(m.z),
     yaw: num(m.yaw, -1e6, 1e6), pitch: num(m.pitch, -2, 2),
     crouch: flag(m.crouch), prone: flag(m.prone), step: int(m.step, 0, 255), lean: num(m.lean, -1, 1), dead: flag(m.dead), inMatch: flag(m.inMatch),
