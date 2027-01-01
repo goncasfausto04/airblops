@@ -32,14 +32,14 @@ import { acog, holoSight, miniDot, redDot } from './optics.js';
  * Config.WEAPONS; `iron` is the AWP's and the Kar98k's iron sights' (an attachment there), `ironZ` the eye's distance through them.
  */
 const MOUNTS = {
-  m4a1: { sight: { z: -0.03, railTop: 0.0375, at: { holo: 0.0705 } }, sup: { z: -0.47, y: 0, r: 0.0178, len: 0.179 } },
+  m4a1: { sight: { z: -0.03, railTop: 0.0375 }, sup: { z: -0.47, y: 0, r: 0.0178, len: 0.179 } },
   aug: { sight: { z: -0.03, railTop: 0.0375 }, sup: { z: -0.382, y: 0, r: 0.0178, len: 0.179 } },
   scar: { sight: { z: -0.03, railTop: 0.0375 }, sup: { z: -0.485, y: 0, r: 0.0185, len: 0.182 } },
   g3: { sight: { z: -0.035, railTop: 0.0405 }, sup: { z: -0.535, y: 0.002, r: 0.0185, len: 0.185 } },
   mp5k: { sight: { z: -0.02, railTop: 0.0405 }, sup: { z: -0.295, y: 0.002, r: 0.0168, len: 0.15 } },
   ump45: { sight: { z: -0.03, railTop: 0.0385 }, sup: { z: -0.292, y: 0, r: 0.0188, len: 0.165 } },
   bizon: { sight: { z: -0.01, railTop: 0.0405 }, sup: { z: -0.322, y: 0.002, r: 0.0168, len: 0.16 } },
-  m249: { sight: { z: -0.045, railTop: 0.0655, at: { holo: 0.0935 } }, sup: { z: -0.6, y: 0.004, r: 0.0195, len: 0.17 } },
+  m249: { sight: { z: -0.045, railTop: 0.0655 }, sup: { z: -0.6, y: 0.004, r: 0.0195, len: 0.17 } },
   negev: { sight: { z: -0.05, railTop: 0.0635 }, sup: { z: -0.61, y: 0.004, r: 0.019, len: 0.175 } },
   awp: { sight: { z: -0.055, railTop: 0.0255 }, iron: 0.038, ironZ: -0.12, sup: { z: -0.655, y: 0, r: 0.019, len: 0.17 } },
   kar98k: { sight: { z: -0.2015, railTop: 0.0265 }, iron: 0.0335, ironZ: -0.13, sup: { z: -0.756, y: 0, r: 0.0172, len: 0.17 } },
@@ -51,7 +51,7 @@ const MOUNTS = {
   fiveseven: { sight: { z: 0.047, railTop: 0.0245, slide: true }, sup: { z: -0.132, y: 0.008, r: 0.0152, len: 0.14 } }
 };
 /** Optical centre above the rail (or the slide, for the pistols' small dot) of each sight that can be put on. */
-const RISE = { reddot: 0.035, holo: 0.033, acog: 0.04, dotPistol: 0.0215 };
+const RISE = { reddot: 0.035, holo: 0.038, acog: 0.04, dotPistol: 0.0215 };
 
 export function sightOf(gun, look) {
   const own = FITS[gun]?.sight[0] ?? 'iron';

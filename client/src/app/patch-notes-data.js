@@ -6,8 +6,9 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2027-01-01', title: 'A new red dot sight', notes: [
-    'The red dot on rifles, SMGs, machine guns, shotguns and snipers is a new open sight: a thin frame round a clear window instead of a tube, with a brightness dial on the side. You see more around your target, and the dot stays easy to see against bright walls.'
+  { date: '2027-01-01', title: 'New red dot and holo sights', notes: [
+    'The red dot on rifles, SMGs, machine guns, shotguns and snipers is a new open sight: a thin frame round a clear window instead of a tube, with a brightness dial on the side. You see more around your target, and the dot stays easy to see against bright walls.',
+    'The holo sight is new as well: a wide window deep in a thick black hood, with its buttons on the back. The ring is now bright green, so it shows up on any background, and the glass no longer tints what you aim at.'
   ] },
   { date: '2026-12-31', title: 'Everything unlocked, eight new guns, new grenades and custom loadouts', notes: [
     'Everything is open to everyone, for free: every gun, attachment and skin, gold and diamond too, even without an account. Levels, XP and credits are gone for now.',

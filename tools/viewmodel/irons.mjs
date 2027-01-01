@@ -5,6 +5,7 @@
  * its iron sights attachment (the others with their own irons).
  *
  *   node viewmodel/irons.mjs [ids] [outdir]      e.g. node viewmodel/irons.mjs m4a1,awp
+ *   SIGHT=holo node viewmodel/irons.mjs m4a1     an optic instead (reddot, holo, acog), on each gun that takes it
  *
  * Writes <id>_hip.png, <id>_ads.png and <id>_crop.png (the crop needs ImageMagick's `magick`).
  * Exits 1 on page errors.
@@ -18,7 +19,8 @@ const out = outDir('irons', process.argv[3]);
 fs.mkdirSync(out, { recursive: true });
 const ids = process.argv[2] ? process.argv[2].split(',') : GUNS;
 // the AWP's and the Kar98k's irons are an attachment (free-for-all only; everything is open offline, whose player is '')
-const { browser, page, errors } = await openGame({ storage: { 'airblops.attachments': { '': { awp: { sight: 'iron' }, kar98k: { sight: 'iron' } } } } });
+const sight = process.env.SIGHT || 'iron', on = Object.fromEntries((sight === 'iron' ? ['awp', 'kar98k'] : ids).map((id) => [id, { sight }]));
+const { browser, page, errors } = await openGame({ storage: { 'airblops.attachments': { '': on } } });
 const W = 1280, H = 720;
 for (const id of ids) {
   // (equip() sets the slot by hand; adminGive() builds the gun as a class would, with its attachments)

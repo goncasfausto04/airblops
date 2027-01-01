@@ -85,6 +85,7 @@ export const gunMats = {
   steelBright:std({ color: 0x9aa1aa, metalness: 1.0, roughness: 0.3, roughnessMap: gunNoise }),
   alloy:      std({ color: 0x313438, metalness: 0.32, roughness: 0.42, roughnessMap: gunNoise }),       // hard-anodised aluminium
   cerakote:   std({ color: 0x2a3446, metalness: 0.32, roughness: 0.56, roughnessMap: gunNoise }),
+  sightBlack: std({ color: 0x1b1c1e, metalness: 0.3, roughness: 0.44, roughnessMap: gunNoise }),       // black anodising (the holo sight)
   polymer:    std({ color: 0x2f3033, metalness: 0.02, roughness: 0.66 }),
   polymerTan: std({ color: 0x8d7856, metalness: 0.02, roughness: 0.8 }),                                 // flat dark earth
   odGreen:    std({ color: 0x46523a, metalness: 0.04, roughness: 0.82 }),
@@ -106,6 +107,7 @@ export const gunMats = {
   lens:       std({ color: 0x3a6a8c, metalness: 0.15, roughness: 0.03, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2.5 }),
   lensDark:   std({ color: 0x050b14, metalness: 0.6, roughness: 0.06, envMapIntensity: 1.0 }),
   reticle:    new THREE.MeshBasicMaterial({ color: 0xff2a1f, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  reticleGreen: new THREE.MeshBasicMaterial({ color: 0x1fe63c }),                                       // the holo sight's ring: solid, so bright walls don't wash it out
   dot:        new THREE.MeshBasicMaterial({ color: 0xff1a10, map: dotGlow, transparent: true, depthWrite: false }),
   opticMarks: std({ color: 0xffffff, metalness: 0, roughness: 0.6, map: opticMarks, transparent: true, depthWrite: false }),
   tritium:    new THREE.MeshBasicMaterial({ color: 0x7dff9a }),

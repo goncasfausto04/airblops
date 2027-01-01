@@ -17,38 +17,99 @@ export function plain(parent) {
 }
 
 /**
- * Holographic sight: a battery body on a rail clamp (cross-bolt and lever), a rounded hood round the
- * window, buttons at the back, windage and elevation turrets on the right, glass front and back.
+ * Holographic sight, after a picture of the user's: a wide window deep inside a thick rounded
+ * hood with a bare bevel round its rear face and a guard over it; below, a button panel that faces the shooter
+ * (NV, down and up arrows, OFF, two cross-head screws); a battery tube across the front, a knob on the left. The
+ * reticle is a green ring broken by four ticks, with a dot on the aim point. The tunnel widens forward to keep its
+ * walls out of the view, and no tinted glass faces the shooter.
+ * HOLO: the opening at the hood's rear face, from `sy` (half width, bottom, top, corner), how much it has grown at
+ * the front glass, the hood's two ends, and the body's top. Third-person copies are a plain hood and body.
  */
+const HOLO = { w: 0.0174, lo: -0.0132, hi: 0.0122, r: 0.0026, grow: 0.0017, rear: 0.022, front: -0.02, body: 0.0168 };
+/** The opening's outline grown by d, as a ring for K.loft (counter-clockwise seen from behind, 7 points to a corner). */
+const holoRing = (z, d) => {
+  const r = HOLO.r + d, w = HOLO.w + d, hi = HOLO.hi + d, lo = HOLO.lo - Math.min(d, 0.0045), pts = [];
+  [[w - r, lo + r], [w - r, hi - r], [r - w, hi - r], [r - w, lo + r]].forEach(([x, y], k) => {
+    for (let i = 0; i < 7; i++) { const a = (k - 1 + i / 6) * Math.PI / 2; pts.push([x + r * Math.cos(a), y + r * Math.sin(a)]); }
+  });
+  return { z, pts };
+};
+/** Lines [x0, y0, x1, y1] drawn `t` wide as one flat mesh: the panel's lettering. */
+const strokes = (key, t, lines) => Assets.getGeo(key, () => new THREE.ShapeGeometry(lines.map(([x0, y0, x1, y1]) => {
+  const l = Math.hypot(x1 - x0, y1 - y0), ux = (x1 - x0) / l * t / 2, uy = (y1 - y0) / l * t / 2;   // each end runs on by half the width, so corners close
+  return new THREE.Shape([[x0 - ux + uy, y0 - uy - ux], [x1 + ux + uy, y1 + uy - ux], [x1 + ux - uy, y1 + uy + ux], [x0 - ux - uy, y0 - uy + ux]].map((q) => new THREE.Vector2(...q)));
+})));
 export function holoSight(K, parent, sy, z, railTop) {
   const p = plain(parent);
-  const bodyTop = sy - 0.0185, hl = 0.05, hz = z - 0.01;
-  // clamp and body (its front stepped down over the battery compartment)
-  K.box(p, 0.03, 0.007, 0.07, M.alloy, 0, railTop + 0.0035, z + 0.006, 0.0015);
-  const H = +(bodyTop - railTop).toFixed(4);
-  K.shape(p, `holo_body_${H}`, [[0.046, 0.004], [-0.044, 0.004], [-0.046, H - 0.006, 0.004], [-0.036, H + 0.002, 0.003], [0.046, H + 0.002, 0.004]],
-    0.034, M.polymer, { edge: 0.003, y: railTop, z });
-  // hood: a rounded frame round the window
-  const top = sy + 0.0245;
-  const T = top - bodyTop;
-  K.section(p, 'holo_hood', [[-0.0205, -0.002], [0.0205, -0.002], [0.0205, T, 0.006], [-0.0205, T, 0.006]], hl, M.alloy,
-    { y: bodyTop, z: hz, edge: 0.0018, holes: [[[-0.0158, 0.0012], [0.0158, 0.0012], [0.0158, T - 0.0042, 0.003], [-0.0158, T - 0.0042, 0.003]]] });
-  if (!K.lod) {
-    // rear buttons, side turrets, the clamp's lever and cross-bolt
-    [-0.009, 0, 0.009].forEach((x, i) => K.box(p, 0.0065, 0.0055, 0.004, i === 1 ? M.polymer : M.rubber, x, bodyTop - 0.006, z + 0.047, 0.0012));
-    K.cylX(p, 0.0058, 0.0058, 0.006, M.alloy, 0.0195, bodyTop - 0.008, z + 0.012, 16);
-    K.cylY(p, 0.0052, 0.0052, 0.004, M.alloy, 0.006, bodyTop + 0.0035, z + 0.028, 16);
-    K.box(p, 0.004, 0.009, 0.026, M.steelDark, -0.0172, railTop + 0.004, z + 0.006, 0.0012);
-    K.cylX(p, 0.003, 0.003, 0.04, M.steel, 0, railTop + 0.002, z - 0.016, 10);
-    const glass = Assets.getGeo('holo_glass2', () => new THREE.PlaneGeometry(0.0316, top - bodyTop - 0.0054));
-    const gy = (bodyTop + 0.0012 + top - 0.0042) / 2;
-    K.add(p, glass, M.lens, 0, gy, hz - hl / 2 + 0.003);
-    K.add(p, glass, M.lens, 0, gy, hz + hl / 2 - 0.003);
-    K.add(p, Assets.getGeo('holo_ring', () => new THREE.RingGeometry(0.0044, 0.0053, 40)), M.reticle, 0, sy, hz - hl / 2 + 0.0045);
-    K.add(p, Assets.getGeo('holo_dot', () => new THREE.CircleGeometry(0.00075, 12)), M.reticle, 0, sy, hz - hl / 2 + 0.0045);
-    [[0, 0.0062], [0, -0.0062], [0.0062, 0], [-0.0062, 0]].forEach(([dx, dy]) =>
-      K.add(p, Assets.getGeo('holo_tick', () => new THREE.PlaneGeometry(0.0006, 0.0006)), M.reticle, dx, sy + dy, hz - hl / 2 + 0.0045));
+  const H = +(sy - HOLO.body - railTop).toFixed(4);   // the body's top above the rail
+  K.box(p, 0.03, 0.007, 0.07, M.alloy, 0, railTop + 0.0035, z - 0.006, 0.0015);
+  K.shape(p, `holo_body2_${H}`, [[0.0345, 0.004], [-0.046, 0.004, 0.003], [-0.046, H - 0.0055, 0.004], [-0.0285, H - 0.0035, 0.004], [-0.024, H, 0.002], [0.0295, H, 0.001]],
+    0.0424, M.sightBlack, { edge: 0.0016, y: railTop, z });
+  if (K.lod) {
+    const W = HOLO.w, out = 0.0062;
+    K.section(p, 'holo_hood2', [[-W - out, HOLO.lo - 0.005], [W + out, HOLO.lo - 0.005], [W + out, HOLO.hi + out, 0.007], [-W - out, HOLO.hi + out, 0.007]], HOLO.rear - HOLO.front, M.sightBlack,
+      { y: sy, z: z + (HOLO.rear + HOLO.front) / 2, holes: [[[-W, HOLO.lo], [W, HOLO.lo], [W, HOLO.hi], [-W, HOLO.hi]]] });
+    return;
   }
+  const at = { y: sy, z, open: true, crease: 30 }, { rear, front, grow } = HOLO;
+  // the hood: its dark tunnel, the housing (front lip, outside, rear face), the bare bevel and the guard over it
+  K.loft(p, 'holo_tunnel', [holoRing(rear - 0.0007, 0), holoRing(front + 0.0005, grow)], M.inset, at);
+  K.loft(p, 'holo_front', [holoRing(front + 0.0005, grow), holoRing(front, grow + 0.0005), holoRing(front, 0.0042), holoRing(front + 0.0008, 0.005), holoRing(rear - 0.0024, 0.005)], M.sightBlack, at);
+  K.loft(p, 'holo_bevel', [holoRing(rear - 0.0024, 0.005), holoRing(rear, 0.0034)], M.steelBright, at);
+  K.loft(p, 'holo_face', [holoRing(rear, 0.0034), holoRing(rear, 0.0006), holoRing(rear - 0.0007, 0)], M.sightBlack, at);
+  K.loft(p, 'holo_guard', [holoRing(-0.0145, 0.0048), holoRing(-0.0145, 0.0062), holoRing(-0.0137, 0.007), holoRing(0.0157, 0.007), holoRing(0.0165, 0.0062), holoRing(0.0165, 0.0048)], M.sightBlack, at);
+  // the guard's feet, screwed to the body's sides
+  [-1, 1].forEach((s) => {
+    K.shape(p, `holo_foot_${H}`, [[0.0265, 0.006, 0.002], [-0.0205, 0.006, 0.002], [-0.0205, H + 0.003, 0.003], [-0.012, H + 0.0062, 0.003], [0.013, H + 0.0062, 0.003], [0.0225, H + 0.001, 0.003]], 0.0042, M.sightBlack,
+      { x: s * 0.0229, y: railTop, z, edge: 0.0009 });
+    K.cylX(p, 0.0026, 0.0026, 0.001, M.steelDark, s * 0.0252, railTop + H - 0.004, z - 0.013, 16);
+  });
+  // battery tube across the front with its coin-slot cap, the knob on the left, the clamp's lever and cross-bolt
+  K.cylX(p, 0.0072, 0.0072, 0.045, M.sightBlack, 0, railTop + 0.0112, z - 0.042, 24);
+  K.cylX(p, 0.0064, 0.0064, 0.0036, M.steelDark, -0.0238, railTop + 0.0112, z - 0.042, 24);
+  K.box(p, 0.0004, 0.0016, 0.009, M.inset, -0.0257, railTop + 0.0112, z - 0.042, 0);
+  K.cylX(p, 0.0046, 0.0052, 0.0044, M.steelDark, -0.0268, railTop + 0.0102, z + 0.016, 24);
+  K.box(p, 0.004, 0.009, 0.026, M.steelDark, 0.0172, railTop + 0.004, z - 0.006, 0.0012);
+  K.cylX(p, 0.003, 0.003, 0.04, M.steel, 0, railTop + 0.002, z - 0.022, 10);
+
+  // the button panel, on the body's sloping back: y runs up it from its foot, z out of it
+  const back = K.group(p, 'holo_panel', 0, railTop + 0.0042, z + 0.0346), up = H - 0.0046;
+  back.rotation.x = -Math.atan2(0.005, H - 0.004);
+  K.section(back, `holo_plate_${H}`, [[-0.0205, 0, 0.002], [0.0205, 0, 0.002], [0.0211, up + 0.0006, 0.0004], [0.0168, up - 0.0016, 0.004], [-0.0168, up - 0.0016, 0.004], [-0.0211, up + 0.0006, 0.0004]], 0.0022, M.sightBlack, { edge: 0.0005 });
+  const nv = 0.0098, key = 0.0044, arc = Array.from({ length: 13 }, (_, i) => { const a = (-28 + i * 236 / 12) * Math.PI / 180; return [0.0042 * Math.cos(a), nv + 0.0042 * Math.sin(a), 0]; });
+  K.section(back, 'holo_ridge', [[-0.0166, 0.0012, 0.001], [0.0166, 0.0012, 0.001], [0.0166, nv - 0.002, 0.001], ...arc, [-0.0166, nv - 0.002, 0.001]], 0.0012, M.sightBlack, { z: 0.0013, edge: 0.0003 });
+  const face = 0.0019;   // the ridge's face, which the buttons stand on
+  const disc = (r, h, mat, x, y) => K.cylZ(back, r, r, h, mat, x, y, face + h / 2 - 0.0002, 28);
+  disc(0.0033, 0.0003, M.inset, 0, nv);
+  disc(0.0028, 0.0011, M.polymer, 0, nv);
+  [-1, 1].forEach((s) => {
+    K.box(back, 0.0102, 0.0060, 0.0003, M.inset, s * 0.0106, key, face, 0);
+    K.box(back, 0.0092, 0.0050, 0.0016, M.polymer, s * 0.0106, key, face + 0.0003, 0.0006);
+    // the screws: a dark recess, the head and its cross
+    K.cylZ(back, 0.0026, 0.0026, 0.0004, M.inset, s * 0.0168, 0.0112, 0.0011, 24);
+    K.cylZ(back, 0.0022, 0.0022, 0.0008, M.steelDark, s * 0.0168, 0.0112, 0.0012, 24);
+    [0.5, 0.5 + Math.PI / 2].forEach((a) => K.box(back, 0.0030, 0.0007, 0.0002, M.inset, s * 0.0168, 0.0112, 0.0016, 0, 0, 0, a * s));
+  });
+  const arrow = (x, d) => [[x, key - d * 0.0014, x, key + d * 0.0012], [x - 0.0012, key + d * 0.0002, x, key + d * 0.0014], [x + 0.0012, key + d * 0.0002, x, key + d * 0.0014]];
+  const O = (x, y, w, h) => [[x, y, x + w, y], [x + w, y, x + w, y + h], [x + w, y + h, x, y + h], [x, y + h, x, y]];
+  const F = (x, y, w, h) => [[x, y, x, y + h], [x, y + h, x + w, y + h], [x, y + h * 0.52, x + w * 0.8, y + h * 0.52]];
+  K.add(back, strokes('holo_arrows', 0.0005, [...arrow(-0.0106, -1), ...arrow(0.0106, 1)]), M.steelBright, 0, 0, face + 0.0013);
+  K.add(back, strokes('holo_nv', 0.0004, [[-0.0015, nv - 0.0009, -0.0015, nv + 0.0009], [-0.0015, nv + 0.0009, -0.0004, nv - 0.0009], [-0.0004, nv - 0.0009, -0.0004, nv + 0.0009], [0.0003, nv + 0.0009, 0.0010, nv - 0.0009], [0.0010, nv - 0.0009, 0.0017, nv + 0.0009]]),
+    M.steelBright, 0, 0, face + 0.0011);
+  K.add(back, strokes('holo_off', 0.0004, [[-0.0046, 0.0036, -0.0037, 0.0036], ...O(-0.0027, 0.0026, 0.0013, 0.002), ...F(-0.0005, 0.0026, 0.0011, 0.002), ...F(0.0015, 0.0026, 0.0011, 0.002), [0.0037, 0.0036, 0.0046, 0.0036]]), M.steelBright, 0, 0, face + 0.0002);
+
+  // the coated front glass (seen from the front only) and the reticle, one mesh
+  const glass = z + front + 0.003;
+  K.add(p, Assets.getGeo('holo_glass3', () => new THREE.ShapeGeometry(new THREE.Shape(holoRing(0, grow).pts.map(([x, y]) => new THREE.Vector2(x, y))))), M.lens, 0, sy, glass, 0, Math.PI, 0);
+  K.add(p, Assets.getGeo('holo_reticle', () => {
+    const R = 0.0054, t = 0.0004, gap = 0.19, parts = [new THREE.Shape().absarc(0, 0, 0.0005, 0, 2 * Math.PI)];
+    for (let q = 0; q < 4; q++) {
+      const a = q * Math.PI / 2, c = Math.cos(a), s = Math.sin(a);
+      parts.push(new THREE.Shape().absarc(0, 0, R + t, a + gap, a + Math.PI / 2 - gap, false).absarc(0, 0, R - t, a + Math.PI / 2 - gap, a + gap, true));
+      parts.push(new THREE.Shape([[R - 0.0005, -t], [R + 0.0017, -t], [R + 0.0017, t], [R - 0.0005, t]].map(([x, y]) => new THREE.Vector2(x * c - y * s, x * s + y * c))));
+    }
+    return new THREE.ShapeGeometry(parts, 14);
+  }), M.reticleGreen, 0, sy, glass + 0.0006);
 }
 
 /**
