@@ -3,8 +3,8 @@
  * to everyone from the start. Pure data and functions, shared like skins.js; which ones are on a gun is the
  * browser's business (client/src/match/armoury.js). How they look is client/src/weapons/attachments.js.
  *
- *   ATTACHMENTS                       { [id]: { slot, name, up, down, pistol? } }
- *                                     (pistol: { up, down } said instead on a pistol)
+ *   ATTACHMENTS                       { [id]: { slot, name, note? } } (note: what its numbers don't say; the menus work
+ *                                     out the rest for each gun, client/src/app/gun-stats.js)
  *   SIGHTS                            names of every sight, the guns' own ones included (iron, scope)
  *   FITS                              { [gun]: { sight: [own, ...others], muzzle, mag, grip? } }: muzzle true when the
  *                                     muzzle devices fit, mag the rounds of
@@ -15,8 +15,9 @@
  *   cleanPicks(gun, picks)            { sight, muzzle, mag, grip } with only what fits (null: its own)
  *   applyAttachments(def, picks)      a copy of Config.WEAPONS[gun] changed by the picks (or def itself if none)
  *
- * Each attachment has a downside (the flash hider's is only the slot it takes), so they give a choice rather
- * than a better gun. A gun's
+ * Each attachment changes the gun enough to feel it, for better and for worse, so they give a choice rather than a
+ * better gun (server/test/attachments.test.js: every one moves the menus' bars both ways, on every gun it fits).
+ * None raises a gun's damage or its rate of fire: the server drops hits over server/src/hit-limits.js. A gun's
  * own sight is iron sights (the AWP's is its scope, the Kar98k's a 4x ACOG) and its numbers are tuned with it: putting it back
  * changes nothing. Iron sights are an attachment only on those two. The AWP's every
  * sight but the scope makes it aim like a rifle (no scope view, no breath hold: `unscoped` below).
@@ -24,15 +25,15 @@
 export const SLOTS = Object.freeze(['sight', 'muzzle', 'mag', 'grip']);
 
 export const ATTACHMENTS = Object.freeze({
-  flashhider: { slot: 'muzzle', name: 'Flash hider', up: 'Hardly any flash in your view.', down: 'Takes the muzzle: no suppressor or compensator.' },
-  reddot: { slot: 'sight', name: 'Red dot', up: 'Aims faster.', down: 'No zoom.', pistol: { up: 'Steadier aim.', down: 'Aims slower.' } },
-  iron: { slot: 'sight', name: 'Iron sights', up: 'Sees the whole field.', down: 'No zoom.' },
-  suppressor: { slot: 'muzzle', name: 'Suppressor', up: 'Quiet, no flash, off the minimap.', down: 'Less range.' },
-  foregrip: { slot: 'grip', name: 'Vertical foregrip', up: 'Less vertical recoil.', down: 'Slightly slower movement.' },
-  extmag: { slot: 'mag', name: 'Extended magazine', up: 'More rounds.', down: 'Slower reload.' },
-  holo: { slot: 'sight', name: 'Holographic sight', up: 'Steadier aim, a little zoom.', down: 'Aims a little slower.' },
-  compensator: { slot: 'muzzle', name: 'Compensator', up: 'Much less recoil.', down: 'Aims a little slower, and a bigger flash.' },
-  acog: { slot: 'sight', name: 'ACOG', up: 'Real zoom.', down: 'Aims slower.' }
+  flashhider: { slot: 'muzzle', name: 'Flash hider', note: 'Hardly any flash in your view.' },
+  reddot: { slot: 'sight', name: 'Red dot' },
+  iron: { slot: 'sight', name: 'Iron sights', note: 'Sees the whole field.' },
+  suppressor: { slot: 'muzzle', name: 'Suppressor', note: 'Quiet, no flash, off the minimap.' },
+  foregrip: { slot: 'grip', name: 'Vertical foregrip' },
+  extmag: { slot: 'mag', name: 'Extended magazine' },
+  holo: { slot: 'sight', name: 'Holographic sight' },
+  compensator: { slot: 'muzzle', name: 'Compensator', note: 'A bigger flash.' },
+  acog: { slot: 'sight', name: 'ACOG', note: 'You aim through the sight itself, with everything around it in view.' }
 });
 
 /** The muzzle slot's devices, in the order they are listed. */
@@ -66,21 +67,25 @@ export const FITS = Object.freeze({
  * A pistol's red dot is a small one on the slide: clearer to aim with, slower to find.
  */
 const EFFECTS = {
-  reddot: { adsTime: 0.9 },
-  reddotPistol: { adsTime: 1.1, spreadAds: 0.85 },
-  holo: { adsTime: 1.05, spreadAds: 0.85, adsFov: 0.93 },
-  acog: { adsTime: 1.35, '=adsFov': 22.5 },
-  // the AWP without its scope (then its sight's own): no scope view or breath hold, but as slow to aim and as
+  reddot: { adsTime: 0.8, spreadHip: 1.2 },
+  reddotPistol: { adsTime: 1.15, spreadAds: 0.6, recoilKick: 0.88 },
+  holo: { adsTime: 1.1, spreadAds: 0.6, recoilKick: 0.9, adsFov: 0.9 },
+  acog: { adsTime: 1.35, spreadAds: 0.5, moveMult: 0.97, '=adsFov': 22.5 },
+  iron: { adsTime: 0.9, moveMult: 1.02 },
+  // the AWP without its scope (then its sight's own): no scope view or breath hold, but about as slow to aim and as
   // wild from the hip as with it (sniperHip), so it never becomes a one-shot rifle
-  unscoped: { '=adsFov': 58, '=spreadAds': 0.0015, '=isSniper': false, '=sniperHip': true },
-  // the Kar98k without its ACOG: a rifle's field of view and speed to aim again (then its sight's own)
-  noAcog: { adsTime: 0.75, '=adsFov': 54 },
-  suppressor: { rangeStart: 0.8, rangeEnd: 0.8, damageMin: 0.9, '=suppressed': true },
-  foregrip: { recoilKick: 0.85, moveMult: 0.97 },
-  extmag: { reloadTime: 1.2, reloadEmptyTime: 1.2 },
-  flashhider: {},
-  compensator: { recoilKick: 0.78, recoilSide: 0.7, adsTime: 1.05 }
+  unscoped: { adsTime: 1.1, moveMult: 1.04, '=adsFov': 58, '=spreadAds': 0.0015, '=isSniper': false, '=sniperHip': true },
+  // the Kar98k without its ACOG: a rifle's field of view, aim and speed to aim again (then its sight's own)
+  noAcog: { adsTime: 0.83, '=adsFov': 54, '=spreadAds': 0.0012 },
+  suppressor: { rangeStart: 0.8, rangeEnd: 0.8, damageMin: 0.88, recoilKick: 0.92, adsTime: 1.08, '=suppressed': true },
+  foregrip: { recoilKick: 0.75, spreadHip: 0.88, moveMult: 0.97 },
+  extmag: { reloadTime: 1.25, reloadEmptyTime: 1.25, adsTime: 1.06, moveMult: 0.97 },
+  flashhider: { spreadHip: 0.8, recoilSide: 0.7, adsTime: 1.05 },
+  compensator: { recoilKick: 0.7, recoilSide: 0.6, adsTime: 1.12, spreadHip: 1.1 }
 };
+
+/** A shotgun's spread is its pattern, which decides how far one blast kills: no part tightens it more than this. */
+const PATTERN = 0.88;
 
 const fit = (gun) => (Object.hasOwn(FITS, gun) ? FITS[gun] : null);
 
@@ -113,7 +118,7 @@ export function applyAttachments(def, picks) {
   const apply = (fx) => {
     for (const [k, v] of Object.entries(fx)) {
       if (k[0] === '=') out[k.slice(1)] = v;
-      else if (typeof out[k] === 'number') out[k] *= v;
+      else if (typeof out[k] === 'number') out[k] *= def.pellets && k.startsWith('spread') ? Math.max(v, PATTERN) : v;
     }
   };
   if (picks.sight && fits(def.id, 'sight', picks.sight)) {

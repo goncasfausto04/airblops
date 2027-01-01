@@ -43,7 +43,7 @@ const MATCH = {
  *   sightY: its own sight's height above the bore (iron sights; the AWP's scope, the Kar98k's ACOG), for first-person ADS alignment,
  *   hip: first-person hip position [x, y, z], adsZ: eye-to-gun distance when aiming through an optic,
  *   ironZ: the same through its iron sights (closer: about 6 cm behind a rifle's peep, 17 cm behind a pistol's notch),
- *   audio: sound profile, stats: menu bars (0..100).
+ *   audio: sound profile. The menus' bars are worked out from these numbers (app/gun-stats.js).
  * Thrown weapons (thrown: true) fly as projectiles at `speed` m/s and need no ammo.
  */
 const WEAPONS = {
@@ -52,80 +52,70 @@ const WEAPONS = {
     damage: 30, damageMin: 22, rangeStart: 22, rangeEnd: 50, headMult: 1.8, fireRate: 0.082, auto: true,
     magSize: 30, reloadTime: 2.0, reloadEmptyTime: 2.45,
     spreadHip: 0.030, spreadAds: 0.0016, spreadMove: 0.028, recoilKick: 0.0105, recoilSide: 0.0055,
-    adsTime: 0.20, adsFov: 56, moveMult: 0.97, sightY: 0.0705, hip: [0.128, -0.128, -0.255], adsZ: -0.155, ironZ: -0.12,
-    stats: { damage: 62, rate: 78, range: 70, mobility: 72 }
+    adsTime: 0.20, adsFov: 56, moveMult: 0.97, sightY: 0.0705, hip: [0.128, -0.128, -0.255], adsZ: -0.155, ironZ: -0.12
   },
   aug: {
     id: 'aug', name: 'AUG', slot: 1, category: 'Bullpup rifle', audio: 'bullpup',
     damage: 31, damageMin: 23, rangeStart: 22, rangeEnd: 50, headMult: 1.8, fireRate: 0.088, auto: true,
     magSize: 30, reloadTime: 2.3, reloadEmptyTime: 2.8,
     spreadHip: 0.032, spreadAds: 0.0012, spreadMove: 0.030, recoilKick: 0.0085, recoilSide: 0.0040,
-    adsTime: 0.22, adsFov: 56, moveMult: 0.96, sightY: 0.0705, hip: [0.13, -0.134, -0.27], adsZ: -0.155, ironZ: -0.13,
-    stats: { damage: 60, rate: 72, range: 74, mobility: 70 }
+    adsTime: 0.22, adsFov: 56, moveMult: 0.96, sightY: 0.0705, hip: [0.13, -0.134, -0.27], adsZ: -0.155, ironZ: -0.13
   },
   scar: {
     id: 'scar', name: 'SCAR-H', slot: 1, category: 'Battle rifle', audio: 'scar',
     damage: 34, damageMin: 26, rangeStart: 28, rangeEnd: 60, headMult: 1.8, fireRate: 0.108, auto: true,
     magSize: 20, reloadTime: 2.15, reloadEmptyTime: 2.65,
     spreadHip: 0.034, spreadAds: 0.0013, spreadMove: 0.031, recoilKick: 0.0135, recoilSide: 0.0060,
-    adsTime: 0.225, adsFov: 55, moveMult: 0.95, sightY: 0.0705, hip: [0.128, -0.130, -0.255], adsZ: -0.155, ironZ: -0.12,
-    stats: { damage: 72, rate: 58, range: 78, mobility: 66 }
+    adsTime: 0.225, adsFov: 55, moveMult: 0.95, sightY: 0.0705, hip: [0.128, -0.130, -0.255], adsZ: -0.155, ironZ: -0.12
   },
   g3: {
     id: 'g3', name: 'G3', slot: 1, category: 'Battle rifle', audio: 'battle',
     damage: 42, damageMin: 34, rangeStart: 30, rangeEnd: 65, headMult: 1.8, fireRate: 0.12, auto: true,
     magSize: 20, reloadTime: 2.4, reloadEmptyTime: 3.0,
     spreadHip: 0.038, spreadAds: 0.0012, spreadMove: 0.034, recoilKick: 0.0175, recoilSide: 0.0075,
-    adsTime: 0.25, adsFov: 54, moveMult: 0.94, sightY: 0.0460, hip: [0.13, -0.13, -0.265], adsZ: -0.155, ironZ: -0.15,
-    stats: { damage: 78, rate: 52, range: 86, mobility: 60 }
+    adsTime: 0.25, adsFov: 54, moveMult: 0.94, sightY: 0.0460, hip: [0.13, -0.13, -0.265], adsZ: -0.155, ironZ: -0.15
   },
   mp5k: {
     id: 'mp5k', name: 'MP5K', slot: 1, category: 'Submachine gun', audio: 'smg',
     damage: 25, damageMin: 16, rangeStart: 12, rangeEnd: 30, headMult: 1.6, fireRate: 0.066, auto: true,
     magSize: 32, reloadTime: 1.75, reloadEmptyTime: 2.15,
     spreadHip: 0.024, spreadAds: 0.0035, spreadMove: 0.014, recoilKick: 0.0082, recoilSide: 0.0065,
-    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0460, hip: [0.110, -0.116, -0.275], adsZ: -0.17, ironZ: -0.17,
-    stats: { damage: 48, rate: 92, range: 42, mobility: 92 }
+    adsTime: 0.15, adsFov: 62, moveMult: 1.06, sightY: 0.0460, hip: [0.110, -0.116, -0.275], adsZ: -0.17, ironZ: -0.17
   },
   ump45: {
     id: 'ump45', name: 'UMP45', slot: 1, category: 'Heavy submachine gun', audio: 'ump',
     damage: 34, damageMin: 21, rangeStart: 13, rangeEnd: 34, headMult: 1.5, fireRate: 0.105, auto: true,
     magSize: 25, reloadTime: 1.9, reloadEmptyTime: 2.35,
     spreadHip: 0.026, spreadAds: 0.0028, spreadMove: 0.018, recoilKick: 0.0112, recoilSide: 0.0050,
-    adsTime: 0.17, adsFov: 60, moveMult: 1.02, sightY: 0.0610, hip: [0.114, -0.122, -0.275], adsZ: -0.165, ironZ: -0.125,
-    stats: { damage: 66, rate: 62, range: 48, mobility: 84 }
+    adsTime: 0.17, adsFov: 60, moveMult: 1.02, sightY: 0.0610, hip: [0.114, -0.122, -0.275], adsZ: -0.165, ironZ: -0.125
   },
   bizon: {
     id: 'bizon', name: 'PP-Bizon', slot: 1, category: 'Submachine gun', audio: 'bizon',
     damage: 26, damageMin: 17, rangeStart: 14, rangeEnd: 34, headMult: 1.6, fireRate: 0.084, auto: true,
     magSize: 64, reloadTime: 2.4, reloadEmptyTime: 2.95,
     spreadHip: 0.026, spreadAds: 0.003, spreadMove: 0.018, recoilKick: 0.0070, recoilSide: 0.0050,
-    adsTime: 0.18, adsFov: 62, moveMult: 1.02, sightY: 0.0480, hip: [0.118, -0.12, -0.27], adsZ: -0.16, ironZ: -0.13,
-    stats: { damage: 50, rate: 74, range: 48, mobility: 82 }
+    adsTime: 0.18, adsFov: 62, moveMult: 1.02, sightY: 0.0480, hip: [0.118, -0.12, -0.27], adsZ: -0.16, ironZ: -0.13
   },
   m249: {
     id: 'm249', name: 'M249', slot: 1, category: 'Light machine gun', audio: 'lmg',
     damage: 28, damageMin: 22, rangeStart: 24, rangeEnd: 55, headMult: 1.6, fireRate: 0.074, auto: true,
     magSize: 100, reloadTime: 4.2, reloadEmptyTime: 4.6,
     spreadHip: 0.048, spreadAds: 0.0045, spreadMove: 0.04, recoilKick: 0.0100, recoilSide: 0.0080,
-    adsTime: 0.32, adsFov: 58, moveMult: 0.88, sightY: 0.0770, hip: [0.135, -0.142, -0.27], adsZ: -0.16, ironZ: -0.135,
-    stats: { damage: 58, rate: 84, range: 76, mobility: 40 }
+    adsTime: 0.32, adsFov: 58, moveMult: 0.88, sightY: 0.0770, hip: [0.135, -0.142, -0.27], adsZ: -0.16, ironZ: -0.135
   },
   negev: {
     id: 'negev', name: 'Negev', slot: 1, category: 'Light machine gun', audio: 'negev',
     damage: 24, damageMin: 18, rangeStart: 20, rangeEnd: 48, headMult: 1.6, fireRate: 0.063, auto: true,
     magSize: 150, reloadTime: 5.2, reloadEmptyTime: 5.6,
     spreadHip: 0.054, spreadAds: 0.0058, spreadMove: 0.044, recoilKick: 0.0094, recoilSide: 0.0092,
-    adsTime: 0.36, adsFov: 58, moveMult: 0.84, sightY: 0.0760, hip: [0.135, -0.142, -0.27], adsZ: -0.16, ironZ: -0.135,
-    stats: { damage: 47, rate: 95, range: 68, mobility: 34 }
+    adsTime: 0.36, adsFov: 58, moveMult: 0.84, sightY: 0.0760, hip: [0.135, -0.142, -0.27], adsZ: -0.16, ironZ: -0.135
   },
   awp: {
     id: 'awp', name: 'AWP', slot: 1, category: 'Sniper rifle', audio: 'sniper', isSniper: true, boltAction: true,
     damage: 115, damageMin: 105, rangeStart: 40, rangeEnd: 90, headMult: 2.5, fireRate: 1.25, auto: false,
     magSize: 5, reloadTime: 2.9, reloadEmptyTime: 3.2,
     spreadHip: 0.085, spreadAds: 0.0, spreadMove: 0.06, recoilKick: 0.045, recoilSide: 0.01,
-    adsTime: 0.30, adsFov: 17, moveMult: 0.90, sightY: 0.0570, hip: [0.132, -0.135, -0.27], adsZ: -0.2,
-    stats: { damage: 100, rate: 14, range: 100, mobility: 50 }
+    adsTime: 0.30, adsFov: 17, moveMult: 0.90, sightY: 0.0570, hip: [0.132, -0.135, -0.27], adsZ: -0.2
   },
   kar98k: {
     id: 'kar98k', name: 'Kar98k', slot: 1, category: 'Bolt-action rifle', audio: 'boltrifle', boltAction: true, clipReload: true,
@@ -135,56 +125,49 @@ const WEAPONS = {
     magSize: 5, reloadTime: 2.7, reloadEmptyTime: 2.7,
     spreadHip: 0.05, spreadAds: 0.0006, spreadMove: 0.045, recoilKick: 0.036, recoilSide: 0.008,
     // its own sight is a 4x ACOG (75% of the AWP scope's zoom, like EFFECTS.acog), the eye close behind it (adsZ); other sights undo it (noAcog in shared/attachments.js)
-    adsTime: 0.32, adsFov: 22.5, moveMult: 0.98, sightY: 0.0665, hip: [0.128, -0.128, -0.255], adsZ: 0.003,
-    stats: { damage: 100, rate: 17, range: 100, mobility: 68 }
+    adsTime: 0.32, adsFov: 22.5, moveMult: 0.98, sightY: 0.0665, hip: [0.128, -0.128, -0.255], adsZ: 0.003
   },
   m870: {
     id: 'm870', name: 'M870', slot: 1, category: 'Shotgun', audio: 'shotgun', pellets: 9, shellReload: true, pumpAction: true,
     damage: 24, damageMin: 7, rangeStart: 9, rangeEnd: 24, headMult: 1.35, fireRate: 0.82, auto: false,
     magSize: 7, reloadTime: 0.48, reloadEmptyTime: 0.48,
     spreadHip: 0.052, spreadAds: 0.036, spreadMove: 0.01, recoilKick: 0.042, recoilSide: 0.01,
-    adsTime: 0.2, adsFov: 64, moveMult: 1.0, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.23, ironZ: -0.136,
-    stats: { damage: 100, rate: 22, range: 30, mobility: 78 }
+    adsTime: 0.2, adsFov: 64, moveMult: 1.0, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.23, ironZ: -0.136
   },
   spas12: {
     id: 'spas12', name: 'SPAS-12', slot: 1, category: 'Auto shotgun', audio: 'autoshotgun', pellets: 8, shellReload: true, boltTravel: 0.042,
     damage: 19, damageMin: 5, rangeStart: 7, rangeEnd: 20, headMult: 1.3, fireRate: 0.3, auto: false,
     magSize: 8, reloadTime: 0.46, reloadEmptyTime: 0.46,
     spreadHip: 0.06, spreadAds: 0.046, spreadMove: 0.012, recoilKick: 0.036, recoilSide: 0.013,
-    adsTime: 0.23, adsFov: 64, moveMult: 0.97, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.23, ironZ: -0.136,
-    stats: { damage: 90, rate: 48, range: 24, mobility: 68 }
+    adsTime: 0.23, adsFov: 64, moveMult: 0.97, sightY: 0.0390, hip: [0.125, -0.125, -0.245], adsZ: -0.23, ironZ: -0.136
   },
   deagle: {
     id: 'deagle', name: 'Desert Eagle', slot: 2, category: 'Heavy pistol', audio: 'magnum', pistol: true,
     damage: 56, damageMin: 40, rangeStart: 16, rangeEnd: 40, headMult: 2.2, fireRate: 0.30, auto: false,
     magSize: 7, reloadTime: 1.85, reloadEmptyTime: 2.15,
     spreadHip: 0.026, spreadAds: 0.0026, spreadMove: 0.02, recoilKick: 0.038, recoilSide: 0.012,
-    adsTime: 0.15, adsFov: 66, moveMult: 1.04, sightY: 0.0380, hip: [0.09, -0.078, -0.36], adsZ: -0.34, ironZ: -0.24,
-    stats: { damage: 84, rate: 30, range: 58, mobility: 88 }
+    adsTime: 0.15, adsFov: 66, moveMult: 1.04, sightY: 0.0380, hip: [0.09, -0.078, -0.36], adsZ: -0.34, ironZ: -0.24
   },
   usp: {
     id: 'usp', name: 'USP', slot: 2, category: 'Pistol', audio: 'pistol', pistol: true,
     damage: 34, damageMin: 26, rangeStart: 17, rangeEnd: 42, headMult: 2.1, fireRate: 0.14, auto: false,
     magSize: 12, reloadTime: 1.55, reloadEmptyTime: 1.85,
     spreadHip: 0.018, spreadAds: 0.0022, spreadMove: 0.014, recoilKick: 0.018, recoilSide: 0.006,
-    adsTime: 0.13, adsFov: 68, moveMult: 1.06, sightY: 0.0335, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.23,
-    stats: { damage: 54, rate: 56, range: 58, mobility: 92 }
+    adsTime: 0.13, adsFov: 68, moveMult: 1.06, sightY: 0.0335, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.23
   },
   glock: {
     id: 'glock', name: 'Glock 17', slot: 2, category: 'Light pistol', audio: 'glock', pistol: true,
     damage: 26, damageMin: 18, rangeStart: 12, rangeEnd: 30, headMult: 2, fireRate: 0.11, auto: false,
     magSize: 17, reloadTime: 1.4, reloadEmptyTime: 1.7,
     spreadHip: 0.020, spreadAds: 0.0028, spreadMove: 0.012, recoilKick: 0.014, recoilSide: 0.006,
-    adsTime: 0.12, adsFov: 68, moveMult: 1.08, sightY: 0.0285, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.23,
-    stats: { damage: 44, rate: 70, range: 40, mobility: 96 }
+    adsTime: 0.12, adsFov: 68, moveMult: 1.08, sightY: 0.0285, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.23
   },
   fiveseven: {
     id: 'fiveseven', name: 'Five-seveN', slot: 2, category: 'High-velocity pistol', audio: 'fiveseven', pistol: true,
     damage: 28, damageMin: 25, rangeStart: 24, rangeEnd: 55, headMult: 2, fireRate: 0.125, auto: false,
     magSize: 20, reloadTime: 1.6, reloadEmptyTime: 1.95,
     spreadHip: 0.021, spreadAds: 0.0018, spreadMove: 0.015, recoilKick: 0.012, recoilSide: 0.005,
-    adsTime: 0.14, adsFov: 67, moveMult: 1.06, sightY: 0.031, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.23,
-    stats: { damage: 46, rate: 62, range: 68, mobility: 92 }
+    adsTime: 0.14, adsFov: 67, moveMult: 1.06, sightY: 0.031, hip: [0.088, -0.075, -0.35], adsZ: -0.33, ironZ: -0.23
   },
   // Zombies only: the loot crate's wonder weapon. Slow glowing bolts (boltSpeed m/s) that hurt what
   // they hit when they get there and burst round it (splash), the shooter too when it's too close
@@ -194,23 +177,20 @@ const WEAPONS = {
     damage: 800, headMult: 1.5, boltSpeed: 60, splash: { radius: 3.2, damage: 450, selfRadius: 2, selfDamage: 35 },
     fireRate: 0.22, auto: false, magSize: 20, reloadTime: 2.3, reloadEmptyTime: 2.6,
     spreadHip: 0.02, spreadAds: 0.0025, spreadMove: 0.016, recoilKick: 0.026, recoilSide: 0.007,
-    adsTime: 0.15, adsFov: 66, moveMult: 1.02, sightY: 0.083, hip: [0.088, -0.082, -0.35], adsZ: -0.33, ironZ: -0.195,
-    stats: { damage: 100, rate: 46, range: 80, mobility: 88 }
+    adsTime: 0.15, adsFov: 66, moveMult: 1.02, sightY: 0.083, hip: [0.088, -0.082, -0.35], adsZ: -0.33, ironZ: -0.195
   },
   m9: {
     id: 'm9', name: 'M9 bayonet', slot: 3, category: 'Melee', audio: 'knife', isMelee: true, suppressed: true,
     damage: 55, heavyDamage: 100, backstabDamage: 200, fireRate: 0.42, heavyRate: 0.85, range: 2.6,
     magSize: 0, auto: false, moveMult: 1.1, spreadHip: 0, spreadAds: 0, spreadMove: 0, recoilKick: 0, recoilSide: 0,
-    adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.125, -0.108, -0.33], adsZ: -0.3,
-    stats: { damage: 70, rate: 50, range: 5, mobility: 100 }
+    adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.125, -0.108, -0.33], adsZ: -0.3
   },
   // Cheat weapon (type "ninja" in free-for-all): thrown stars, one hit kills, never runs out
   shuriken: {
     id: 'shuriken', name: 'Shuriken', slot: 4, category: 'Thrown', audio: 'knife', thrown: true, suppressed: true,
     damage: 999, speed: 46, fireRate: 0.26, magSize: 0, auto: true, moveMult: 1.1,
     spreadHip: 0, spreadAds: 0, spreadMove: 0, recoilKick: 0, recoilSide: 0,
-    adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.12, -0.07, -0.34], adsZ: -0.34,
-    stats: { damage: 100, rate: 70, range: 60, mobility: 100 }
+    adsTime: 0.2, adsFov: 80, sightY: 0, hip: [0.12, -0.07, -0.34], adsZ: -0.34
   }
 };
 

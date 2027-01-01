@@ -6,7 +6,10 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2027-01-01', title: 'New red dot and holo sights', notes: [
+  { date: '2027-01-01', title: 'Attachments that matter, new red dot and holo sights', notes: [
+    'Every attachment now changes your gun enough to feel it, and each has a price. A compensator takes away much of the kick but slows your aim; a long magazine reloads slower and weighs you down; a red dot comes up faster but makes hip fire wilder. They still count in free-for-all only.',
+    'The flash hider now does more than hide the flash: tighter hip fire and less sideways kick.',
+    'See what an attachment does before you play: the stats in Edit loadout now follow what is on the gun, with new bars for range, hip fire, aim speed and more. The Armoury shows them under the gun too.',
     'The red dot on rifles, SMGs, machine guns, shotguns and snipers is a new open sight: a thin frame round a clear window instead of a tube, with a brightness dial on the side. You see more around your target, and the dot stays easy to see against bright walls.',
     'The holo sight is new as well: a wide window deep in a thick black hood, with its buttons on the back. The ring is now bright green, so it shows up on any background, and the glass no longer tints what you aim at.'
   ] },

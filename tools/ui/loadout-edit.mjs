@@ -8,6 +8,8 @@
  * Exits 1 on a failure or page error.
  */
 import fs from 'node:fs';
+import { changes } from '../../client/src/app/gun-stats.js';
+import { Config } from '../../client/src/core/config.js';
 import { PRIMARY_CLASSES } from '../../client/src/core/loadouts.js';
 import { loaded, openGame, openGunClass, outDir, sleep } from '../lib/game.mjs';
 
@@ -51,7 +53,8 @@ try {
   await sleep(900);
   check(await text('#edit-detail h3') === await text('[data-choice="awp"] .ci-name') && (await now()).primary === 'm4a1', 'resting on a gun shows it and changes nothing');
   const compared = await text('#edit-detail');
-  check(compared.includes('+38') && compared.includes('−64'), 'with its numbers against the one in the loadout');
+  const differs = changes(Config.WEAPONS.awp, Config.WEAPONS.m4a1).filter((c) => !c.text.startsWith('Magazine')).map((c) => c.text.match(/[+−]\d+$/)?.[0]).filter(Boolean);
+  check(differs.length >= 6 && differs.every((d) => compared.includes(d)), `with its numbers against the one in the loadout (${differs.join(' ')})`);
   await shot('2_compare');
   await away();
   await sleep(400);

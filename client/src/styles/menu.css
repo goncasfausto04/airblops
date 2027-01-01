@@ -248,8 +248,8 @@
 .le-stat i { position: relative; }
 .le-stat u { position: absolute; top: -3px; width: 2px; height: 12px; background: var(--text); }
 .le-stat em { font-style: normal; text-align: right; font-variant-numeric: tabular-nums; }
-.le-stat .up { color: #8fd694; }
-.le-stat .down { color: #ff8f7a; }
+.le-stat .up, .arm-desc .up { color: #8fd694; }
+.le-stat .down, .arm-desc .down { color: #ff8f7a; }
 .scr-edit .le-parts { display: block; }
 .scr-edit .cd-custom { position: static; display: block; margin-bottom: 6px; padding: 2px 0; }
 .scr-edit:not([data-gun]) { cursor: default; }
@@ -266,7 +266,7 @@
 .le-group.holds { border-left-color: var(--accent); }
 @media (max-height: 700px) { #edit-list:has(.le-group) .class-item { padding-top: 5px; padding-bottom: 5px; } }
 .scr-edit .col-left { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.2) transparent; }
-.scr-edit .pg-row s { margin-right: 9px; font-weight: 400; color: var(--faint); }
+.scr-edit .pg-row s, .arm-stats .pg-row s { margin-right: 9px; font-weight: 400; color: var(--faint); }
 .le-name { width: 100%; height: auto; box-sizing: border-box; margin-bottom: 6px; padding: 5px 8px; font: 700 32px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.03em; color: var(--text); background: rgba(255, 255, 255, 0.06); border: 0; border-bottom: 2px solid var(--accent); border-radius: 0; }
 .le-remove { align-self: flex-start; padding: 8px 2px; background: none; border: 0; font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); cursor: pointer; }
 .le-remove:hover { color: var(--text); }
@@ -313,7 +313,12 @@
   .arm-skins:has([data-slot="grip"]) .arm-part { padding-block: 3px; }
 }
 .arm-part .as-name { font-size: 17px; }
-.arm-desc b { color: var(--text); font-weight: 600; }
+.arm-desc span { margin-right: 6px; white-space: nowrap; }
+/* (under the gun, between the columns; a drag through it still turns the gun) */
+.arm-stats { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); width: min(620px, calc(100% - 760px)); box-sizing: border-box; padding: 14px 16px;
+  display: grid; grid-template-columns: 1.25fr 1fr; gap: 20px; background: var(--scrim); border: 1px solid var(--line); pointer-events: none; }
+.arm-stats[hidden] { display: none; }
+.arm-stats .lo-note { display: block; margin-top: 6px; }
 .arm-skin[data-v="gold"] .as-name { color: #e8c15a; }
 .arm-skin[data-v="diamond"] .as-name { color: #a9e4ff; }
 .arm-desc { margin: 0; min-height: 2.8em; font-size: 13px; line-height: 1.4; color: var(--muted); }
@@ -385,13 +390,17 @@
 }
 @media (max-width: 1280px) {
   .col-left, .col-right { width: 320px; }
+  .arm-stats { width: calc(100% - 672px); gap: 16px; padding: 12px; }
   .scr-zm .col-left, .scr-ar .col-left, .scr-gg .col-left { width: 410px; }
   .start-side, .srv-create { width: 300px; }
   .srv-head, .srv-row { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) 210px 70px 64px; }
   .scr-title { font-size: 48px; }
   .map-card .meta .muted { display: none; }
 }
+/* (the bars alone: no room for the numbers beside them) */
+@media (max-width: 1150px) { .arm-stats { grid-template-columns: 1fr; } .as-rows { display: none; } }
 @media (max-height: 820px) {
+  .arm-stats { bottom: 20px; }
   .topbar { height: 60px; }
   .scr { top: 60px; }
   .scr-title { font-size: 42px; margin-bottom: 4px; }
@@ -475,4 +484,5 @@
   .deploy-bar { left: 20px; right: 20px; bottom: 16px; }
   .map-card { display: none; }
   .le-big { position: static; transform: none; order: 1; }
+  .arm-stats { position: static; transform: none; width: auto; }
 }

@@ -28,10 +28,10 @@ import { UI } from '../ui/index.js';
 import { REWARDS } from '../ui/streaks.js';
 import { loadoutParts, wireLoadout, wireTurning } from './armoury.js';
 import { setBackdrop, setBackdropGun } from './backdrop.js';
+import { bar, row, seconds, statBars, statRows, statsNote } from './gun-stats.js';
 import { queueLoadout } from './loadouts.js';
 import { GRENADE_ICONS, PERK_ICONS } from './perk-icons.js';
 
-const STATS = [['Damage', 'damage'], ['Fire rate', 'rate'], ['Range', 'range'], ['Mobility', 'mobility']];
 const REST = 90;           // ms on a choice before it is shown: passing over the list doesn't build every gun
 const SURE = 4000;         // ms the second click on Delete or Reset may take
 
@@ -43,7 +43,6 @@ const kills = Config.MATCH.streaks;
 const gunName = (id) => U.esc(Config.WEAPONS[id].name);
 const reward = (id) => REWARDS.find((r) => r.id === id);
 const percent = (v) => `${Math.round(v * 100)}%`;
-const seconds = (v) => `${v.toFixed(2)} s`;
 const svg = (icon) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">${icon}</svg>`;
 
 // ------------------------------------------------------------------
@@ -51,25 +50,15 @@ const svg = (icon) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden=
 // ------------------------------------------------------------------
 const head = (small, name) => `<div class="cd-head"><span class="eyebrow">${small}</span><h3>${name}</h3></div>`;
 const note = (text) => `<span class="lo-note">${text}</span>`;
-/** A number, and what it was before when that is another one. */
-const row = (label, now, before = now) => `<div class="pg-row"><span>${label}</span><b>${before === now ? '' : `<s>${before}</s>`}${now}</b></div>`;
-
-/** One bar; next to another's, how far it is from the one in the loadout, which a line on the bar marks. */
-function bar(label, v, now, full = 100) {
-  const d = v - now, at = (n) => (n / full) * 100;
-  return `<div class="stat le-stat"><span>${label}</span><i><b style="width:${at(v)}%;--w:${Math.max(1, at(v))}"></b>${d ? `<u style="left:${at(now)}%"></u>` : ''}</i>` +
-    `<em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? `+${d}` : d < 0 ? `−${-d}` : ''}</em></div>`;
-}
-
 /** A gun with its attachments on, as a match uses it. */
 const built = (id) => applyAttachments(Config.WEAPONS[id], Armoury.picks(id));
 
+/** The gun in the loadout against itself with nothing on it; another gun against the one in the loadout. */
 function gunPanel(id, now) {
-  const w = Config.WEAPONS[id], b = built(id);
-  return head(U.esc(w.category), gunName(id)) +
-    `<div>${STATS.map(([label, k]) => bar(label, w.stats[k], Config.WEAPONS[now].stats[k])).join('')}</div>` +
-    `<div>${row('Magazine', b.magSize)}${row('Aiming', seconds(b.adsTime))}${row('Reload', `${seconds(b.reloadTime)}${b.shellReload ? ' a shell' : ''}`)}</div>` +
-    (id === now ? `<div class="cd-weapon le-parts">${loadoutParts(id)}</div>` : note(`Compared with the ${gunName(now)}. Click to put it in.`));
+  const own = id === now, plain = Config.WEAPONS[id], b = built(id), before = own ? plain : built(now);
+  return head(U.esc(plain.category), gunName(id)) +
+    `<div>${statBars(b, before)}</div><div>${statRows(b, before)}</div>` +
+    (own ? `${b === plain ? '' : note(statsNote(b, plain))}<div class="cd-weapon le-parts">${loadoutParts(id)}</div>` : note(`Compared with the ${gunName(now)}. Click to put it in.`));
 }
 
 const perkRow = (label, what, text) => row(label, text(PERK_NUMBERS[what].with), text(PERK_NUMBERS[what].without));
@@ -90,7 +79,7 @@ const PERK_ROWS = {
 };
 
 /** Walking with this loadout's primary in hand, in m/s. */
-const speedOf = (body, l) => Config.PHYS.walkSpeed * BODIES[body].speed * (Config.WEAPONS[l.primary].moveMult || 1);
+const speedOf = (body, l) => Config.PHYS.walkSpeed * BODIES[body].speed * built(l.primary).moveMult;
 
 function bodyPanel(id, now, l) {
   const b = BODIES[id], was = BODIES[now], speed = (k) => `${speedOf(k, l).toFixed(1)} m/s`;

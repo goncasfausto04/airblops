@@ -1,7 +1,8 @@
 /**
  * The Armoury screen: the guns that can wear a skin on the left, the chosen one hanging in the hangar (backdrop.js),
  * and on the right two tabs. Skins: one button puts the skin looked at on the gun, or takes it off.
- * Attachments: the sight, muzzle, magazine and grip rows, the gun's own part first; clicking one puts it on.
+ * Attachments: the sight, muzzle, magazine and grip rows, the gun's own part first; clicking one puts it on. Under the gun,
+ * its stats with all that is on it, against the gun as it came (gun-stats.js).
  *
  * Everything is open to everyone. Clicking a skin only shows it on the gun.
  * The gun always shows the attachments on it (they count only in free-for-all; match/armoury.js).
@@ -26,6 +27,7 @@ import { Config } from '../core/config.js';
 import { U } from '../core/utils.js';
 import { Armoury } from '../match/armoury.js';
 import { setBackdropGun, turnGun } from './backdrop.js';
+import { changes, statBars, statRows, statsNote } from './gun-stats.js';
 import { skinSwatches } from './menu-art.js';
 
 const PLAIN = 'Own finish';
@@ -56,29 +58,19 @@ function partName(slot, id) {
   return `${id ? 'Extended' : w.shellReload ? 'Tube' : 'Standard'} (${rounds} ${what}${plural(rounds)})`;
 }
 
-/** What one part changes on this gun, from the numbers themselves. */
-function changes(slot, id) {
-  const a = Config.WEAPONS[gun], b = applyAttachments(a, { [slot]: id }), out = [];
-  const s = (v) => `${v.toFixed(2)} s`, m = (w) => `${Math.round(w.rangeStart)}–${Math.round(w.rangeEnd)} m`;
-  if (b.adsTime !== a.adsTime) out.push(`aiming ${s(a.adsTime)} → ${s(b.adsTime)}`);
-  if (b.spreadAds !== a.spreadAds) out.push(`aimed spread ${Math.round((b.spreadAds / a.spreadAds - 1) * 100)}%`);
-  if (b.adsFov !== a.adsFov) out.push(`zoom ×${(80 / a.adsFov).toFixed(2)} → ×${(80 / b.adsFov).toFixed(2)}`);
-  if (b.rangeEnd !== a.rangeEnd) out.push(`damage falls off over ${m(a)} → ${m(b)}`);
-  if (b.damage !== a.damage) out.push(`damage ${a.damage} → ${b.damage}`);
-  if (b.damageMin !== a.damageMin) out.push(`far damage ${Math.round(a.damageMin)} → ${Math.round(b.damageMin)}`);
-  const pct = (k) => Math.round((b[k] / a[k] - 1) * 100), sign = (n) => (n > 0 ? `+${n}%` : `${n}%`);
-  if (b.recoilKick !== a.recoilKick) out.push(`kick ${sign(pct('recoilKick'))}`);
-  if (b.recoilSide !== a.recoilSide) out.push(`side kick ${sign(pct('recoilSide'))}`);
-  if (b.moveMult !== a.moveMult) out.push(`moving speed ${sign(pct('moveMult'))}`);
-  if (b.magSize !== a.magSize) out.push(`magazine ${a.magSize} → ${b.magSize}`);
-  if (b.reloadTime !== a.reloadTime) out.push(`reload ${s(a.reloadTime)} → ${s(b.reloadTime)}`);
-  return out.join(', ');
+/** What one part does to this gun as it came: what its numbers don't say, then the numbers, the better ones first. */
+function describePart(slot, id) {
+  if (!id) return 'The gun\'s own part: its numbers are tuned with it.';
+  const w = Config.WEAPONS[gun], list = changes(applyAttachments(w, { [slot]: id }), w), { note } = ATTACHMENTS[id];
+  const said = (up) => list.filter((c) => c.up === up).map((c) => `<span class="${up ? 'up' : 'down'}">${c.text}</span>`).join(' ');
+  return `${note ? `${U.esc(note)} ` : ''}${said(true)} ${said(false)}`;
 }
 
-function describePart(slot, id) {
-  if (!id) return 'Standard equipment. Uses the base weapon stats.';
-  const a = ATTACHMENTS[id], text = (Config.WEAPONS[gun].pistol && a.pistol) || a, what = changes(slot, id);
-  return `<b>${U.esc(text.up)}</b> ${U.esc(text.down)}${what ? ` <br>${U.esc(what[0].toUpperCase() + what.slice(1))}.` : ''} Free-for-all only.`;
+/** Under the gun: its bars and numbers with everything that is on it, against the gun as it came. */
+function drawStats() {
+  const w = Config.WEAPONS[gun], built = applyAttachments(w, Armoury.picks(gun)), box = U.$('arm-stats');
+  box.hidden = tab !== 'parts' || !Object.hasOwn(FITS, gun);
+  if (!box.hidden) box.innerHTML = `<div class="as-bars">${statBars(built, w)}</div><div class="as-rows">${statRows(built, w)}<span class="lo-note">${statsNote(built, w)} Attachments count in free-for-all only.</span></div>`;
 }
 
 /** The rows of the gun's slots (built again when the gun changes: each takes different parts). */
@@ -113,6 +105,7 @@ function syncParts() {
   });
   const look = seen || { slot: 'sight', id: picks.sight };
   U.$('arm-part-desc').innerHTML = Object.hasOwn(FITS, gun) ? describePart(look.slot, look.id) : '';
+  drawStats();
 }
 
 function draw() {

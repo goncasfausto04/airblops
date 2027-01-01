@@ -31,7 +31,8 @@
  *   app/         renderer, input & pointer lock, loading screen and server wake-up (loading.js), login, menu
  *                screens (menu.js; servers.js is the server browser), their 3D backdrop
  *                (backdrop.js), the saved pictures of the tiles and the loading screen
- *                (pictures.js; photos.js takes them), the Armoury (armoury.js), boot & frame loop
+ *                (pictures.js; photos.js takes them), the Armoury (armoury.js), a gun's
+ *                stats as the menus show them (gun-stats.js), boot & frame loop
  *
  * Conventions
  *   - Units are metres and seconds. +Y is up. Characters face -Z when yaw = 0;

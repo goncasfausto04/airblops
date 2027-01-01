@@ -1,7 +1,8 @@
 /**
  * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): every
  * part that fits a gun is open to a guest and to a new account, they show on the Armoury's gun and in hand, the Edit loadout screen's chips
- * change them (and its Customize opens the Armoury on that gun, Back returning there), a free-for-all match
+ * change them (and its Customize opens the Armoury on that gun, Back returning there), the stats on both screens
+ * follow what is on the gun, a free-for-all match
  * carries their numbers (the ACOG's zoom, the extended magazine, the suppressor), dying and pressing the
  * loadout key opens the loadout screen over the same match to change them, zombies leave them off, and
  * logging out goes back to the guest's own. It also takes a picture of every gun with everything that fits on it.
@@ -37,18 +38,18 @@ let bad = 0;
 const check = (ok, what) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${what}`); };
 {
   // the rules alone: the AWP's other sights only lose the zoom, the muzzle devices
-  const W = { id: 'awp', magSize: 5, isSniper: true, adsFov: 20, adsTime: 0.3, spreadAds: 0.0005, recoilKick: 0.05, recoilSide: 0.01, moveMult: 0.9 };
+  const W = { id: 'awp', magSize: 5, isSniper: true, adsFov: 20, adsTime: 0.3, spreadAds: 0.0005, recoilKick: 0.05, recoilSide: 0.01, spreadHip: 0.1, moveMult: 0.9 };
   const holo = applyAttachments(W, { sight: 'holo' }), comp = applyAttachments({ ...W, id: 'm4a1', isSniper: false }, { muzzle: 'compensator' });
   for (const id of ['m4a1', 'm249']) {
     const grip = applyAttachments({ ...W, id }, { grip: 'foregrip' });
-    check(grip.recoilKick === W.recoilKick * 0.85 && grip.moveMult === W.moveMult * 0.97 && choices(id, 'grip').includes('foregrip'), id + ' foregrip trade-off');
+    check(grip.recoilKick < W.recoilKick * 0.8 && grip.spreadHip < W.spreadHip && grip.moveMult < W.moveMult && choices(id, 'grip').includes('foregrip'), id + ' foregrip trade-off');
   }
   check(applyAttachments(W, { grip: 'foregrip' }) === W, 'no foregrip on the AWP');
   const fh = applyAttachments({ ...W, id: 'm4a1', isSniper: false }, { muzzle: 'flashhider' });
   check(!holo.isSniper && holo.sniperHip && holo.adsFov > 40 && holo.adsTime >= W.adsTime,
     `the AWP with a holo loses the scope's zoom, not its slow aim or wild hip fire (fov ${holo.adsFov}, ${holo.adsTime} s)`);
   check(comp.recoilKick < W.recoilKick && comp.adsTime > W.adsTime && comp.moveMult === W.moveMult, 'the compensator cuts kick and aims a little slower');
-  check(['recoilKick', 'recoilSide', 'adsTime', 'moveMult', 'rangeEnd'].every((k) => fh[k] === W[k]), 'the flash hider changes no numbers (only the flash)');
+  check(fh.spreadHip < W.spreadHip && fh.recoilSide < W.recoilSide && fh.adsTime > W.adsTime && fh.recoilKick === W.recoilKick, 'the flash hider tightens hip fire and side kick, and aims a little slower');
 }
 check(choices('awp', 'sight').includes('iron'), 'the AWP takes iron sights too');
 for (const gun of ['usp', 'glock', 'fiveseven']) {
@@ -94,8 +95,13 @@ const plainCount = await gunMeshes();
 await part('muzzle', 'suppressor'); await part('mag', 'extmag'); await part('sight', 'acog');
 check(await stateOf('sight', 'acog') === 'on' && /3 attachments/.test(await text('arm-guns')), 'ACOG, suppressor and long magazine go straight on');
 check(await gunMeshes() > plainCount, `the Armoury's gun shows them (${plainCount} -> ${await gunMeshes()} triangles)`);
-check(/magazine 30 → 45/i.test(await text('arm-part-desc')) || /zoom/i.test(await text('arm-part-desc')), `the description gives the numbers ("${await text('arm-part-desc')}")`);
+check(/Accuracy \+\d+.*Zoom ×3\.6.*Aim speed −\d+/.test(await text('arm-part-desc')), `the description gives the numbers ("${await text('arm-part-desc')}")`);
+/** The bars a screen shows that differ from the plain gun: { Control: '+12', ... }. */
+const moved = (sel) => page.evaluate((sel) => Object.fromEntries([...document.querySelectorAll(`${sel} .le-stat`)].map((e) => [e.querySelector('span').textContent, e.querySelector('em').textContent]).filter(([, d]) => d)), sel);
+const armBars = await moved('#arm-stats');
+check(['Range', 'Accuracy', 'Aim speed', 'Mobility'].every((k) => armBars[k]) && /\b30\s*45\b/.test(await text('arm-stats')), `the stats under the gun have all three (${JSON.stringify(armBars)})`);
 await part('grip', 'foregrip');
+check(parseInt((await moved('#arm-stats')).Control, 10) > parseInt(armBars.Control, 10), `the foregrip moves them on the click (${JSON.stringify(await moved('#arm-stats'))})`);
 check(await stateOf('grip', 'foregrip') === 'on' && /4 attachments/.test(await text('arm-guns')), 'the foregrip fits alongside all three parts');
 await shot('m4a1_all');
 
@@ -141,7 +147,10 @@ const leaveEdit = async () => { while (await screen() === 'edit') await click('#
 await row('primary');
 check(await screen() === 'edit' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true' && await pressed('grip', 'foregrip') === 'true', `the Edit loadout screen shows what is on the M4A1 (acog ${await pressed('sight', 'acog')})`);
 await shot('loadout_card');
+const withAcog = await moved('#edit-detail');
 await click(chip('sight', ''), 600);
+const without = await moved('#edit-detail');
+check(withAcog.Accuracy && !without.Accuracy && parseInt(without['Aim speed'].replace('−', '-'), 10) > parseInt(withAcog['Aim speed'].replace('−', '-'), 10), `its bars follow the chips (${JSON.stringify(withAcog)} -> ${JSON.stringify(without)})`);
 check(await pressed('sight', '') === 'true' && await page.evaluate(() => !JSON.parse(localStorage.getItem('airblops.attachments')).ana_teste.m4a1.sight), 'a chip puts the gun\'s own sight back');
 await click(chip('sight', 'acog'), 600);
 check(await pressed('sight', 'acog') === 'true', 'and the ACOG on again');
@@ -155,8 +164,10 @@ check(/ACOG/i.test(await page.$eval('#class-detail', (e) => e.innerText)), 'the 
 // A free-for-all match carries them
 await home();
 await click('#play-sp', 700); await click('#mode-mp', 2500);
-await page.evaluate(() => { window.airblops.Config.profile.mode = 'FFA'; window.airblops.Match.start(); }); await sleep(2500);
-await page.evaluate(() => window.airblops.Player.setGod?.(true));
+await page.evaluate(() => { window.airblops.Config.profile.mode = 'FFA'; window.airblops.Match.start(); });
+// (at once: a bot can kill within seconds, and a dead player's guns can't be switched)
+await page.waitForFunction(() => { const { S, Player } = window.airblops; if (S.game.phase !== 'playing' || !S.player || S.player.dead) return false; Player.setGod(true); return true; }, { polling: 50 });
+await sleep(2500);
 const wep = () => page.evaluate(() => { const A = window.airblops, w = A.Player.currentWeapon(), s = A.Player.currentSlot(); return { id: w.id, mag: s.mag, size: w.magSize, sight: w.sight ?? null, fov: w.adsFov, sup: !!w.suppressed, sightY: w.sightY, base: A.Config.WEAPONS[w.id].sightY, plain: w === A.Config.WEAPONS[w.id] }; });
 let wp = await wep();
 check(wp.id === 'm4a1' && wp.mag === 45 && wp.sight === 'acog' && wp.fov === 22.5 && wp.sup && wp.sightY !== wp.base, `the M4A1 in hand has them (${JSON.stringify(wp)})`);
