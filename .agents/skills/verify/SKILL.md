@@ -6,7 +6,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 # Verify a change
 
 ## Always
-- `npm run check` from the repo root: ESLint, the server tests (69 pass, 2 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
+- `npm run check` from the repo root: ESLint, the server tests (72 pass, 2 skipped without `TEST_DATABASE_URL`), the production build. Read the counts; don't trust the exit code alone.
 
 ## Running the browser harnesses
 - `npm install --prefix tools` once. The harnesses need a running game: start Vite yourself on 5181, unless the review server (5180) or the user's `npm run dev` (5173) is running. Vite refuses a second dev server for the same project ("Found another Vite dev process"): then point `AIRBLOPS_URL` at the running one (`http://127.0.0.1:5180`) and leave it running. Otherwise:
