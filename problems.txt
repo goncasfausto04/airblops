@@ -81,4 +81,4 @@ NOT CHECKED (may be fine)
   - nobody has judged the new guns' and grenades' sounds by ear, only by measurement;
   - a sticky charge stuck to a bomb car, and joining a match while one is stuck to somebody;
   - the grenade names at the bottom right of the screen look faint over bright ground;
-  - the holo sight on the Kar98k, and whether the eight guns feel balanced against each other with friends.
+  - whether the eight guns feel balanced against each other with friends.
