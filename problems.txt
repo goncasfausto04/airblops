@@ -14,20 +14,18 @@ OPEN
 -- ONLINE AND ACCOUNTS --
 
 3. Multiplayer: a player can still cheat within what is possible (known from the start, 2026-12-17; narrowed 2026-12-28)
-   What:  each player's own browser still decides its hits and reports its own matches. The server now refuses what
+   What:  each player's own browser still decides its hits and reports its own zombies runs. The server now refuses what
           no honest player could do (hits too strong, too fast, from the dead or in the wrong mode, kills without a
-          hit, zombies runs faster than the horde allows) and pays only the real kills it counted. A changed client
-          can still:
+          hit, zombies runs faster than the horde allows). A changed client can still:
           - use an aimbot or see through walls, ignore hits on itself, or report a false position;
-          - save a made-up zombies run, or be paid for a made-up match against bots, after waiting as long as a
-            real one would take;
+          - save a made-up zombies run, after waiting as long as a real one would take;
           - change the bots or the horde while it hosts them;
           - trade kills with a second account at a believable pace.
           Fake records saved before this change are still there.
    Notes: how the game is built, not a slip. Closing the rest means simulating matches on the server.
           Honest players can lose a run in two rare cases: the server never heard it start (offline or asleep) and
           it went past about round 4, or the server restarted and they joined a co-op game late.
-   Where: server/src/referee.js, hit-limits.js, runs.js, stats.js, progress.js; shared/protocol.js
+   Where: server/src/referee.js, hit-limits.js, runs.js, stats.js; shared/protocol.js
 
 -- ZOMBIES --
 
@@ -59,6 +57,14 @@ OPEN
 18. Kar98k: the glove dips about 6 mm into the gun at one point while working the bolt (measured, 2026-12-31)
    See:   cd tools, then node viewmodel/phases.mjs bolt with the Kar98k in hand
    Where: client/src/weapons/poses.js, reload-grips.js (kar98kAction)
+
+-- TOOLS --
+
+19. match/zbalance.mjs sometimes fails, or takes over 10 minutes, with nothing wrong in the game (2026-12-31)
+   What:  "no zombie in a clear line" for the last guns, or "hit head for 575 ... left 205 hp" because another zombie
+          took the shot. Seen on the code from before round 156 too. A second run passed everything.
+   Where: tools/match/zbalance.mjs: it looks for walls in the line of fire but not for other zombies (a guess: it also
+          runs out of zombies to shoot at)
 
 
 NOT CHECKED (may be fine)

@@ -19,7 +19,7 @@ Start at the top unless told otherwise, one step per session. Bugs go in [proble
 - [ ] **5. Attachments per loadout.** Each loadout keeps its own for its two guns; skins stay on the gun. Copy today's attachments into the saved loadouts. Decide what the Armoury's Attachments tab becomes.
 - [ ] **6. A stim**, a tactical that heals at once. The slots, the sticky charge and the stun are done (round 155). Bumps `PROTOCOL_VERSION`.
 - [ ] **7. Smoke.** The flash is done (round 155). Smoke blocks the bots' sight and is as thick on LOW as on HIGH. Bumps `PROTOCOL_VERSION`.
-- [ ] **8. Save loadouts in the account**, so they follow a player to another computer. Needs a new column in `airblops_progress`, which the server adds when it starts, so pushing it changes Supabase: tell the user first. The server cleans what it is sent (move `cleanLoadout` to `shared/`), and the ones in the browser are uploaded once.
+- [ ] **8. Save loadouts in the account**, so they follow a player to another computer. Needs a new column in `airblops_accounts`, which the server adds when it starts, so pushing it changes Supabase: tell the user first. The server cleans what it is sent (move `cleanLoadout` to `shared/`), and the ones in the browser are uploaded once.
 - [ ] **9. Balance with friends.** Body types, and whether everyone picks the same perk, consumables or rewards.
 
 ## Zombies
