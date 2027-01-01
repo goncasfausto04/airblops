@@ -4,7 +4,7 @@
  * Micro textures use metric UVs (1 unit = 1 m), so one texture fits every gun.
  */
 import * as THREE from 'three';
-import { fbm, hash, pixelTex } from './textures.js';
+import { canvasTex, fbm, hash, pixelTex } from './textures.js';
 
 const gunNoise = pixelTex(128, (u, v) => {
   const n = fbm(u * 8, v * 8, 8, 3, 4);
@@ -49,6 +49,34 @@ const walnutGrain = pixelTex(256, (u, v, x, y) => {
   return [138 * k, 88 * k, 57 * k].map((c) => Math.max(0, Math.min(255, c)));
 }, { repeat: [9, 1.2] });
 
+/** What is printed on the red dot sight: the dial's numbers round the top quarter; under it the name (left) and the lock's arrow (right). */
+const opticMarks = canvasTex(1024, (ctx, w, h) => {
+  const text = (s, x, y, size, max, style = 'bold') => { ctx.font = `${style} ${size}px Arial, Helvetica, sans-serif`; ctx.fillText(s, x, y, max); };
+  ctx.clearRect(0, 0, w, h);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ['0', '1', '2', '3', '4', '5', '0', '1', '2', '3', '4', '5'].forEach((n, i) => {
+    ctx.fillStyle = i === 0 || i === 6 ? '#e8eaec' : i < 6 ? '#ff4a3a' : '#3fe08a';
+    text(n, (i + 0.5) * w / 12, 33, 50, 60);
+  });
+  ctx.fillStyle = ctx.strokeStyle = '#e4e6e8';
+  text('AIRBLOPS', 330, 138, 92, 560, '');
+  text('OPTICS', 606 - 70, 214, 44, 150);
+  ctx.lineWidth = 5;                                             // a fine line under the name, a dot in a ring at its end
+  ctx.beginPath(); ctx.moveTo(56, 212); ctx.lineTo(372, 212); ctx.stroke();
+  ctx.beginPath(); ctx.arc(400, 212, 20, 0, 7); ctx.stroke();
+  ctx.beginPath(); ctx.arc(400, 212, 6, 0, 7); ctx.fill();
+  text('Lock', 896, 208, 74, 200, '');
+  ctx.lineWidth = 11;
+  ctx.beginPath(); ctx.arc(896, 62, 78, 0.5, Math.PI - 0.42); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(806, 84); ctx.lineTo(852, 92); ctx.lineTo(816, 126); ctx.fill();
+}, { height: 256, clamp: true });
+/** The red dot itself: a solid core, so it reads on a white wall too, in a soft glow. */
+const dotGlow = canvasTex(64, (ctx, w) => {
+  const g = ctx.createRadialGradient(w / 2, w / 2, 0, w / 2, w / 2, w / 2);
+  [[0, 1], [0.3, 1], [0.38, 0.5], [0.6, 0.14], [1, 0]].forEach(([at, a]) => g.addColorStop(at, `rgba(255,255,255,${a})`));
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, w);
+}, { clamp: true });
+
 const std = (o) => new THREE.MeshStandardMaterial(o);
 export const gunMats = {
   steel:      std({ color: 0x45484d, metalness: 0.8, roughness: 0.4, roughnessMap: gunNoise }),        // parkerised / nitrided steel
@@ -78,6 +106,8 @@ export const gunMats = {
   lens:       std({ color: 0x3a6a8c, metalness: 0.15, roughness: 0.03, transparent: true, opacity: 0.22, depthWrite: false, envMapIntensity: 2.5 }),
   lensDark:   std({ color: 0x050b14, metalness: 0.6, roughness: 0.06, envMapIntensity: 1.0 }),
   reticle:    new THREE.MeshBasicMaterial({ color: 0xff2a1f, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }),
+  dot:        new THREE.MeshBasicMaterial({ color: 0xff1a10, map: dotGlow, transparent: true, depthWrite: false }),
+  opticMarks: std({ color: 0xffffff, metalness: 0, roughness: 0.6, map: opticMarks, transparent: true, depthWrite: false }),
   tritium:    new THREE.MeshBasicMaterial({ color: 0x7dff9a }),
   fiber:      new THREE.MeshBasicMaterial({ color: 0xff8f1f }),
   fiberRed:   std({ color: 0xc81e1a, metalness: 0, roughness: 0.18, emissive: 0x6a0806 }),               // the ACOG's light strip

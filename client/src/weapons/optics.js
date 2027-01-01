@@ -51,22 +51,100 @@ export function holoSight(K, parent, sy, z, railTop) {
   }
 }
 
+/**
+ * Open reflex sight: a rail clamp, an emitter under a faceted hood at the back, a brightness dial with its
+ * numbers, and a tall window in a hooded frame at the front, its glass domed like a real collimating lens. The hood
+ * stands low in the window, as on the real thing: keep its top at least 6 mm under sy. Heights are from the rail and
+ * lengths from z; it reaches no further back than z + 0.036, where bolts and clips have room.
+ */
+const RD = { lens: -0.035, outer: [[0.0146, 0.0145], [0.0172, 0.0225], [0.0172, 0.037], [0.0118, 0.0492]], inner: [[0.0122, 0.0212], [0.0147, 0.0248], [0.0147, 0.0362], [0.0101, 0.0466]] };
+/** The window frame's outline: its right side mirrored, each corner rounded by r in k steps (0: left sharp). Counter-clockwise from behind. */
+function rdFrame(side, r, k, grow = 0) {
+  const P = [...side, ...side.map(([x, y]) => [-x, y]).reverse()], n = P.length, cy = (side[0][1] + side[3][1]) / 2, out = [];
+  P.forEach(([x, y], i) => {
+    const to = ([a, b]) => { const l = Math.hypot(a - x, b - y), t = Math.min(r / l, 0.45); return [x + (a - x) * t, y + (b - y) * t]; };
+    const a = to(P[(i + n - 1) % n]), b = to(P[(i + 1) % n]);
+    for (let j = 0; j <= k; j++) {
+      const t = k ? j / k : 0, u = 1 - t, q = k ? [u * u * a[0] + 2 * u * t * x + t * t * b[0], u * u * a[1] + 2 * u * t * y + t * t * b[1]] : [x, y];
+      out.push([q[0] + Math.sign(q[0]) * grow, q[1] + Math.sign(q[1] - cy) * grow]);
+    }
+  });
+  return out;
+}
 export function redDot(K, parent, sy, z, railTop) {
-  const p = plain(parent);
-  const r = 0.0158, len = 0.044;
-  K.box(p, 0.024, sy - r - railTop + 0.004, 0.034, M.alloy, 0, (railTop + sy - r + 0.004) / 2, z, 0.002);
-  K.box(p, 0.032, 0.008, 0.03, M.steel, 0, railTop + 0.004, z, 0.0015);
-  K.add(p, Assets.cylGeo(r, r, len, K.lod ? 8 : 28, !K.lod), M.alloy, 0, sy, z, Math.PI / 2, 0, 0);
-  if (!K.lod) {
-    K.add(p, Assets.cylGeo(r * 0.96, r * 0.96, len, 28, true), innerDark, 0, sy, z, Math.PI / 2, 0, 0);
-    const lip = Assets.latheGeo('rd_lip', [[r * 0.84, 0], [r * 1.12, 0], [r * 1.12, 0.007], [r * 0.84, 0.007], [r * 0.84, 0]], 28);
-    K.add(p, lip, M.alloy, 0, sy, z + len / 2 + 0.0035);
-    K.add(p, lip, M.alloy, 0, sy, z - len / 2 + 0.0035);
-    K.cylY(p, 0.0062, 0.0062, 0.009, M.alloy, 0, sy + r + 0.0035, z, 14);
-    K.cylX(p, 0.0062, 0.0062, 0.009, M.alloy, r + 0.0035, sy, z, 14);
-    K.add(p, Assets.getGeo('rd_lens', () => new THREE.CircleGeometry(r * 0.84, 24)), M.lens, 0, sy, z - len / 2 + 0.002);
-    K.add(p, Assets.getGeo('rd_dot', () => new THREE.CircleGeometry(0.00085, 12)), M.reticle, 0, sy, z - len / 2 + 0.0025);
-  }
+  const p = plain(parent), fine = !K.lod, at = { y: railTop, z }, top = sy - railTop;
+  // the clamp: a tall block, its jaws round the rail; the body over it, its deck dropped under the dial
+  if (fine) {
+    K.section(p, 'rd_clamp', [[-0.0152, -0.0042], [-0.0122, -0.0042], [-0.0122, 0.0003], [0.0122, 0.0003], [0.0122, -0.0042], [0.0152, -0.0042], [0.0152, 0.0093], [-0.0152, 0.0093]], 0.06, M.alloy, { y: railTop, z: z - 0.01, edge: 0.0006 });
+  } else K.box(p, 0.0304, 0.0135, 0.06, M.alloy, 0, railTop + 0.00255, z - 0.01);
+  K.shape(p, 'rd_body', [[0.012, 0.009], [0.012, 0.0165], [0.0042, 0.0165, 0.0005], [0.0036, 0.0138], [-0.0266, 0.0138], [-0.0272, 0.0165, 0.0005], [-0.0442, 0.0165, 0.001], [-0.0442, 0.0112, 0.002], [-0.041, 0.009]], 0.029, M.alloy, { ...at, edge: 0.0006 });
+  // the hood over the emitter: its outside, falling away to the back; its mouth is cut at a slant and hollow
+  const slant = (y) => (y - 0.0282) * 0.85;
+  const hood = (dz, k, h, lip = 0) => ({ z: dz, pts: [[0.0146 * k, 0.0095], [0.0146 * k, 0.0095 + 0.0125 * h], [0.0096 * k, 0.0095 + 0.0187 * h], [-0.0096 * k, 0.0095 + 0.0187 * h], [-0.0146 * k, 0.0095 + 0.0125 * h], [-0.0146 * k, 0.0095]]
+    .map(([x, y]) => [x, y, lip ? Math.max(slant(y), -0.0105) : 0]) });
+  const mouth = [[0.0124, 0.0166], [0.0124, 0.0212], [0.0084, 0.0262], [-0.0084, 0.0262], [-0.0124, 0.0212], [-0.0124, 0.0166]];
+  const shell = [hood(0.0134, 1, 1, 1), hood(0.027, 1, 1), hood(0.0345, 0.93, 0.78), hood(0.036, 0.88, 0.7)];
+  const hollow = [{ z: 0.0205, pts: mouth.map(([x, y]) => [x * 0.86, Math.min(y, 0.0245)]) }, { z: 0.013, pts: mouth.map(([x, y]) => [x, y, Math.max(slant(y), -0.0105)]) }, hood(0.013, 0.965, 0.975, 1)];
+  K.loft(p, 'rd_hood', fine ? [...hollow, ...shell] : shell, M.alloy, { ...at, crease: 25 });
+  // the window's frame: one closed skin, in at the back, out at the front, which leans back toward the top
+  const k = fine ? 4 : 0, lean = (y) => (y - 0.0145) * 0.19;
+  const ring = (side, r, dz, front, grow = 0) => ({ z: dz, pts: rdFrame(side, r, k, grow).map(([x, y]) => [x, y, front ? lean(y) : 0]) });
+  const back = -0.0285, front = -0.0442;
+  const skin = [ring(RD.inner, 0.0025, back, false), ring(RD.inner, 0.0025, front, true)];
+  if (fine) skin.push(ring(RD.outer, 0.0035, front, true, -0.0006));
+  skin.push(ring(RD.outer, 0.0035, front + (fine ? 0.0006 : 0), true), ring(RD.outer, 0.0035, back - (fine ? 0.0006 : 0), false));
+  if (fine) skin.push(ring(RD.outer, 0.0035, back, false, -0.0006));
+  skin.push(skin[0]);
+  K.loft(p, 'rd_frame', skin, M.alloy, { ...at, open: true, crease: 35 });
+  // the dial: a band for the numbers, a knurled cap
+  const dz = z - 0.0115, dial = railTop + 0.0138;
+  if (!fine) { K.cylY(p, 0.0146, 0.0146, 0.0088, M.steelDark, 0, dial + 0.0044, dz); return; }
+  K.lathe(p, 'rd_dial', [[0, 0], [0.0149, 0], [0.0149, 0.0046], [0.0143, 0.0052], [0.0132, 0.0052], [0.0132, 0.0058], [0, 0.0058]], M.steelDark, 0, dial, dz, 48).rotation.x = Math.PI / 2;
+  K.section(p, 'rd_cap', Array.from({ length: 96 }, (_, i) => { const a = 2 * Math.PI * i / 96, q = i % 2 ? 0.0144 : 0.0138; return [q * Math.cos(a), q * Math.sin(a), 0]; }), 0.0032, M.steelDark, { y: dial + 0.0074, z: dz, edge: 0.0004, seg: 1 }).rotation.x = -Math.PI / 2;
+  K.cylY(p, 0.0112, 0.0116, 0.0005, M.alloy, 0, dial + 0.00925, dz, 40);
+  K.box(p, 0.0172, 0.0003, 0.0019, M.inset, 0, dial + 0.0096, dz, 0, 0, 0.5);                          // the battery cap's coin slot
+  // the emitter in the hood's mouth, the battery's housing under its back
+  K.box(p, 0.0176, 0.0062, 0.0004, M.inset, 0, railTop + 0.0206, z + 0.0202, 0);
+  K.cylZ(p, 0.0019, 0.0023, 0.0016, M.steelDark, 0, railTop + 0.0206, z + 0.0194, 18);
+  K.cylY(p, 0.0108, 0.0098, 0.0078, M.alloy, 0, railTop + 0.0058, z + 0.0236, 36);
+  // screws: windage on the right, elevation on the left, a clamp screw at each end of both sides, the moving jaw's seam
+  const screw = (s, x, y, zz, r) => {
+    K.cylX(p, r, r, 0.0012, M.steelDark, s * x, railTop + y, z + zz, 20);
+    K.cylX(p, r * 0.52, r * 0.52, 0.0003, M.inset, s * (x + 0.00066), railTop + y, z + zz, 6);
+  };
+  [-1, 1].forEach((s) => {
+    screw(s, 0.0146, 0.0146, 0.0165, 0.0031);
+    screw(s, 0.0152, 0.0058, 0.0148, 0.0023);
+    screw(s, 0.0152, 0.0026, -0.0348, 0.0023);
+    K.box(p, 0.0003, 0.0004, 0.0594, M.inset, s * 0.0152, railTop - 0.0006, z - 0.01, 0);
+  });
+  // what is printed on it: the dial's numbers, and on each side the lock's arrow and the name
+  K.add(p, Assets.getGeo('rd_marks', () => {
+    const unit = new THREE.PlaneGeometry(1, 1), items = [];
+    const part = (geo, [u0, v0, u1, v1], matrix) => {
+      const g = geo.clone(), uv = g.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+      items.push({ geo: g, matrix });
+    };
+    part(new THREE.CylinderGeometry(0.01498, 0.01498, 0.0042, 48, 1, true), [0, 0.75, 1, 1], new THREE.Matrix4().makeTranslation(0, 0.0138 + 0.0025, -0.0115));
+    const label = (s, w, h, y, zz, uv) => part(unit, uv, new THREE.Matrix4().compose(new THREE.Vector3(s * 0.01532, y, zz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s * Math.PI / 2, 0)), new THREE.Vector3(w, h, 1)));
+    [-1, 1].forEach((s) => { label(s, 0.0088, 0.0066, 0.0045, 0.0076, [0.75, 0, 1, 0.75]); label(s, 0.0264, 0.0066, 0.0045, -0.0164, [0, 0, 0.75, 0.75]); });
+    return Assets.mergeGeometries(items);
+  }), M.opticMarks, 0, railTop, z);
+  // the glass, one mesh seen from both sides, domed away from the eye; the dot just behind it
+  K.add(p, Assets.getGeo('rd_glass', () => {
+    const P = rdFrame(RD.inner, 0.0025, 4, 0.0003), cy = 0.034, R = 0.11, pos = [], nor = [], uv = [];
+    const put = ([x, y], s) => { const dy = y - cy, n = new THREE.Vector3(-x / R, -dy / R, 1).normalize().multiplyScalar(s); pos.push(x, y, (x * x + dy * dy) / 2 / R - 0.0012); nor.push(n.x, n.y, n.z); uv.push(x, y); };
+    for (const s of [1, -1]) for (const f of [0.5, 1]) P.forEach((a, i) => {
+      const b = P[(i + 1) % P.length], on = ([x, y], t) => [x * t, cy + (y - cy) * t], tri = (...v) => (s > 0 ? v : v.reverse()).forEach((q) => put(q, s));
+      if (f === 0.5) tri([0, cy], on(a, 0.5), on(b, 0.5)); else { tri(on(a, 0.5), a, b); tri(on(a, 0.5), b, on(b, 0.5)); }
+    });
+    const g = new THREE.BufferGeometry();
+    [['position', pos, 3], ['normal', nor, 3], ['uv', uv, 2]].forEach(([name, v, n]) => g.setAttribute(name, new THREE.Float32BufferAttribute(v, n)));
+    return g;
+  }), M.lens, 0, railTop, z + RD.lens);
+  const led = new THREE.Matrix4().makeRotationY(Math.PI).setPosition(0, 0.0206 - top, 0.0184 - RD.lens - 0.0012);   // the lit emitter, seen from the front, is the same mesh
+  K.add(p, Assets.getGeo(`rd_dot_${mm(top)}`, () => Assets.mergeGeometries([new THREE.Matrix4(), led].map((matrix) => ({ geo: new THREE.PlaneGeometry(0.0044, 0.0044), matrix })))), M.dot, 0, railTop + top, z + RD.lens + 0.0012);
 }
 
 /**
