@@ -2,7 +2,8 @@
  * The key editor (the Controls card) and what it changes: defaults still work; a new key or
  * mouse button does the action and the old one stops; a taken key leaves its old action; Esc,
  * Backspace, refused keys and Reset; prompts name the new key; a reload keeps it; bad saved
- * data falls back to the defaults. Also what Enter and Esc do on the results. Exits 1 on a failure. Screenshots of the card in outdir.
+ * data falls back to the defaults. Also what Enter and Esc do on the results, and that Backspace goes back
+ * like Esc (menus, pause menu, results) but never pauses. Exits 1 on a failure. Screenshots of the card in outdir.
  *
  *   node ui/keys.mjs [outdir]       default: tools/out/keys
  */
@@ -72,6 +73,13 @@ await set('fire', 'KeyK');
 await page.click(box('slot1')); await page.click('#btn-keys-close'); await sleep(60);
 check('Close works while waiting', await hidden('keys-help') && (await saved()).slot1 === undefined);
 
+for (const [button, card] of [['#btn-keys', 'keys-help'], ['#btn-settings', 'settings'], ['#btn-patch-notes', 'patch-notes']]) {
+  await page.click(button); await sleep(100);
+  const shown = !(await hidden(card));
+  await page.keyboard.press('Backspace'); await sleep(100);
+  check(`Backspace closes ${card}`, shown && await hidden(card));
+}
+
 await page.reload({ waitUntil: 'load' });
 await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 });
 await sleep(2000);
@@ -108,6 +116,17 @@ check('Tab shows and hides the scores', shown && await hidden('scoreboard'));
 for (const c of 'ninja') { await page.keyboard.press(c); await sleep(40); }
 await sleep(200);
 check('typing ninja still works in free-for-all', await page.evaluate(() => !!window.airblops.S.player.slots[4]));
+const paused = () => page.evaluate(() => window.airblops.S.game.paused);
+await page.keyboard.press('Backspace'); await sleep(300);
+check('Backspace does not pause', !(await paused()));
+await page.keyboard.press('Escape'); await sleep(700);
+await page.click('#btn-loadout'); await sleep(200);
+const picker = !(await hidden('loadout'));
+await page.keyboard.press('Backspace'); await sleep(500);
+check('Backspace goes back from the loadouts to the pause menu', picker && await hidden('loadout') && !(await hidden('pause')));
+await page.focus('#pause input[type=range]');
+await page.keyboard.press('Backspace'); await sleep(700);
+check('and from there to the match, from a slider too', !(await paused()) && await walk('KeyS') > 1);   // (back: the walk before may have ended at a wall)
 await page.keyboard.press('Escape'); await sleep(700);
 await page.click('#btn-pause-keys'); await sleep(200);
 await page.screenshot({ path: `${dir}/pause.png` });
@@ -160,6 +179,9 @@ check('Enter on the results plays again', over === 'results' && await phase() ==
 await finish();
 await page.keyboard.press('Escape'); await sleep(1500);   // (and a reload mid-match would ask first)
 check('Esc on the results leaves for the menu', await phase() === 'menu' && await hidden('results'), await phase());
+await start(); await finish();
+await page.keyboard.press('Backspace'); await sleep(1500);
+check('so does Backspace', await phase() === 'menu' && await hidden('results'), await phase());
 
 // Damaged or hostile saved keys: nothing breaks, the rest keep their defaults
 await page.evaluate(() => {

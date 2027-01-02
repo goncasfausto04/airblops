@@ -33,7 +33,7 @@ try {
     return { start: { ...places.start[0] }, phys: { ...Config.PHYS } };
   }, map, process.env.DOORS === 'open');
   const { colliders, bounds } = await readColliders(page);
-  const { nodes } = flood(colliders, bounds, start, phys);
+  const nodes = flood(colliders, bounds, start, phys).nodes.filter((n) => !n.slips);
   const high = new Map();
   for (const n of nodes) if (n.y > 1.2) { const k = `${Math.round(n.x)},${Math.round(n.z)},${Math.round(n.y * 2)}`; if (!high.has(k)) high.set(k, { x: n.x, y: n.y, z: n.z }); }
   const all = [...high.values()], step = Math.max(1, all.length / Math.max(1, count));
@@ -44,13 +44,13 @@ try {
   for (const s of [...asked, ...sample]) {
     let r = await hold(s, 1);
     if (r.t === null) r = await hold(s, 2);
-    const at = `(${s.x.toFixed(1)}, ${s.y.toFixed(1)}, ${s.z.toFixed(1)})`, own = s.reach !== undefined, there = s.reach !== false;
+    const at = `(${s.x.toFixed(2)}, ${s.y.toFixed(2)}, ${s.z.toFixed(2)})`, own = s.reach !== undefined, there = s.reach !== false;
     if (r.t === null && there) safe++;
-    if (r.t !== null) times.push(r.t);
+    if (r.t !== null) times.push({ t: r.t, at });
     if (own || r.t === null) console.log(`  ${r.t === null ? (there ? 'SAFE' : 'no hit') : `hit after ${r.t.toFixed(1)} s`}  ${at}${there ? '' : ', but no player gets there'}${r.t === null ? `; zombies at ${r.where}` : ''}`);
   }
-  times.sort((a, b) => a - b);
-  if (times.length) console.log(`hit in ${times.length} of ${asked.length + sample.length}: half within ${times[times.length >> 1].toFixed(1)} s, the slowest ${times[times.length - 1].toFixed(1)} s`);
+  times.sort((a, b) => a.t - b.t);
+  if (times.length) console.log(`hit in ${times.length} of ${asked.length + sample.length}: half within ${times[times.length >> 1].t.toFixed(1)} s, the slowest ${times.slice(-3).reverse().map((h) => `${h.t.toFixed(1)} s at ${h.at}`).join(', ')}`);
   if (play) {
     const hits = await page.evaluate(async (p, limit) => {
       const { S, Zombies, Horde } = window.airblops, P = S.player;
@@ -77,13 +77,14 @@ process.exit(safe || errors.length ? 1 : 0);
 /** A pretend player at s until the first hit: { t (null: none in LIMIT seconds), where the zombies ended up }. */
 function hold(s, seed) {
   return page.evaluate((s, seed, limit) => {
-    const { Horde, World } = window.airblops, random = Math.random;
+    const { Config, Horde, World } = window.airblops, PH = Config.PHYS, random = Math.random;
     let r = seed * 7919;
     Math.random = () => { r = (r * 16807) % 2147483647; return r / 2147483647; };   // the same zombies every run
     try {
       Horde.reset();
-      const pos = window.airblops.S.player.pos.clone().set(s.x, s.y, s.z), up = pos.clone().set(0, 1, 0);
-      const low = !!World.raycast(pos.clone().setY(s.y + 0.1), up, 1.1, 'move');   // only room to lie down there
+      const pos = window.airblops.S.player.pos.clone().set(s.x, s.y, s.z);
+      const fits = (h) => { const p = pos.clone(); return World.resolveMovement(p, PH.playerRadius, h, 0).grounded && p.distanceTo(pos) < 0.1; };
+      const low = !fits(PH.standHeight) && !fits(PH.crouchHeight);   // he only stays there lying down
       const target = { key: 'held', pos, standing: true, prone: low };
       for (let i = 0; i < 6; i++) {
         const z = Horde.spawn(1, [target]);

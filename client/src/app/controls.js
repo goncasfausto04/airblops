@@ -8,8 +8,8 @@
  *
  * Which key does what is the player's choice (core/keybinds.js; changed in app/keys.js): this
  * file turns key and button presses into actions (ACTIONS), and Player reads the held ones
- * through Input.held. The keys named in comments are the defaults. Fixed: Esc, the mouse
- * wheel, ` and the typed cheat.
+ * through Input.held. The keys named in comments are the defaults. Fixed: Esc, Backspace (Back,
+ * like Esc, in the menus over the match), the mouse wheel, ` and the typed cheat.
  *
  * Ctrl is on no default key (Ctrl+W closes the tab, and only app/fullscreen.js can stop that), but a player can
  * bind it: while playing, the other Ctrl shortcuts are swallowed, and closing or reloading
@@ -46,7 +46,6 @@ import { Spectate } from '../zombies/spectate.js';
 import { adminAvailable, syncAdmin } from './admin.js';
 import { pickerClosed, showLoadouts } from './loadouts.js';
 import { setRespawnLobby, syncSettings } from './menu.js';
-import { onResize } from './renderer.js';
 
 let canvas = null;
 let hadLock = false, lastUnlock = -1e9, lastMouse = null;
@@ -173,17 +172,18 @@ function showScores(action) {
 }
 
 function onKeyDown(e) {
-  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const back = Keybinds.isBack(e) && (e.code === 'Escape' || S.game.paused);   // (Backspace only goes back: it never pauses)
+  if (!back && e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
   Input.keys[e.code] = true;
   if (!inMatch() || S.game.lobby) return;
   const action = Keybinds.actionFor(Keybinds.codeOf(e));
   if (e.code === 'Tab') e.preventDefault();   // it would move the focus out of the game
   if (showScores(action)) { e.preventDefault(); return; }
-  if (e.code === 'Escape') {
+  if (back) {
+    e.preventDefault();
     if (e.repeat) return;   // held to leave full screen (app/fullscreen.js)
     if (performance.now() - lastUnlock < 450) return;   // this Esc just released pointer lock (already paused)
-    const keys = document.getElementById('keys-help');
-    if (!keys.hidden) keys.hidden = true;   // the controls card, opened from the pause menu
+    if (!document.getElementById('keys-help').hidden) document.getElementById('btn-keys-close').click();   // the controls card, opened from the pause menu
     else if (UI.isOpen('loadout')) setLoadoutPicker(false);
     else if (UI.isOpen('admin')) leaveAdmin();
     else setPause(!UI.isOpen('pause'));
@@ -278,5 +278,4 @@ export function bindInput(target) {
 
   document.addEventListener('pointerlockchange', onPointerLockChange);
   document.addEventListener('pointerlockerror', () => { if (inMatch()) UI.pointerHint(true); });
-  addEventListener('resize', onResize);
 }

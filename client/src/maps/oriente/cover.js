@@ -213,8 +213,9 @@ function planter(F, M, { L, D, y0, y1 }, seed) {
   F.vis(Assets.boxGeo(L - 0.16, 0.06, D - 0.16), M.dark, 0, y0 + 0.03, 0, c0);
   const H = y1 - foot + 0.03, w = D / 2 - 0.1, l = L / 2 - 0.12, cut = [[1, 0], [1.03, 0.3], [1.02, 0.66], [0.96, 0.88], [0.78, 0.985], [0.36, 1], [-0.36, 1], [-0.78, 0.985], [-0.96, 0.88], [-1.02, 0.66], [-1.03, 0.3], [-1, 0]];
   const rows = [[-1, 0], [-1, 0.72], [-0.985, 0.94], ...Array.from({ length: 15 }, (_, i) => [-0.95 + (i / 14) * 1.9, 1]), [0.985, 0.94], [1, 0.72], [1, 0]];
-  const at = (i, j) => { const [t, k] = rows[j], [a, b] = cut[i], n = (q) => (hash(i, j + seed * 30, q) - 0.5) * 0.05 * (k ? 1 : 0), m = 0.5; return [t * l + (k === 0 ? 0 : n(1)), foot + (m + (b - m) * k) * H + (i % (cut.length - 1) ? n(2) * 0.8 : 0), a * w * k + n(3)]; };
-  F.vis(skin(`hedge${seed}`, cut.length, rows.length, at, null, 80), leafMat(), 0, 0, 0);
+  const at = (i, j) => { const [t, k] = rows[j], [a, b] = cut[i % cut.length], n = (q) => (hash(i % cut.length, j + seed * 30, q) - 0.5) * 0.05 * (k ? 1 : 0), m = 0.5; return [t * l + (k === 0 ? 0 : n(1)), foot + (m + (b - m) * k) * H + (b ? n(2) * 0.8 : 0), a * w * k + n(3)]; };
+  // (one column more than the outline has points, back to the first one: without it the ends were open at the bottom)
+  F.vis(skin(`hedge${seed}`, cut.length + 1, rows.length, at, null, 80), leafMat(), 0, 0, 0);
   // loose leaves on it, so that its outline isn't a straight line
   for (let i = 0; i < 420; i++) {
     const r = (k) => hash(i, k + seed * 9, 122), t = r(1) * 2 - 1, c = 0.4 + r(2) * (cut.length - 1.8), k = Math.floor(c), f = c - k, [a0, b0] = cut[k], [a1, b1] = cut[k + 1];

@@ -76,6 +76,7 @@ const THROW_TIME = 0.52;
 /** The deepest drop taken as a step, not a fall (the maps' stairs are about 26 cm a step, the A350's wing up to 23). */
 const MK2_GLOW = 0xc59bff;   // an overhauled gun's tracers and the light of its shots
 const STEP_DOWN = 0.3;
+const slide = { vel: null, dt: 0, rails: new Map() };   // for World.resolveMovement: the thin rails we just came down on
 
 function createState() {
   return {
@@ -885,7 +886,9 @@ function updateMovement(dt, wep) {
   const wasGrounded = P.grounded, prevVy = P.vel.y;
   P.vel.y -= PH.gravity * dt;
   P.pos.addScaledVector(P.vel, dt);
-  const res = World.resolveMovement(P.pos, PH.playerRadius, P.prone ? PH.proneHeight : P.crouching ? PH.crouchHeight : PH.standHeight, P.vel.y);
+  slide.vel = P.vel; slide.dt = dt;
+  const res = World.resolveMovement(P.pos, PH.playerRadius, P.prone ? PH.proneHeight : P.crouching ? PH.crouchHeight : PH.standHeight, P.vel.y, undefined, slide);
+  if (!res.eased) slide.rails.clear();
   P.vel.y = res.velY; P.grounded = res.grounded;
   // Walking down stairs or a slope of slabs: keep the feet on the next one, or each edge is a short fall that stops a sprint
   if (wasGrounded && !P.grounded && P.vel.y <= 0 && P.pos.y - res.floorY <= STEP_DOWN) { P.pos.y = res.floorY; P.vel.y = 0; P.grounded = true; }
@@ -895,7 +898,7 @@ function updateMovement(dt, wep) {
   // Keep the resolved horizontal velocity so a wall cannot store sprint momentum.
   const dx = P.pos.x - x, dz = P.pos.z - z, travel = Math.hypot(dx, dz);
   const speed = travel / Math.max(dt, 1e-5);
-  if (dt > 0 && speed <= Math.hypot(P.vel.x, P.vel.z) + 0.01) {
+  if (dt > 0 && !res.eased && speed <= Math.hypot(P.vel.x, P.vel.z) + 0.01) {
     P.vel.x = dx / dt; P.vel.z = dz / dt;
   }
   if (!P.grounded || speed < 0.6) P.sprinting = false;

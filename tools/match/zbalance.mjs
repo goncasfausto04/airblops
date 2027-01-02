@@ -1,7 +1,7 @@
 /**
  * Zombies balance check. It prints the round table from zombies/rules.js (health, horde size,
  * spawn gap, speed mix, and the last round each gun kills in one shot). Then, in a real game, it
- * fires single shots at live zombies and checks the kills the table promises: the USP's headshot
+ * fires single shots at zombies and checks the kills the table promises: the USP's headshot
  * in round 2 but not 3, the AWP's body shot in round 4 but not 5, and so on.
  *
  *   node match/zbalance.mjs [map]          default ponte; the game must be served (see lib/game.mjs)
@@ -10,11 +10,15 @@
  * The shot goes through the player's own fire() and traceShots(), from the camera aimed at the
  * zombie's head or chest (aiming, so the spread is the gun's ADS spread). Each case sets the
  * zombie's health to that round's and reports the zone hit, the damage and whether it died. Results
- * are read a moment after the shot: a Zephyr bolt hurts when it lands. The Zephyr also gets a burst
+ * are read once the shot has hit: a Zephyr bolt hurts when it lands. The Zephyr also gets a burst
  * case (a zombie beside the one hit takes splash) and a self-splash case (fired at the ground just
  * ahead, the shooter takes some of it).
+ *
+ * The horde is frozen (the admin panel's freeze) and every case spawns its own zombie, alone at a set
+ * distance in the open. In a horde let loose, one zombie walks in front of another and takes its shot,
+ * and the last of a round stands too close to aim at, so no round ends and no more of them come.
  */
-import { openGame, sleep } from '../lib/game.mjs';
+import { openGame } from '../lib/game.mjs';
 import { zombieHealth, zombiesInRound, spawnDelay, speedTier, zombieDamage, CRATE_POOL } from '../../client/src/zombies/rules.js';
 
 const WEAPONS = {   // the stats the table needs (client/src/core/config.js)
@@ -46,116 +50,100 @@ const CASES = [
   { gun: 'deagle', round: 4, zone: 'head', kill: true }, { gun: 'deagle', round: 5, zone: 'head', kill: false },
   { gun: 'awp', round: 4, zone: 'body', kill: true }, { gun: 'awp', round: 5, zone: 'body', kill: false },
   { gun: 'awp', round: 10, zone: 'head', kill: true }, { gun: 'awp', round: 11, zone: 'head', kill: false },
-  { gun: 'm870', round: 5, zone: 'body', kill: true, near: 3 }, { gun: 'm870', round: 9, zone: 'body', kill: false, near: 3 },   // near: the pellets spread (all nine on the body reach round 6)
-  { gun: 'spas12', round: 3, zone: 'body', kill: true, near: 3 }, { gun: 'spas12', round: 7, zone: 'body', kill: false, near: 3 }
+  { gun: 'm870', round: 5, zone: 'body', kill: true, near: true }, { gun: 'm870', round: 9, zone: 'body', kill: false, near: true },   // near: the pellets spread (all nine on the body reach round 6)
+  { gun: 'spas12', round: 3, zone: 'body', kill: true, near: true }, { gun: 'spas12', round: 7, zone: 'body', kill: false, near: true }
 ];
+const FAR = 8, NEAR = 2.5, BESIDE = 1.1;   // metres: to the zombie, to a shotgun's, and between the two of the burst case
 const map = process.argv[2] || 'ponte';
 const { browser, page, errors } = await openGame({ map, mode: 'ZM' });
-await page.evaluate(() => {
-  const A = window.airblops;
+await page.waitForFunction(() => window.airblops.S.game.phase === 'playing' && window.airblops.Zombies.isHost(), { timeout: 60000 });
+/** The range: the horde frozen and gone, the player facing open, level ground (nothing solid up to FAR, nor BESIDE that). False if there is none. */
+const range = await page.evaluate((FAR, BESIDE) => {
+  const A = window.airblops, P = A.S.player, eye = A.S.three.camera.position, V = eye.constructor, down = new V(0, -1, 0);
+  A.S.admin.freeze = true;
+  A.Horde.reset();
   A.Player.setGod(true);
   window.__hits = [];
   const orig = A.Zombies.damage;
   A.Zombies.damage = (z, dmg, zone) => { window.__hits.push({ dmg, zone }); return orig(z, dmg, zone); };
-});
-let bad = 0;
-// ---- the Zephyr's burst: a second zombie a metre beside the one hit takes splash damage ----
-if (await page.evaluate(() => !!window.airblops.Config.WEAPONS.zephyr)) {
-  await page.evaluate(() => window.airblops.Player.giveWeapon('zephyr'));
-  await sleep(1300);
-  let res = null;
-  for (let tries = 0; tries < 400 && !res; tries++) {
-    const pair = await page.evaluate(() => {
-      const A = window.airblops, P = A.S.player, cam = A.S.three.camera;
-      const ok = (z) => !z.dead && z.tier !== 3 && ['chase', 'attack'].includes(z.state) && z.hb;   // not a bloater: it bursts
-      const z1 = A.Horde.list.find((z) => ok(z) && z.pos.distanceTo(P.pos) > 3 && z.pos.distanceTo(P.pos) < 14 && A.World.lineClear(cam.position, z.hb.body[1]));
-      const z2 = z1 && A.Horde.list.find((z) => z !== z1 && ok(z));
-      if (!z2) return null;
-      // beside the first, square to the line of fire, so the bolt can't hit it directly
-      const dx = z1.pos.x - P.pos.x, dz = z1.pos.z - P.pos.z, d = Math.hypot(dx, dz);
-      z2.pos.set(z1.pos.x - dz / d * 1.1, z1.pos.y, z1.pos.z + dx / d * 1.1);
-      return [z1.id, z2.id];
+  /** The place `ahead` metres in front of the player and `side` to the right. */
+  window.__spot = (ahead, side = 0) => {
+    const sin = Math.sin(P.yaw), cos = Math.cos(P.yaw);
+    return new V(P.pos.x - sin * ahead + cos * side, P.pos.y, P.pos.z - cos * ahead - sin * side);
+  };
+  const open = (p) => {
+    const floor = A.World.raycast(new V(p.x, p.y + 1, p.z), down, 3);
+    return floor && Math.abs(floor.point.y - P.pos.y) < 0.05 && [0.2, 1, 1.8].every((h) => A.World.lineClear(eye, new V(p.x, p.y + h, p.z)));
+  };
+  for (let i = 0; i < 24; i++) {
+    P.yaw = i * Math.PI / 12;
+    if ([1, 2, 3, 4, 5, 6, 7, FAR, FAR + 0.5].every((d) => open(window.__spot(d))) && open(window.__spot(FAR, BESIDE))) return true;
+  }
+  return false;
+}, FAR, BESIDE);
+if (!range) { console.log(`no open lane of ${FAR} m round the start of ${map}`); await browser.close(); process.exit(1); }
+
+/** The gun in hand, and only these zombies on the map: walkers standing at `spots` ([ahead, side]), facing the player. */
+async function setUp(gun, spots) {
+  await page.evaluate((gun, spots) => {
+    const A = window.airblops, P = A.S.player;
+    A.Player.giveWeapon(gun);
+    P.pitch = 0;   // (the last shot's climb)
+    A.Horde.reset();
+    window.__zombies = spots.map(([ahead, side]) => {
+      const z = A.Horde.spawn(1, []);   // (round 1: walkers only)
+      z.pos.copy(window.__spot(ahead, side)); z.yaw = P.yaw + Math.PI;
+      Object.assign(z, { state: 'chase', climb: null });
+      Object.assign(z.anim, { phase: 0, climb: false, yOff: 0 });
+      return z;
     });
-    if (!pair) { await sleep(250); continue; }
-    await sleep(60);   // a frame or two: the moved zombie's hit spheres follow it
-    res = await page.evaluate(([id1, id2], hp) => {
-      const A = window.airblops, P = A.S.player, cam = A.S.three.camera, THREE = cam.position.constructor;
-      const z1 = A.Horde.byId(id1), z2 = A.Horde.byId(id2);
-      if (!z1 || !z2 || z1.dead || z2.dead) return null;
-      z1.hp = z1.maxHp = 1e5; z2.hp = z2.maxHp = hp;   // the first survives, to see the burst left it out
-      const aim = z1.hb.body[1];
-      cam.lookAt(new THREE(aim.x, aim.y, aim.z)); cam.updateMatrixWorld();
-      Object.assign(P, { ads: true, adsProgress: 1, fireCooldown: 0, sprinting: false });
-      A.Player.currentSlot().mag = 20;
-      A.Player.setFiring(true); A.Player.setFiring(false);
-      return { gap: +z1.pos.distanceTo(z2.pos).toFixed(2) };
-    }, pair, zombieHealth(5));
-    if (!res) continue;
-    await sleep(600);   // the bolt's flight
-    Object.assign(res, await page.evaluate(([id1, id2], hp) => {
-      const z1 = window.airblops.Horde.byId(id1), z2 = window.airblops.Horde.byId(id2);
-      return { took1: z1 ? Math.round(1e5 - z1.hp) : -1, took2: z2 ? Math.round(hp - z2.hp) : hp, dead2: !z2 || z2.dead };
-    }, pair, zombieHealth(5)));
-  }
-  if (!res) { console.log('zephyr burst: no pair of zombies'); bad++; } else {
-    const ok = res.took1 >= 640 && res.took1 <= 800 && res.took2 > 0;   // the body, or an arm in the way (80%)
-    if (!ok) bad++;
-    console.log(`${ok ? 'ok  ' : 'FAIL'} zephyr burst: the zombie hit took ${res.took1} (the bolt only), one ${res.gap} m beside it took ${res.took2}${res.dead2 ? ' and died' : ''} (want 640-800, and more than 0)`);
-  }
+  }, gun, spots);
+  // the gun drawn, and the hit spheres there (drawing a zombie makes them), however slow the frames are
+  await page.waitForFunction(() => { const P = window.airblops.S.player; return P.drawTimer === 0 && !P.action && !P.reloading && window.__zombies.every((z) => z.hb); }, { timeout: 30000 });
+}
+/** One shot, aimed in, at the first zombie's `zone` or at the ground ('ground': 1.2 m ahead). hps: the zombies' health before it. */
+const shoot = (zone, hps = []) => page.evaluate((zone, hps) => {
+  const A = window.airblops, P = A.S.player, cam = A.S.three.camera, [z] = window.__zombies;
+  window.__zombies.forEach((o, i) => { o.hp = o.maxHp = hps[i]; });
+  const aim = zone === 'head' ? z.hb.head : zone === 'body' ? z.hb.body[1] : window.__spot(1.2).setY(P.pos.y + 0.05);
+  cam.lookAt(aim); cam.updateMatrixWorld();
+  Object.assign(P, { ads: true, adsProgress: 1, fireCooldown: 0, sprinting: false });
+  window.__hits.length = 0;
+  A.Player.setFiring(true); A.Player.setFiring(false);
+}, zone, hps);
+/** What the shot did, once it has hit (a Zephyr bolt hurts when it lands); nothing hit in 10 s is a miss. */
+async function outcome() {
+  await page.waitForFunction(() => window.__hits.length > 0, { timeout: 10000 }).catch(() => {});
+  return page.evaluate(() => ({
+    hits: window.__hits.slice(),
+    zombies: window.__zombies.map((z) => ({ dead: z.dead, hp: Math.round(z.hp), took: Math.round(z.maxHp - z.hp) }))
+  }));
+}
+
+let bad = 0;
+const check = (ok, text) => { if (!ok) bad++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${text}`); };
+// ---- the Zephyr's burst: a second zombie a metre beside the one hit takes splash damage ----
+{
+  await setUp('zephyr', [[FAR, 0], [FAR, BESIDE]]);   // square to the line of fire, so the bolt can't hit the second directly
+  await shoot('body', [1e5, zombieHealth(5)]);   // the first survives, to see the burst left it out
+  const [hit, beside] = (await outcome()).zombies;
+  check(hit.took >= 640 && hit.took <= 800 && beside.took > 0,   // the body, or an arm in the way (80%)
+    `zephyr burst: the zombie hit took ${hit.took} (the bolt only), one ${BESIDE} m beside it took ${beside.took}${beside.dead ? ' and died' : ''} (want 640-800, and more than 0)`);
   // self-splash: a bolt into the ground a metre ahead hurts the shooter (god mode off for it)
-  await page.evaluate(() => {
-    const A = window.airblops, P = A.S.player, cam = A.S.three.camera, THREE = cam.position.constructor;
-    A.Player.setGod(false); P.hp = P.maxHp;
-    const f = new THREE(-Math.sin(P.yaw), 0, -Math.cos(P.yaw));
-    cam.lookAt(new THREE(P.pos.x + f.x * 1.2, P.pos.y + 0.05, P.pos.z + f.z * 1.2)); cam.updateMatrixWorld();
-    Object.assign(P, { ads: true, adsProgress: 1, fireCooldown: 0 });
-    A.Player.setFiring(true); A.Player.setFiring(false);
-  });
-  await sleep(400);
-  const self = await page.evaluate(() => { const A = window.airblops, P = A.S.player, hp = P.hp; A.Player.setGod(true); P.hp = P.maxHp; return P.maxHp - hp; });
-  const okSelf = self > 0 && self <= 35;
-  if (!okSelf) bad++;
-  console.log(`${okSelf ? 'ok  ' : 'FAIL'} zephyr self-splash: fired into the ground 1.2 m ahead, the shooter took ${self} (want 1-35)`);
+  await setUp('zephyr', []);
+  await page.evaluate(() => { const A = window.airblops, P = A.S.player; A.Player.setGod(false); P.hp = P.maxHp; });
+  await shoot('ground');
+  await page.waitForFunction(() => { const P = window.airblops.S.player; return P.hp < P.maxHp; }, { timeout: 10000 }).catch(() => {});
+  const self = await page.evaluate(() => { const A = window.airblops, P = A.S.player, hp = P.hp; A.Player.setGod(true); return P.maxHp - hp; });
+  check(self > 0 && self <= 35, `zephyr self-splash: fired into the ground 1.2 m ahead, the shooter took ${self} (want 1-35)`);
 }
 for (const c of CASES) {
-  const have = await page.evaluate((gun) => window.airblops.Config.WEAPONS[gun] != null, c.gun);
-  if (!have) { console.log(`skip ${c.gun}: no such weapon`); continue; }
-  await page.evaluate((gun) => { const A = window.airblops; A.Player.giveWeapon(gun); }, c.gun);
-  await sleep(1300);   // the draw
-  let res = null;
-  for (let tries = 0; tries < 400 && !res; tries++) {
-    res = await page.evaluate((c) => {
-      const A = window.airblops, P = A.S.player, cam = A.S.three.camera, THREE = cam.position.constructor;
-      const z = A.Horde.list.find((z) => {
-        if (z.dead || z.tier === 3 || !['chase', 'attack'].includes(z.state) || !z.hb) return false;   // a bloater has more health and bursts
-        const d = z.pos.distanceTo(P.pos);
-        return d > 1.5 && d < (c.near || 14) && A.World.lineClear(cam.position, z.hb.head) && A.World.lineClear(cam.position, z.hb.body[1]);
-      });
-      if (!z) return null;
-      z.hp = z.maxHp = c.hp;
-      const aim = c.zone === 'head' ? z.hb.head : z.hb.body[1];
-      cam.lookAt(new THREE(aim.x, aim.y, aim.z)); cam.updateMatrixWorld();
-      Object.assign(P, { ads: true, adsProgress: 1, fireCooldown: 0, sprinting: false });
-      const slot = A.Player.currentSlot(); slot.mag = Math.max(slot.mag, 1);
-      window.__hits.length = 0;
-      A.Player.setFiring(true); A.Player.setFiring(false);
-      return { id: z.id, dist: +z.pos.distanceTo(P.pos).toFixed(1) };
-    }, { ...c, hp: zombieHealth(c.round) });
-    if (!res) await sleep(250);
-  }
-  if (res) {
-    await sleep(c.gun === 'zephyr' ? 600 : 50);   // a Zephyr bolt's flight
-    Object.assign(res, await page.evaluate((id) => {
-      const z = window.airblops.Horde.byId(id);
-      return { hits: window.__hits.slice(), dead: !z || z.dead, hp: z ? Math.round(z.hp) : 0 };
-    }, res.id));
-  }
-  if (!res) { console.log(`${c.gun} r${c.round} ${c.zone}: no zombie in a clear line`); bad++; continue; }
-  const zoneHit = res.hits.map((h) => h.zone).join('+') || 'miss';
-  const ok = res.hits.length && res.dead === c.kill && res.hits[0].zone === c.zone;
-  if (!ok) bad++;
-  console.log(`${ok ? 'ok  ' : 'FAIL'} ${c.gun.padEnd(6)} round ${String(c.round).padStart(2)} (${zombieHealth(c.round)} hp) ${c.zone}: hit ${zoneHit} for ${res.hits.map((h) => h.dmg).join('+') || 0} at ${res.dist} m, ${res.dead ? 'killed' : `left ${res.hp} hp`} (want ${c.kill ? 'a kill' : 'it alive'})`);
-  await sleep(400);
+  const dist = c.near ? NEAR : FAR;
+  await setUp(c.gun, [[dist, 0]]);
+  await shoot(c.zone, [zombieHealth(c.round)]);
+  const { hits, zombies: [z] } = await outcome();
+  check(hits.length && z.dead === c.kill && hits[0].zone === c.zone,
+    `${c.gun.padEnd(6)} round ${String(c.round).padStart(2)} (${zombieHealth(c.round)} hp) ${c.zone}: hit ${hits.map((h) => h.zone).join('+') || 'miss'} for ${hits.map((h) => h.dmg).join('+') || 0} at ${dist} m, ${z.dead ? 'killed' : `left ${z.hp} hp`} (want ${c.kill ? 'a kill' : 'it alive'})`);
 }
 
 console.log(errors.length ? `page errors:\n${errors.join('\n')}` : 'no page errors');

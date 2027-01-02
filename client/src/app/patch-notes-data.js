@@ -6,7 +6,7 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
-  { date: '2027-01-02', title: 'New menus', notes: [
+  { date: '2027-01-02', title: 'New menus, and fixes for what you reported', notes: [
     'Every menu is new: big pictures for the modes, tabs along the top (Q and E switch between them) and fewer things on each screen.',
     'The loadout screen shows your soldier between your loadouts and pictures of your guns, with your skins and attachments on them.',
     'The Edit loadout button is gone. Press the card you want to change, such as a gun, your perk or your kill rewards, and it opens a screen of its own. Point at something to compare it, click to put it in.',
@@ -14,7 +14,15 @@ export const PATCH_NOTES = [
     'You type a loadout\'s name right above its cards.',
     'The server list shows a picture of the map each server is playing.',
     'Closing Change loadout now takes you back to the pause menu, not straight into the match.',
-    'On the results screen, Enter plays again and Esc leaves.'
+    'On the results screen, Enter plays again and Esc leaves.',
+    'Backspace now goes back in every menu. Some browsers, such as Firefox, leave full screen when you press Esc, so there the menus show Backspace instead.',
+    'Only the buttons that start or resume a game go into full screen. Music and the rest leave the window as it is.',
+    'The first press on Armoury is no longer silent, and Settings, Controls, Patch notes and Music click too.',
+    'Making the window bigger while the game loads no longer leaves the 3D picture small.',
+    'Zombies now reach you in the places where they never could, such as the tower stairs on the bridge and the catering truck at the airport.',
+    'Jumping at a thin guard rail, like the ones on the footbridge at Oriente, slides you off it instead of throwing you to one side.',
+    'The hedge on the platform at Oriente has no more holes at its ends.',
+    'The Kar98k: your hand no longer sinks into the gun when you work the bolt.'
   ] },
   { date: '2027-01-01', title: 'Attachments that matter, new red dot and holo sights', notes: [
     'Every attachment now changes your gun enough to feel it, and each has a price. A compensator takes away much of the kick but slows your aim; a long magazine reloads slower and weighs you down; a red dot comes up faster but makes hip fire wilder. They still count in free-for-all only.',

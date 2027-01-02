@@ -49,7 +49,7 @@ let nextId = 1;
 const fields = new Map();      // flow-field key -> { field, x, z, t }
 let fieldBudget = 0, climbBudget = 0;
 const entries = new Map();     // mapId -> entry points with their landing spots
-const plans = new Map(), climbs = new Map(), routeBlocks = new Map();   // route plans and climbing spots per elevated spot; blocked route segments
+const plans = new Map(), climbs = new Map(), leaps = new Map(), routeBlocks = new Map();   // route plans, climbing and leaping spots per elevated spot; blocked route segments
 const _dir = new THREE.Vector3(), _step = new THREE.Vector3(), _a = new THREE.Vector3(), _ab = new THREE.Vector3(), _c = new THREE.Vector3(), _p = new THREE.Vector3(), _ray = new THREE.Vector3();
 const RADIUS = 0.32, HEIGHT = 1.75, DOWN = new THREE.Vector3(0, -1, 0);
 const now = () => performance.now() / 1000;
@@ -57,8 +57,10 @@ const _za = new THREE.Vector3(), _zb = new THREE.Vector3();
 /**
  * Nothing solid between a zombie and its target at chest height: a zombie pressed against the other
  * side of a wall or a closed debris pile (0.9 m away through a 20 cm wall) mustn't swipe through it.
+ * It stoops for someone lying under something (the edge of a roof under a footbridge).
  */
-const inReach = (z, t, hop = 0) => World.lineClear(_za.set(z.pos.x, z.pos.y + hop + 1.2, z.pos.z), _zb.set(t.pos.x, t.pos.y + (t.prone ? Config.PHYS.chestProne : 1.1), t.pos.z));
+const swing = (z, t, from) => World.lineClear(_za.set(z.pos.x, z.pos.y + from, z.pos.z), _zb.set(t.pos.x, t.pos.y + (t.prone ? Config.PHYS.chestProne : 1.1), t.pos.z));
+const inReach = (z, t, hop = 0) => swing(z, t, hop + 1.2) || (t.prone && swing(z, t, hop + 0.8));
 
 /** Small seeded random generator, so every screen gives zombie #id the same look. */
 function seeded(seed) {
@@ -93,7 +95,7 @@ function remove(z) {
 function reset() {
   list.length = 0;
   index.clear();
-  fields.clear(); plans.clear(); climbs.clear(); routeBlocks.clear();
+  fields.clear(); plans.clear(); climbs.clear(); leaps.clear(); routeBlocks.clear();
   nextId = 1;
 }
 
@@ -187,6 +189,8 @@ function walkClear(ax, ay, az, bx, by, bz) {
 
 /** Can a zombie at a (feet) see b (feet) at chest height? */
 const sight = (a, b) => walkClear(a.x, a.y + 1.0, a.z, b.x, b.y + 1.0, b.z);
+/** ...or someone lying there (on a seat under the overhead bins)? */
+const sightLow = (a, b) => walkClear(a.x, a.y + 1.0, a.z, b.x, b.y + 0.35, b.z);
 
 /** The map's elevated routes and the horde's own (places/), with their points as vectors. */
 const ownRoutes = new Map();
@@ -233,7 +237,7 @@ function routePlan(t) {
       const p = _p.copy(a).addScaledVector(_ab, k);   // (not _c: walkClear and ledgeAt use that)
       if (p.y < 1 || p.y - t.y > 1.2 || t.y - p.y > ABOVE) continue;
       const d = p.distanceTo(t);
-      if (d >= bd || d > 16 || !sight(p, t)) continue;
+      if (d >= bd || d > 16 || !(sight(p, t) || sightLow(p, t))) continue;
       // a ground end from which nothing blocks the way to segment i
       const ends = (r.deadEnd ? [0] : [0, v.length - 1]).filter((e) => v[e].y < 0.5 && (e <= i ? !blocked.slice(e, i).some(Boolean) : !blocked.slice(i + 1, e).some(Boolean)) && !blocked[i]);
       if (!ends.length || (d > ZM.leapRange && !walkable(p, t))) continue;   // (on a seat right beside it: they reach that from the route)
@@ -254,16 +258,19 @@ const ABOVE = 2.2;
  * onto something up to 1.2 m high, a desk or a crate, which they climb (stepUp).
  */
 function walkable(a, b) {
-  const d = Math.hypot(b.x - a.x, b.z - a.z), n = Math.ceil(d / 0.5);
-  let y = a.y, climbed = false;
+  const e = overLedge(b), d = Math.hypot(e.x - a.x, e.z - a.z), n = Math.ceil(d / 0.5);   // (b may hang over an edge: on a rail, a sill)
+  let y = a.y, climbed = false, fx = a.x, fz = a.z;   // (fx, fz: the last floor)
+  const level = () => b.y - y > -0.7 && b.y - y < (climbed ? 0.7 : ABOVE);   // (b may be the edge of something they climb or leap at from there)
   for (let i = 1; i <= n; i++) {
-    const k = i / n, f = ledgeAt(a.x + (b.x - a.x) * k, a.z + (b.z - a.z) * k, y);
+    const x = a.x + (e.x - a.x) * i / n, zz = a.z + (e.z - a.z) * i / n, f = ledgeAt(x, zz, y);
     const g = f === null ? (y < 1.2 ? 0 : null) : f;
-    if (g === null || g - y > (climbed ? 0.6 : 1.2) || y - g > 0.9) return false;
+    // a gap they can swing or leap across, if nothing climbs there
+    if (g === null || y - g > 0.9) return Math.hypot(b.x - fx, b.z - fz) < ZM.attackReach && level() && climbSpot(b) === null;
+    if (g - y > (climbed ? 0.6 : 1.2)) return false;
     if (g - y > 0.6) climbed = true;
-    y = g;
+    y = g; fx = x; fz = zz;
   }
-  return b.y - y > -0.7 && b.y - y < (climbed ? 0.7 : ABOVE);   // (b may be the edge of something they climb or leap at from there)
+  return level();
 }
 
 /** Distance from p to the segment a-b. */
@@ -280,16 +287,17 @@ const spotKey = (p) => `${World.mapId()}:${Math.round(p.x * 2)},${Math.round(p.y
  * Where to climb up beside an elevated spot p no route serves: from p out over whatever it stands
  * on, in every direction at once, to the nearest edge with free ground below it, nothing overhead
  * up to above that edge, and a clear way back across to p. Out to 12 m, for the middle of a wing.
+ * Where the free ground is never right below the edge (a tank wider than its top), the nearest further out.
  * Each is worked out once per spot, a few per frame, cheapest tests first. Returns { x, z, y }
  * (y: the edge's height) | null (nowhere), or undefined (not worked out yet).
  */
-const WAYS = 32;
+const WAYS = 32, FURTHER = 1.25, MISSES = 3;
 function climbSpot(p) {
-  const key = spotKey(p);
-  if (climbs.has(key)) return climbs.get(key);
+  const key = spotKey(p), known = climbs.get(key);
+  if (known !== undefined) return known && known.missed >= MISSES && p.y <= ZM.leapUp ? null : known;   // (they kept slipping off it: leap)
   if (climbBudget <= 0) return undefined;
   climbBudget--;
-  let found = null;
+  let found = null, further = null;
   if (p.y <= ZM.climbMax) {
     const c = overLedge(p), ways = [];
     for (let i = 0; i < WAYS; i++) { const a = i * Math.PI * 2 / WAYS; ways.push({ ux: Math.cos(a), uz: Math.sin(a), y: p.y }); }   // y: the floor's height that way, so far
@@ -300,21 +308,25 @@ function climbSpot(p) {
         if (f !== null && top - f <= 0.9) { w.y = f - top > 0.6 ? null : f; continue; }
         w.y = null;               // the floor ends here
         if (top < 1.0) continue;
-        for (let k = d; k <= d + 0.5 && !found; k += 0.25) {
+        for (let k = d; k <= d + (further ? 0.5 : FURTHER) && !found; k += 0.25) {
           const x = c.x + w.ux * k, z = c.z + w.uz * k;
           if (!World.navFree(x, z)) continue;
           // the column it climbs: nothing in the way from the knees to above its head on the ledge
           if ([[0, 0], [0.22, 0], [-0.22, 0], [0, 0.22], [0, -0.22]].some(([ox, oz]) => !walkClear(x + ox, 0.5, z + oz, x + ox, top + 1.9, z + oz))) continue;
-          if (!walkClear(x, top + 0.9, z, p.x, p.y + 0.9, p.z) || !walkClear(x, top + HEIGHT, z, p.x, p.y + HEIGHT, p.z)) continue;
-          found = { x, z, y: top };
+          // and across from there to p (the head only to a swing short of them: they may be crouching under something)
+          const h = Math.max(0, 1 - 1 / Math.hypot(p.x - x, p.z - z));
+          if (!walkClear(x, top + 0.9, z, p.x, p.y + 0.9, p.z) && !walkClear(x, top + 0.9, z, p.x, p.y + 0.35, p.z)) continue;
+          if (!walkClear(x, top + HEIGHT, z, x + (p.x - x) * h, top + (p.y - top) * h + HEIGHT, z + (p.z - z) * h)) continue;
+          if (k <= d + 0.5) found = { x, z, y: top };
+          else further ||= { x, z, y: top };
         }
         if (found) break;
       }
     }
   }
   if (climbs.size > 400) climbs.clear();
-  climbs.set(key, found);
-  return found;
+  climbs.set(key, found || further);
+  return found || further;
 }
 
 /** p, or the nearest point with floor under it when p hangs over an edge or a corner. */
@@ -328,9 +340,11 @@ function overLedge(p) {
 }
 
 /** Height of the surface something can stand on at (x, z), within 1.2 m of y; null if none. */
-function ledgeAt(x, z, y) {
-  const hit = World.raycast(_c.set(x, y + 1.2, z), DOWN, 2.4, 'move');
-  return hit && hit.collider ? hit.point.y : null;
+function ledgeAt(x, z, y, from = y + 1.2) {
+  const hit = World.raycast(_c.set(x, from, z), DOWN, from - y + 1.2, 'move');
+  if (!hit || !hit.collider) return null;
+  const under = hit.collider.minY;
+  return under > y + 0.8 ? ledgeAt(x, z, y, under) : hit.point.y;   // (something low overhead, a footbridge: look under it)
 }
 
 /** Steer toward a point on the same level; returns the unit direction in _dir. */
@@ -367,7 +381,7 @@ function followRoute(z) {
 function startScale(z, spot, t) {
   const dx = t.x - spot.x, dz = t.z - spot.z, d = Math.hypot(dx, dz) || 1;
   z.state = 'scale';
-  z.scale = { phase: 'up', x: spot.x, z: spot.z, y1: spot.y ?? t.y, dx: dx / d, dz: dz / d, t: 0, yaw: Math.atan2(-dx, -dz), rate: CLIMB_SPEEDS[z.tier] * (0.9 + Math.random() * 0.2) };
+  z.scale = { phase: 'up', spot, x: spot.x, z: spot.z, y1: spot.y ?? t.y, dx: dx / d, dz: dz / d, t: 0, yaw: Math.atan2(-dx, -dz), rate: CLIMB_SPEEDS[z.tier] * (0.9 + Math.random() * 0.2) };
   z.vel.set(0, 0, 0); z.velY = 0; z.route = null;
   z.climbedAt = { x: spot.x, z: spot.z };
 }
@@ -380,11 +394,12 @@ function stepUp(z, t) {
   const tp = t.pos, dy = tp.y - z.pos.y, dx = tp.x - z.pos.x, dz = tp.z - z.pos.z, d = Math.hypot(dx, dz);
   if (dy < 0.45 || dy > 3.2 || d > 4 || d < 0.1) return false;
   const ux = dx / d, uz = dz / d;
-  // a ledge at the target's height, or a lower one on the way there
-  for (const [k, y] of [[0.55, tp.y], [1, tp.y], [0.55, z.pos.y + 1], [1, z.pos.y + 1]]) {
+  // a ledge at the target's height, or a lower one on the way there, or a rail right in front
+  for (const [k, y] of [[0.55, tp.y], [1, tp.y], [0.55, z.pos.y + 1], [1, z.pos.y + 1], [0.4, tp.y]]) {
     const top = ledgeAt(z.pos.x + ux * k, z.pos.z + uz * k, y);
     if (top === null || top < z.pos.y + 0.4 || top > z.pos.y + 3.2) continue;
     if (!walkClear(z.pos.x, z.pos.y + 1.0, z.pos.z, z.pos.x, top + 1.9, z.pos.z)) continue;
+    if (!World.lineClear(_za.set(z.pos.x, top + 0.7, z.pos.z), _zb.set(z.pos.x + ux * k, top + 0.7, z.pos.z + uz * k))) continue;   // (not one behind a wall)
     startScale(z, { x: z.pos.x, z: z.pos.z, y: top }, tp);
     return true;
   }
@@ -406,6 +421,31 @@ function leap(z, t, flat) {
   return hop / ZM.attackWindup + Config.PHYS.gravity * ZM.attackWindup / 2;
 }
 
+/**
+ * Where to leap from at a player nothing leads or climbs to: the ground nearest them with nothing in the way of
+ * the swing (the nearest of all can be behind a wall). null if there is none, undefined if not worked out yet.
+ */
+function leapSpot(t) {
+  const p = t.pos, key = `${spotKey(p)}${t.prone ? 'p' : ''}`;
+  if (leaps.has(key)) return leaps.get(key);
+  if (climbBudget <= 0) return undefined;
+  climbBudget--;
+  let found = null, bd = ZM.leapRange - 0.1;
+  for (const gap of [0.25, 0.125]) {   // (the finer one where the only ground is a strip along a wall or a stair)
+    for (let dx = -1.5; dx <= 1.5; dx += gap) for (let dz = -1.5; dz <= 1.5; dz += gap) {
+      const d = Math.hypot(dx, dz), x = p.x + dx, z = p.z + dz;
+      if (d >= bd || !World.navFree(x, z)) continue;
+      const y = ledgeAt(x, z, 0) ?? 0, hop = p.y - y - 0.9;
+      if (p.y - y > ZM.leapUp || !walkClear(x, y + 1, z, x, y + hop + HEIGHT, z) || !inReach({ pos: { x, y, z } }, t, hop)) continue;
+      bd = d; found = { x, z };
+    }
+    if (found || p.y > ZM.leapUp) break;
+  }
+  if (leaps.size > 400) leaps.clear();
+  leaps.set(key, found);
+  return found;
+}
+
 /** Climbing: up the column, then over the edge onto the ledge (vault: a hop off a ledge, down). */
 function updateScale(z, dt) {
   const s = z.scale, a = z.anim;
@@ -421,7 +461,9 @@ function updateScale(z, dt) {
     z.pos.x += s.dx * 1.3 * dt; z.pos.z += s.dz * 1.3 * dt;
     const res = World.resolveMovement(z.pos, RADIUS, HEIGHT, 0);
     if (res.grounded && res.floorY > s.y1 - 0.4) z.pos.y = res.floorY;
-    if ((res.grounded && res.floorY > s.y1 - 0.4) || s.t > 1.5) { z.state = 'chase'; z.scale = null; z.velY = 0; a.climb = false; }
+    const up = res.grounded && res.floorY > s.y1 - 0.4;
+    if (!up && s.t > 1.5) s.spot.missed = (s.spot.missed || 0) + 1;
+    if (up || s.t > 1.5) { z.state = 'chase'; z.scale = null; z.velY = 0; a.climb = false; }
   } else {                        // vault: over whatever is in the way, to the spot where it drops
     s.t = Math.min(1, s.t + dt / s.dur);
     z.pos.set(s.x0 + (s.x1 - s.x0) * s.t, s.y0 + 0.8 * 4 * s.t * (1 - s.t), s.z0 + (s.z1 - s.z0) * s.t);
@@ -458,7 +500,9 @@ function chaseDir(z) {
       if (Math.hypot(spot.x - z.pos.x, spot.z - z.pos.z) < 0.5) { startScale(z, spot, t); return false; }
       return flowTo(z, `C:${spot.x.toFixed(1)},${spot.z.toFixed(1)}`, spot.x, spot.z);
     }
-    return flowTo(z, z.target.key, t.x, t.z);      // (nowhere to climb: wait below them)
+    const from = leapSpot(z.target);
+    if (from) return flowTo(z, `L:${from.x.toFixed(1)},${from.z.toFixed(1)}`, from.x, from.z);
+    return flowTo(z, z.target.key, t.x, t.z);      // (nowhere to climb or leap from: wait below them)
   }
   if (!grounded) {
     // Up here with them, or they are higher (a sloping wing): straight at them
@@ -511,6 +555,14 @@ function move(z, dt, speed) {
   const b = World.bounds;
   z.pos.x = Math.max(b.minX + 0.4, Math.min(b.maxX - 0.4, z.pos.x));
   z.pos.z = Math.max(b.minZ + 0.4, Math.min(b.maxZ - 0.4, z.pos.z));
+}
+
+/** Does it fit a step further the way it is going (_dir)? */
+function roomAhead(z) {
+  _p.copy(z.pos).addScaledVector(_dir, 0.3);
+  const { x, z: zz } = _p;
+  World.resolveMovement(_p, RADIUS, HEIGHT, 0);
+  return Math.hypot(_p.x - x, _p.z - zz) < 0.1;
 }
 
 function turnTo(z, yaw, dt, rate = 6) {
@@ -577,7 +629,7 @@ function update(dt, ctx) {
       const t = z.target;
       const flat = Math.hypot(t.pos.x - z.pos.x, t.pos.z - z.pos.z);
       const hop = leap(z, t, flat);
-      if (hop || (flat < ZM.attackRange && Math.abs(t.pos.y - z.pos.y) < 1.0 && inReach(z, t))) {
+      if (hop || (flat < (z.barred ? ZM.leapRange : ZM.attackRange) && Math.abs(t.pos.y - z.pos.y) < 1.0 && inReach(z, t))) {
         z.state = 'attack'; z.attackT = 0; z.hitDone = false; z.vel.multiplyScalar(0.3);
         if (hop) z.velY = hop;
         ctx.onSwing?.(z);
@@ -590,6 +642,8 @@ function update(dt, ctx) {
       // Stuck on something: sidestep for a moment
       z.stuckT += dt;
       if (z.stuckT > 1.2) {
+        // Up there with something between them that it can't get under or past, but can swing by: from where it is
+        z.barred = speed > 0 && t.pos.y > 1.3 && z.stuckPos.distanceTo(z.pos) < 0.25 && !roomAhead(z);
         if (speed > 0 && z.stuckPos.distanceTo(z.pos) < 0.25 && z.descend && z.pos.y > 0.8 && t.pos.y < z.pos.y - 0.9 && Math.hypot(z.descend.x - z.pos.x, z.descend.z - z.pos.z) < 3) {
           // Stuck at the edge it wants to drop from (a parapet, a rail): hop over it
           z.state = 'scale';

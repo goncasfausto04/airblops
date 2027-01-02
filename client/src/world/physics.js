@@ -1,8 +1,10 @@
 /**
  * Physics queries against the analytic box colliders.
  *
- * resolveMovement(pos, radius, height, velY, stepH?) -> { velY, grounded, floorY }   (mutates pos)
+ * resolveMovement(pos, radius, height, velY, stepH?, slide?) -> { velY, grounded, floorY, eased }   (mutates pos)
  *     stepH: the highest ledge taken as a step (default: a soldier's, lower when prone)
+ *     slide: { vel, dt, rails: Map }, the motion that led here and the rails the body just came down on; with it those slide
+ *         the body off instead of throwing it to one side in a single frame (eased: one did)
  * canRise(pos, radius, height), floorSurface(pos), shotSpace(source, listener?)
  * raycast(origin, dir, maxDist, shotOnly) -> { dist, point, normal, surface, collider } | null
  *     shotOnly: true (what stops bullets), false (every collider), 'move' (what stops movement), 'sun' (opaque cover),
@@ -15,8 +17,11 @@ import * as THREE from 'three';
 import { Config } from '../core/config.js';
 import { SUN_DIR, colliders } from './state.js';
 
-export function resolveMovement(pos, radius, height, velY, stepH = height === Config.PHYS.proneHeight ? 0.28 : Config.PHYS.stepHeight) {
+const SLIDE_OFF = 3, SLIDE_TIME = 0.25;   // m/s, s: how fast a body slides off a rail it came down on, and for how long at most
+
+export function resolveMovement(pos, radius, height, velY, stepH = height === Config.PHYS.proneHeight ? 0.28 : Config.PHYS.stepHeight, slide = null) {
   const rSq = radius * radius, n = colliders.length;
+  let eased = false;
   for (let i = 0; i < n; i++) {
     const c = colliders[i];
     if (!c.move) continue;
@@ -31,10 +36,20 @@ export function resolveMovement(pos, radius, height, velY, stepH = height === Co
     const clz = lz < -c.hz ? -c.hz : (lz > c.hz ? c.hz : lz);
     const ddx = lx - clx, ddz = lz - clz, dSq = ddx * ddx + ddz * ddz;
     if (dSq < rSq) {
+      const fromX = lx, fromZ = lz;
       if (dSq > 1e-8) { const d = Math.sqrt(dSq), push = radius - d; lx += (ddx / d) * push; lz += (ddz / d) * push; }
       else {
         const px = c.hx - Math.abs(lx) + radius, pz = c.hz - Math.abs(lz) + radius;
         if (px < pz) lx += lx >= 0 ? px : -px; else lz += lz >= 0 ? pz : -pz;
+      }
+      // Nothing stands on a thin rail, so a body that falls past its top is suddenly up to 40 cm inside it: undo its own
+      // motion, as a wall does, and slide it off. Not when it came any other way, or for long: it could squeeze into gaps
+      if (slide && c.thin) {
+        const { vel, dt, rails } = slide;
+        if (pos.y - velY * dt >= c.maxY - stepH) rails.set(c, SLIDE_TIME);
+        const left = rails.get(c) || 0, px = lx - fromX, pz = lz - fromZ, push = Math.hypot(px, pz);
+        const into = -((vel.x * c.cos - vel.z * c.sin) * px + (vel.x * c.sin + vel.z * c.cos) * pz) / push, most = (Math.max(0, into) + SLIDE_OFF) * dt;
+        if (left > 0 && push > most) { lx = fromX + px * most / push; lz = fromZ + pz * most / push; rails.set(c, left - dt); eased = true; }
       }
       pos.x = c.cx + lx * c.cos + lz * c.sin;
       pos.z = c.cz - lx * c.sin + lz * c.cos;
@@ -56,7 +71,7 @@ export function resolveMovement(pos, radius, height, velY, stepH = height === Co
   if (floorY > levelY && !headroom(pos, fr, floorY, height, stepH)) floorY = levelY;
   let grounded = false;
   if (pos.y <= floorY + 0.06 && velY <= 0) { pos.y = floorY; velY = 0; grounded = true; }
-  return { velY, grounded, floorY };
+  return { velY, grounded, floorY, eased };
 }
 
 /** Does collider c lie under a footprint of half-size fr round pos? */

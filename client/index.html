@@ -201,7 +201,7 @@
        menu's Admin button or the ` key opens it. Built and wired by app/admin.js -->
   <div id="admin" class="layer center modal" hidden>
     <div class="panel adm-panel">
-      <div class="result-head"><h2>Admin <small>for testing</small></h2><button id="btn-admin-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
+      <div class="result-head"><h2>Admin <small>for testing</small></h2><button id="btn-admin-close" class="panel-back" type="button"><kbd class="back-key">Esc</kbd> Back</button></div>
       <div class="adm-cols">
         <section>
           <h3 class="adm-h">You</h3>
@@ -248,7 +248,7 @@
   <!-- In-match loadout picker (opened from the pause menu; src/app/loadouts.js): equipped at the next spawn -->
   <div id="loadout" class="layer center modal" hidden>
     <div class="panel lo-panel">
-      <div class="result-head"><h2>Change loadout <small>from your next spawn</small></h2><button id="btn-loadout-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
+      <div class="result-head"><h2>Change loadout <small>from your next spawn</small></h2><button id="btn-loadout-close" class="panel-back" type="button"><kbd class="back-key">Esc</kbd> Back</button></div>
       <div class="lo-cols">
         <div id="loadout-list" class="lo-list"></div>
         <div id="loadout-detail" class="lo-cards"></div>
@@ -266,7 +266,7 @@
       <p id="res-note" class="res-note" hidden></p>
       <div class="actions">
         <button id="btn-again" class="btn primary">Play again <kbd>Enter</kbd></button>
-        <button id="btn-menu" class="btn"><span id="btn-menu-label">Main menu</span> <kbd>Esc</kbd></button>
+        <button id="btn-menu" class="btn"><span id="btn-menu-label">Main menu</span> <kbd class="back-key">Esc</kbd></button>
       </div>
     </div>
   </div>
@@ -438,7 +438,7 @@
 
     <footer class="lobby-foot">
       <span class="foot-select"><kbd>Enter</kbd> Select</span>
-      <button id="btn-back" class="foot-btn" hidden><kbd>Esc</kbd> <span id="btn-back-label">Back</span></button>
+      <button id="btn-back" class="foot-btn" hidden><kbd class="back-key">Esc</kbd> <span id="btn-back-label">Back</span></button>
       <button id="btn-music" class="foot-btn" aria-pressed="true">Music on</button>
       <span id="map-credit" class="credit"></span>
     </footer>
@@ -447,7 +447,7 @@
   <!-- Settings (opened from the menu's top bar; the fields live in the pause menu until then) -->
   <div id="settings" class="layer center modal" hidden>
     <div class="panel">
-      <div class="result-head"><h2>Settings</h2><button id="btn-settings-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
+      <div class="result-head"><h2>Settings</h2><button id="btn-settings-close" class="panel-back" type="button"><kbd class="back-key">Esc</kbd> Back</button></div>
       <div id="settings-home"></div>
     </div>
   </div>
@@ -455,7 +455,7 @@
   <!-- Controls (opened from the menu's top bar or the pause menu) -->
   <div id="keys-help" class="layer center modal" hidden>
     <div class="panel">
-      <div class="result-head"><h2>Controls</h2><span class="keys-btns"><button id="btn-keys-reset" class="btn">Reset to defaults</button><button id="btn-keys-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></span></div>
+      <div class="result-head"><h2>Controls</h2><span class="keys-btns"><button id="btn-keys-reset" class="btn">Reset to defaults</button><button id="btn-keys-close" class="panel-back" type="button"><kbd class="back-key">Esc</kbd> Back</button></span></div>
       <p class="fine">Click a key to change it, then press the new key or mouse button (for the left button, click the same box again).</p>
       <div id="keys-list" class="keys"></div>
       <p id="keys-note" class="fine keys-note" role="status"></p>
@@ -466,7 +466,7 @@
   <!-- Patch notes (opened from the menu's top bar; src/app/patch-notes.js) -->
   <div id="patch-notes" class="layer center modal" role="dialog" aria-labelledby="patch-notes-title" hidden>
     <div class="panel">
-      <div class="result-head"><h2 id="patch-notes-title">Patch notes</h2><button id="btn-patch-notes-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
+      <div class="result-head"><h2 id="patch-notes-title">Patch notes</h2><button id="btn-patch-notes-close" class="panel-back" type="button"><kbd class="back-key">Esc</kbd> Back</button></div>
       <div id="patch-notes-list" class="notes" tabindex="0" aria-label="Updates, newest first"></div>
     </div>
   </div>
@@ -476,7 +476,7 @@
     <div class="panel">
       <header class="brand">
         <h1>Airblops</h1>
-        <button id="login-back" class="panel-back" type="button"><kbd>Esc</kbd> Back</button>
+        <button id="login-back" class="panel-back" type="button"><kbd class="back-key">Esc</kbd> Back</button>
         <p id="login-sub">Log in to play multiplayer.</p>
       </header>
       <div id="login-tabs" class="subtabs" role="tablist">

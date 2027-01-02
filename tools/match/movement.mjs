@@ -1,6 +1,7 @@
 /**
  * node match/movement.mjs — exercise the real player at fixed frame rates in a
- * short test lane. Check distance, collision, stances, landings, movement sounds and grenade contacts.
+ * short test lane. Check distance, collision, stances, landings, movement sounds,
+ * jumps that come down on a rail and grenade contacts.
  */
 import assert from 'node:assert/strict';
 import { openGame } from '../lib/game.mjs';
@@ -98,6 +99,25 @@ try {
     key('KeyW', false); tick(45);
     check(P.landDip < 0.001, 'landing recovers');
     check(metal('jump').length === 1 && metal('land').length === 1, 'takeoff and landing on metal');
+    // A rail is no floor: a slow jump that comes down on one slides off it instead of being thrown, and a longer one clears it
+    World.addCollider(0, 0.575, 2, 4, 1.15, 0.06);
+    for (const fps of [30, 60, 120]) for (const ms of [150, 200, 250, 300, 1000]) {
+      Player.spawnAt({ x: 0, z: 2.42, yaw: 0 });
+      tick(1, fps);
+      let thrown = 0;
+      key('Space', true); key('KeyW', true);
+      for (let i = 0; i < fps; i++) {
+        if (i === Math.round(ms / 1000 * fps)) key('KeyW', false);
+        const z = P.pos.z, v = Math.abs(P.vel.z);
+        tick(1, fps);
+        if (!i) key('Space', false);
+        thrown = Math.max(thrown, Math.abs(P.pos.z - z) * fps - Math.max(v, Math.abs(P.vel.z)));
+      }
+      key('KeyW', false);
+      check(thrown < 4 && P.grounded && P.pos.y === 0 && (ms < 1000 ? Math.abs(P.pos.z - 2) : 2 - P.pos.z) > 0.4, 'off a rail after ' + ms + ' ms of walking at ' + fps);
+    }
+    World.colliders.pop();
+    Player.spawnAt({ x: 0, z: 2, yaw: 0 }); tick(4);
     sounds.length = 0;
     Player.throwGrenade(); tick(45);
     check(sounds.map((s) => s.name).join() === 'nade_pin,nade_throw', 'pin then release');

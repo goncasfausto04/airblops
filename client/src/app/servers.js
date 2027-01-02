@@ -118,7 +118,7 @@ export function wireServers(after, onMode) {
   syncSkill = segmented('srv-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); });
   U.$('srv-refresh').onclick = () => { Sfx.play('ui'); lastFetch = 0; fetchList(); };
   U.$('srv-create').onclick = create;
-  U.$('srv-name').onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); create(); } };
+  U.$('srv-name').onkeydown = (e) => { if (e.code === 'Enter' || e.code === 'NumpadEnter') { e.preventDefault(); U.$('srv-create').click(); } };
   U.$('srv-list').onclick = (e) => {
     const btn = e.target.closest('.srv-row');
     if (btn && !btn.disabled) enter(() => Net.joinServer(btn.dataset.id));

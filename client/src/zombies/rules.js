@@ -38,7 +38,7 @@ export const ZM = {
   kaboomBonus: KABOOM_POINTS,   // each player; the zombies it kills pay nothing
   dropChance: 0.035, maxDrops: MAX_DROPS, dropLife: 26, powerTime: 30,
   attackRange: 1.15, attackReach: 1.7, attackDamage: 50, attackWindup: 0.42, attackTime: 0.95,
-  leapRange: 1.55, leapUp: 2.7, // how far off, and how far up, they leap at a player on something they can't climb
+  leapRange: 1.55, leapUp: 2.85, // how far off, and how far up, they leap at a player on something they can't climb
   bleedOut: 30, reviveTime: 3, reviveTimeFast: 1.5, reviveRange: 1.9, selfRevive: 4,
   buyBack: 1000,                // to bring back a teammate who bled out, before the next round does
   playerHp: 100, armourHp: 250,

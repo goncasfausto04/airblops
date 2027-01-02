@@ -66,7 +66,7 @@ import { closePart, openEdit, wireLoadoutEdit } from './loadout-edit.js';
 import { showLoadouts, wireLoadouts } from './loadouts.js';
 import { loadMap, mapLoading, serverWait } from './loading.js';
 import { showLogin } from './login.js';
-import { closePatchNotes, wirePatchNotes } from './patch-notes.js';
+import { wirePatchNotes } from './patch-notes.js';
 import { fetchPicture, loadingPicture, picture } from './pictures.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
@@ -138,8 +138,12 @@ function pickTab(tab) {
   if (tab !== 'armoury') { pickPlay(tab); return; }
   if (screen === 'armoury') return;
   const from = screen;
-  go('armoury');
-  armouryFrom = from;
+  Sfx.play('ui');
+  setTimeout(() => {   // (the click first: building the gun that hangs there holds the page, and a sound only leaves once it is free)
+    if (screen !== from) return;
+    go('armoury', false);
+    armouryFrom = from;
+  });
 }
 
 /** The play screen's tiles: one is always picked out; the mouse, the focus and the arrows move it, Enter plays it. */
@@ -257,15 +261,16 @@ export function afterMatch() {
 }
 
 const TAB_KEYS = ['KeyQ', 'KeyE'];
+const PANELS = ['keys-help', 'settings', 'patch-notes'];   // (over the menu, each with its Back)
 const menuOpen = () => (S.game.phase === 'menu' || S.game.lobby) && !U.$('lobby').hidden;
 
 /** The keyboard is on a button of the loadout screen: Enter presses it, and doesn't deploy. */
 const onCard = () => !!document.activeElement?.matches('#scr-mp button:focus-visible');
 
-/** The results: Enter plays again, Esc leaves (a button the keyboard is on is pressed as usual). */
+/** The results: Enter plays again, Esc or Backspace leaves (a button the keyboard is on is pressed as usual). */
 function onResultsKey(e) {
   const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
-  if (e.repeat || (!enter && e.code !== 'Escape') || (enter && document.activeElement?.matches('#results button:focus-visible'))) return;
+  if (e.repeat || (!enter && !Keybinds.isBack(e)) || (enter && document.activeElement?.matches('#results button:focus-visible'))) return;
   e.preventDefault();
   U.$(enter ? 'btn-again' : 'btn-menu').click();
 }
@@ -273,35 +278,34 @@ function onResultsKey(e) {
 function onMenuKey(e) {
   if (S.game.phase === 'results') { onResultsKey(e); return; }
   if (!menuOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (!U.$('keys-help').hidden || !U.$('settings').hidden || !U.$('patch-notes').hidden) {
-    if (e.code === 'Escape') { e.preventDefault(); U.$('keys-help').hidden = true; closePatchNotes(); if (!U.$('settings').hidden) setSettings(false); }
-    return;
-  }
+  const isBack = Keybinds.isBack(e), enter = e.code === 'Enter' || e.code === 'NumpadEnter';
+  const panel = PANELS.map((id) => U.$(id)).find((p) => !p.hidden);
+  if (panel) { if (isBack) { e.preventDefault(); panel.querySelector('.panel-back').click(); } return; }
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) {
     if (e.code === 'Escape') e.target.blur();
     return;
   }
   if (S.game.lobby) {
-    if (screen === 'edit') { if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); back(); } return; }
+    if (screen === 'edit') { if (isBack) { e.preventDefault(); e.stopImmediatePropagation(); back(); } return; }
     // (stopped here: back in the match, the same Esc would open the pause menu)
-    if (onCard() && ['Enter', 'NumpadEnter'].includes(e.code)) return;
-    if (['Escape', 'Enter', 'NumpadEnter'].includes(e.code) || Keybinds.actionFor(Keybinds.codeOf(e)) === 'loadout') { e.preventDefault(); e.stopImmediatePropagation(); setRespawnLobby(false); }
+    if (enter ? onCard() : !isBack && Keybinds.actionFor(Keybinds.codeOf(e)) !== 'loadout') return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    if (enter) U.$('btn-play').click(); else setRespawnLobby(false);
     return;
   }
-  if (e.code === 'Escape' || e.code === 'Backspace') {
+  if (isBack) {
     if (screen !== 'start') { e.preventDefault(); back(); }
     return;
   }
   // preventDefault: the key must not also type into the field the next screen focuses (the login)
   if (e.code === TAB_KEYS[0] || e.code === TAB_KEYS[1]) { e.preventDefault(); stepTab(e.code === TAB_KEYS[0] ? -1 : 1); return; }
-  const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
   if (screen === 'start') {
     const digit = Object.keys(TILES)[['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code.replace('Numpad', 'Digit'))];
     if (digit) { e.preventDefault(); pickMode(digit); }
     else if (e.code.startsWith('Arrow')) { e.preventDefault(); moveTile(e.code); }
     else if (enter && !document.activeElement?.matches('button:focus-visible:not(.mode-tile)')) { e.preventDefault(); pickMode(tile); }
   }
-  else if (onModeScreen() && enter && !onCard()) { e.preventDefault(); deploy(); }
+  else if (onModeScreen() && enter && !onCard()) { e.preventDefault(); U.$('btn-play').click(); }   // (a click: it may go into full screen)
 }
 
 // ---------------------------------------------------------------------------
@@ -543,7 +547,7 @@ function wireMusicToggle() {
     btn.textContent = Config.settings.music ? 'Music on' : 'Music off';
     btn.setAttribute('aria-pressed', String(Config.settings.music));
   };
-  btn.onclick = () => { Config.settings.music = !Config.settings.music; Config.saveSettings(); sync(); };
+  btn.onclick = () => { Config.settings.music = !Config.settings.music; Config.saveSettings(); sync(); Sfx.play('ui'); };
   sync();
 }
 
@@ -582,6 +586,7 @@ function setSettings(open) {
   const fields = U.$('settings-fields');
   if (open) { U.$('settings-home').append(fields); syncSettings(); } else U.$('pause').querySelector('.panel > .stack').prepend(fields);
   U.$('settings').hidden = !open;
+  Sfx.play('ui');
 }
 
 // ---------------------------------------------------------------------------

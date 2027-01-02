@@ -21,6 +21,7 @@
  *   codeOf(event)              the code of a keyboard or mouse event
  *   refused(code)              why a key can't be bound, or null
  *   warning(code)              what to know about a key that can be bound, or null
+ *   isBack(event)              Back in every menu: one of BACK's two fixed keys (not while a text is being typed)
  *   learnName(event)           remember what this key prints (saved with the next bind)
  *   bind(id, slot, code)       returns the action that lost the key, or null
  *   clear(id, slot), reset()
@@ -61,7 +62,13 @@ const ACTIONS = [
   { id: 'loadout', label: 'Change loadout (when dead)', keys: ['KeyM'] }
 ];
 
+/** Back. Two keys, as most browsers keep Esc in full screen: there it only leaves it (app/fullscreen.js says which one shows). */
+const BACK = ['Escape', 'Backspace'];
+/** Where Backspace is for the text (a slider or a tick box has none). */
+const TEXT = 'input:not([type=range]):not([type=checkbox]), select, textarea';
+
 const NAMES = {
+  Escape: 'Esc',
   Mouse0: 'Left mouse', Mouse1: 'Middle mouse', Mouse2: 'Right mouse', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5',
   Control: 'Ctrl', AltLeft: 'Alt', AltRight: 'Right Alt', CapsLock: 'Caps Lock',
   ArrowUp: 'Up', ArrowDown: 'Down', ArrowLeft: 'Left', ArrowRight: 'Right',
@@ -134,7 +141,8 @@ function bind(id, slot, code) {
 restore();
 
 export const Keybinds = {
-  ACTIONS, SLOTS, bind, label,
+  ACTIONS, SLOTS, BACK, bind, label,
+  isBack: (e) => e.code === BACK[0] || (e.code === BACK[1] && !e.target?.matches?.(TEXT)),
   keys: (id) => binds[id],
   actionFor: (code) => byCode[code],
   name: (id) => (binds[id].length ? label(binds[id][0]) : '[no key set]'),

@@ -9,8 +9,9 @@
  *
  * API
  *   wireKeys()     once, with the menus
- *   openKeys()     show the card (closing it is just hiding it: menu.js, controls.js)
+ *   openKeys()     show the card (Esc and Backspace press its Back: menu.js, controls.js)
  */
+import { Sfx } from '../audio/sfx.js';
 import { Keybinds } from '../core/keybinds.js';
 import { U } from '../core/utils.js';
 
@@ -87,6 +88,7 @@ export function openKeys() {
   note('');
   sync();
   U.$('keys-help').hidden = false;
+  Sfx.play('ui');
 }
 
 export function wireKeys() {
@@ -107,7 +109,7 @@ export function wireKeys() {
     list.append(row);
   });
   U.$('btn-keys-reset').onclick = () => { Keybinds.reset(); note('Back to the default keys.'); stop(); };
-  U.$('btn-keys-close').onclick = () => { waiting = null; U.$('keys-help').hidden = true; };
+  U.$('btn-keys-close').onclick = () => { waiting = null; U.$('keys-help').hidden = true; Sfx.play('ui'); };
   addEventListener('keydown', onKeyDown, true);
   addEventListener('keyup', onKeyUp, true);
   addEventListener('mousedown', onMouseDown, true);

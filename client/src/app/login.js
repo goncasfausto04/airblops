@@ -16,6 +16,7 @@
  *   rememberUser(name)                     prefill the username next time
  */
 import { passwordProblem, usernameProblem } from '@shared/protocol.js';
+import { Keybinds } from '../core/keybinds.js';
 import { U } from '../core/utils.js';
 import { Net } from '../net/net.js';
 import { UI } from '../ui/index.js';
@@ -127,7 +128,7 @@ function wire() {
   $('login-form').onsubmit = submit;
   $('login-back').onclick = () => { if (busy) return; close(); back?.(); };
   addEventListener('keydown', (e) => {
-    if (e.code === 'Escape' && !$('login').hidden && !busy) { e.preventDefault(); close(); back?.(); }
+    if (Keybinds.isBack(e) && !$('login').hidden && !busy) { e.preventDefault(); close(); back?.(); }
   });
 }
 

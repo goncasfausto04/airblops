@@ -1,8 +1,9 @@
 /**
  * The Full screen setting (app/fullscreen.js): off by default; On goes in and Off leaves; a match
- * starts and resumes with the mouse still caught; it is kept after a reload and goes in on the next
- * button; a click in the fight never does. In a Chromium browser also the keyboard lock. It can't
- * press the browser's own Ctrl+W: try that by hand. Exits 1 on a failure. Pictures in outdir.
+ * starts and resumes with the mouse still caught; it is kept after a reload, and only what starts or
+ * resumes play goes in: no other button, nor a click in the fight. Every Back names the key that works
+ * there. In a Chromium browser also the keyboard lock. It can't press the browser's own Ctrl+W: try
+ * that by hand. Exits 1 on a failure. Pictures in outdir.
  *
  *   node ui/fullscreen.mjs [outdir]                                default: tools/out/fullscreen
  *   CHROME=<path to chrome> node ui/fullscreen.mjs      in Chrome, not Firefox (Vivaldi refuses the lock)
@@ -41,6 +42,8 @@ const state = () => page.evaluate(() => ({
   phase: window.airblops.S.game.phase, lock: window.__lock, saved: window.airblops.Config.settings.fullscreen
 }));
 const noteText = () => page.$eval('#full-note', (e) => e.textContent);
+/** The key the Backs on the page name. */
+const backKey = () => page.$$eval('.back-key', (l) => [...new Set(l.map((k) => k.textContent))].join());
 const click = async (sel, wait = 1200) => { await page.click(sel); await sleep(wait); };
 
 await load();
@@ -55,24 +58,37 @@ check('On goes into full screen', s.full && s.saved, s);
 if (chrome) check('the keyboard is locked: W and Esc', s.lock.includes('KeyW') && s.lock.includes('Escape'), s.lock);
 check('the note says what Ctrl+W does here', (await noteText()).includes(s.lock.includes('KeyW') ? 'is safe' : 'still closes'), await noteText());
 await page.screenshot({ path: `${dir}/settings.png` });
+const named = await backKey(), works = s.lock.includes('KeyW') ? 'Esc' : 'Backspace';
+await page.keyboard.press(works === 'Esc' ? 'Escape' : works); await sleep(800);
+s = await state();
+check('every Back names the key that works in full screen, and it does', named === works && s.full && await page.$eval('#settings', (e) => e.hidden), [named, works, s]);
+await click('#btn-settings');
 await click('#set-full [data-v="false"]');
 s = await state();
 check('Off leaves', !s.full && !s.saved && s.lock.length === 0, s);
+check('and Back is Esc again', await backKey() === 'Esc', await backKey());
 await click('#set-full [data-v="true"]');
 
 await load();   // (a reload leaves full screen)
 await page.evaluate(() => document.fullscreenElement && document.exitFullscreen());
 await sleep(500);
-await page.evaluate(() => {
-  const A = window.airblops;
-  Object.assign(A.Config.profile, { players: 1, mode: 'FFA', map: 'ponte' });
-  A.Match.start();
-});
-await sleep(4000);
+const wentIn = [];
+for (const sel of ['#btn-music', '#btn-settings', '#btn-settings-close', '#btn-keys', '#btn-keys-close', '#play-armoury', '#btn-back', '#mode-mp']) {
+  await click(sel, 700);
+  if ((await state()).full) { wentIn.push(sel); await page.evaluate(() => document.exitFullscreen()); await sleep(500); }
+}
+s = await state();
+check('kept after a reload; the ordinary menu buttons do not go in', s.saved && !wentIn.length, [s, wentIn]);
+await page.evaluate(() => Object.assign(window.airblops.Config.profile, { players: 1, map: 'ponte' }));
+await page.keyboard.press('Enter'); await sleep(1500);
+await page.waitForFunction(() => document.getElementById('boot').hidden && window.airblops.S.game.phase === 'playing', { timeout: 60000 });
 await page.evaluate(() => { window.airblops.S.player.god = true; });
+s = await state();
+check('Deploy (its Enter) goes in', s.full, s);
+await page.evaluate(() => document.exitFullscreen()); await sleep(1000);
 await page.mouse.click(640, 300); await sleep(800);
 s = await state();
-check('kept after a reload; a click in the fight does not go in', s.saved && !s.full && s.phase === 'playing', s);
+check('a click in the fight does not', !s.full && s.phase === 'playing', s);
 await page.keyboard.press('Escape'); await sleep(1000);
 if (!(await state()).paused) { await page.keyboard.press('Escape'); await sleep(1000); }
 await page.screenshot({ path: `${dir}/pause.png` });

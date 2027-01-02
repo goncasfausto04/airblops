@@ -4,9 +4,9 @@
  * opened in this browser.
  *
  * API
- *   wirePatchNotes()    once, with the menus
- *   closePatchNotes()   hide the card (menu.js, on Esc)
+ *   wirePatchNotes()    once, with the menus (Esc and Backspace press the card's Back: menu.js)
  */
+import { Sfx } from '../audio/sfx.js';
 import { U } from '../core/utils.js';
 import { PATCH_NOTES } from './patch-notes-data.js';
 
@@ -31,9 +31,10 @@ function openPatchNotes() {
   const list = U.$('patch-notes-list');
   list.scrollTop = 0;
   list.focus();   // (so the arrow keys and Page Down scroll it)
+  Sfx.play('ui');
 }
 
-export function closePatchNotes() { U.$('patch-notes').hidden = true; }
+function closePatchNotes() { U.$('patch-notes').hidden = true; Sfx.play('ui'); }
 
 export function wirePatchNotes() {
   U.$('patch-notes-list').innerHTML = PATCH_NOTES.map((p) => `<article><time datetime="${p.date}">${dayName(p.date)}</time>

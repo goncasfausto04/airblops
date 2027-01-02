@@ -80,6 +80,7 @@ export function createRenderer(canvas) {
   const vmScene = new THREE.Scene();
   const vmCamera = new THREE.PerspectiveCamera(58, innerWidth / innerHeight, 0.01, 10);
   Object.assign(S.three, { renderer, scene, camera, vmScene, vmCamera });
+  addEventListener('resize', onResize);   // (from here on: the window may change size while the game loads)
   return S.three;
 }
 
@@ -125,7 +126,7 @@ export function adaptResolution(ms, running) {
   if (scale !== dyn.scale) { dyn.scale = scale; applyQuality(); }
 }
 
-export function onResize() {
+function onResize() {
   const { renderer, camera, vmCamera } = S.three;
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = vmCamera.aspect = innerWidth / innerHeight;

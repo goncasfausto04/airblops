@@ -6,7 +6,7 @@
  *
  * flood walks, crouches, crawls and jumps from `from` ({ x, z }) with a copy of World.resolveMovement, at up to the
  * fastest speed there is and in 16 directions, so it reaches a bit more than a real player does. nodes: { x, y, z, prev,
- * how }; near({ x, z }): a node within 0.7 m below 2 m; way(node): the last steps of how it got there.
+ * how, slips (he passes there, sliding off a rail, but can't stay) }; near({ x, z }): a node within 0.7 m below 2 m; way(node): the last steps of how it got there.
  */
 
 /** The map's colliders that stop movement, and its bounds. */
@@ -19,7 +19,7 @@ export const readColliders = (page) => page.evaluate(() => {
 });
 
 export function flood(colliders, bounds, from, PH) {
-  const R = PH.playerRadius, FR = R * 0.7, DT = 1 / 60, CELL = 0.25;
+  const R = PH.playerRadius, FR = R * 0.7, DT = 1 / 60, CELL = 0.25, SLIDE_OFF = 3, SLIDE_TIME = 0.25;
   const STAND = PH.standHeight, CROUCH = PH.crouchHeight, PRONE = PH.proneHeight;
   const TOP = 6 * 0.8 * PH.sprintMult * 1.08 * 1.2;       // sprinting with a pistol and the power-up
   const grid = new Map(), B = 2, at = (x, z) => Math.floor(x / B) * 4096 + Math.floor(z / B);
@@ -37,8 +37,9 @@ export function flood(colliders, bounds, from, PH) {
     return Math.abs(dx * c.cos - dz * c.sin) < c.hx + fr && Math.abs(dx * c.sin + dz * c.cos) < c.hz + fr;
   };
   const room = (p, y, h, step) => !around(p).some((c) => c.maxY > y + step && c.minY < y + h - 0.04 && under(c, p, FR));
-  /** World.resolveMovement (client/src/world/physics.js), line for line. */
-  function resolve(p, h, vy) {
+  /** World.resolveMovement (client/src/world/physics.js), line for line, as the player calls it: vx, vz and rails are its `slide`. */
+  function resolve(p, h, vy, vx, vz, rails) {
+    let eased = false;
     const step = h === PRONE ? 0.28 : PH.stepHeight, list = around(p);
     for (const c of list) {
       if (p.y + h <= c.minY + 0.04 || p.y >= c.maxY - step) continue;
@@ -48,13 +49,21 @@ export function flood(colliders, bounds, from, PH) {
       let lx = dx * c.cos - dz * c.sin, lz = dx * c.sin + dz * c.cos;
       const x = Math.max(-c.hx, Math.min(c.hx, lx)), z = Math.max(-c.hz, Math.min(c.hz, lz)), ex = lx - x, ez = lz - z, q = ex * ex + ez * ez;
       if (q >= R * R) continue;
+      const fromX = lx, fromZ = lz;
       if (q > 1e-8) { const d = Math.sqrt(q); lx += (ex / d) * (R - d); lz += (ez / d) * (R - d); }
       else {
         const px = c.hx - Math.abs(lx) + R, pz = c.hz - Math.abs(lz) + R;
         if (px < pz) lx += lx >= 0 ? px : -px; else lz += lz >= 0 ? pz : -pz;
       }
+      if (c.thin) {
+        if (p.y - vy * DT >= c.maxY - step) rails.set(c, SLIDE_TIME);
+        const left = rails.get(c) || 0, px = lx - fromX, pz = lz - fromZ, push = Math.hypot(px, pz);
+        const into = -((vx * c.cos - vz * c.sin) * px + (vx * c.sin + vz * c.cos) * pz) / push, most = (Math.max(0, into) + SLIDE_OFF) * DT;
+        if (left > 0 && push > most) { lx = fromX + px * most / push; lz = fromZ + pz * most / push; rails.set(c, left - DT); eased = true; }
+      }
       p.x = c.cx + lx * c.cos + lz * c.sin; p.z = c.cz - lx * c.sin + lz * c.cos;
     }
+    if (!eased) rails.clear();
     let floor = 0, level = 0;
     for (const c of around(p)) {
       if (!under(c, p, FR)) continue;
@@ -65,7 +74,7 @@ export function flood(colliders, bounds, from, PH) {
     if (floor > level && !room(p, floor, h, step)) floor = level;
     let on = false;
     if (p.y <= floor + 0.06 && vy <= 0) { p.y = floor; vy = 0; on = true; }
-    return { vy, on, floor };
+    return { vy, on, floor, eased };
   }
   const canRise = (p, h) => !around(p).some((c) => {
     if (c.maxY <= p.y + PH.stepHeight || c.minY >= p.y + h - 0.04 || !under(c, p, R)) return false;
@@ -74,24 +83,27 @@ export function flood(colliders, bounds, from, PH) {
   });
 
   const seen = new Set(), nodes = [], cells = new Map();
-  const visit = (p, prev, how) => {
-    const gx = Math.round(p.x / CELL), gz = Math.round(p.z / CELL), k = `${gx},${gz},${Math.round(p.y * 8)}`;
+  /** slips: a rail he came down on is still pushing him off, so he passes there but can't stay. */
+  const visit = (p, prev, how, slips = false) => {
+    const gx = Math.round(p.x / CELL), gz = Math.round(p.z / CELL), k = `${gx},${gz},${Math.round(p.y * 8)}${slips ? 's' : ''}`;
     if (seen.has(k)) return;
     seen.add(k);
-    const n = { x: p.x, y: p.y, z: p.z, prev, how };
+    const n = { x: p.x, y: p.y, z: p.z, prev, how, slips };
     nodes.push(n);
     const c = `${Math.round(p.x)},${Math.round(p.z)}`; if (!cells.has(c)) cells.set(c, []); cells.get(c).push(n);
   };
   const dirs = Array.from({ length: 16 }, (_, i) => [Math.cos(i * Math.PI / 8), Math.sin(i * Math.PI / 8)]);
   /** Move until the feet are on something (`far` metres of walking, or a whole jump or fall). */
   const go = (n, [dx, dz], speed, h, vy, how) => {
-    const p = { x: n.x, y: n.y, z: n.z };
+    const p = { x: n.x, y: n.y, z: n.z }, rails = new Map();
     for (let t = 0, walked = 0; t < 150; t++) {
       const v0 = vy; vy -= PH.gravity * DT;
       p.x += dx * speed * DT; p.y += vy * DT; p.z += dz * speed * DT; walked += speed * DT;
-      const r = resolve(p, h, vy); vy = r.vy;
-      p.x = Math.max(bounds.minX + 0.4, Math.min(bounds.maxX - 0.4, p.x)); p.z = Math.max(bounds.minZ + 0.4, Math.min(bounds.maxZ - 0.4, p.z));
-      if (r.on && (how === 'jump' ? v0 <= 0 : walked >= CELL * 1.3)) { visit(p, n, how); return; }
+      const r = resolve(p, h, vy, dx * speed, dz * speed, rails); vy = r.vy;
+      const x = Math.max(bounds.minX + 0.4, Math.min(bounds.maxX - 0.4, p.x)), z = Math.max(bounds.minZ + 0.4, Math.min(bounds.maxZ - 0.4, p.z)), edge = x !== p.x || z !== p.z;
+      p.x = x; p.z = z;
+      if (edge && r.on && !resolve({ ...p, y: p.y - PH.gravity * DT * DT }, h, -PH.gravity * DT, 0, 0, new Map()).on) continue;   // (the map's edge holds him off what he landed on: he falls)
+      if (r.on && (how === 'jump' ? v0 <= 0 : walked >= CELL * 1.3)) { visit(p, n, how, r.eased); return; }
     }
   };
   visit({ x: from.x, y: 0.5, z: from.z }, null, 'start');

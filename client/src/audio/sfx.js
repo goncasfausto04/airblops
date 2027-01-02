@@ -596,6 +596,21 @@ function casing(out, t, kind, surface) {
   tone(out, bounce, 0.048, { f0: f * 1.04, vol: ring * 0.62, attack: 0.0006 });
 }
 
+/**
+ * The menus' click: a 50 ms triangle tone at 1400 Hz, with its envelope in the buffer. The page is often busy right after the
+ * press (the screen it opens), and the browser hears of the sound only then: a tone's envelope would be over, a buffer
+ * plays whole however late it starts.
+ */
+let uiClick = null;
+function renderClick() {
+  const rate = ctx.sampleRate, b = ctx.createBuffer(1, Math.ceil(0.05 * rate), rate), d = b.getChannelData(0);
+  for (let i = 0; i < d.length; i++) {
+    const s = i / rate, env = s < 0.002 ? s / 0.002 : 0.001 ** ((s - 0.002) / 0.048);
+    d[i] = 0.6 * env * (2 / Math.PI) * Math.asin(Math.sin(2 * Math.PI * 1400 * s));
+  }
+  return b;
+}
+
 function play(type, opts = {}) {
   const c = unlock();
   if (!c) return;
@@ -856,7 +871,13 @@ function play(type, opts = {}) {
       tone(out, t, 0.105, { f0: 1780 + 300 * Math.random(), vol: 0.17 });
       break;
     }
-    case 'ui': { const out = chain(null, 0.18, 0); tone(out, t, 0.05, { type: 'triangle', f0: 1400, vol: 0.6 }); break; }
+    case 'ui': {
+      const src = c.createBufferSource(); src.buffer = uiClick ||= renderClick();
+      src.connect(chain(null, 0.18, 0));
+      src.start(t);
+      voices++; src.onended = () => { voices--; };
+      break;
+    }
 
     // ---- Zombies ----
     case 'z_groan': {

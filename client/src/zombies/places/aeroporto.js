@@ -71,9 +71,13 @@ const doors = [
   { id: 'a350', name: 'the A350', price: 1250, piles: [door(0, -1, 3.75), door(2, -1, 3.75), door(3, 1, 3.6), door(1, 1, 3.75)] }
 ];
 
+/** Up the stairs truck and along the cabin into the catering truck's box at door 2 right, which only the cabin leads to. */
+const xs = AC.doors[3], xc = AC.doors[1];
+const routes = [{ name: 'CATERING', deadEnd: true, pts: [[xs, 0, 9.6], [xs, F, 4.3], [xs, F, 3.0], [xs, F, AC.aisle], [xc, F, AC.aisle], [xc, F, 3.0], [xc, F, 5]] }];
+
 const intro = 'They are coming over the walls';   // the round 1 banner
 
 /** The briefing's lines for this map (menu): where the overhaul bench is, what zombies climb. */
 const brief = { bench: "in the A350's cabin", climb: 'Wings, trucks, containers, the jet bridge' };
 
-export const AEROPORTO = { brief, intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors };
+export const AEROPORTO = { brief, intro, start, entries, wallBuys, crateSpots, perkSpots, bench, doors, routes };
