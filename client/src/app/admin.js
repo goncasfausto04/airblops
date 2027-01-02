@@ -32,7 +32,7 @@ import { Player } from '../player/player.js';
 import { UI } from '../ui/index.js';
 import { Zombies } from '../zombies/index.js';
 import { POWERUPS } from '../zombies/rules.js';
-import { setAdmin } from './controls.js';
+import { leaveAdmin, setAdmin } from './controls.js';
 
 const SPEEDS = [1, 0.5, 0.25];
 const PLAYER_SWITCHES = { god: (on) => Player.setGod(on), noclip: (on) => Player.setNoclip(on), infAmmo: (on) => Player.setInfiniteAmmo(on) };
@@ -93,7 +93,7 @@ const ACTIONS = {
 
 export function wireAdmin() {
   U.$('btn-admin').onclick = () => setAdmin(true);
-  U.$('btn-admin-close').onclick = () => setAdmin(false);
+  U.$('btn-admin-close').onclick = leaveAdmin;
   document.querySelectorAll('#admin [data-adm]').forEach((b) => {
     b.onclick = () => { PLAYER_SWITCHES[b.dataset.adm](!S.player[b.dataset.adm]); act(); };
   });

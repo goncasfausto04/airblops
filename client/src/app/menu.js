@@ -2,16 +2,18 @@
  * Main menu: the screens over the live map, and the settings controls (in the
  * pause menu, and in the Settings panel the top bar opens, which borrows them).
  *
- *   start    Singleplayer or Multiplayer, plus the account (guest card or records)
- *   modes    Free-for-all, Zombies or Arena 1v1 (tile pictures from pictures.js)
+ *   start    the play screen: the modes as tiles (pictures from pictures.js), singleplayer's or multiplayer's, and multiplayer's records
  *   servers  multiplayer only: the open servers of that mode, or open one (servers.js)
- *   mp       free-for-all, the loadout screen (loadouts.js; singleplayer: also the map, players and bot skill)
+ *   mp       free-for-all, the loadout screen (loadouts.js)
  *   zm       zombies briefing
- *   ar       arena 1v1 briefing (singleplayer: also the bot's skill); always in the office
- *   edit     every part of one loadout, with a preview (loadout-edit.js), from the loadout screen, also while dead
- *   armoury  the player's guns and their skins (armoury.js), from the start screen or the Edit loadout screen's Customize
- * The loadout screen and the briefings end in the deploy bar (map, who you play
- * with, Deploy). No screen waits for a map; Deploy does, behind the loading screen, when it isn't ready yet.
+ *   ar       arena 1v1 briefing; always in the office
+ *   gg       gun game briefing
+ *   edit     one part of the loadout picked (loadout-edit.js), from its card on the loadout screen, also while dead
+ *   armoury  the guns and their skins (armoury.js), from its tab or a gun's Skin card on 'edit'
+ * The tabs in the top bar (Singleplayer, Multiplayer, Armoury) lead to the play screen and the Armoury from anywhere. On a server the
+ * Singleplayer tab is off, so that only "Leave server" leaves one.
+ * The loadout screen and the briefings end in the match bar: the map, slots and bots to
+ * pick in singleplayer, else the map and who is there, and Deploy. No screen waits for a map; Deploy does, behind the loading screen, when it isn't ready yet.
  *
  * Singleplayer needs no account and never touches the network. Multiplayer
  * needs one: picking it while logged out opens the login screen first. Joining
@@ -25,9 +27,9 @@
  * While dead in free-for-all a key (the `loadout` action) opens the loadout screen again, over the same
  * match (S.game.lobby): Match holds the respawn, and Deploy spawns with the loadout and attachments picked.
  *
- * Keys: 1 / 2 / 3 pick on the start and mode screens, Esc / Backspace go back (or
- * close the Settings, Controls or Patch notes panel), Enter deploys. The 3D backdrop behind
- * each screen lives in backdrop.js.
+ * Keys: Q / E step through the tabs (past Multiplayer without an account); on the play screen the arrows or 1 to 4 and Enter
+ * pick a mode; Esc / Backspace go back (or close the Settings, Controls or Patch notes panel), Enter deploys. The 3D backdrop
+ * behind each screen, and the name over the operator, are in backdrop.js.
  *
  * API
  *   wireMenus()        once after UI.init() and Net.init(), before placeMenuOperators
@@ -37,7 +39,7 @@
  *   onSessionExpired() the server refused our login
  *   setRespawnLobby(open)  dead in free-for-all: the loadout screen over the running match, and back into it (Deploy, Esc)
  *   mapOrder()         { first, last }: the maps ([id, mood]) Main gets ready on the menu, the likeliest to be played first
- *   refreshRecords(), syncSettings(), segmented(id, value, onPick)
+ *   refreshRecords(), syncSettings(), segmented(id, value, onPick), mapButtons(ids, mood), mapBackground(id, mood)
  */
 import * as THREE from 'three';
 import { ARENA_MAP, ARENA_PLAYERS, ZOMBIES_MAPS, mapIn } from '@shared/protocol.js';
@@ -60,7 +62,7 @@ import { dropInput, releaseLock, requestLock, setLoadoutPicker, setPause } from 
 import { canFullscreen, setFullscreen, wireFullscreen } from './fullscreen.js';
 import { openKeys, wireKeys } from './keys.js';
 import { World } from '../world/index.js';
-import { closeChoices, openEdit, wireLoadoutEdit } from './loadout-edit.js';
+import { closePart, openEdit, wireLoadoutEdit } from './loadout-edit.js';
 import { showLoadouts, wireLoadouts } from './loadouts.js';
 import { loadMap, mapLoading, serverWait } from './loading.js';
 import { showLogin } from './login.js';
@@ -69,15 +71,15 @@ import { fetchPicture, loadingPicture, picture } from './pictures.js';
 import { PRESETS, activeQuality, applyQuality } from './renderer.js';
 import { closeServers, openServers, wireServers } from './servers.js';
 
-const SCREENS = ['start', 'modes', 'servers', 'mp', 'zm', 'ar', 'gg', 'edit', 'armoury'];
-const BACKDROP = { start: 'home', modes: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', gg: 'gg', armoury: 'gun' };   // (edit: loadout-edit.js picks)
+const SCREENS = ['start', 'servers', 'mp', 'zm', 'ar', 'gg', 'edit', 'armoury'];
+const BACKDROP = { start: 'home', servers: 'home', mp: 'mp', zm: 'zm', ar: 'ar', gg: 'gg', armoury: 'gun' };   // (edit: loadout-edit.js picks)
 const PROFILE_MODE = { ffa: 'FFA', zm: 'ZM', ar: 'AR', gg: 'GG' };
 const MODE_NAME = { ffa: 'Free-for-all', zm: 'Zombies', ar: 'Arena 1v1', gg: 'Gun game' };
 const SKILL = { 0.75: 'Easy', 1: 'Normal', 1.3: 'Hard' };
 
 let screen = 'start';
 let play = 'sp';      // 'sp' | 'mp'
-let armouryFrom = null, armouryGun = null;   // the Edit loadout screen's Customize: the screen Back returns to, the gun to show
+let armouryFrom = null, armouryGun = null;   // the screen the Armoury's Back returns to, and the gun to show (from a loadout's gun)
 let mode = Object.keys(PROFILE_MODE).find((m) => PROFILE_MODE[m] === Config.profile.mode) || 'ffa';
 
 const online = () => Net.mode() === 'online';
@@ -89,7 +91,7 @@ const onModeScreen = () => MODE_SCREENS.includes(screen);
 // ---------------------------------------------------------------------------
 // Navigation
 // ---------------------------------------------------------------------------
-/** Switch the menu screen; edit: how the Edit loadout screen opens (openEdit). */
+/** Switch the menu screen; edit: which part of the loadout 'edit' opens on (openEdit). */
 function go(name, sound = true, edit = {}) {
   if (screen === 'servers' && name !== 'servers') closeServers();
   if (name !== 'armoury') armouryFrom = null;
@@ -101,14 +103,60 @@ function go(name, sound = true, edit = {}) {
   U.$('btn-back').hidden = name === 'start' || (S.game.lobby && name !== 'edit');
   U.$('btn-back-label').textContent = play === 'mp' && onModeScreen() ? 'Leave server' : 'Back';
   syncCopy();
+  syncTabs();
+  if (name === 'start') selectTile(mode);
   if (name === 'servers') openServers(mode);
   if (name === 'armoury') { openArmoury(armouryGun ?? undefined); armouryGun = null; }   // (before the backdrop too: it says which gun hangs there)
   if (name === 'edit') openEdit(edit);
   if (name === 'mp') showLoadouts();   // (the Armoury or a match may have changed what is on the guns)
   if (onModeScreen()) setBackdropMap(chosenMap());   // (before the backdrop: it must not show another map first)
-  if (name !== 'edit') setBackdrop(BACKDROP[name]);   // (Edit picks its own: a gun or the operator)
+  if (name !== 'edit') setBackdrop(BACKDROP[name]);   // ('edit' picks its own: a gun or the operator)
+  if (!onModeScreen()) U.$('map-credit').textContent = SCENERY_CREDIT;
   showRoom();
   if (sound) Sfx.play('ui');
+}
+
+/** The tab we are in. */
+const tabNow = () => (screen === 'armoury' ? 'armoury' : play);
+
+function syncTabs() {
+  for (const t of ['sp', 'mp', 'armoury']) {
+    if (t === tabNow()) U.$(`play-${t}`).setAttribute('aria-current', 'page'); else U.$(`play-${t}`).removeAttribute('aria-current');
+  }
+  const held = play === 'mp' && Net.inServer(), sp = U.$('play-sp');
+  sp.disabled = held;
+  sp.title = held ? 'Leave the server first' : '';
+}
+
+/** Q / E: the next tab that way that opens without asking for anything (not Multiplayer without an account, nor Singleplayer on a server). */
+function stepTab(by) {
+  const open = { sp: !U.$('play-sp').disabled, mp: online() && !!Net.username(), armoury: true }, tabs = Object.keys(open);
+  for (let i = tabs.indexOf(tabNow()) + by; tabs[i]; i += by) if (open[tabs[i]]) { pickTab(tabs[i]); return; }
+}
+
+function pickTab(tab) {
+  if (tab !== 'armoury') { pickPlay(tab); return; }
+  if (screen === 'armoury') return;
+  const from = screen;
+  go('armoury');
+  armouryFrom = from;
+}
+
+/** The play screen's tiles: one is always picked out; the mouse, the focus and the arrows move it, Enter plays it. */
+let tile = null;
+function selectTile(m) {
+  tile = m;
+  Object.entries(TILES).forEach(([id, [el]]) => U.$(el).classList.toggle('sel', id === m));
+}
+
+/** The arrows: free-for-all lies over the row of the other three. */
+function moveTile(code) {
+  const all = Object.keys(TILES), at = all.indexOf(tile);
+  const to = code === 'ArrowRight' ? at + 1 : code === 'ArrowLeft' ? at - 1 : code === 'ArrowUp' ? 0 : Math.max(at, 1);
+  if (!all[to]) return;
+  selectTile(all[to]);
+  if (document.activeElement?.matches('.mode-tile')) U.$(TILES[all[to]][0]).focus();   // (Tab was used: its frame comes along)
+  if (to !== at) Sfx.play('ui');
 }
 
 /** Open the login screen; `then` runs once logged in. */
@@ -116,17 +164,19 @@ function askLogin(note, then = null) {
   showLogin(note, { onDone: () => { accountChanged(); then?.(); } });
 }
 
-/** Start screen: Singleplayer or Multiplayer (which needs an account). */
+/** Singleplayer's or Multiplayer's play screen (the second needs an account); from the Armoury on a server, back to its mode's screen. */
 function pickPlay(which) {
   if (which === 'mp') {
     if (!online()) { UI.toast('This copy of the game has no server, so only singleplayer works.'); return; }
     if (!Net.username()) { Sfx.play('ui'); askLogin('', () => pickPlay('mp')); return; }
-  } else Net.leave();
+    if (play === 'mp' && Net.inServer()) { if (!onModeScreen()) go(modeScreen()); return; }
+  }
   play = which;
-  go('modes');
+  go('start');
+  if (which === 'sp') Net.leave();
 }
 
-/** Mode screen: singleplayer goes straight to the mode's screen, multiplayer to its servers. */
+/** A mode: singleplayer goes straight to the mode's screen, multiplayer to its servers. */
 function pickMode(which) {
   mode = which;
   Config.profile.mode = PROFILE_MODE[which];
@@ -135,17 +185,16 @@ function pickMode(which) {
 }
 
 function back() {
-  if (screen === 'edit') { if (closeChoices()) Sfx.play('ui'); else go('mp'); }
+  if (screen === 'edit') { if (closePart()) Sfx.play('ui'); else go('mp'); }
   else if (screen === 'armoury') go(armouryFrom || 'start', true, { keep: true });
-  else if (screen === 'modes') go('start');
-  else if (screen === 'servers') go('modes');
+  else if (screen === 'servers') go('start');
   else if (onModeScreen()) {
     if (play === 'mp') {
       const name = Net.server()?.name;
       go('servers');
       Net.leave();
       if (name) UI.toast(`Left ${name}`);
-    } else go('modes');
+    } else go('start');
   }
 }
 
@@ -207,9 +256,22 @@ export function afterMatch() {
   refreshRecords();
 }
 
+const TAB_KEYS = ['KeyQ', 'KeyE'];
 const menuOpen = () => (S.game.phase === 'menu' || S.game.lobby) && !U.$('lobby').hidden;
 
+/** The keyboard is on a button of the loadout screen: Enter presses it, and doesn't deploy. */
+const onCard = () => !!document.activeElement?.matches('#scr-mp button:focus-visible');
+
+/** The results: Enter plays again, Esc leaves (a button the keyboard is on is pressed as usual). */
+function onResultsKey(e) {
+  const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
+  if (e.repeat || (!enter && e.code !== 'Escape') || (enter && document.activeElement?.matches('#results button:focus-visible'))) return;
+  e.preventDefault();
+  U.$(enter ? 'btn-again' : 'btn-menu').click();
+}
+
 function onMenuKey(e) {
+  if (S.game.phase === 'results') { onResultsKey(e); return; }
   if (!menuOpen() || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   if (!U.$('keys-help').hidden || !U.$('settings').hidden || !U.$('patch-notes').hidden) {
     if (e.code === 'Escape') { e.preventDefault(); U.$('keys-help').hidden = true; closePatchNotes(); if (!U.$('settings').hidden) setSettings(false); }
@@ -222,6 +284,7 @@ function onMenuKey(e) {
   if (S.game.lobby) {
     if (screen === 'edit') { if (e.code === 'Escape' || e.code === 'Backspace') { e.preventDefault(); e.stopImmediatePropagation(); back(); } return; }
     // (stopped here: back in the match, the same Esc would open the pause menu)
+    if (onCard() && ['Enter', 'NumpadEnter'].includes(e.code)) return;
     if (['Escape', 'Enter', 'NumpadEnter'].includes(e.code) || Keybinds.actionFor(Keybinds.codeOf(e)) === 'loadout') { e.preventDefault(); e.stopImmediatePropagation(); setRespawnLobby(false); }
     return;
   }
@@ -229,11 +292,16 @@ function onMenuKey(e) {
     if (screen !== 'start') { e.preventDefault(); back(); }
     return;
   }
-  const one = e.code === 'Digit1' || e.code === 'Numpad1', two = e.code === 'Digit2' || e.code === 'Numpad2', three = e.code === 'Digit3' || e.code === 'Numpad3', four = e.code === 'Digit4' || e.code === 'Numpad4';
   // preventDefault: the key must not also type into the field the next screen focuses (the login)
-  if (screen === 'start' && (one || two || three)) { e.preventDefault(); if (three) go('armoury'); else pickPlay(one ? 'sp' : 'mp'); }
-  else if (screen === 'modes' && (one || two || three || four)) { e.preventDefault(); pickMode(one ? 'ffa' : two ? 'zm' : three ? 'ar' : 'gg'); }
-  else if (onModeScreen() && (e.code === 'Enter' || e.code === 'NumpadEnter')) { e.preventDefault(); deploy(); }
+  if (e.code === TAB_KEYS[0] || e.code === TAB_KEYS[1]) { e.preventDefault(); stepTab(e.code === TAB_KEYS[0] ? -1 : 1); return; }
+  const enter = e.code === 'Enter' || e.code === 'NumpadEnter';
+  if (screen === 'start') {
+    const digit = Object.keys(TILES)[['Digit1', 'Digit2', 'Digit3', 'Digit4'].indexOf(e.code.replace('Numpad', 'Digit'))];
+    if (digit) { e.preventDefault(); pickMode(digit); }
+    else if (e.code.startsWith('Arrow')) { e.preventDefault(); moveTile(e.code); }
+    else if (enter && !document.activeElement?.matches('button:focus-visible:not(.mode-tile)')) { e.preventDefault(); pickMode(tile); }
+  }
+  else if (onModeScreen() && enter && !onCard()) { e.preventDefault(); deploy(); }
 }
 
 // ---------------------------------------------------------------------------
@@ -241,33 +309,22 @@ function onMenuKey(e) {
 // ---------------------------------------------------------------------------
 const MODE_COPY = {
   sp: {
-    eyebrow: 'Singleplayer',
-    ffa: ['Against bots', 'Everyone for themselves, against bots, on the bridge, at the airport or in the Oriente station. First to 25 kills wins.'],
-    zm: ['Solo', 'Hold out alone against the horde, round after round. Earn points, buy guns, perks and a better gun.'],
-    ar: ['One bot', 'You against one bot in an office in Lisbon. The same random gun for both, a new one every round. First to 10.'],
-    gg: ['Against bots', 'Two kills with a gun give you the next one, in a new order every match. First to get a kill with the knife at the end wins.']
+    ffa: 'Everyone for themselves, against bots, on the bridge, at the airport or in the Oriente station. First to 25 kills wins.',
+    zm: 'Solo', ar: 'One bot', gg: 'Against bots'
   },
   mp: {
-    eyebrow: 'Multiplayer',
-    ffa: ['Online', 'Everyone for themselves with your friends. First to 25 kills wins; bots fill the empty slots.'],
-    zm: ['Online co-op', 'Hold out together against the horde. Revive each other; the run ends when everyone is down.'],
-    ar: ['Two players', 'You against one friend, no bots, in an office in Lisbon. The same random gun for both, a new one every round. First to 10.'],
-    gg: ['Online', 'With your friends: two kills with a gun give the next one, and the knife is last. Bots fill the empty slots.']
+    ffa: 'Everyone for themselves with your friends. First to 25 kills wins; bots fill the empty slots.',
+    zm: 'Online co-op', ar: 'Two players', gg: 'Online'
   }
 };
 
 function syncCopy() {
-  const c = MODE_COPY[play];
-  U.$('modes-eyebrow').textContent = c.eyebrow;
-  U.$('mode-mp-eyebrow').textContent = c.ffa[0]; U.$('mode-mp-desc').textContent = c.ffa[1];
-  U.$('mode-zm-eyebrow').textContent = c.zm[0]; U.$('mode-zm-desc').textContent = c.zm[1];
-  U.$('mode-ar-eyebrow').textContent = c.ar[0]; U.$('mode-ar-desc').textContent = c.ar[1];
-  U.$('mode-gg-eyebrow').textContent = c.gg[0]; U.$('mode-gg-desc').textContent = c.gg[1];
+  Object.entries(MODE_COPY[play]).forEach(([m, text]) => { U.$(`${TILES[m][0]}-desc`).textContent = text; });
 }
 
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
-/** The map the deploy bar is about: the one being played (it must never change mid-match), the arena's own, the server's, or (singleplayer) the profile's. */
+/** The map the match bar is about: the one being played (it must never change mid-match), the arena's own, the server's, or (singleplayer) the profile's. */
 const chosenMap = () => (S.game.lobby ? World.mapId() : mode === 'ar' ? ARENA_MAP : play === 'mp' ? Net.server()?.map || null : ownMap());
 /** The map the player picked last, or the mode's first when it isn't played there. */
 const ownMap = () => (mode === 'zm' ? mapIn('zm', Config.profile.map) : Config.profile.map);
@@ -282,33 +339,44 @@ export function mapOrder() {
   return { first: [[next, 'day'], [next, playMood()], ...days.map((id) => [id, 'day'])], last: ZOMBIES_MAPS.map((id) => [id, 'night']) };
 }
 
-let cardMap, cardPicture = null, planned = false;   // what the map card shows, and whether its plan is drawn
-/** The deploy bar's map card: plan (its picture until the map stands), name, description and credit of the chosen map. */
+/** What the tiles and thumbnails show is drawn from it, whatever the screen. */
+const SCENERY_CREDIT = 'Scenery from map data © OpenStreetMap contributors';
+
+let cardMap, cardPicture = null, picker = '', syncPicker = null;   // what the map card and the map buttons show
+/** The match bar's maps: the buttons (singleplayer), the card (the map is settled), and the backdrop behind them. */
 function syncMapCard() {
   if (!onModeScreen()) return;
-  const id = chosenMap(), url = id && loadingPicture(id, playMood());
+  const id = chosenMap(), mood = playMood(), url = id && loadingPicture(id, mood);
   setBackdropMap(id);
   if (url !== cardPicture) {
     cardPicture = url;
-    U.$('map-preview').style.backgroundImage = url ? `url(${url})` : '';
+    U.$('map-card').style.backgroundImage = url ? `url(${url})` : '';
     fetchPicture(url);   // (the loading screen's too)
   }
-  if (id !== cardMap) { cardMap = id; planned = false; describeMap(id); }
-  planned ||= UI.drawMapPreview(id);
+  if (id !== cardMap) { cardMap = id; describeMap(id); }
+  U.$('map-credit').textContent = (id && mapFor(id).CREDIT) || '';
+  if (play === 'sp' && mode !== 'ar' && !S.game.lobby) syncMapButtons(id, mood);
+}
+
+/** One button a map of the mode, with its picture by day or, for zombies, by night. */
+function syncMapButtons(id, mood) {
+  if (picker !== mood) {
+    picker = mood;
+    U.$('opt-map').innerHTML = mapButtons(mode === 'zm' ? ZOMBIES_MAPS : [...MAP_IDS, ...DRAFTS], mood);
+    syncPicker = segmented('opt-map', id, (v) => { Config.profile.map = v; Config.saveProfile(); showRoom(); });
+  }
+  syncPicker(id);
 }
 
 function describeMap(id) {
-  if (!id) { ['map-name', 'map-desc', 'map-credit'].forEach((el) => { U.$(el).textContent = ''; }); return; }   // (still joining)
-  const map = mapFor(id);
-  U.$('map-name').textContent = map.NAME;
-  U.$('map-desc').textContent = map.DESC;
-  U.$('map-credit').textContent = map.CREDIT || '';
+  U.$('map-name').textContent = id ? mapFor(id).SHORT : '';   // (none: still joining)
+  if (!id) return;
   const brief = placesFor(id).brief;   // the zombies briefing's lines that depend on the map
   U.$('zm-bench').textContent = brief.bench;
   U.$('zm-climb').textContent = brief.climb;
 }
 
-/** The deploy bar's line: who you play with. */
+/** The match bar's line: who you play with. */
 function deployInfo() {
   const prof = Config.profile;
   if (S.game.lobby) {
@@ -335,8 +403,9 @@ function deployInfo() {
 export function showRoom() {
   const inServer = Net.inServer();
   U.$('btn-leave').textContent = inServer ? 'Leave server' : 'Leave match';
-  U.$('btn-menu').textContent = inServer ? 'Leave server' : 'Main menu';
+  U.$('btn-menu-label').textContent = inServer ? 'Leave server' : 'Main menu';
   if (S.game.phase !== 'menu' && !S.game.lobby) return;
+  syncTabs();
 
   // Dropped off the server (it refused us, or the connection gave up): back to the list
   if (play === 'mp' && onModeScreen() && !inServer && !S.game.lobby) {
@@ -345,12 +414,7 @@ export function showRoom() {
     go(Net.username() ? 'servers' : 'start', false);
     return;
   }
-  const info = Net.server();
-  const where = play === 'mp' ? (info ? info.name : 'Joining…') : 'Singleplayer';
-  U.$('mp-eyebrow').textContent = `${where} · ${MODE_NAME.ffa}`;
-  U.$('zm-eyebrow').textContent = `${where} · ${MODE_NAME.zm}`;
-  U.$('ar-eyebrow').textContent = `${where} · ${MODE_NAME.ar}`;
-  U.$('gg-eyebrow').textContent = `${where} · ${MODE_NAME.gg}`;
+  U.$('opt-skill-label').textContent = mode === 'ar' ? 'Bot' : 'Bots';
   U.$('deploy-info').innerHTML = deployInfo();
   syncMapCard();
   const wait = play === 'mp' && !joined() && !S.game.lobby;
@@ -362,7 +426,7 @@ export function showRoom() {
 const TILES = { ffa: ['mode-mp', 'tile-ffa'], zm: ['mode-zm', 'tile-zm'], ar: ['mode-ar', 'tile-ar'], gg: ['mode-gg', 'tile-gg'] };
 
 // ---------------------------------------------------------------------------
-// Account: callsign, log in / out, the guest card, records
+// Account: your name, log in / out, records
 // ---------------------------------------------------------------------------
 /** Reflect who is logged in (or not) everywhere on the menu. */
 function accountChanged() {
@@ -370,17 +434,22 @@ function accountChanged() {
   if (user && Config.profile.name !== user) { Config.profile.name = user; Config.saveProfile(); }
   input.value = Config.profile.name;
   input.readOnly = !!user;
-  input.title = user ? 'Your username is your callsign' : '';
-  U.$('callsign-label').textContent = user ? 'Logged in' : 'Callsign';
+  input.title = user ? 'Your username is the name others see' : 'Your name: click to change it';
+  showName();
   U.$('btn-login').hidden = !online() || !!user;
   U.$('btn-logout').hidden = !user;
-  U.$('guest-card').hidden = !online() || !!user;
   const lock = U.$('mp-lock');
   lock.hidden = !!user;
-  lock.textContent = online() ? 'Account needed' : 'Not available';
-  U.$('play-mp').classList.toggle('locked', !user);
+  lock.title = online() ? 'Needs an account' : 'Not available';
   refreshRecords();
   syncGuns();
+}
+
+/** Your name in the top bar (its box is as wide as the name) and over the operator (backdrop.js moves it). */
+function showName() {
+  const input = U.$('opt-name');
+  input.parentElement.dataset.name = input.value;
+  U.$('nameplate').textContent = input.value.trim() || Config.profile.name;
 }
 
 /** Another account (or none): what is on the guns and the loadouts are its own, so draw again whatever shows them. */
@@ -418,7 +487,6 @@ export function startMenu() {
   Net.restore();
   accountChanged();
   UI.setScreen('menu');
-  Object.values(TILES).forEach(([, art]) => fetchPicture(picture(art)));
   if (!online()) return;
   Net.wake().then(() => Net.resume()).then((r) => {
     if (r === 'expired') { UI.toast('Your login has expired. Log in again to play multiplayer.'); onSessionExpired(); } else accountChanged();
@@ -439,8 +507,12 @@ export function segmented(id, value, onPick) {
   return sync;
 }
 
-/** The buttons of a map picker. */
-export const mapButtons = (ids) => ids.map((id) => `<button data-v="${id}">${U.esc(mapFor(id).SHORT)}</button>`).join('');
+/** The buttons of a map picker: each map's name over its picture, by day or by night. */
+export const mapButtons = (ids, mood) => ids.map((id) =>
+  `<button class="mb-map" data-v="${id}" title="${U.esc(mapFor(id).DESC)}" style="${mapBackground(id, mood)}"><strong>${U.esc(mapFor(id).SHORT)}</strong></button>`).join('');
+
+/** A map's picture, as the background of an element (nothing for a map without one). */
+export const mapBackground = (id, mood) => { const url = loadingPicture(id, mood); return url ? `background-image:url(${url})` : ''; };
 
 /** Copy the current settings into the pause-menu controls. */
 export function syncSettings() {
@@ -515,7 +587,7 @@ function setSettings(open) {
 // ---------------------------------------------------------------------------
 // Singleplayer match options
 // ---------------------------------------------------------------------------
-/** The Edit loadout screen's Customize link: the Armoury on that gun, and Back comes here again. */
+/** The skin of a loadout's gun: the Armoury on that gun, and Back returns to it. */
 function customize(gun) {
   armouryGun = gun;
   go('armoury', false);
@@ -524,39 +596,28 @@ function customize(gun) {
 
 function wireMatchOptions() {
   const prof = Config.profile, save = Config.saveProfile;
-  // One map choice for every mode (the loadout screen's and the briefings' pickers stay in step)
-  ['opt-map', 'opt-gg-map'].forEach((id) => { U.$(id).innerHTML = mapButtons([...MAP_IDS, ...DRAFTS]); });
-  U.$('opt-zmap').innerHTML = mapButtons(ZOMBIES_MAPS);
-  const syncs = [];
-  const pickMap = (v) => { prof.map = v; save(); syncs.forEach((f) => f(v)); showRoom(); };
-  const syncZm = segmented('opt-zmap', mapIn('zm', prof.map), pickMap);
-  syncs.push(segmented('opt-map', prof.map, pickMap), segmented('opt-gg-map', prof.map, pickMap), (v) => syncZm(mapIn('zm', v)));
-  // so are the number of players (the loadout screen's and gun game's) and the bots' skill (the arena's too)
-  const counts = [];
-  const pickPlayers = (v) => { prof.players = parseInt(v, 10); save(); counts.forEach((f) => f(v)); showRoom(); };
-  counts.push(segmented('opt-players', prof.players, pickPlayers), segmented('opt-gg-players', prof.players, pickPlayers));
-  const skills = [];
-  const pickSkill = (v) => { prof.skill = parseFloat(v); save(); skills.forEach((f) => f(v)); showRoom(); };
-  skills.push(segmented('opt-skill', prof.skill, pickSkill), segmented('opt-ar-skill', prof.skill, pickSkill), segmented('opt-gg-skill', prof.skill, pickSkill));
+  // (the maps: syncMapButtons, as they depend on the mode)
+  segmented('opt-players', prof.players, (v) => { prof.players = parseInt(v, 10); save(); showRoom(); });
+  segmented('opt-skill', prof.skill, (v) => { prof.skill = parseFloat(v); save(); showRoom(); });
   const name = U.$('opt-name');
   name.value = prof.name;
-  name.oninput = () => { if (name.readOnly) return; prof.name = (name.value.trim() || 'Player_01').slice(0, 16); save(); };
+  showName();
+  name.oninput = () => { if (name.readOnly) return; prof.name = (name.value.trim() || 'Player_01').slice(0, 16); save(); showName(); };
 }
 
 function wireButtons() {
-  U.$('play-sp').onclick = () => pickPlay('sp');
-  U.$('play-mp').onclick = () => pickPlay('mp');
-  U.$('play-armoury').onclick = () => go('armoury');
-  wireLoadouts((naming) => go('edit', false, { naming }));
-  wireLoadoutEdit({ customize, leave: () => go('mp', false) });
+  ['sp', 'mp', 'armoury'].forEach((t) => { U.$(`play-${t}`).onclick = () => pickTab(t); });
+  U.$('tab-prev').textContent = Keybinds.label(TAB_KEYS[0]);
+  U.$('tab-next').textContent = Keybinds.label(TAB_KEYS[1]);
+  wireLoadouts((slot) => go('edit', false, { slot }));
+  wireLoadoutEdit({ customize });
   wireArmoury();
-  U.$('mode-mp').onclick = () => pickMode('ffa');
-  U.$('mode-zm').onclick = () => pickMode('zm');
-  U.$('mode-ar').onclick = () => pickMode('ar');
-  U.$('mode-gg').onclick = () => pickMode('gg');
+  Object.entries(TILES).forEach(([m, [el]]) => {
+    U.$(el).onclick = () => pickMode(m);
+    U.$(el).onpointerenter = U.$(el).onfocus = () => selectTile(m);
+  });
   U.$('btn-back').onclick = back;
   U.$('btn-login').onclick = () => askLogin('');
-  U.$('guest-login').onclick = () => askLogin('');
   U.$('btn-logout').onclick = logout;
   wireKeys();
   wirePatchNotes();
@@ -585,8 +646,9 @@ export function wireMenus() {
   wireServers(() => go(modeScreen()), pickMode);
   wireButtons();
   wireSettings();
-  Object.values(TILES).forEach(([tile, art]) => { if (picture(art)) U.$(tile).querySelector('.mt-art').style.backgroundImage = `url(${picture(art)})`; });
-  // Every second: the deploy bar's wake-up count while a server is being joined
+  // (fetched now: a background on a screen that doesn't show yet isn't loaded)
+  Object.values(TILES).forEach(([el, art]) => { const url = picture(art); if (url) { fetchPicture(url); U.$(el).querySelector('.mt-art').style.backgroundImage = `url(${url})`; } });
+  // Every second: the match bar's wake-up count while a server is being joined
   setInterval(() => { if (onModeScreen()) showRoom(); }, 1000);
   go('start', false);
 }

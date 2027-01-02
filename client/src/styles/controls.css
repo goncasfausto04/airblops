@@ -1,66 +1,79 @@
-/* Buttons, inputs, segmented controls and form fields. */
+/*
+ * Buttons, inputs, pickers and form fields, and the admin panel. Sizes are in --u (tokens.css), with a floor in pixels
+ * where there are words.
+ */
 
 .btn {
-  appearance: none; font: 500 16px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--text);
-  background: var(--surface-2); border: 1px solid var(--line-2); border-radius: var(--radius);
-  padding: 9px 16px; cursor: pointer; transition: background 0.12s, border-color 0.12s, color 0.12s;
+  appearance: none; font: 600 max(14px, calc(21 * var(--u)))/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.01em; color: #fff; white-space: nowrap;
+  background: none; border: 1px solid rgba(255, 255, 255, 0.5); border-radius: 0; padding: calc(11 * var(--u)) calc(18 * var(--u)); cursor: pointer;
 }
-.btn:hover { background: var(--surface-3); border-color: rgba(255, 255, 255, 0.28); }
-.btn:focus-visible, .seg button:focus-visible, .class-item:focus-visible, .mode-tile:focus-visible, .tb-btn:focus-visible, .deploy:focus-visible, .tb-back:focus-visible {
+.btn:hover:not(:disabled) { background: var(--paper); color: var(--ink); border-color: var(--paper); }
+.btn:focus-visible, .seg button:focus-visible, .subtabs button:focus-visible, .class-item:focus-visible, .mode-tile:focus-visible, .tb-btn:focus-visible, .deploy:focus-visible,
+.tab:focus-visible, .foot-btn:focus-visible, .lo-item:focus-visible, .lo-new:focus-visible, .lo-remove:focus-visible, .mb-map:focus-visible, .mb-opts button:focus-visible,
+.srv-row:focus-visible, .arm-skin:focus-visible, .arm-part:focus-visible, .pt-options button:focus-visible, .key-row button:focus-visible, .panel-back:focus-visible,
+input[type="range"]:focus-visible {
   outline: 2px solid var(--accent); outline-offset: 2px;
 }
-.btn.primary { background: var(--accent); border-color: transparent; color: var(--accent-ink); font-weight: 700; }
-.btn.primary:hover { background: var(--accent-hover); }
-.btn.danger { color: #ff9a9d; }
-.btn.danger:hover { border-color: rgba(229, 72, 77, 0.6); }
-.btn.block { width: 100%; }
-.btn.big { padding: 13px 16px; font-size: 20px; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); font-weight: 700; }
+.btn.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: var(--accent-ink); }
 
-input[type="text"], input[type="password"], select {
-  width: 100%; font: inherit; color: var(--text);
-  background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line-2); border-radius: var(--radius);
-  padding: 8px 10px; outline: none;
+input[type="text"], input[type="password"] {
+  width: 100%; height: calc(52 * var(--u)); font: 400 max(14px, calc(21 * var(--u)))/1.2 var(--font-body); color: #fff;
+  background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 0; padding: 0 calc(14 * var(--u)); outline: none;
 }
-input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: var(--accent); }
+input[type="text"]:focus, input[type="password"]:focus { border-color: var(--accent); }
+input::placeholder { color: var(--mute); opacity: 1; }
 input:disabled, .btn:disabled { opacity: 0.55; cursor: default; }
-input[readonly] { color: var(--muted); }
-.check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); cursor: pointer; }
-.check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
-input[type="range"] { width: 100%; accent-color: var(--accent); }
+.check { display: flex; align-items: center; gap: calc(11 * var(--u)); font: 400 var(--t-read)/1.3 var(--font-body); color: var(--paper); cursor: pointer; }
+.check input { width: calc(21 * var(--u)); height: calc(21 * var(--u)); margin: 0; accent-color: var(--accent); }
 
-.seg { display: flex; gap: 2px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); border-radius: var(--radius); padding: 2px; }
+/* A slider: a bar that fills */
+input[type="range"] { appearance: none; -webkit-appearance: none; display: block; width: 100%; height: calc(16 * var(--u)); margin: 0; overflow: hidden; border-radius: 0; background: rgba(255, 255, 255, 0.2); cursor: pointer; }
+input[type="range"]:hover { background: rgba(255, 255, 255, 0.3); }
+input[type="range"]::-moz-range-track { background: none; }
+input[type="range"]::-moz-range-progress { height: 100%; background: var(--paper); }
+input[type="range"]::-moz-range-thumb { width: calc(10 * var(--u)); height: 100%; border: 0; border-radius: 0; background: var(--accent); }
+input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: calc(10 * var(--u)); height: calc(16 * var(--u)); background: var(--accent); box-shadow: calc(-405 * var(--u)) 0 0 calc(400 * var(--u)) var(--paper); }
+
+/* Pick one of a few */
+.seg { display: flex; gap: calc(6 * var(--u)); }
 .seg button {
-  flex: 1; font: 500 15px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
-  background: transparent; border: 0; border-radius: 1px; padding: 7px 10px; cursor: pointer;
+  appearance: none; flex: 1; min-width: 0; height: calc(44 * var(--u)); padding: 0 calc(6 * var(--u)); border: 1px solid var(--edge); border-radius: 0; background: rgba(255, 255, 255, 0.07); cursor: pointer;
+  font: 600 max(13px, calc(21 * var(--u)))/1 var(--font-display); text-transform: uppercase; color: var(--paper); white-space: nowrap;
 }
-.seg button:hover { color: var(--text); }
-.seg button.on { background: var(--surface-3); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
-/* The map pickers: three names in a narrow column, each as wide as its name needs */
-.seg.maps button { flex: 1 1 auto; padding-left: 5px; padding-right: 5px; letter-spacing: 0.03em; }
+.seg button:hover { border-color: rgba(255, 255, 255, 0.55); }
+.seg button.on { background: var(--paper); border-color: var(--paper); color: var(--ink); }
 
-.field { display: flex; flex-direction: column; gap: 6px; }
-.field > .label, .label { font: 500 13px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); }
-.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-.field-row.switches { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); }
-.range-head { display: flex; justify-content: space-between; font-size: 13px; }
-.range-head output { color: var(--muted); font-variant-numeric: tabular-nums; }
+.field { display: flex; flex-direction: column; gap: calc(7 * var(--u)); }
+.label { font: 400 var(--t-read)/1.2 var(--font-body); color: var(--mute); }
+.fine { font: 400 var(--t-small)/1.4 var(--font-body); color: var(--mute); }
 
-/* Admin panel switches */
-.adm-toggle { width: 100%; justify-content: center; }
-.adm-toggle.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-/* The admin panel (testing; app/admin.js): two columns of small buttons */
-.adm-panel { max-width: 900px; max-height: calc(100vh - 32px); overflow-y: auto; }
-.adm-panel .result-head { margin-bottom: 6px; }
-.adm-panel .result-head h2 { font-size: 34px; }
-.adm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; }
-.adm-cols section { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.adm-h { font-size: 15px; color: var(--muted); margin-top: 8px; }
-.adm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
-.adm-grid .btn, .adm-round .btn { justify-content: center; padding: 7px 6px; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* The settings: a line each, its name on the left and its control on the right */
+#settings-fields .field-row { display: contents; }
+#settings-fields .field { display: grid; grid-template-columns: 1fr calc(330 * var(--u)); align-items: center; gap: 0 calc(28 * var(--u)); min-height: calc(57 * var(--u)); border-bottom: 1px solid var(--edge); }
+#settings-fields .field[hidden] { display: none; }
+#settings-fields .label { font-size: max(14px, calc(20 * var(--u))); color: var(--paper); }
+#settings-fields .range-head { display: flex; justify-content: space-between; }
+#settings-fields output { color: var(--mute); font-variant-numeric: tabular-nums; }
+#settings-fields .seg button { height: calc(40 * var(--u)); }
+#quality-note { grid-column: 1 / -1; padding-bottom: calc(10 * var(--u)); }
+#quality-note:empty, #full-note:empty { display: none; }
+#full-note { margin: calc(12 * var(--u)) 0 0; }
+
+/* ---- The admin panel (testing; app/admin.js): two columns of small buttons ---- */
+.panel.adm-panel { width: calc(1060 * var(--u)); min-width: min(760px, 100%); }
+.adm-cols { display: grid; grid-template-columns: 1fr 1fr; gap: calc(36 * var(--u)); }
+.adm-cols section { display: flex; flex-direction: column; gap: calc(9 * var(--u)); min-width: 0; }
+.adm-h { margin-top: calc(10 * var(--u)); font: 600 max(14px, calc(23 * var(--u)))/1.1 var(--font-display); letter-spacing: 0; color: #fff; }
+.adm-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: calc(6 * var(--u)); }
+.adm-grid .btn, .adm-round .btn, .adm-toggle { padding: calc(10 * var(--u)) calc(6 * var(--u)); font-size: max(13px, calc(18 * var(--u))); overflow: hidden; text-overflow: ellipsis; border-color: var(--edge); background: rgba(255, 255, 255, 0.07); }
+.adm-toggle { width: 100%; }
+.adm-toggle:hover:not(.on) { background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.55); color: #fff; }
+.adm-toggle.on { background: var(--paper); border-color: var(--paper); color: var(--ink); }
 .adm-panel p { margin: 0; }
-.adm-zm, .adm-ffa { display: flex; flex-direction: column; gap: 8px; }
+.adm-zm, .adm-ffa { display: flex; flex-direction: column; gap: calc(9 * var(--u)); }
 #adm-drops { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.adm-round { display: flex; align-items: center; gap: 8px; }
-.adm-round input { width: 70px; font: inherit; color: var(--text); background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line-2); border-radius: var(--radius); padding: 6px 8px; }
+.adm-round { display: flex; align-items: center; gap: calc(9 * var(--u)); }
+.adm-round input { width: calc(90 * var(--u)); font: 400 var(--t-read)/1.2 var(--font-body); color: #fff; background: rgba(0, 0, 0, 0.45); border: 1px solid rgba(255, 255, 255, 0.35); border-radius: 0; padding: calc(8 * var(--u)) calc(10 * var(--u)); }
 .adm-round .btn { flex: 1; }
 .adm-panel[data-mode="zm"] .adm-ffa, .adm-panel[data-mode="ffa"] .adm-zm { display: none; }

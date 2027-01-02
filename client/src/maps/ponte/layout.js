@@ -56,9 +56,3 @@ export const BUS = {
 };
 /** Railing bays along the north and south edges (4 m each from x = -HALF_X); the torn ones are where zombies climb in. */
 export const RAIL = 1.25;
-
-/** Labels for the menu preview (world coordinates). */
-export const LABELS = [
-  { text: 'Alpha house', x: -24, z: -8.2 }, { text: 'Bravo house', x: 24, z: -8.2 },
-  { text: 'Bus', x: 0, z: -7 }, { text: 'Convoy', x: 0, z: -15.2 }, { text: 'Wreck lane', x: 0, z: 23 }
-];

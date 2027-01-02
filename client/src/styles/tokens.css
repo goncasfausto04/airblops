@@ -2,24 +2,29 @@
 
 :root {
   --bg: #0a0b0d;
-  --surface: #101215;
-  --surface-2: #16191d;
-  --surface-3: #1f2329;
-  --scrim: rgba(8, 9, 11, 0.78);
   --line: rgba(255, 255, 255, 0.08);
   --line-2: rgba(255, 255, 255, 0.16);
   --text: #eef0f2;
   --muted: #a3a9b0;
   --faint: #6d737a;
-  --accent: #f2b33d;          /* signal amber: selection, primary actions, your own rows */
+  --accent: #f2b33d;          /* signal amber: the main action, the current tab, what is pointed at, your own rows */
   --accent-hover: #ffc55c;
   --accent-ink: #17130a;      /* text on the accent */
-  --ar: #5cb8ff;              /* arena 1v1 screens */
-  --zm: #9be15d;              /* zombies screens */
-  --gg: #ff86ad;              /* gun game screens */
+  --gg: #ff86ad;              /* gun game's score in the HUD */
   --danger: #e5484d;
   --warn: #f0a020;
   --radius: 2px;
+  /* the menu (styles/lobby.css): its unit, a 900th of the window's height (or a 1600th of its width, if that is less), so the whole
+     menu grows and shrinks with the window; its panes, lines and small words over the 3D view; the picked row and its ink */
+  --u: min(calc(100vw / 1600), calc(100vh / 900));
+  --pane: rgba(11, 14, 15, 0.78);
+  --edge: rgba(255, 255, 255, 0.17);
+  --mute: #a9b0ac;
+  --paper: #eef0ec;
+  --ink: #0a0c0d;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-display: "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", var(--font);
+  --font-body: "Barlow Semi Condensed", var(--font);
+  --t-small: max(12px, calc(16 * var(--u)));   /* the menu's small print, and the words one reads */
+  --t-read: max(13px, calc(18 * var(--u)));
 }

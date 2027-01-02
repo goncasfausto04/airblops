@@ -28,7 +28,7 @@ import { U } from '../core/utils.js';
 import { mapFor } from '../maps/index.js';
 import { Net } from '../net/net.js';
 import { serverWait } from './loading.js';
-import { mapButtons, segmented } from './menu.js';
+import { mapBackground, mapButtons, segmented } from './menu.js';
 
 /** How often the open list refreshes itself (ms). */
 const REFRESH_MS = 4000;
@@ -39,15 +39,16 @@ let mode = 'ffa', open = false, list = null, failed = false, fetching = false, l
 let onEnter = null, syncPlayers = null, syncSkill = null;
 let shownList = '', shownNote = '', shownTabs = '';
 
+/** Zombies is played by night. */
+const moodOf = (m) => (m === 'zm' ? 'night' : 'day');
 const skillName = (v) => SKILL[v] || (v < 0.9 ? 'Easy' : v > 1.15 ? 'Hard' : 'Normal');
 
 function row(s) {
   const full = s.count >= s.max;
-  const match = s.mode === 'ffa' || s.mode === 'gg' ? `<span class="sr-match ffa-only"><b>${U.esc(mapFor(s.map).SHORT)}</b> · bots fill to ${s.players} · ${skillName(s.skill)}</span>`
-    : s.mode === 'ar' ? '' : `<span class="sr-match zm-only"><b>${U.esc(mapFor(s.map).SHORT)}</b></span>`;
+  const match = s.mode === 'ar' ? '' : `<span class="sr-match"><b>${U.esc(mapFor(s.map).SHORT)}</b>${s.mode === 'zm' ? '' : `<small>Bots fill to ${s.players} · ${skillName(s.skill)}</small>`}</span>`;
   return `<button class="srv-row${full ? ' full' : ''}" data-id="${U.esc(s.id)}" role="listitem"${full ? ' disabled' : ''}>` +
-    `<span class="sr-name"><b>${U.esc(s.name)}</b><small>ID ${U.esc(s.id)}</small></span>` +
-    `<span class="sr-owner">${U.esc(s.owner)}</span>${match}` +
+    `<span class="sr-map" style="${mapBackground(s.map, moodOf(s.mode))}"></span>` +
+    `<span class="sr-name"><b>${U.esc(s.name)}</b><small>Opened by ${U.esc(s.owner)} · ID ${U.esc(s.id)}</small></span>${match}` +
     `<span class="sr-count"><b>${s.count}</b>/${s.max}</span><span class="sr-join">${full ? 'Full' : 'Join'}</span></button>`;
 }
 
@@ -137,7 +138,7 @@ export function openServers(next) {
   syncPlayers?.(Config.profile.players);
   syncSkill?.(Config.profile.skill);
   // (each mode has its own maps)
-  U.$('srv-map').innerHTML = mapButtons(mapsFor(mode));
+  U.$('srv-map').innerHTML = mapButtons(mapsFor(mode), moodOf(mode));
   segmented('srv-map', mapIn(mode, Config.profile.map), (v) => { Config.profile.map = v; Config.saveProfile(); });
   fetchList();
   clearInterval(timer);

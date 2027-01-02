@@ -13,16 +13,15 @@
  *   World.build(id, until)        build it (map.build(World.B) adds ground, meshes, colliders, spawns, POIs, routes;
  *                                 finish() merges its batches into its own group and makes its nav grid & minimap
  *                                 footprints) until performance.now() reads `until`, or all of it now; true once it
- *                                 is whole. It stays hidden and the active map stays active. useMap and mapInfo
- *                                 finish whatever is left
+ *                                 is whole. It stays hidden and the active map stays active. useMap
+ *                                 finishes whatever is left
  *   World.built(id, mood?)        whether prepare() has nothing left to do for it: it can show at once
- *   World.stands(id)              whether its geometry is whole: mapInfo costs nothing (it may not be ready to be drawn)
+ *   World.stands(id)              whether its geometry is whole (it may not be ready to be drawn)
  *   World.progress(id, mood?)     how much of prepare() is done, 0 to 1 (a loading bar's: about right, never backwards)
  *   World.useMap(id)              switch the active map: its group shows, the others hide, and
  *                                 the shared data (colliders, spawns, nav grid, glass) is swapped
  *   World.mapId(), World.map()    the active map's id and module
- *   World.mapInfo(id)             { map, footprints, bounds } of any built map (menu previews)
- * A map module: { ID, NAME, *build(B) (a generator: `yield` after each part, none over about 20 ms), LABELS, DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
+ * A map module: { ID, NAME, *build(B) (a generator: `yield` after each part, none over about 20 ms), DESC, SHADOW?: [halfW, halfH], ORBIT?: {...},
  *                 VIEW?: [x0, x1, y0, y1, z0, z1] (the space its cameras stay in: faces turned away from all of it
  *                 are left out), DECK?: the camera height under which what was queued below o.deck is hidden,
  *                 LIGHT?: an indoor map's light, MIST?: its low mist by day and at night (mist.js), AIR?: [x0, x1, y0, y1, z0, z1], the space its soft light is worked
@@ -343,15 +342,6 @@ function finishLight() {
   readLight();
 }
 
-/** A built map's preview data (the active one's live data). */
-function mapInfo(id) {
-  build(id);
-  const s = slots.get(id);
-  if (!s) return null;
-  if (id === active) return { map: s.map, footprints, bounds };
-  return { map: s.map, footprints: s.state.footprints, bounds: s.state.bounds };
-}
-
 /** Whether prepare() has nothing left to do: the map can show at once. */
 function built(id, name = getMood()) {
   const s = slots.get(id), light = s && lightIn(s, name);
@@ -388,7 +378,7 @@ const B = {
 };
 
 export const World = {
-  init, register, build, built, stands, progress, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, mapInfo, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
+  init, register, build, built, stands, progress, useMap, mapId: () => active, map: () => slots.get(active)?.map || null, update, setGraphics: setWorldGraphics, setMood, mood: getMood, B,
   resolveMovement, canRise, floorSurface, shotSpace, raycast, lineClear, sunVisible, collideSphere,
   findPath, randomFreePoint, navFree, nearestFreePoint, setBlocked, flowField, flowStep, addCollider: collider,
   glassAlong: panesAlong, glassNear: panesNear, resetGlass: resetPanes, staleShadows, warm, prepare, finishLight, lightFrom, sun: getSun,

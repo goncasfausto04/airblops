@@ -34,7 +34,7 @@ export function rememberUser(name) { try { localStorage.setItem(LAST_USER_KEY, n
 function say(text, kind = 'error') {
   const el = $('login-status');
   el.textContent = text;
-  el.className = text ? `small ${kind}` : 'small';
+  el.className = text ? kind : '';
 }
 
 function setMode(next) {

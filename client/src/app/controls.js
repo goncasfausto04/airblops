@@ -1,7 +1,8 @@
 /**
  * Player input: keyboard, mouse, pointer lock, and the in-match overlays they open
- * (pause menu, loadout picker, scoreboard). Alive, the loadout picker
- * opens from the pause menu, and what it changes is equipped at the next spawn
+ * (pause menu, loadout picker, scoreboard). What the pause menu opens (the loadout picker,
+ * the controls, the admin panel) goes back to it when it closes. Alive, the loadout picker
+ * opens from there, and what it changes is equipped at the next spawn
  * (Player.chooseLoadout). Dead in free-for-all, M opens the loadout screen itself, with
  * the attachments (setRespawnLobby in menu.js), which takes the keys while it is open.
  *
@@ -88,27 +89,41 @@ export function setPause(open) {
   // the kill button: free-for-all and gun game (not elsewhere: in zombies a death is a down, and a solo run would end; in the arena it's a round)
   document.getElementById('btn-kill').hidden = !['FFA', 'GG'].includes(S.game.mode) || S.player.dead;
   document.getElementById('btn-loadout').hidden = S.game.mode !== 'FFA';   // (loadouts are for free-for-all)
-  if (open) { syncSettings(); releaseLock(); } else requestLock();
+  if (open) { syncSettings(); releaseLock(); return; }
+  requestLock();
+  if (picked) { picked = false; pickerClosed(); }
 }
 
+let picked = false;   // the picker was open since the match was paused: back in it, say what the next spawn brings
+
+/** The loadout picker, opened from the pause menu; closing it goes back there. */
 export function setLoadoutPicker(open) {
   if (!inMatch()) return;
-  dropInput();
-  if (open) showLoadouts();   // (this match's kills may have opened an attachment)
   UI.overlay('loadout', open);
+  if (!open) { setPause(true); return; }
+  picked = true;
+  showLoadouts();
   UI.overlay('pause', false);
-  S.game.paused = open;
-  if (open) releaseLock(); else { requestLock(); pickerClosed(); }
 }
+
+let adminFromPause = false;
 
 /** The admin panel (testing; app/admin.js), for admin accounts only. Pauses input like the pause menu. */
 export function setAdmin(open) {
   if (!inMatch() || (open && !adminAvailable())) return;
   dropInput();
+  if (open) adminFromPause = UI.isOpen('pause');
   UI.overlay('admin', open);
   UI.overlay('pause', false);
   S.game.paused = open;
   if (open) { syncAdmin(); releaseLock(); } else requestLock();
+}
+
+/** Back from the admin panel: to the pause menu if it was opened there, else to the match. */
+export function leaveAdmin() {
+  if (!adminFromPause) { setAdmin(false); return; }
+  UI.overlay('admin', false);
+  setPause(true);
 }
 
 /** A number key: takes out that weapon, or with the zombies inventory open puts the one in hand there. */
@@ -170,7 +185,7 @@ function onKeyDown(e) {
     const keys = document.getElementById('keys-help');
     if (!keys.hidden) keys.hidden = true;   // the controls card, opened from the pause menu
     else if (UI.isOpen('loadout')) setLoadoutPicker(false);
-    else if (UI.isOpen('admin')) setAdmin(false);
+    else if (UI.isOpen('admin')) leaveAdmin();
     else setPause(!UI.isOpen('pause'));
     return;
   }

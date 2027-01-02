@@ -54,8 +54,3 @@ export const C = {
 export const SPAWNS = [
   [-18.6, -9.0], [-25.2, 0], [-19.6, -0.6], [-23.4, 3.4], [-27, 5.4], [-19.2, 8.2], [-26.2, 11.4], [-19.2, 12.6], [-22.8, 14.6], [-27, 16.6]
 ];
-
-export const LABELS = [
-  { x: 0, z: -15.2, text: 'Lifts' }, { x: 0, z: 0.3, text: 'Meeting' }, { x: -23, z: -14.6, text: 'Kitchen' },
-  { x: 23, z: 14.6, text: 'Archive' }, { x: 0, z: 15.8, text: 'Seats' }
-];

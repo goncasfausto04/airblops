@@ -70,7 +70,7 @@ try {
     await sleep(700);
   }
   await sleep(1200);
-  await page.keyboard.press('3');
+  await page.click('#play-armoury');
   await sleep(2000);
   await page.click('#arm-tabs [data-v="parts"]');
   for (const id of ['usp', 'glock']) {

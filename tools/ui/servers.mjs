@@ -54,7 +54,7 @@ await click('#play-mp'); await shot('login');
 await page.type('#acc-username', 'Ana_Teste');
 for (const id of ['password', 'confirm']) await page.type(`#acc-${id}`, PASS);
 await click('#login-submit', 2000);
-check(await at() === 'modes', 'signing up leads to the modes');
+check(await at() === 'start' && await page.evaluate(() => document.getElementById('play-mp').getAttribute('aria-current')) === 'page', 'signing up leads to the multiplayer modes');
 await shot('modes');
 await click('#mode-mp', 1500);
 check(/No Free-for-all servers open/.test(await text('srv-list')) && await createPrimary(), 'nothing open: the list says so and opening one is the highlighted button');
@@ -84,7 +84,7 @@ const gg = await page.evaluate(() => {
   const seen = (sel) => !!document.querySelector(sel)?.getClientRects().length;
   return { row: document.querySelector('.srv-row')?.textContent ?? '', match: seen('.srv-row .sr-match'), players: seen('#srv-players'), bots: seen('#srv-skill') };
 });
-check(/Knife last.*Aeroporto · bots fill to 4 · Easy/.test(gg.row) && gg.match && gg.players && gg.bots, `and shows its match, slots and bots as free-for-all does (${JSON.stringify(gg)})`);
+check(/Knife last.*AeroportoBots fill to 4 · Easy/.test(gg.row) && gg.match && gg.players && gg.bots, `and shows its match, slots and bots as free-for-all does (${JSON.stringify(gg)})`);
 await page.click('.srv-row'); await sleep(2000);
 check(await at() === 'gg' && /Knife last2 players on the server · bots fill to 4/.test(await text('deploy-info')), `joining one opens its briefing (${await text('deploy-info')})`);
 await shot('gungame_joined');
@@ -135,12 +135,12 @@ const again = await live();
 await page.evaluate((id) => { clearInterval(id); window.airblops.S.player.god = false; }, god);
 check(again.phase === 'playing' && !again.dead && !again.menu && await page.evaluate(() => !window.airblops.S.game.paused), `and Play again starts the next one (${JSON.stringify(again)})`);
 page.on('dialog', (d) => d.accept());   // "leave the page?", asked during a match
-await page.reload(); await sleep(4000);
+await page.reload(); await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 }); await loaded(page); await sleep(1500);
 check(await page.evaluate(() => window.airblops.Config.profile.map) === 'oriente', 'the map picked is still picked after a reload');
 await click('#play-mp', 1500); await click('#mode-mp', 1500);
 check(await maps() === 'ponte aeroporto oriente*', `and the list opens with it (${await maps()})`);
 
-await click('#btn-back'); await click('#btn-back'); await click('#play-sp'); await click('#mode-mp', 1200);
+await click('#btn-back'); await click('#play-sp'); await click('#mode-mp', 1200);
 check(await text('btn-back-label') === 'Back' && /Deploy/.test(await text('btn-play')) && !await page.evaluate(() => document.getElementById('btn-play').disabled), 'singleplayer keeps Back and Deploy');
 
 check(!errors.length, `no page errors ${errors.slice(0, 5).join(' | ')}`);

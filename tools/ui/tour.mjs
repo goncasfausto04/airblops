@@ -1,6 +1,6 @@
 /**
  * A screenshot of every menu screen and in-match state, to review the interface in one go:
- * start, modes, the loadout screen, the zombies briefing (on both maps), the arena and gun game briefings, the controls, settings and patch notes panels, the HUD (hip,
+ * the play screen, the loadout screen, the zombies briefing (on both maps), the arena and gun game briefings, the controls, settings and patch notes panels, the HUD (hip,
  * aiming, scoreboard, pause, the controls from the pause menu, the FPS counter), the death card, the
  * results, zombies' HUD and the arena's countdown.
  *
@@ -26,17 +26,14 @@ const key = async (k, wait = 700) => { await page.keyboard.press(k); await sleep
 
 await sleep(1500);
 await shot('start');
-await click('#play-sp'); await shot('modes');
-await click('#mode-mp'); await onMap('ponte'); await shot('loadouts');
-await click('#opt-map button[data-v="oriente"]'); await onMap('oriente'); await shot('loadouts_oriente');
-await click('#opt-map button[data-v="ponte"]', 1500);
+await click('#mode-mp', 4000); await shot('loadouts');
 await key('Escape'); await click('#mode-zm'); await onMap('ponte'); await shot('zombies_briefing');
 // the briefing on the airport (its own backdrop, map name and lines), then back to the bridge
-await click('#opt-zmap button[data-v="aeroporto"]'); await onMap('aeroporto'); await shot('zombies_briefing_airport');
-await click('#opt-zmap button[data-v="ponte"]', 1500);
+await click('#opt-map button[data-v="aeroporto"]'); await onMap('aeroporto'); await shot('zombies_briefing_airport');
+await click('#opt-map button[data-v="ponte"]', 1500);
 await key('Escape'); await click('#mode-ar'); await onMap('escritorio'); await shot('arena_briefing');
 await key('Escape'); await click('#mode-gg'); await onMap('ponte'); await shot('gungame_briefing');
-await key('Escape'); await key('Escape');
+await key('Escape');
 await click('#btn-keys'); await shot('controls');
 await click('#btn-keys-close');
 await click('#btn-settings'); await shot('settings');
@@ -50,7 +47,11 @@ await page.evaluate(() => {
   Object.assign(A.Config.profile, { players: 6, mode: 'FFA', map: 'ponte' });
   A.Match.start();
 });
+// at once, and alive again if a bot was quicker: the HUD pictures need a live player
+await page.waitForFunction(() => window.airblops.S.game.phase === 'playing', { timeout: 60000 });
+await page.evaluate(() => { window.airblops.S.player.god = true; });
 await sleep(2500);
+await page.waitForFunction(() => !window.airblops.S.player.dead, { timeout: 15000 });
 await page.evaluate(() => { const A = window.airblops; A.S.player.god = true; A.S.player.yaw = Math.PI / 2 + 0.6; A.S.player.pitch = 0; });
 await sleep(800);
 await shot('hud');

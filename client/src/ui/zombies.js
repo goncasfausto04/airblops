@@ -72,13 +72,11 @@ export function records(data) {
   if (!data) return;
   const me = data.me || { kills: 0, deaths: 0, zombies: null };
   const kd = (k, d) => (k / Math.max(1, d)).toFixed(2);
-  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
-  const z = me.zombies;
-  el['rec-me'].innerHTML =
-    `<div><small>Multiplayer</small><b>${count(me.kills, 'kill')} · ${count(me.deaths, 'death')} · K/D ${kd(me.kills, me.deaths)}</b></div>` +
-    `<div><small>Zombies best</small><b>${z && z.round ? `Round ${z.round} · ${z.score.toLocaleString()} points` : 'No run yet'}</b></div>`;
+  const figure = (name, value) => `<div><b>${value}</b><small>${name}</small></div>`;
+  el['rec-me'].innerHTML = figure('K/D', kd(me.kills, me.deaths)) + figure('Kills', me.kills.toLocaleString()) + figure('Deaths', me.deaths.toLocaleString())
+    + figure('Best round', me.zombies?.round || '–');
   const row = (i, name, value, mine) => `<li class="${mine ? 'me' : ''}"><i>${i + 1}</i><span>${U.esc(name)}</span><b>${value}</b></li>`;
   const mine = (n) => n.toLowerCase() === String(data.username || '').toLowerCase();
-  el['rec-zm'].innerHTML = (data.zombies || []).slice(0, 5).map((r, i) => row(i, r.username, `R${r.round} · ${r.score.toLocaleString()}`, mine(r.username))).join('') || '<li class="empty">No runs yet</li>';
-  el['rec-mp'].innerHTML = (data.players || []).slice(0, 5).map((r, i) => row(i, r.username, `${r.kills} · K/D ${kd(r.kills, r.deaths)}`, mine(r.username))).join('') || '<li class="empty">No kills yet</li>';
+  el['rec-zm'].innerHTML = (data.zombies || []).slice(0, 5).map((r, i) => row(i, r.username, `${r.round} <small>${r.score.toLocaleString()}</small>`, mine(r.username))).join('') || '<li class="empty">No runs yet</li>';
+  el['rec-mp'].innerHTML = (data.players || []).slice(0, 5).map((r, i) => row(i, r.username, `${r.kills.toLocaleString()} <small>${kd(r.kills, r.deaths)}</small>`, mine(r.username))).join('') || '<li class="empty">No kills yet</li>';
 }

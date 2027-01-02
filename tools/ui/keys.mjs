@@ -2,7 +2,7 @@
  * The key editor (the Controls card) and what it changes: defaults still work; a new key or
  * mouse button does the action and the old one stops; a taken key leaves its old action; Esc,
  * Backspace, refused keys and Reset; prompts name the new key; a reload keeps it; bad saved
- * data falls back to the defaults. Exits 1 on a failure. Screenshots of the card in outdir.
+ * data falls back to the defaults. Also what Enter and Esc do on the results. Exits 1 on a failure. Screenshots of the card in outdir.
  *
  *   node ui/keys.mjs [outdir]       default: tools/out/keys
  */
@@ -148,8 +148,20 @@ for (const c of 'ninja') { await page.keyboard.press(c); await sleep(40); }
 await sleep(200);
 check('typing ninja does nothing in zombies', await page.evaluate(() => window.airblops.S.game.mode === 'ZM' && !window.airblops.S.player.slots[4]));
 
+// The results: Enter plays again, Esc leaves for the menu
+await page.evaluate(() => window.airblops.Match.leave()); await sleep(1000);
+await start();
+const phase = () => page.evaluate(() => window.airblops.S.game.phase);
+const finish = async () => { await page.evaluate(() => window.airblops.Match.finish({ headline: 'Victory', sub: 'Score limit reached', win: true, delay: 0.1 })); await sleep(1500); };
+await finish();
+const over = await phase();
+await page.keyboard.press('Enter'); await sleep(2500);
+check('Enter on the results plays again', over === 'results' && await phase() === 'playing', [over, await phase()]);
+await finish();
+await page.keyboard.press('Escape'); await sleep(1500);   // (and a reload mid-match would ask first)
+check('Esc on the results leaves for the menu', await phase() === 'menu' && await hidden('results'), await phase());
+
 // Damaged or hostile saved keys: nothing breaks, the rest keep their defaults
-await page.evaluate(() => window.airblops.Match.leave()); await sleep(1500);   // (a reload mid-match asks first)
 await page.evaluate(() => {
   const k = 'airblops_settings_v3', s = JSON.parse(localStorage.getItem(k));
   s.keys = { forward: 'KeyW', back: [7, null, 'Escape', 'KeyW'], left: ['KeyW', 'KeyJ'], nope: ['KeyS'], __proto__x: 1 };

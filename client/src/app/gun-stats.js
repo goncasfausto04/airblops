@@ -1,8 +1,8 @@
 /**
  * A gun's numbers as the menus show them: bars from 0 to 100 worked out from the weapon's own fields (core/config.js,
- * with its attachments applied), so whatever changes the gun in a match changes its bars. Used by the Edit loadout
- * screen and the Armoury. More is always better, also where the number behind a bar is one to keep low (spread, kick,
- * seconds). No DOM and no @shared here: server/test/attachments.test.js loads this file in Node.
+ * with its attachments applied), so whatever changes the gun in a match changes its bars. Used by a loadout's
+ * gun screens (loadout-edit.js) and the Armoury. More is always better, also where the number behind a bar is one to
+ * keep low (spread, kick, seconds). No DOM and no @shared here: server/test/attachments.test.js loads this file in Node.
  *
  *   BARS                      [[label, key], ...] in the order they are shown
  *   gunBars(w)                { [key]: 0..100 } for a weapon
@@ -49,7 +49,7 @@ export function changes(w, before) {
 
 export function bar(label, v, now, full = 100) {
   const d = v - now, at = (n) => (n / full) * 100;
-  return `<div class="stat le-stat"><span>${label}</span><i><b style="width:${at(v)}%;--w:${Math.max(1, at(v))}"></b>${d ? `<u style="left:${at(now)}%"></u>` : ''}</i>` +
+  return `<div class="stat le-stat"><span>${label}</span><i><b style="width:${at(v)}%"></b>${d ? `<u style="left:${at(now)}%"></u>` : ''}</i>` +
     `<em class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d ? signed(d) : ''}</em></div>`;
 }
 
@@ -70,4 +70,4 @@ const ROWS = [
 
 export const statRows = (w, before) => ROWS.map(([label, text]) => row(label, text(w), text(before))).join('');
 
-export const statsNote = (w, plain) => (w === plain ? 'Put something on it to see what changes.' : 'The white lines are the gun with nothing on it.');
+export const statsNote = (w, plain) => (w === plain ? 'Put something on it to see what changes.' : 'The amber lines are the gun with nothing on it.');

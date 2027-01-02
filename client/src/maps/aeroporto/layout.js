@@ -149,9 +149,3 @@ export function wingAt(z) {
 }
 /** Engines: |z|, the intake lip's x, length to the core nozzle, the cowl's radius, the axis' height. */
 export const ENGINE = { z: 10.2, intake: 6.2, len: 6.6, r: 1.8, y: 2.3 };
-
-/** Labels for the menu preview (world coordinates). */
-export const LABELS = [
-  { text: 'A350', x: 0, z: 0 }, { text: 'Jet bridge', x: 24, z: -14 }, { text: 'Terminal', x: -6, z: -30 },
-  { text: 'Hangar', x: -44, z: 0 }, { text: 'Stands', x: 34, z: 22 }
-];

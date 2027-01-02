@@ -7,7 +7,7 @@
  *
  * API: MapAeroporto.build(World.B), .update(dt) (the moving aircraft, the cabin's
  *      flicker at night), .setMood(name) (the cabin lights), .NAME,
- *      .LABELS, the menu copy (SHORT, DESC, CREDIT), and the look: SHADOW (the shadow
+ *      the menu copy (SHORT, DESC, CREDIT), and the look: SHADOW (the shadow
  *      box's half size), ORBIT (the results screen's camera orbit) and MENU_SPOT
  *      (where the loadout screen's operator stands), ZM_MENU (the zombies briefing's
  *      camera and zombies, see app/backdrop.js); see maps/index.js
@@ -25,7 +25,7 @@ import { groundEquipment } from './gse.js';
 import { hangar } from './hangar.js';
 import { jetBridge } from './jetbridge.js';
 import { military } from './military.js';
-import { BOUNDS, LABELS, NAME } from './layout.js';
+import { BOUNDS, NAME } from './layout.js';
 import { remote } from './remote.js';
 import { scenery } from './scenery.js';
 import { terminal } from './terminal.js';
@@ -52,7 +52,7 @@ function* build(builder) {
 }
 
 export const MapAeroporto = {
-  ID: 'aeroporto', NAME, SHORT: 'Aeroporto', build, LABELS,
+  ID: 'aeroporto', NAME, SHORT: 'Aeroporto', build,
   DESC: 'Gate 21 at Lisbon airport: fight through an A350 left at the jet bridge, under its wings and in the TAP hangar.',
   CREDIT: 'Scenery from map data © OpenStreetMap contributors',
   // (the results screen's orbit is the widest and highest the camera goes)

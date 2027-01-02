@@ -1,4 +1,4 @@
-/* Sniper scope, death card, pointer-lock hint and the end-of-match results. */
+/* Sniper scope, death card and pointer-lock hint (the end-of-match results are in panels.css). */
 
 /* Sniper scope */
 #scope { z-index: 18; }
@@ -33,16 +33,3 @@
 #hud.driving .hud-br { display: none; }
 
 #pointer-hint { position: fixed; left: 50%; bottom: 120px; transform: translateX(-50%); z-index: 30; font-size: 13px; background: rgba(12, 14, 17, 0.88); border: 1px solid var(--line); border-radius: var(--radius); padding: 7px 12px; pointer-events: none; }
-
-.result-head { display: flex; justify-content: space-between; align-items: flex-end; margin-bottom: 16px; }
-.result-head h2 { font-size: 44px; margin: 0; }
-.result-head h2.win { color: #fff; }
-.result-head h2.loss { color: #ff9a9d; }
-.stats-row { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; margin-bottom: 16px; }
-.stats-row div { background: var(--surface-2); border-radius: var(--radius); padding: 8px 10px; border-left: 2px solid var(--line-2); }
-.stats-row small { display: block; font: 500 12px/1.2 var(--font-display); text-transform: uppercase; letter-spacing: 0.1em; color: var(--faint); }
-.stats-row b { font: 700 24px/1.1 var(--font-display); font-variant-numeric: tabular-nums; }
-
-@media (max-width: 900px) {
-  .stats-row { grid-template-columns: repeat(3, 1fr); }
-}

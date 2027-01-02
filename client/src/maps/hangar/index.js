@@ -20,7 +20,7 @@ import { shell } from './shell.js';
 import { wrecks } from './wrecks.js';
 
 export const MapHangar = {
-  ID: 'hangar', NAME: 'Hangar', SHORT: 'Hangar', DESC: '', LABELS: [],
+  ID: 'hangar', NAME: 'Hangar', SHORT: 'Hangar', DESC: '',
   * build(B) {
     B.setBounds(-12, 12, -12, 12);
     shell(B, B.mats); yield;

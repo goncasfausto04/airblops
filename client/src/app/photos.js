@@ -3,7 +3,7 @@
  * files). Dev builds only: `window.__photos`, for tools/ui/pictures.mjs, on the menu.
  *
  *   await take(name, change?)   a picture of SHOTS as a WebP data URL (`change`: other values for its fields, to try some)
- *   SHOTS                       { [file]: { map, mood, size, cam, look, fov, exposure, operators | zombies, grade } }
+ *   SHOTS                       { [file]: { map, mood, size, cam, look, fov, exposure, operators | zombies, grade, foot? } }
  */
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
@@ -15,7 +15,7 @@ import { onEmptyMap } from './backdrop.js';
 import { breathe } from './loading.js';
 import { snap } from './menu-art.js';
 
-const TILE = [640, 800], WIDE = [1600, 900];   // (the tiles are 4:5)
+const TILE = [640, 800], BIG = [1104, 672], WIDE = [1600, 900];   // (a small tile shows a little less than 4:5: 4% off the top and the bottom)
 
 /** Colours over a picture: more contrast, a tint on the midtones, a little darker all over, dark edges (0 to 1). */
 const DAY = { contrast: 0.55, tint: 'rgba(255,170,80,0.14)', shadow: 'rgba(20,16,30,0.06)', edge: 0.4 };
@@ -23,24 +23,16 @@ const NIGHT = { contrast: 0.25, tint: 'rgba(120,255,90,0.12)', shadow: 'rgba(0,1
 const STATION = { contrast: 0.5, tint: 'rgba(255,110,150,0.13)', shadow: 'rgba(30,12,26,0.06)', edge: 0.4 };
 const OFFICE = { contrast: 0.45, tint: 'rgba(80,150,255,0.10)', shadow: 'rgba(8,18,44,0.06)', edge: 0.4 };
 
-/** Camera and subjects of each picture, on its own map. */
+/** Camera and subjects of each picture, on its own map. `foot`: a tile's (the share of it hidden under its box's edge), made ready for the words on it. */
 const SHOTS = {
-  'tile-ffa': {
-    map: 'aeroporto', size: TILE, cam: [30, 1.25, 14], look: [14, -0.6, 4], fov: 55, exposure: 1.35, grade: DAY,
-    // [skin, gun, x, z, speed, phase, pitch, turn (radians off facing the camera), y]
-    operators: [
-      ['A', 'm4a1', 26.4, 12.1, 3.0, 0.6, -0.24, 0.5],
-      ['C', 'm249', 25.2, 9.2, 2.6, 2.4, -0.2, 0.35],
-      ['D', 'awp', 22.2, 11.4, 2.4, 4.1, -0.18, 0.6]
-    ]
-  },
+  'tile-ffa': { map: 'ponte', size: BIG, cam: [-30, 9, 22], look: [6, 2, -4], fov: 58, exposure: 1.2, grade: DAY, foot: 0 },
   'tile-ar': {
-    map: 'escritorio', size: TILE, cam: [-11.2, 1.4, 2.8], look: [-12.2, 1.4, 12], fov: 58, exposure: 1.9, grade: OFFICE,
+    map: 'escritorio', size: TILE, cam: [-11.2, 1.4, 2.8], look: [-12.2, 1.4, 12], fov: 58, exposure: 1.9, grade: OFFICE, foot: 0.043,
     operators: [['A', 'm4a1', -11.5, 6.0, 3, 0.6, -0.1, 0.4], ['C', 'mp5k', -12.9, 7.9, 2.6, 2.4, -0.12, -0.3]]
   },
   // (nothing that matters near the sides: in a small window the tiles are narrower than 4:5)
   'tile-gg': {
-    map: 'oriente', size: TILE, cam: [0.4, 1.67, 19.9], look: [-6, 1.0, 19.0], fov: 55, exposure: 1.35, grade: STATION,
+    map: 'oriente', size: TILE, cam: [0.4, 1.67, 19.9], look: [-6, 1.0, 19.0], fov: 55, exposure: 1.35, grade: STATION, foot: 0.043,
     operators: [
       ['B', 'm9', -3.15, 19.33, 3.2, 0.6, -0.1, 0.35, PLAT],
       ['C', 'm870', -4.7, 20.29, 2.8, 2.4, -0.16, 0.45, PLAT],
@@ -49,7 +41,7 @@ const SHOTS = {
     ]
   },
   'tile-zm': {
-    map: 'ponte', mood: 'night', size: TILE, cam: [8.4, 1.3, 20.6], look: [12.7, 1.6, 14.8], fov: 56, exposure: 1.5, grade: NIGHT,
+    map: 'ponte', mood: 'night', size: TILE, cam: [8.4, 1.3, 20.6], look: [12.7, 1.6, 14.8], fov: 56, exposure: 1.5, grade: NIGHT, foot: 0.043,
     // [x, z, tier, speed, phase, attack, y]
     zombies: [
       [9.8, 18.2, 1, 0.9, 1.2, -1], [10.4, 16.0, 0, 0.6, 2.9, -1], [12.2, 18.4, 0, 0.5, 0.2, -1],
@@ -122,7 +114,7 @@ function capture({ cam, look, fov, exposure, size: [w, h] }) {
   return picture;
 }
 
-function paint({ canvas, ctx }, { contrast = 0, tint, shadow, edge }) {
+function paint({ canvas, ctx }, { contrast = 0, tint, shadow, edge }, foot) {
   const { width: w, height: h } = canvas, all = (how, style) => { ctx.globalCompositeOperation = how; ctx.fillStyle = style; ctx.fillRect(0, 0, w, h); };
   Object.assign(ctx, { globalCompositeOperation: 'soft-light', globalAlpha: contrast });
   ctx.drawImage(canvas, 0, 0);
@@ -133,6 +125,15 @@ function paint({ canvas, ctx }, { contrast = 0, tint, shadow, edge }) {
   v.addColorStop(0, 'rgba(0,0,0,0)');
   v.addColorStop(1, `rgba(0,0,0,${edge})`);
   all('source-over', v);
+  if (foot !== undefined) {
+    // a grey layer, so the four tiles read as one set, and a dark foot for the words (as layers in the page they made the menu's first frames 30 ms longer)
+    all('source-over', 'rgba(26,32,36,0.32)');
+    const g = ctx.createLinearGradient(0, h * (1 - foot), 0, h * foot);
+    g.addColorStop(0, 'rgba(6,8,9,0.94)');
+    g.addColorStop(0.34, 'rgba(6,8,9,0.55)');
+    g.addColorStop(0.68, 'rgba(6,8,9,0.05)');
+    all('source-over', g);
+  }
   return canvas.toDataURL('image/webp', 0.8);
 }
 
@@ -142,7 +143,7 @@ async function take(name, change = {}) {
   World.setMood(shot.mood);
   const picture = onEmptyMap(shot.map, () => { const away = put(shot); try { return capture(shot); } finally { away(); } });
   World.setMood('day');
-  return paint(picture, shot.grade);
+  return paint(picture, shot.grade, shot.foot);
 }
 
 window.__photos = { SHOTS, take };

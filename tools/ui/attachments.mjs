@@ -1,7 +1,7 @@
 /**
  * Weapon attachments against a game server this harness starts itself (port 8799 by default, a scratch account): every
- * part that fits a gun is open to a guest and to a new account, they show on the Armoury's gun and in hand, the Edit loadout screen's chips
- * change them (and its Customize opens the Armoury on that gun, Back returning there), the stats on both screens
+ * part that fits a gun is open to a guest and to a new account, they show on the Armoury's gun and in hand, the cards under a loadout's gun
+ * change them (and its Skin card opens the Armoury on that gun, Back returning there), the stats on both screens
  * follow what is on the gun, a free-for-all match
  * carries their numbers (the ACOG's zoom, the extended magazine, the suppressor), dying and pressing the
  * loadout key opens the loadout screen over the same match to change them, zombies leave them off, and
@@ -15,7 +15,7 @@ import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { openGame, openGunClass, outDir, sleep } from '../lib/game.mjs';
+import { openGame, openGunClass, openPlace, outDir, sleep } from '../lib/game.mjs';
 import { FITS, applyAttachments, choices } from '../../shared/attachments.js';
 
 const [dirArg, w = 1280, h = 720] = process.argv.slice(2);
@@ -75,7 +75,7 @@ const gunMeshes = () => page.evaluate(() => {
   return c;
 });
 // A guest: the tab is there and everything is open
-await page.keyboard.press('3'); await sleep(2500);
+await page.click('#play-armoury'); await sleep(2500);
 await click('#arm-tabs [data-v="parts"]');
 check(await page.evaluate(() => document.querySelector('.arm-panel').dataset.tab) === 'parts', 'the Attachments tab opens');
 check(await stateOf('sight', '') === 'on' && await stateOf('sight', 'reddot') === '' && await stateOf('muzzle', 'suppressor') === '', 'a guest starts with the gun as it came');
@@ -131,35 +131,32 @@ check(/Nothing fits/.test(await text('arm-parts')), 'the knife takes none');
 check(!errors.length, 'every gun builds with its attachments');
 await pick('m4a1');
 
-// The Edit loadout screen: the same picks as chips under each gun, and Customize opens the Armoury on it
-const chip = (slot, id, gun = 'm4a1') => `#edit-detail .cd-pick[data-gun="${gun}"][data-slot="${slot}"][data-v="${id}"]`;
-const pressed = (slot, id, gun) => page.evaluate((sel) => document.querySelector(sel)?.getAttribute('aria-pressed') ?? 'missing', chip(slot, id, gun));
+// A loadout's gun: the same picks under it, a card for each place, and its skin opens the Armoury on it
+const option = (slot, id) => `#edit-parts [data-slot="${slot}"][data-v="${id}"]`;
+const pressed = async (slot, id) => { await openPlace(page, slot); return page.evaluate((sel) => document.querySelector(sel)?.getAttribute('aria-pressed') ?? 'missing', option(slot, id)); };
+const fit = async (slot, id, wait = 600) => { await openPlace(page, slot); await click(option(slot, id), wait); };
 await home();
 await click('#play-sp', 700); await click('#mode-mp', 2500);
-/** The Edit loadout screen of the loadout picked, at one of its slots' choices. */
-const row = async (slot) => {
-  if (await screen() === 'mp') await click('#class-detail [data-act="edit"]', 900);
-  if (!await page.$('[data-slot-open]')) await click('#btn-back', 300);
-  await click(`[data-slot-open="${slot}"]`, 400);
-};
-/** Back to the loadout screen, from a slot's choices. */
+/** Back to the loadout screen, from what a card opened (the first Back may only close a place for attachments). */
 const leaveEdit = async () => { while (await screen() === 'edit') await click('#btn-back', 400); };
+/** What a card of the loadout picked opens. */
+const row = async (slot) => { await leaveEdit(); await click(`#class-detail [data-slot-open="${slot}"]`, 900); };
 await row('primary');
-check(await screen() === 'edit' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true' && await pressed('grip', 'foregrip') === 'true', `the Edit loadout screen shows what is on the M4A1 (acog ${await pressed('sight', 'acog')})`);
+check(await screen() === 'edit' && await pressed('sight', 'acog') === 'true' && await pressed('mag', 'extmag') === 'true' && await pressed('grip', 'foregrip') === 'true', `the loadout's M4A1 shows what is on it (acog ${await pressed('sight', 'acog')})`);
 await shot('loadout_card');
 const withAcog = await moved('#edit-detail');
-await click(chip('sight', ''), 600);
+await fit('sight', '');
 const without = await moved('#edit-detail');
-check(withAcog.Accuracy && !without.Accuracy && parseInt(without['Aim speed'].replace('−', '-'), 10) > parseInt(withAcog['Aim speed'].replace('−', '-'), 10), `its bars follow the chips (${JSON.stringify(withAcog)} -> ${JSON.stringify(without)})`);
-check(await pressed('sight', '') === 'true' && await page.evaluate(() => !JSON.parse(localStorage.getItem('airblops.attachments')).ana_teste.m4a1.sight), 'a chip puts the gun\'s own sight back');
-await click(chip('sight', 'acog'), 600);
+check(withAcog.Accuracy && !without.Accuracy && parseInt(without['Aim speed'].replace('−', '-'), 10) > parseInt(withAcog['Aim speed'].replace('−', '-'), 10), `its bars follow (${JSON.stringify(withAcog)} -> ${JSON.stringify(without)})`);
+check(await pressed('sight', '') === 'true' && await page.evaluate(() => !JSON.parse(localStorage.getItem('airblops.attachments')).ana_teste.m4a1.sight), 'the gun\'s own sight goes back on');
+await fit('sight', 'acog');
 check(await pressed('sight', 'acog') === 'true', 'and the ACOG on again');
-await row('secondary'); await click('#edit-detail .cd-custom[data-gun="usp"]', 1500);
-check(await screen() === 'armoury' && /\bUSP\b(?!-S)/.test(await text('arm-gun')), `Customize opens the Armoury on that gun (${await text('arm-gun')})`);
+await row('secondary'); await click('#edit-parts [data-act="skin"]', 1500);
+check(await screen() === 'armoury' && /\bUSP\b(?!-S)/.test(await text('arm-gun')), `Skin opens the Armoury on that gun (${await text('arm-gun')})`);
 await click('#btn-back', 1500);
-check(await screen() === 'edit' && await page.$('[data-choice="usp"]') !== null, `Back goes to the same slot again (${await screen()})`);
+check(await screen() === 'edit' && await page.$('[data-choice="usp"]') !== null, `Back goes to the same guns again (${await screen()})`);
 await leaveEdit();
-check(/ACOG/i.test(await page.$eval('#class-detail', (e) => e.innerText)), 'the loadout card names what is on its guns');
+check(/ACOG/i.test(await page.$eval('#class-detail', (e) => e.innerText)), 'the loadout\'s cards name what is on its guns');
 
 // A free-for-all match carries them
 await home();
@@ -205,13 +202,13 @@ await shot('death_card');
 await page.keyboard.press('m'); await sleep(1200);
 at = await life();
 check(at.lobby && at.menu && !at.hud && at.phase === 'playing' && at.dead && at.map === before.map, `the key opens the loadout screen, in the same match (${JSON.stringify(at)})`);
-check(await page.evaluate(() => ['.match-opts', '.tb-right', '#btn-back'].every((q) => [...document.querySelectorAll(`#scr-mp ${q}, .topbar ${q}`)].every((e) => !e.getClientRects().length))), 'no map or bots choice, no account buttons');
+check(await page.evaluate(() => ['.tabs', '.tb-right', '.match-opts', '#btn-back', '#btn-music'].every((q) => !document.querySelector(q).getClientRects().length)), 'no map or bots choice, no account buttons');
 await shot('respawn_lobby');
 await sleep(3500);
 check((await life()).dead, 'the respawn waits while it is open');
 await row('primary');
-check(await page.$eval('#edit-detail .cd-custom', (e) => !e.getClientRects().length), 'no link to the Armoury');
-await click(chip('sight', 'holo')); await click(chip('mag', '')); await leaveEdit(); await shot('respawn_lobby_changed');
+check(await page.$eval('#edit-parts [data-act="skin"]', (e) => !e.getClientRects().length), 'no way into the Armoury');
+await fit('sight', 'holo', 400); await fit('mag', '', 400); await leaveEdit(); await shot('respawn_lobby_changed');
 await click('#btn-play', 900);
 at = await life();
 let held = await gunInHand();
@@ -219,7 +216,7 @@ check(!at.lobby && !at.menu && at.hud && !at.card && !at.dead && !at.paused && a
 check(held.sight === 'holo' && held.mag === 30, `with the new attachments (${JSON.stringify(held)})`);
 await shot('respawned');
 await die(); await page.keyboard.press('m'); await sleep(400); await pickLoadoutOf('mp5k'); await sleep(700);
-await click(chip('sight', 'reddot', 'mp5k')); await shot('respawn_lobby_loadout'); await leaveEdit();
+await fit('sight', 'reddot', 400); await shot('respawn_lobby_loadout'); await leaveEdit();
 await page.keyboard.press('Escape'); await sleep(200);
 at = await life();
 check(!at.lobby && at.hud && !at.pause && at.dead === at.card, `Esc goes back to the match, not to the pause menu (${JSON.stringify(at)})`);
@@ -241,13 +238,13 @@ await page.evaluate(() => window.airblops.Match.leave()); await sleep(1200);
 await page.evaluate(() => { window.airblops.Config.profile.mode = 'FFA'; });
 
 // Logging out goes back to what the guest had on
-await home(); await page.keyboard.press('3'); await sleep(2000);
+await home(); await page.click('#play-armoury'); await sleep(2000);
 await click('#btn-logout', 1200);
 await pick('m4a1'); await click('#arm-tabs [data-v="parts"]');
 check((await text('arm-guns')).match(/attachment/g)?.length === 1 && await stateOf('sight', 'holo') === 'on' && await stateOf('muzzle', '') === 'on', "logged out: the guest's own holo, and nothing of the account's");
 await home(); await click('#play-sp', 700); await click('#mode-mp', 2500); await row('primary');
-check(await pressed('sight', 'holo') === 'true', "the Edit loadout screen shows the guest's own too");
-await click(chip('sight', 'acog'), 500);
+check(await pressed('sight', 'holo') === 'true', "the loadout shows the guest's own too");
+await fit('sight', 'acog', 500);
 check(await pressed('sight', 'acog') === 'true', 'and a guest changes it there');
 await shot('loadout_card_guest');
 

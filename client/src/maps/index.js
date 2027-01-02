@@ -6,7 +6,7 @@
  * app/backdrop.js).
  *
  * API
- *   MAPS            id -> map module ({ ID, NAME, SHORT, DESC, CREDIT?, LABELS, build, ... };
+ *   MAPS            id -> map module ({ ID, NAME, SHORT, DESC, CREDIT?, build, ... };
  *                   optional: update(dt) while active, setGraphics(preset), setMood('day' | 'night') on a mood change)
  *                   LIGHT: an indoor map's own light (world/environment.js setLight)
  *   MAP_IDS         free-for-all's ids in menu order (the protocol's SERVER_MAPS; the other modes': its mapsFor(mode))

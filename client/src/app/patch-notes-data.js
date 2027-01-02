@@ -6,6 +6,16 @@
  *   { date: 'YYYY-MM-DD', title, notes: [text, ...] }
  */
 export const PATCH_NOTES = [
+  { date: '2027-01-02', title: 'New menus', notes: [
+    'Every menu is new: big pictures for the modes, tabs along the top (Q and E switch between them) and fewer things on each screen.',
+    'The loadout screen shows your soldier between your loadouts and pictures of your guns, with your skins and attachments on them.',
+    'The Edit loadout button is gone. Press the card you want to change, such as a gun, your perk or your kill rewards, and it opens a screen of its own. Point at something to compare it, click to put it in.',
+    'Attachments are under the gun: press Sight, Muzzle, Magazine or Grip to see what fits. Skin opens the Armoury on that gun, and Back returns to your loadout.',
+    'You type a loadout\'s name right above its cards.',
+    'The server list shows a picture of the map each server is playing.',
+    'Closing Change loadout now takes you back to the pause menu, not straight into the match.',
+    'On the results screen, Enter plays again and Esc leaves.'
+  ] },
   { date: '2027-01-01', title: 'Attachments that matter, new red dot and holo sights', notes: [
     'Every attachment now changes your gun enough to feel it, and each has a price. A compensator takes away much of the kick but slows your aim; a long magazine reloads slower and weighs you down; a red dot comes up faster but makes hip fire wilder. They still count in free-for-all only.',
     'The flash hider now does more than hide the flash: tighter hip fire and less sideways kick.',

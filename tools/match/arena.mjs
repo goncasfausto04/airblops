@@ -50,8 +50,8 @@ check(await get(() => document.querySelector('#mode-ar .mt-art').style.backgroun
 await shot('1-modes');
 await page.keyboard.press('Digit3');
 await sleep(2500);
-const brief = await get(() => ({ ar: !document.getElementById('scr-ar').hidden, map: document.getElementById('map-name').textContent, info: document.getElementById('deploy-info').textContent }));
-check(brief.ar && /Escrit/.test(brief.map) && /one bot/.test(brief.info), `key 3 opens the briefing on the office (${brief.map}; ${brief.info})`);
+const brief = await get(() => ({ ar: !document.getElementById('scr-ar').hidden, map: document.getElementById('map-name').textContent, shown: !!document.getElementById('map-name').getClientRects().length }));
+check(brief.ar && /Escrit/.test(brief.map) && brief.shown, `key 3 opens the briefing on the office (${brief.map})`);
 await shot('2-briefing');
 await page.keyboard.press('Enter');
 await loaded(page);   // (the loading screen, if the menu hadn't got the office ready)

@@ -2,8 +2,8 @@
  * The menu's pictures, taken in the game itself and saved as small files (assets/pictures/, by
  * tools/ui/pictures.mjs; take them again when the place one shows has changed):
  *
- *   tile-ffa, tile-zm, tile-ar, tile-gg     the mode tiles
- *   <map>, <map>-night                      the loading screen's, and the map card's until its plan can be drawn
+ *   tile-ffa (the big one), tile-zm, tile-ar, tile-gg     the play screen's tiles, already darkened for the words on them
+ *   <map>, <map>-night                                    the loading screen's, and the match bar's map buttons
  *
  * API
  *   picture(name) -> url | null    null when there is none (the screens do without)

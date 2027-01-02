@@ -1,10 +1,11 @@
 /**
- * Pictures of the menu's own room (maps/hangar) and the screens over it: start, modes and the class
- * screen, the start screen without its panels, and what a frame of it costs.
+ * Pictures of the menu's own room (maps/hangar) and the screens over it: the play screen, the same without its panels, the
+ * loadout screen, and what a frame of it costs.
  *
  *   node ui/home.mjs [outdir] [width] [height] [quality]     defaults: tools/out/home 1280 720 HIGH
  *
- * Exits 1 on a page error, a missing mode picture or a map's name beside the logo before one is chosen.
+ * Exits 1 on a page error, a missing mode picture, a name that isn't over the squad, a gun without its picture, or a loadout
+ * screen that leaves the room.
  */
 import { openGame, sleep, outDir } from '../lib/game.mjs';
 import fs from 'node:fs';
@@ -16,7 +17,8 @@ const { browser, page, errors } = await openGame({ start: false, width: +w, heig
 const shot = (name) => page.screenshot({ path: `${dir}/${name}.png` });
 const state = () => page.evaluate(() => {
   const A = window.airblops;
-  return { map: A.World.mapId(), brand: document.getElementById('brand-map').textContent };
+  const plate = document.getElementById('nameplate').getBoundingClientRect();
+  return { map: A.World.mapId(), name: document.getElementById('nameplate').textContent, at: [Math.round(plate.left), Math.round(plate.top)] };
 });
 await page.evaluate((q) => document.querySelector(`#set-quality [data-v="${q}"]`).click(), quality);
 await sleep(4000);
@@ -32,16 +34,11 @@ const cost = await page.evaluate(async () => {
   return out;
 });
 await page.evaluate(() => { document.getElementById('lobby').style.opacity = 1; });
-await page.click('#play-sp');
-await sleep(1500); await shot('modes');
 const tiles = await page.evaluate(() => ['mode-mp', 'mode-zm', 'mode-ar', 'mode-gg'].map((id) => !!document.getElementById(id).querySelector('.mt-art').style.backgroundImage));
 await page.click('#mode-mp');
-// (the hangar stays behind the screen until the menu has got the chosen map ready)
-const since = Date.now();
-await page.waitForFunction((hangar) => window.airblops.World.mapId() !== hangar, { timeout: 60000 }, start.map).catch(() => {});
-const waited = Date.now() - since;
-await sleep(2500); await shot('class');
-const chosen = await state();
+await sleep(4000); await shot('loadouts');
+const loadouts = await state();
+const guns = await page.evaluate(() => [...document.querySelectorAll('#scr-mp img.gun-pic')].map((i) => i.naturalWidth > 0));
 await browser.close();
-console.log(JSON.stringify({ start, chosen, tiles, waited, cost, errors }));
-if (errors.length || tiles.includes(false) || start.brand || !chosen.brand) process.exit(1);
+console.log(JSON.stringify({ start, loadouts, tiles, guns, cost, errors }));
+if (errors.length || tiles.includes(false) || !guns.length || guns.includes(false) || !start.name || start.at[0] < w * 0.5 || start.at[0] > w || loadouts.map !== start.map) process.exit(1);

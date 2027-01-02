@@ -1,43 +1,46 @@
 /**
- * The Edit loadout screen: the slots of the loadout picked on the left, what is looked at in the middle, and what it does
- * on the right. In the middle: a gun hangs (backdrop.js, kind 'edit': drag to turn it), a grenade, a perk or a reward shows its
- * icon, and for the body the operator stands there.
+ * The screen a card of the loadout screen opens: one part of the loadout picked (SLOTS), with a look of its own by kind.
  *
- * A slot opens its choices. Resting on one shows it, with its numbers against what is in the loadout; a click puts it in.
- * The primaries come by class: a click on a class opens it and closes the one before. The slot opens on the class of its gun.
- * Rewards are always three of the four: a click on one of the three leaves it out, and the fourth comes in.
- * The name is typed at the top. A loadout of one's own can be deleted, the default put back as it came.
+ *   guns    primary, secondary: the guns as cards with their pictures on the left (the primaries a class at a time, by tabs,
+ *           opening on the class of the loadout's gun), the gun hanging in the middle (backdrop.js, kind 'edit': drag to turn
+ *           it), its stats on the right, and below it the places for attachments. Pressing one opens what fits there;
+ *           the last, Skin, opens the Armoury on that gun
+ *   body    the four bodies on the left, the operator in the middle, health and speed on the right
+ *   cards   perk, lethal, tactical, kill rewards: big cards with the icon and what it does, the numbers on the right
+ *
+ * Resting on a choice shows it, with its numbers against what is in the loadout; a click puts it in. White is what is in.
+ * The same goes for an attachment, against what is on the gun. Rewards are always three of the four: a click on one of the
+ * three leaves it out, and the fourth comes in.
  *
  * It opens from the loadout screen, also over a match while dead (menu.js), and keeps the map behind it. Every change is
- * saved at once (match/my-loadouts.js); in a match it comes with the next spawn.
+ * saved at once (match/my-loadouts.js; attachments match/armoury.js); in a match it comes with the next spawn.
  *
  * API
- *   wireLoadoutEdit({ customize, leave })   once; customize(gun): the Armoury on that gun; leave(): back to the loadout screen
- *   openEdit({ keep, naming })   the screen opens on the loadout picked: at its slots, or where it was (keep); naming: with
- *                                the name selected, to type over
- *   closeChoices()               Back or Esc: from a slot's choices to the slots; false when it was there already
+ *   wireLoadoutEdit({ customize })   once; customize(gun): the Armoury on that gun
+ *   openEdit({ slot, keep })   the screen opens on that slot of the loadout picked, or where it was (keep)
+ *   closePart()                Back or Esc: closes the attachments that are open; false when none are
  */
 import { applyAttachments } from '@shared/attachments.js';
 import { Sfx } from '../audio/sfx.js';
 import { Config } from '../core/config.js';
-import { BODIES, GRENADES, LETHALS, PERKS, PERK_NUMBERS, PRIMARIES, PRIMARY_CLASSES, SECONDARIES, STREAKS, TACTICALS, bodyOf, countOf } from '../core/loadouts.js';
+import { BODIES, GRENADES, LETHALS, PERKS, PERK_NUMBERS, PRIMARIES, PRIMARY_CLASSES, SECONDARIES, STREAKS, TACTICALS, countOf } from '../core/loadouts.js';
 import { U } from '../core/utils.js';
 import { Armoury } from '../match/armoury.js';
 import { Loadouts } from '../match/my-loadouts.js';
 import { UI } from '../ui/index.js';
 import { REWARDS } from '../ui/streaks.js';
-import { loadoutParts, wireLoadout, wireTurning } from './armoury.js';
+import { partChoices, skinOn, wireTurning } from './armoury.js';
 import { setBackdrop, setBackdropGun } from './backdrop.js';
+import { gunPicture, takePictures } from './gun-pictures.js';
 import { bar, row, seconds, statBars, statRows, statsNote } from './gun-stats.js';
 import { queueLoadout } from './loadouts.js';
 import { GRENADE_ICONS, PERK_ICONS } from './perk-icons.js';
 
-const REST = 90;           // ms on a choice before it is shown: passing over the list doesn't build every gun
-const SURE = 4000;         // ms the second click on Delete or Reset may take
+const REST = 90;           // ms on a choice before it is shown: passing over the cards doesn't build every gun
 
-let slot = 'primary', choosing = false, seen = null, resting = 0;   // (seen: what is looked at, null for what is in the slot)
-let sure = false, forget = 0;
-let group = -1;            // the class of guns that is open (-1: none)
+let slot = 'primary', seen = null, resting = 0;   // (seen: the choice looked at, null for what is in the loadout)
+let group = 0;                       // the class of guns whose tab is open
+let part = null, trying = null;      // the place for attachments that is open, and the one looked at ({ slot, id })
 
 const kills = Config.MATCH.streaks;
 const gunName = (id) => U.esc(Config.WEAPONS[id].name);
@@ -48,17 +51,18 @@ const svg = (icon) => `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden=
 // ------------------------------------------------------------------
 // What the panel says
 // ------------------------------------------------------------------
-const head = (small, name) => `<div class="cd-head"><span class="eyebrow">${small}</span><h3>${name}</h3></div>`;
+const head = (name, small = '') => `<div class="col-head"><h3>${name}</h3><span>${small}</span></div>`;
 const note = (text) => `<span class="lo-note">${text}</span>`;
+/** What is on a gun, with the attachment looked at in its place. */
+const picksOf = (id) => (trying ? { ...Armoury.picks(id), [trying.slot]: trying.id } : Armoury.picks(id));
 /** A gun with its attachments on, as a match uses it. */
-const built = (id) => applyAttachments(Config.WEAPONS[id], Armoury.picks(id));
+const built = (id, picks = Armoury.picks(id)) => applyAttachments(Config.WEAPONS[id], picks);
 
-/** The gun in the loadout against itself with nothing on it; another gun against the one in the loadout. */
+/** The loadout's gun against itself with nothing on it, or what an attachment would change; another gun against the loadout's. */
 function gunPanel(id, now) {
-  const own = id === now, plain = Config.WEAPONS[id], b = built(id), before = own ? plain : built(now);
-  return head(U.esc(plain.category), gunName(id)) +
-    `<div>${statBars(b, before)}</div><div>${statRows(b, before)}</div>` +
-    (own ? `${b === plain ? '' : note(statsNote(b, plain))}<div class="cd-weapon le-parts">${loadoutParts(id)}</div>` : note(`Compared with the ${gunName(now)}. Click to put it in.`));
+  const own = id === now, plain = Config.WEAPONS[id], b = built(id, picksOf(id)), before = !own ? built(now) : trying ? built(id) : plain;
+  const says = !own ? `Compared with the ${gunName(now)}. Click to put it in.` : trying ? 'Compared with what is on it now. Click to put it on.' : b === plain ? '' : statsNote(b, plain);
+  return head(gunName(id), U.esc(plain.category)) + `<div>${statBars(b, before)}</div><div>${statRows(b, before)}</div>${says && note(says)}`;
 }
 
 const perkRow = (label, what, text) => row(label, text(PERK_NUMBERS[what].with), text(PERK_NUMBERS[what].without));
@@ -78,64 +82,55 @@ const PERK_ROWS = {
   silence: () => perkRow('Your footsteps', 'steps', percent) + row('Bots hear you sprint', 'No', 'Yes')
 };
 
+const perkPanel = (id, now, l) => head(U.esc(PERKS[id].name)) + `<div>${PERK_ROWS[id](l)}</div>` +
+  note(id === now ? 'Struck out: without the perk.' : `Click to put it in, instead of ${U.esc(PERKS[now].name)}.`);
+
 /** Walking with this loadout's primary in hand, in m/s. */
 const speedOf = (body, l) => Config.PHYS.walkSpeed * BODIES[body].speed * built(l.primary).moveMult;
 
 function bodyPanel(id, now, l) {
   const b = BODIES[id], was = BODIES[now], speed = (k) => `${speedOf(k, l).toFixed(1)} m/s`;
-  return head('Body', b.name) + `<div>${bar('Health', b.hp, was.hp, 130)}${bar('Speed', Math.round(b.speed * 100), Math.round(was.speed * 100), 105)}</div>` +
+  return head(b.name) + `<div>${bar('Health', b.hp, was.hp, 130)}${bar('Speed', Math.round(b.speed * 100), Math.round(was.speed * 100), 105)}</div>` +
     `<div>${row('Health', b.hp, was.hp)}${row(`Walking · ${gunName(l.primary)}`, speed(id), speed(now))}</div>` + note('More health is always less speed.');
 }
 
 /** What a grenade does, against the one in the loadout. */
 function grenadePanel(id, now, l) {
   const g = GRENADES[id], was = GRENADES[now], radius = (n) => `${[n.radius].flat().at(l.perk === 'danger' ? -1 : 0)} m`;
-  return head(LETHALS.includes(id) ? 'Lethal' : 'Tactical', g.name) + note(g.desc) +
+  return head(g.name) +
     `<div>${row('Carried', countOf(l, id), countOf(l, now))}${row('Fuse', `${g.fuse} s`, `${was.fuse} s`)}${g.radius ? row('Blast radius', radius(g), radius(was)) : ''}</div>` +
     (id === now ? '' : note(`Click to put it in, instead of the ${was.name.toLowerCase()}.`));
 }
 
-const swapNote = (id, l) => (!l.streaks.includes(id) ? 'Left out. To bring it in, click the one to leave out instead.'
-  : `In this loadout. Click to leave it out: ${reward(STREAKS.find((s) => !l.streaks.includes(s))).name} comes in.`);
-
-const rewardsIn = (l) => REWARDS.filter((r) => l.streaks.includes(r.id));
+function rewardPanel(id, now, l) {
+  const says = !id ? 'Three of the four. They start again when you die.' : l.streaks.includes(id)
+    ? `Click to leave it out: ${reward(STREAKS.find((s) => !l.streaks.includes(s))).name} comes in.` : 'Left out. To bring it in, click the one to leave out instead.';
+  return head('Your three', 'kills in a row') + `<div>${REWARDS.filter((r) => l.streaks.includes(r.id)).map((r) => row(r.name, kills[r.id])).join('')}</div>` + note(says);
+}
 
 // ------------------------------------------------------------------
 // The slots
 // ------------------------------------------------------------------
-const gunSlot = (label, ids) => ({
-  label, ids, name: gunName, meta: (id) => U.esc(Config.WEAPONS[id].category), value: (l, s) => gunName(l[s]), gun: (id) => id, panel: gunPanel
-});
-
-const grenadeSlot = (label, ids) => ({
-  label, ids, name: (id) => GRENADES[id].name, meta: (id) => `${GRENADES[id].fuse} s fuse`, value: (l, s) => `${GRENADES[l[s]].name} ×${countOf(l, l[s])}`,
-  big: (id) => svg(GRENADE_ICONS[id]), panel: grenadePanel
-});
+const gunCard = (id) => `${gunPicture(id)}<span class="ci-name">${gunName(id)}</span>`;
+const iconCard = (icon, name, desc, small = '') => `${svg(icon)}${small && `<span class="pk-num">${small}</span>`}<span class="ci-name">${name}</span><span class="ci-meta">${desc}</span>`;
+const grenades = (label, ids) => ({ label, ids, kind: 'cards', panel: grenadePanel, card: (id) => iconCard(GRENADE_ICONS[id], GRENADES[id].name, GRENADES[id].desc) });
 
 /**
- * Each slot: its name, its choices, a choice's name and small print, what the slots list says it holds, its panel
- * (id, the one in the loadout, the loadout), what stands in the middle (a gun, a big icon, or the operator),
- * and its choices by class (groups) when there are many.
+ * Each slot: its name, its choices (ids) and their classes (groups) when there are many, its kind of screen, what a
+ * choice's card says, and its panel (the choice looked at, the one in the loadout, the loadout).
  */
 const SLOTS = {
-  primary: { ...gunSlot('Primary', PRIMARIES), groups: PRIMARY_CLASSES },
-  secondary: gunSlot('Secondary', SECONDARIES),
-  lethal: grenadeSlot('Lethal', LETHALS),
-  tactical: grenadeSlot('Tactical', TACTICALS),
-  perk: {
-    label: 'Perk', ids: Object.keys(PERKS), name: (id) => U.esc(PERKS[id].name), meta: (id) => U.esc(PERKS[id].desc), value: (l) => U.esc(PERKS[l.perk].name),
-    big: (id) => svg(PERK_ICONS[id]),
-    panel: (id, now, l) => head('Perk', U.esc(PERKS[id].name)) + note(U.esc(PERKS[id].desc)) + `<div>${PERK_ROWS[id](l)}</div>` + (id === now ? '' : note(`Click to put it in, instead of ${U.esc(PERKS[now].name)}.`))
-  },
+  primary: { label: 'Primary', ids: PRIMARIES, groups: PRIMARY_CLASSES, kind: 'guns', card: gunCard, panel: gunPanel },
+  secondary: { label: 'Secondary', ids: SECONDARIES, kind: 'guns', card: gunCard, panel: gunPanel },
+  perk: { label: 'Perk', ids: Object.keys(PERKS), kind: 'cards', panel: perkPanel, card: (id) => iconCard(PERK_ICONS[id], U.esc(PERKS[id].name), U.esc(PERKS[id].desc)) },
   body: {
-    label: 'Body', ids: Object.keys(BODIES), name: (id) => BODIES[id].name, meta: (id) => `${BODIES[id].hp} HP · ${percent(BODIES[id].speed)} speed`,
-    value: (l) => `${bodyOf(l).name} · ${bodyOf(l).hp} HP`, operator: true, panel: bodyPanel
+    label: 'Body', ids: Object.keys(BODIES), kind: 'body', panel: bodyPanel,
+    card: (id) => `<span class="ci-name">${BODIES[id].name}</span><span class="ci-meta">${percent(BODIES[id].speed)} speed</span><span class="lo-hp">${BODIES[id].hp}<small>HP</small></span>`
   },
+  lethal: grenades('Lethal', LETHALS),
+  tactical: grenades('Tactical', TACTICALS),
   streaks: {
-    label: 'Rewards', ids: [...STREAKS], name: (id) => reward(id).name, meta: (id) => `${kills[id]} kills in a row`, value: (l) => `Kills ${rewardsIn(l).map((r) => kills[r.id]).join(' · ')}`,
-    big: (id, l) => (id ? `${svg(reward(id).icon)}<b>${kills[id]} kills</b>` : `<div>${rewardsIn(l).map((r) => `<span>${svg(r.icon)}<b>${kills[r.id]}</b></span>`).join('')}</div>`),
-    panel: (id, now, l) => (id ? head(`${kills[id]} kills in a row`, reward(id).name) + note(reward(id).desc) + (choosing ? note(swapNote(id, l)) : '')
-      : head('Rewards', 'Kills in a row') + rewardsIn(l).map((r) => `<div>${row(r.name, `${kills[r.id]} kills`)}${note(r.desc)}</div>`).join('') + note('Three of the four. They start again when you die.'))
+    label: 'Kill rewards', ids: [...STREAKS], kind: 'cards', panel: rewardPanel, card: (id) => iconCard(reward(id).icon, reward(id).name, reward(id).desc, `${kills[id]} kills`)
   }
 };
 const isIn = (l, id) => (slot === 'streaks' ? l.streaks.includes(id) : l[slot] === id);
@@ -143,71 +138,70 @@ const isIn = (l, id) => (slot === 'streaks' ? l.streaks.includes(id) : l[slot] =
 // ------------------------------------------------------------------
 // Drawing
 // ------------------------------------------------------------------
-const item = (attrs, num, name, meta, on) =>
-  `<button class="class-item${on ? ' on' : ''}" ${attrs}><span class="ci-num">${num}</span><span class="ci-name">${name}</span><span class="ci-meta">${meta}</span></button>`;
+/** The gun shown (null: this screen has none). */
+const gunShown = () => (SLOTS[slot].kind === 'guns' ? seen ?? Loadouts.current()[slot] : null);
 
-const slotsHtml = (l) => Object.entries(SLOTS).map(([id, s], i) => item(`data-slot-open="${id}"`, i + 1, s.value(l, id), s.label, id === slot)).join('');
-
-const choices = (l, ids) => ids.map((id, i) => {
-  const on = isIn(l, id), left = slot === 'streaks' && !on;
-  return item(`data-choice="${id}" aria-pressed="${on}"`, i + 1, SLOTS[slot].name(id), SLOTS[slot].meta(id) + (on && slot !== 'perk' ? ' · in this loadout' : left ? ' · left out' : ''), on);
-}).join('');
-
-/** The class that holds the gun of the loadout. */
-const groupOf = (l) => (SLOTS[slot].groups ?? []).findIndex((g) => g.ids.includes(l[slot]));
-
-/** A class: its name, then the guns in it, in small print while it is closed. */
-function groupHtml(l, g, i) {
-  const open = i === group;
-  return `<button class="class-item le-group${groupOf(l) === i ? ' holds' : ''}" data-group="${i}" aria-expanded="${open}"><span class="ci-name">${g.name}</span>` +
-    `<span class="ci-meta">${open ? '' : g.ids.map(SLOTS[slot].name).join(' · ')}</span></button>${open ? choices(l, g.ids) : ''}`;
+/** The choices: all of them, or the open class. Drawn once; picking one only moves the mark, so the pointer and the keyboard keep their place. */
+function drawList() {
+  const { groups, ids, card, kind } = SLOTS[slot], list = groups ? groups[group].ids : ids;
+  U.$('edit-tabs').innerHTML = (groups ?? []).map((g, i) => `<button role="tab" data-group="${i}" aria-selected="${i === group}"${i === group ? ' class="on"' : ''}>${g.name}</button>`).join('');
+  U.$('edit-list').innerHTML = list.map((id) => `<button class="pick pick-${kind}" data-choice="${id}">${card(id)}</button>`).join('');
+  U.$('edit-list').style.setProperty('--across', list.length > 4 ? 3 : 2);
+  mark();
+  takePictures();
 }
 
-function choicesHtml(l) {
-  const { groups, ids } = SLOTS[slot];
-  return groups ? groups.map((g, i) => groupHtml(l, g, i)).join('') : choices(l, ids);
+/** White for what is in the loadout. */
+function mark() {
+  const l = Loadouts.current();
+  U.$('edit-list').querySelectorAll('button').forEach((b) => { const on = isIn(l, b.dataset.choice); b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
 }
 
-/** The middle and the panel; the list stays, so the pointer and the keyboard keep their place. */
+/** Under the gun: a card for each place something can go, what fits in the open one over it, and the skin. */
+function partsHtml(gun) {
+  return partChoices(gun).map(({ slot: at, name, options }) => {
+    const open = at === part, on = options.find((o) => o.on);
+    return `<div class="pt"><button class="pt-card${on.id ? ' fitted' : ''}" data-part="${at}" aria-expanded="${open}"><span>${name}</span><strong>${U.esc(on.name)}</strong></button>` +
+      (open ? `<div class="pt-options">${options.map((o) => `<button data-slot="${at}" data-v="${o.id ?? ''}" aria-pressed="${o.on}">${U.esc(o.name)}</button>`).join('')}</div>` : '') + '</div>';
+  }).join('') + `<div class="pt pt-skin"><button class="pt-card" data-act="skin"><span>Skin</span><strong>${U.esc(skinOn(gun))}</strong></button></div>`;
+}
+
+/** The places for attachments, drawn again only when something in them changed (the one the pointer is on must stay). */
+let partsDrawn = '';
+function drawParts() {
+  const gun = gunShown(), root = U.$('edit-parts'), html = gun ? partsHtml(gun) : '';
+  if (html === partsDrawn) return;
+  const at = root.contains(document.activeElement) ? JSON.stringify(document.activeElement.dataset) : null;
+  partsDrawn = root.innerHTML = html;
+  if (at) [...root.querySelectorAll('button')].find((b) => JSON.stringify(b.dataset) === at)?.focus({ preventScroll: true });
+}
+
+/** What is looked at: the middle, the panel and the places for attachments. */
 function show() {
-  const l = Loadouts.current(), s = SLOTS[slot], now = slot === 'streaks' ? null : l[slot], id = seen ?? now, root = U.$('edit-detail');
-  if (s.operator) setBackdrop('mp');
-  else { setBackdropGun(s.gun ? id : null, s.gun ? Armoury.look(id, true) : null); setBackdrop('edit'); }
-  U.$('scr-edit').toggleAttribute('data-gun', !!s.gun);
-  U.$('edit-big').innerHTML = s.big ? s.big(id, l) : '';
-  const at = root.contains(document.activeElement) ? document.activeElement.dataset : null;
-  root.innerHTML = s.panel(id, now, l);
-  if (at?.slot) [...root.querySelectorAll('button')].find((b) => b.dataset.slot === at.slot && b.dataset.v === at.v)?.focus({ preventScroll: true });
+  const l = Loadouts.current(), s = SLOTS[slot], now = slot === 'streaks' ? null : l[slot], gun = gunShown();
+  if (s.kind === 'body') setBackdrop('mp', { aside: false });
+  else { setBackdropGun(gun, gun && { skin: Armoury.equipped(gun), ...picksOf(gun) }); setBackdrop('edit'); }
+  U.$('edit-detail').innerHTML = s.panel(seen ?? now, now, l);
+  drawParts();
 }
 
-function drawRemove() {
-  const own = Loadouts.isOwn(Loadouts.current().id), b = U.$('edit-remove');
-  b.hidden = choosing || !(own || Loadouts.isChanged());
-  b.textContent = sure ? 'Sure? Click again' : own ? 'Delete loadout' : 'Reset to the original';
-}
-
-function draw() {
-  const l = Loadouts.current(), name = U.$('edit-name');
-  U.$('edit-eyebrow').textContent = choosing ? l.name : 'Edit loadout';
-  U.$('edit-title').textContent = SLOTS[slot].label;
-  U.$('edit-title').hidden = !choosing;
-  name.hidden = choosing;
-  if (document.activeElement !== name) name.value = l.name;
-  U.$('edit-list').innerHTML = choosing ? choicesHtml(l) : slotsHtml(l);
-  drawRemove();
-  show();
-}
-
-/** Look at what the pointer or the keyboard is on (null: back to what is in the slot). */
-function look(b) {
+/** Look at the choice the pointer or the keyboard is on (null: back to what is in the loadout). */
+function look(choice) {
   clearTimeout(resting);
   resting = setTimeout(() => {
-    const { slotOpen, choice } = b?.dataset ?? {};
-    if (slotOpen && slotOpen !== slot) {
-      slot = slotOpen;
-      U.$('edit-list').querySelectorAll('[data-slot-open]').forEach((e) => e.classList.toggle('on', e.dataset.slotOpen === slot));
-    } else if ((choice ?? null) === seen) return;
-    seen = choice ?? null;
+    if (choice === seen) return;
+    seen = choice; part = trying = null;
+    show();
+  }, REST);
+}
+
+/** Look at an attachment (null: back to what is on the gun). */
+function tryOn(b) {
+  clearTimeout(resting);
+  resting = setTimeout(() => {
+    const id = b && (b.dataset.v || null), next = b && Armoury.picks(gunShown())[b.dataset.slot] !== id ? { slot: b.dataset.slot, id } : null;
+    if (next?.slot === trying?.slot && next?.id === trying?.id) return;
+    trying = next;
     show();
   }, REST);
 }
@@ -215,8 +209,8 @@ function look(b) {
 // ------------------------------------------------------------------
 // Changing
 // ------------------------------------------------------------------
-function change(part) {
-  Loadouts.edit(Loadouts.current().id, part);
+function change(with_) {
+  Loadouts.edit(Loadouts.current().id, with_);
   queueLoadout();
 }
 
@@ -227,72 +221,82 @@ function choose(id) {
   else UI.toast('Three rewards at most. Click the one to leave out.');
 }
 
-function onClick(e) {
+function onChoice(e) {
+  const id = e.target.closest('button')?.dataset.choice;
+  if (!id) return;
+  clearTimeout(resting);
+  Sfx.play('ui');
+  choose(id);
+  if (slot !== 'streaks') { seen = null; part = trying = null; }
+  mark();
+  show();
+}
+
+function onPart(e, customize) {
   const b = e.target.closest('button');
   if (!b) return;
   clearTimeout(resting);
+  seen = null;   // (a gun only looked at on the way here: what is pressed goes on the loadout's own)
   Sfx.play('ui');
-  calm();
-  const { slotOpen, choice, group: opened } = b.dataset;
-  if (opened) group = +opened === group ? -1 : +opened;
-  else if (slotOpen) { slot = slotOpen; choosing = true; group = groupOf(Loadouts.current()); } else choose(choice);
-  seen = slot === 'streaks' && choice ? choice : null;   // (a reward clicked stays in the middle: it isn't "the one in the slot")
-  draw();
-  U.$('edit-list').querySelector(opened ? `[data-group="${opened}"]` : slotOpen ? '.on' : `[data-choice="${choice}"]`)?.focus({ preventScroll: true });
+  const gun = gunShown(), { act, part: at, slot: place, v } = b.dataset;
+  if (act === 'skin') { customize(gun); return; }
+  trying = null;
+  if (at) part = part === at ? null : at;
+  else if (Armoury.attach(gun, place, v || null)) {
+    queueLoadout();
+    U.$('edit-list').querySelectorAll('.gun-pic').forEach((i) => { if (i.dataset.gun === gun) i.outerHTML = gunPicture(gun); });
+    takePictures();
+  }
+  show();
 }
 
-function calm() { clearTimeout(forget); sure = false; }
-
-function onRemove(leave) {
-  Sfx.play('ui');
-  if (!sure) { sure = true; drawRemove(); clearTimeout(forget); forget = setTimeout(() => { sure = false; drawRemove(); }, SURE); return; }
-  calm();
-  const { id } = Loadouts.current(), own = Loadouts.isOwn(id);
-  if (own) Loadouts.remove(id); else Loadouts.reset();
-  queueLoadout();
-  if (own) leave(); else draw();
-}
-
-function wireName() {
-  const name = U.$('edit-name');
-  name.addEventListener('input', () => { change({ name: name.value }); drawRemove(); });
-  name.addEventListener('blur', () => { name.value = Loadouts.current().name; });   // (left empty: the name it had)
-  // Enter and Esc finish the name; they must not also go back
-  name.addEventListener('keydown', (e) => {
-    if (!['Enter', 'NumpadEnter', 'Escape'].includes(e.code)) return;
-    e.preventDefault(); e.stopPropagation();
-    name.blur();
-  });
-}
-
-export function wireLoadoutEdit({ customize, leave }) {
-  const list = U.$('edit-list');
-  list.addEventListener('click', onClick);
-  // (moves, not 'over': a list that opens under a still mouse shows what is in the slot, not what landed there)
+/** Which button the pointer or the keyboard is on, for the buttons of `root` that `of` picks out: fn(it), and fn(null) once off them. */
+function onRest(root, of, fn) {
+  // (moves, not 'over': cards that open under a still mouse show what is in the loadout, not what landed there)
   let on = null;
-  list.addEventListener('pointermove', (e) => { const b = e.target.closest('button'); if (b && b !== on) look(on = b); });
-  list.addEventListener('pointerleave', () => { on = null; look(null); });
-  list.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) look(e.target); });
-  U.$('edit-remove').addEventListener('click', () => onRemove(leave));
-  wireName();
-  wireLoadout(U.$('edit-detail'), { open: customize, changed: () => { queueLoadout(); show(); } });
+  const at = (b) => { if (b !== on) fn(on = b); };
+  root.addEventListener('pointermove', (e) => { if (e.pointerType !== 'touch') at(e.target.closest(of)); });
+  root.addEventListener('pointerleave', () => at(null));
+  root.addEventListener('focusin', (e) => { if (e.target.matches(':focus-visible')) at(e.target.closest(of)); });
+  root.addEventListener('focusout', (e) => { if (e.target.matches(of) && !root.contains(e.relatedTarget)) at(null); });
+}
+
+export function wireLoadoutEdit({ customize }) {
+  U.$('edit-tabs').addEventListener('click', (e) => {
+    const to = e.target.closest('button')?.dataset.group;
+    if (!to || +to === group) return;
+    Sfx.play('ui');
+    group = +to;
+    drawList();
+    U.$('edit-tabs').querySelector('.on').focus({ preventScroll: true });
+  });
+  U.$('edit-list').addEventListener('click', onChoice);
+  U.$('edit-parts').addEventListener('click', (e) => onPart(e, customize));
+  onRest(U.$('edit-list'), '[data-choice]', (b) => look(b?.dataset.choice ?? null));
+  onRest(U.$('edit-parts'), 'button[data-slot]', tryOn);   // (the screen itself has a data-slot too)
   wireTurning(U.$('scr-edit'));
 }
 
-export function openEdit({ keep = false, naming = false } = {}) {
+export function openEdit({ slot: to = slot, keep = false } = {}) {
   clearTimeout(resting);
-  calm();
-  if (!keep) { slot = 'primary'; choosing = false; }
-  seen = null;
-  draw();
-  if (naming) U.$('edit-name').select();
+  const l = Loadouts.current();
+  slot = to;
+  if (!keep || SLOTS[slot].groups) group = Math.max(0, (SLOTS[slot].groups ?? []).findIndex((g) => g.ids.includes(l[slot])));
+  seen = part = trying = null;
+  U.$('scr-edit').dataset.kind = SLOTS[slot].kind;
+  U.$('scr-edit').dataset.slot = slot;
+  U.$('edit-title').textContent = SLOTS[slot].label;
+  U.$('edit-of').textContent = l.name;
+  drawList();
+  show();
 }
 
-export function closeChoices() {
+export function closePart() {
   clearTimeout(resting);
-  if (!choosing) return false;
-  choosing = false; seen = null;
-  draw();
-  U.$('edit-list').querySelector('.on')?.focus({ preventScroll: true });
+  if (!part) return false;
+  const was = part;
+  part = trying = null;
+  show();
+  U.$('edit-parts').querySelector(`[data-part="${was}"]`)?.focus({ preventScroll: true });
   return true;
 }

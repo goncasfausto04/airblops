@@ -80,10 +80,17 @@ export function outDir(name, arg) {
   return arg || new URL(`../out/${name}`, import.meta.url).pathname;
 }
 
-/** On the Edit loadout screen's primaries: opens the class a gun is in, if it is closed (a gun of another slot: nothing). */
+/** On the primaries of a loadout: opens the tab of the class a gun is in, if it isn't open (a gun of another slot: nothing). */
 export async function openGunClass(page, gun) {
   const i = PRIMARY_CLASSES.findIndex((c) => c.ids.includes(gun));
   if (i < 0 || await page.$(`#edit-list [data-choice="${gun}"]`)) return;
-  await page.click(`#edit-list [data-group="${i}"]`);
+  await page.click(`#edit-tabs [data-group="${i}"]`);
+  await sleep(250);
+}
+
+/** Under the gun of a loadout: opens what fits in one of its places ('sight', 'muzzle', 'mag', 'grip'), if it isn't open. */
+export async function openPlace(page, place) {
+  if (!await page.$(`#edit-parts [data-part="${place}"][aria-expanded="false"]`)) return;
+  await page.click(`#edit-parts [data-part="${place}"]`);
   await sleep(250);
 }

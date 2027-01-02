@@ -4,7 +4,7 @@
  * notes live in layout.js; each part of the map has its own file in this
  * folder, and the real-Lisbon scenery around it is built from geo.js.
  *
- * API: MapPonte.build(World.B), MapPonte.NAME, MapPonte.LABELS (menu preview labels), VIEW (the space the cameras
+ * API: MapPonte.build(World.B), MapPonte.NAME, VIEW (the space the cameras
  *      stay in) and the menu copy (SHORT, DESC, CREDIT); see maps/index.js
  */
 import { a380 } from './a380.js';
@@ -16,7 +16,7 @@ import { cristoRei } from './cristo-rei.js';
 import { bunting, dressing } from './dressing.js';
 import { gameplayData } from './gameplay.js';
 import { WATER_Y } from './geo.js';
-import { HALF_X, LABELS, NAME, HALF_Z } from './layout.js';
+import { HALF_X, NAME, HALF_Z } from './layout.js';
 import { landmarks } from './landmarks.js';
 import { ground, perimeter } from './site.js';
 import { showHouse } from './show-house.js';
@@ -46,7 +46,7 @@ function* build(B) {
 }
 
 export const MapPonte = {
-  ID: 'ponte', NAME, SHORT: 'Ponte', build, LABELS,
+  ID: 'ponte', NAME, SHORT: 'Ponte', build,
   VIEW: [-42, 42, 0, 24, -34, 34],   // (the box every camera stays in: what faces away from all of it isn't built)
   // By day it lies on the river, far below the players; at night knee-high along the deck
   MIST: {

@@ -45,6 +45,7 @@ import { World } from '../world/index.js';
 import { Zombies } from '../zombies/index.js';
 import { bindInput, inMatch, releaseLock, requestLock } from './controls.js';
 import { menuCamera, placeMenuOperators, squadGuns, syncBackdrop } from './backdrop.js';
+import { takingPictures } from './gun-pictures.js';
 import { bootProgress, breathe, drawn, mapLoading } from './loading.js';
 import { afterMatch, mapOrder, onSessionExpired, showRoom, startMenu, wireMenus } from './menu.js';
 import { adaptResolution, applyQuality, createRenderer, frameInfo, render, warmUp } from './renderer.js';
@@ -178,6 +179,7 @@ async function boot() {
   // The order can change at any moment: a map half done waits as it is
   const buildNext = () => {
     if (S.game.phase !== 'menu' || mapLoading()) { setTimeout(buildNext, 400); return; }
+    if (takingPictures()) { requestAnimationFrame(buildNext); return; }
     const { first, last } = mapOrder(), left = (list) => list.filter(([id, mood]) => !World.built(id, mood));
     const [now, ...then] = left(first);
     if (now) World.prepare(...now, undefined, then.find(([id]) => !World.stands(id))?.[0]);

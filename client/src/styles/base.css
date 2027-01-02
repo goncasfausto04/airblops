@@ -19,7 +19,5 @@ kbd {
   border: 1px solid var(--line-2); border-radius: 2px; padding: 3px 5px; vertical-align: middle;
 }
 .muted { color: var(--muted); }
-.faint { color: var(--faint); }
 .small { font-size: 12px; }
 .num { font-variant-numeric: tabular-nums; }
-.eyebrow { font: 500 14px/1 var(--font-display); text-transform: uppercase; letter-spacing: 0.16em; color: var(--accent); }

@@ -37,7 +37,6 @@ const { browser, page, errors } = await openGame({ start: false, server: SERVER,
 let n = 0;
 const shot = (name) => page.screenshot({ path: `${dir}/${String(++n).padStart(2, '0')}_${name}.png` });
 const click = async (sel, wait = 500) => { await page.click(sel); await sleep(wait); };
-const text = (id) => page.evaluate((id) => document.getElementById(id).innerText.replace(/\s+/g, ' ').trim(), id);
 const pick = (gun) => click(`#arm-guns [data-v="${gun}"]`), see = (skin) => click(`#arm-skins [data-v="${skin}"]`);
 const button = () => page.evaluate(() => { const b = document.getElementById('arm-action'); return `${b.textContent}${b.disabled ? ' (off)' : ''}`; });
 const screen = () => page.evaluate(() => document.getElementById('lobby').dataset.screen);
@@ -49,13 +48,13 @@ const painted = (scene = 'scene') => page.evaluate((scene) => {
   return [...found].sort().join(' ');
 }, scene);
 const reload = async () => { await page.reload({ waitUntil: 'load' }); await page.waitForFunction(() => window.airblops?.World, { timeout: 30000 }); await sleep(2500); };
-/** What the list says is on that gun ("" for its own finish). */
-const worn = (gun) => page.evaluate((gun) => { const t = document.querySelector(`#arm-guns [data-v="${gun}"] .ci-meta`).textContent.split(' · ')[0]; return t === 'Own finish' ? '' : t; }, gun);
+/** The skin the list says is on that gun ("" for its own finish). */
+const worn = (gun) => page.evaluate((gun) => { const t = document.querySelector(`#arm-guns [data-v="${gun}"] .ci-meta`).textContent.split(' · ')[0]; return /attachment/.test(t) ? '' : t; }, gun);
 
 // A guest may look at everything and wear it
 await shot('start');
-await page.keyboard.press('3'); await sleep(2500);
-check(await screen() === 'armoury', 'key 3 opens the Armoury');
+await page.click('#play-armoury'); await sleep(2500);
+check(await screen() === 'armoury', 'its tab opens the Armoury');
 await shot('guest');
 check(await painted() === '' && await button() === 'No skin on it (off)', `the gun starts in its own finish ("${await button()}")`);
 await see('azulejo');
@@ -105,10 +104,10 @@ check(await page.evaluate(() => window.airblops.S.game.phase === 'playing'), 'a 
 await page.evaluate(() => window.airblops.Match.leave()); await sleep(1200);
 
 // A reload keeps it
-await home(); await reload(); await page.keyboard.press('3'); await sleep(2500);
+await home(); await reload(); await page.click('#play-armoury'); await sleep(2500);
 check(await painted() === 'm4a1:woodland', `a reload keeps it (${await painted()})`);
 await see(''); await click('#arm-action');
-check(await painted() === '' && /M4A1 Own finish/i.test(await text('arm-guns')), 'it comes off');
+check(await painted() === '' && await worn('m4a1') === '', 'it comes off');
 
 // Logging out goes back to the guest's own guns
 await click('#btn-logout', 1200); await shot('logged_out');

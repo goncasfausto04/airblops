@@ -31,7 +31,7 @@ export const PERKS = Object.freeze({
   silence:  { name: 'Dead silence',    desc: 'Quiet footsteps that bots cannot hear.' }
 });
 
-/** What the perks change: the number without the perk, and with it. The game and the Edit loadout screen both read these. */
+/** What the perks change: the number without the perk, and with it. The game and the loadout's Perk screen both read these. */
 export const PERK_NUMBERS = Object.freeze({
   reload:      { perk: 'sleight',  without: 1,    with: 0.75 },   // × the reload's time
   aim:         { perk: 'steady',   without: 1,    with: 1.3 },    // × the speed of aiming
@@ -71,7 +71,7 @@ export const BODIES = Object.freeze({
   heavy:   { name: 'Heavy',   hp: 130, speed: 0.84 }
 });
 
-/** The primaries by class, as the Edit loadout screen lists them. A new gun goes in its class here. */
+/** The primaries by class, as the loadout's Primary screen lists them (its tabs). A new gun goes in its class here. */
 export const PRIMARY_CLASSES = Object.freeze([
   { name: 'Assault rifles', ids: ['m4a1', 'aug', 'g3', 'scar'] },
   { name: 'SMGs', ids: ['mp5k', 'ump45', 'bizon'] },

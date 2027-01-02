@@ -2,35 +2,32 @@
  * The menu's 3D backdrop: what stands on the live map behind each menu screen,
  * and the camera that glides between them.
  *
- *   'home'  a squad in the menu's own room, the hangar (start, mode and server screens);
- *           the camera stands in front of it and drifts (the hangar's HOME)
- *   'mp'    the loadout screen: an operator carrying the loadout's primary, framed
- *           close with a narrow lens, on the map the match will be played on
- *           (setBackdropMap; on the bridge in the wreck lane, or the map's MENU_SPOT)
+ *   'home'  a squad in the menu's own room, the hangar (play and server screens);
+ *           the camera stands in front of it and drifts (the hangar's HOME). The player's name hangs over the first of it
+ *   'mp'    the loadout screen: the first of that squad alone, close, with the loadout's primary, beside the middle so that it
+ *           stands between the list and the cards (CLOSE); while dead in a match the same on its map (the map's MENU_SPOT)
  *   'zm'    the zombies briefing: a few zombies swaying in the dark (the
  *           exposure dims), on the map the game will be played on (in front
  *           of the bridge's Bravo post, or the map's ZM_MENU)
- *   'ar'    the arena briefing: as 'mp', in the office, with the first of the arena's guns
- *   'gg'    the gun game briefing: as 'mp', on the chosen map, with the knife the list of guns ends with
- *   'edit'  the Edit loadout screen: a gun (or none, only the dark sheet, behind a perk or reward) as in the Armoury, but where the loadout screen's operator stands, on the same
- *           map (a match's too, while dead)
+ *   'ar'    the arena briefing: an operator with the first of the arena's guns, in the office, framed with a narrow lens (MENU_SPOT)
+ *   'gg'    the gun game briefing: as 'ar', on the chosen map, with the knife the list of guns ends with
+ *   'edit'  a part of the loadout (loadout-edit.js): a gun (or none, only the dark sheet, behind perks, grenades and rewards) as in the Armoury, in the hangar;
+ *           while dead, where the operator stands on the match's map
  *   'gun'   the Armoury: one gun in the hangar (without the squad), side on and swaying; the player can turn it
  *
  * In a match none of it shows, and the match's own field of view and exposure
  * apply at once (syncBackdrop, called by Main when a match starts or ends).
- * The start, mode and server screens and the Armoury stand in the hangar (MENU_MAP), which is
- * no map to play: no name shows beside the logo. The results orbit the map just
- * played. The loadout screen and the briefings stand on the chosen map (round 40: the briefing
- * stayed on the bridge whatever the map, and so did the map name beside the logo), as soon as it is
- * ready: until then they stay in the hangar, so no screen ever waits for a map. Another map fades in.
+ * The play, server and loadout screens and the Armoury stand in the hangar (MENU_MAP), which is no map to play. The results orbit
+ * the map just played. The briefings stand on the chosen map (round 40: they stayed on the bridge whatever the map), as soon
+ * as it is ready: until then they stay in the hangar, so no screen ever waits for a map. Another map fades in.
  *
  * API
  *   placeMenuOperators(scene)   once at boot: the hangar's squad;  squadGuns() -> the guns it carries
- *   setBackdrop(kind)           'home' | 'mp' | 'zm' | 'ar' | 'gg' | 'gun'
+ *   setBackdrop(kind, { aside })  'home' | 'mp' | 'zm' | 'ar' | 'gg' | 'edit' | 'gun'; aside false: the 'mp' operator in the middle
  *   setBackdropGun(gun, look)   the gun the Armoury shows, and its look ({ skin, sight, muzzle, mag, grip }; null: as it came); gun null: none
  *   turnGun(radians)            the player turns it; it swings back slowly
  *   onEmptyMap(id, fn)          run fn with that map showing and nothing of the menu's on it, then put all back (photos.js)
- *   setBackdropMap(id)          the map the loadout screen and the briefings show (the chosen map; null: not known yet)
+ *   setBackdropMap(id)          the map the briefings show (the chosen map; null: not known yet)
  *   syncBackdrop()              show what the current backdrop needs (nothing in a match, but for the loadout screen
  *                               opened while dead, S.game.lobby)
  *   cutCamera()                 the next menuCamera starts at its place instead of gliding there
@@ -39,7 +36,7 @@
 import * as THREE from 'three';
 import { Characters } from '../characters/characters.js';
 import { Config } from '../core/config.js';
-import { MAPS, MENU_MAP, mapFor } from '../maps/index.js';
+import { MAPS, MENU_MAP } from '../maps/index.js';
 import { ARENA } from '../match/arena-rules.js';
 import { Armoury } from '../match/armoury.js';
 import { Loadouts } from '../match/my-loadouts.js';
@@ -50,7 +47,8 @@ import { Zombies } from '../zombies/index.js';
 import { inMatch } from './controls.js';
 
 let kind = 'home', backdropMap = null;
-let onSite = false;                  // the loadout screen or a briefing stands on its own map (not in the hangar, waiting for it)
+let aside = true;                    // the loadout screen's operator stands beside the middle (not on a card's own screen)
+let onSite = false;                  // a briefing stands on its own map (not in the hangar, waiting for it)
 const menuOperators = [];
 let model = null, modelGun = '';     // the loadout screen's operator, and the gun it carries with its skin
 let shownGun = null, gunId = 'm4a1', gunLook = null, turned = 0;   // the Armoury's gun
@@ -61,10 +59,10 @@ let lastMs = 0, camReady = false, camFov = 0, wantFov = 0;
 const camPos = new THREE.Vector3(), camLook = new THREE.Vector3(), _pos = new THREE.Vector3(), _look = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0), _turn = new THREE.Quaternion();
 
-/** The loadout screen's operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
+/** The briefings' operator stands in the wreck lane; the camera faces it with the bus and the mushroom cloud behind. */
 const MODEL_SPOT = { x: -7.2, z: 16.4, yaw: Math.PI - 0.62 };
 /**
- * Where the loadout screen's operator stands on the active map. A map's MENU_SPOT may add the floor's height (`y`) and
+ * Where the briefings' operator stands on the active map (the loadout screen's too, while dead). A map's MENU_SPOT may add the floor's height (`y`) and
  * `turn`: how far round the operator the camera goes, in radians (0: it looks along -Z).
  */
 const spot = () => World.map()?.MENU_SPOT || MODEL_SPOT;
@@ -96,8 +94,8 @@ export function placeMenuOperators(scene) {
   });
 }
 
-/** Where the Armoury's camera stands and looks, and how much of the window's width the gun takes (between the columns). */
-const GUN_SPOT = { cam: [0.3, 1.5, 6.4], look: [0.12, 1.62, 0], fov: 30, width: 0.4 };
+/** Where the Armoury's camera stands and looks, how much of the window's width the gun takes (between the columns), and how far over the middle it hangs (of its height). */
+const GUN_SPOT = { cam: [0.3, 1.5, 6.4], look: [0.12, 1.62, 0], fov: 30, width: 0.36, lift: 0, exposure: 1.7 };   // (the hangar is too dark for a black gun)
 
 /** The dark sheet behind the gun, made when it is first needed. */
 function makeVeil() {
@@ -143,28 +141,41 @@ function showModel(id) {
   S.three.scene.add(model);
 }
 
+/**
+ * The loadout screen's operator: where it stands in the hangar (the first of the squad's place), how far it is turned from the
+ * camera, and the camera: lens, distance, the heights of it and of what it looks at, exposure (the hangar is dark from so near).
+ * `beside` is how far left of the middle it stands, in the menu's units (--u in styles/tokens.css): between the list and the cards.
+ */
+const CLOSE = { x: 0.75, z: 1.0, yaw: Math.PI + 0.6, fov: 34, away: 3.1, cam: 1.25, look: 1.12, exposure: 1.3, beside: 130 };
+/** Where that is: in the hangar with the camera on the line from the squad's, or while dead on the match's map. */
+function closeUp() {
+  if (!S.game.lobby) return { x: CLOSE.x, y: 0, z: CLOSE.z, turn: Math.atan2(HOME.cam[0] - CLOSE.x, HOME.cam[2] - CLOSE.z) };
+  const p = spot();
+  return { x: p.x, y: p.y || 0, z: p.z, turn: p.turn || 0 };
+}
+
 /** Screens with one operator in the middle. */
 const posed = () => kind === 'mp' || kind === 'ar' || kind === 'gg';
 /** Screens in the menu's own room. */
-const inHangar = () => kind === 'home' || kind === 'gun';
+const inHangar = () => kind === 'home' || kind === 'gun' || ((kind === 'mp' || kind === 'edit') && !S.game.lobby);
 
 /** Screens with one gun hanging in the middle. */
 const hung = () => kind === 'gun' || kind === 'edit';
 
 /**
- * Where the hanging gun's camera is, how far it is turned, and how dark the sheet behind the gun gets. On the Edit screen
- * it is the operator's camera, standing still: nothing of the map is between it and the operator.
+ * Where the hanging gun's camera is, how far it is turned, and how dark the sheet behind the gun gets. On a loadout's
+ * screen it is the operator's camera, standing still: nothing of the map is between it and the operator.
  */
 function gunSpot() {
-  if (kind !== 'edit') return { ...GUN_SPOT, yaw: 0, dark: 0.58 };
+  if (kind !== 'edit') return { ...GUN_SPOT, yaw: 0, dark: 0.74 };
   const p = spot(), turn = p.turn || 0, y = (p.y || 0) + 1.3;
   const cam = _pos.set(0, 0, 4.8).applyAxisAngle(UP, turn), look = _look.set(0, 0, 0);
-  return { cam: [p.x + cam.x, y, p.z + cam.z], look: [p.x + look.x, y - 0.12, p.z + look.z], fov: GUN_SPOT.fov, width: 0.42, yaw: turn, dark: 0.88 };
+  return { cam: [p.x + cam.x, y, p.z + cam.z], look: [p.x + look.x, y - 0.12, p.z + look.z], fov: GUN_SPOT.fov, width: GUN_SPOT.width, lift: 0.06, yaw: turn, dark: 0.88 };   // (the attachments are below it)
 }
 
-/** Pick the backdrop ('home' | 'mp' | 'zm' | 'ar' | 'gg' | 'gun'); the camera glides there. */
-export function setBackdrop(next) {
-  kind = next;
+/** Pick the backdrop; the camera glides there. */
+export function setBackdrop(next, { aside: beside = true } = {}) {
+  kind = next; aside = beside;
   syncBackdrop();
 }
 
@@ -178,7 +189,7 @@ export function setBackdropGun(gun, look) {
 export function cutCamera() { camReady = false; }
 export function turnGun(radians) { turned += radians; }
 
-/** The map the loadout screen and the zombies briefing show. */
+/** The map the briefings show. */
 export function setBackdropMap(id) {
   if (id === backdropMap) return;
   backdropMap = id;
@@ -205,7 +216,7 @@ function changeMap(id) {
   S.three.renderer.domElement.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 450, easing: 'ease-out' });
 }
 
-/** Whether the loadout screen's or the briefing's own map can show (a match keeps its map). */
+/** Whether the briefing's own map can show (a match keeps its map). */
 const mapReady = () => S.game.lobby || (!!backdropMap && World.built(backdropMap));
 
 /** Show what the current backdrop needs (nothing of it in a match). */
@@ -215,8 +226,6 @@ export function syncBackdrop() {
   if (menu && !S.game.lobby) {
     const id = onSite ? backdropMap : MENU_MAP;
     if (id !== World.mapId()) changeMap(id);
-    const sub = document.getElementById('brand-map');
-    if (sub) sub.textContent = inHangar() || !backdropMap ? '' : mapFor(backdropMap).NAME;
   }
   menuOperators.forEach((o) => { o.visible = menu && (kind === 'home' || (kind === 'zm' && !onSite)); });
   const hanging = menu && hung();
@@ -226,7 +235,7 @@ export function syncBackdrop() {
   if (menu && posed()) showModel(kind === 'ar' ? ARENA.guns[0] : kind === 'gg' ? 'm9' : Loadouts.current().primary);
   if (model) {
     model.visible = menu && posed();
-    const p = spot();
+    const p = kind === 'mp' ? closeUp() : spot();
     model.position.set(p.x, p.y || 0, p.z);
   }
   if (!(menu && kind === 'zm' && onSite) && !Zombies.active()) Zombies.showcase(null);
@@ -241,7 +250,16 @@ export function syncBackdrop() {
 /** Where the camera wants to be for the current backdrop at time t (seconds). */
 function cameraTarget(t) {
   const menu = onMenu();
-  if (menu && posed()) {
+  if (menu && kind === 'mp') {
+    // Near the operator, drifting slowly; the camera stands as far to its right as it has to be left of the middle
+    const p = closeUp(), { aspect } = S.three.camera, s = Math.sin(t * 0.22);
+    wantFov = CLOSE.fov * Math.max(1, 1.6 / aspect);
+    const view = 2 * CLOSE.away * Math.tan(THREE.MathUtils.degToRad(wantFov / 2));
+    const right = aside ? view * CLOSE.beside * Math.min(aspect / 1600, 1 / 900) : 0;
+    _pos.set(right + s * 0.1, p.y + CLOSE.cam + Math.sin(t * 0.17) * 0.02, CLOSE.away);
+    _look.set(right, p.y + CLOSE.look, 0);
+    for (const v of [_pos, _look]) { v.applyAxisAngle(UP, p.turn); v.x += p.x; v.z += p.z; }
+  } else if (menu && posed()) {
     // In front of the operator, a little to its left, drifting slowly
     const s = Math.sin(t * 0.25), p = spot(), y = p.y || 0;
     _pos.set(-0.6 + s * 0.2, y + 1.3 + Math.sin(t * 0.19) * 0.03, 4.8);
@@ -272,6 +290,16 @@ function cameraTarget(t) {
   }
 }
 
+/** The player's name (menu.js writes it) over the head of the first of the squad. */
+function placeName(camera) {
+  const plate = document.getElementById('nameplate');
+  camera.updateMatrixWorld();
+  menuOperators[0].userData.rig.head.getWorldPosition(_pos);
+  _pos.y += 0.36;
+  _pos.project(camera);
+  plate.style.transform = `translate(${((_pos.x + 1) / 2 * innerWidth).toFixed(1)}px, ${((1 - _pos.y) / 2 * innerHeight).toFixed(1)}px) translate(-50%, -100%)`;
+}
+
 /** Per frame on the menu and results screens: move the camera and animate the backdrop. */
 export function menuCamera(ms) {
   const dt = Math.min(0.1, Math.max(0, (ms - lastMs) / 1000));
@@ -280,7 +308,7 @@ export function menuCamera(ms) {
   const camera = S.three.camera, renderer = S.three.renderer;
   if (S.game.phase === 'menu' && !onSite && !inHangar() && mapReady()) syncBackdrop();   // (its map got ready while it waited in the hangar)
   cameraTarget(t);
-  const zm = S.game.phase === 'menu' && kind === 'zm' && onSite, exposure = zm ? ZM_EXPOSURE : 1;
+  const zm = S.game.phase === 'menu' && kind === 'zm' && onSite, exposure = zm ? ZM_EXPOSURE : S.game.phase !== 'menu' ? 1 : kind === 'mp' ? CLOSE.exposure : kind === 'gun' || kind === 'edit' ? GUN_SPOT.exposure : 1;
   if (!camReady) { camPos.copy(_pos); camLook.copy(_look); camFov = wantFov; camReady = true; renderer.toneMappingExposure = exposure; }
   const k = 1 - Math.exp(-dt * 2.4);
   camPos.lerp(_pos, k); camLook.lerp(_look, k);
@@ -298,10 +326,11 @@ export function menuCamera(ms) {
     rig.head.rotation.y = Math.sin(t * 0.5 + i * 2) * 0.4;
   });
   if (model && model.visible) {
-    Characters.animate(model.userData.rig, dt, { speed: 0, pitch: -0.12 + Math.sin(t * 0.7) * 0.015 });
+    Characters.animate(model.userData.rig, dt, { speed: 0, low: kind === 'mp' ? 1 : 0, pitch: -0.12 + Math.sin(t * 0.7) * 0.015 });
     model.userData.rig.head.rotation.y = Math.sin(t * 0.37) * 0.25;
-    model.rotation.y = spot().yaw + (spot().turn || 0) + Math.sin(t * 0.21) * 0.06;
+    model.rotation.y = (kind === 'mp' ? CLOSE.yaw + closeUp().turn : spot().yaw + (spot().turn || 0)) + Math.sin(t * 0.21) * 0.06;
   }
+  if (menuOperators[0]?.visible && kind === 'home') placeName(camera);
   if (veil?.visible) {
     const { cam, look, dark } = gunSpot();
     _pos.set(...cam); _look.set(...look).sub(_pos).normalize();
@@ -312,12 +341,13 @@ export function menuCamera(ms) {
   if (shownGun?.visible) {
     // Side on, the muzzle to the right; where it hangs depends only on gunSpot(), so it stays put while the camera glides
     turned *= Math.exp(-dt * (Math.abs(turned) > Math.PI ? 1 : 0.35));
-    const { cam, look, fov, width, yaw } = gunSpot();
+    const { cam, look, fov, width, lift, yaw } = gunSpot();
     const { length, height } = shownGun.userData.frame;
     const viewHeight = Math.max(length / (width * camera.aspect), height / 0.72);
     const away = viewHeight / (2 * Math.tan(THREE.MathUtils.degToRad(fov / 2)));
     _pos.set(...cam); _look.set(...look).sub(_pos).normalize();
     shownGun.position.copy(_pos).addScaledVector(_look, away);
+    shownGun.position.y += lift * viewHeight;
     shownGun.rotation.set(0.1, -Math.PI / 2 + 0.2 + Math.sin(t * 0.4) * 0.3 + turned, 0);
     if (yaw) shownGun.quaternion.premultiply(_turn.setFromAxisAngle(UP, yaw));   // (side on to a camera that is turned itself)
   }

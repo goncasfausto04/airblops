@@ -12,11 +12,8 @@
   <title>Airblops</title>
   <!-- Loading screen styles, inline so it shows before any script or stylesheet loads (src/app/loading.js) -->
   <style>
-    #boot { --mode: #f2b33d; position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; overflow: hidden;
-      background: #0a0b0d; color: #eceef0; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-    #boot[data-mode="zm"] { --mode: #9be15d; }
-    #boot[data-mode="ar"] { --mode: #5cb8ff; }
-    #boot[data-mode="gg"] { --mode: #ff86ad; }
+    #boot { --accent: #f2b33d; position: fixed; inset: 0; z-index: 70; display: flex; align-items: flex-end; overflow: hidden;
+      background: #0a0b0d; color: #eceef0; font: 16px/1.5 "Barlow Semi Condensed", system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
     /* (into a match it fades away; for scripts it is gone at once. Not to the menu: that costs its first frames) */
     #boot[data-mode][hidden] { display: flex !important; visibility: hidden; opacity: 0; pointer-events: none; transition: opacity 0.35s ease-out, visibility 0s 0.35s; }
     #boot-pic { position: absolute; inset: 0; background: center / cover no-repeat; opacity: 0; transition: opacity 0.4s; }
@@ -25,13 +22,14 @@
       background: linear-gradient(transparent, rgba(6, 7, 9, 0.62) 45%, rgba(6, 7, 9, 0.92)); }
     #boot .boot-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px 48px; flex-wrap: wrap; }
     #boot p, #boot h1 { margin: 0; }
-    #boot-label { color: var(--mode); font: 500 20px/1.2 "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.14em; text-transform: uppercase; }
-    #boot-title { font: 700 clamp(44px, 6.4vw, 104px)/0.95 "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.02em; text-transform: uppercase; }
-    #boot-hint { max-width: 44ch; padding-bottom: 6px; font-size: 16px; }
+    #boot-label { margin-top: 8px; color: #b4bac1; font-size: clamp(16px, 1.25vw, 22px); line-height: 1.2; }
+    #boot-label:empty { display: none; }
+    #boot-title { font: 700 clamp(44px, 6.4vw, 104px)/0.95 "Barlow Condensed", "Bahnschrift", "Fira Sans Condensed", "Roboto Condensed", "Arial Narrow", sans-serif; letter-spacing: 0.01em; text-transform: uppercase; }
+    #boot-hint { max-width: 44ch; font-size: clamp(16px, 1.25vw, 22px); line-height: 1.35; }
     #boot-progress { position: relative; height: 4px; margin-top: 22px; background: rgba(255, 255, 255, 0.16); overflow: hidden; }
-    #boot-bar { position: absolute; inset: 0; background: var(--mode); transform: scaleX(0); transform-origin: 0 0; transition: transform 0.25s ease-out; }
+    #boot-bar { position: absolute; inset: 0; background: var(--accent); transform: scaleX(0); transform-origin: 0 0; transition: transform 0.25s ease-out; }
     #boot-progress.busy #boot-bar { width: 30%; animation: boot-slide 1.1s ease-in-out infinite; }
-    #boot .boot-line { display: flex; justify-content: space-between; margin-top: 8px; color: #b4bac1; font-size: 13px; font-variant-numeric: tabular-nums; }
+    #boot .boot-line { display: flex; justify-content: space-between; margin-top: 8px; color: #b4bac1; font-size: 15px; font-variant-numeric: tabular-nums; }
     #boot[hidden] #boot-bar, #boot[hidden] #boot-pic { animation-play-state: paused; }
     /* (a transform keeps moving while a script is busy) */
     @keyframes boot-slide { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
@@ -47,8 +45,8 @@
     <div class="boot-foot">
       <div class="boot-head">
         <div role="status">
-          <p id="boot-label"></p>
           <h1 id="boot-title">Airblops</h1>
+          <p id="boot-label"></p>
         </div>
         <p id="boot-hint"></p>
       </div>
@@ -101,7 +99,7 @@
     </div>
     <div id="kill-pop" class="kill-pop"></div>
     <div id="progress" class="progress" hidden><span id="progress-label"></span><div><i id="progress-bar"></i></div></div>
-    <div id="hint" class="hint" hidden></div>
+    <div id="hint" class="fine" hidden></div>
     <div id="dmg-arcs"></div>
 
     <!-- Zombies mode (src/ui/zombies.js) -->
@@ -158,34 +156,34 @@
 
   <!-- Scoreboard (hold Tab) -->
   <div id="scoreboard" class="layer center" hidden style="z-index:35">
-    <div class="panel wide">
-      <div class="result-head"><h2 id="sb-title">Scoreboard</h2><span id="sb-time" class="muted num"></span></div>
+    <div class="panel">
+      <div class="result-head"><h2 id="sb-title">Scoreboard</h2><span id="sb-time"></span></div>
       <table class="scores"><thead id="sb-head"><tr><th>Player</th><th>Weapon</th><th>Kills</th><th>Deaths</th><th>K/D</th><th>Score</th></tr></thead><tbody id="sb-body"></tbody></table>
     </div>
   </div>
 
   <!-- Pause menu -->
-  <div id="pause" class="layer center modal" hidden>
-    <div class="panel narrow">
+  <div id="pause" class="layer modal" hidden>
+    <div class="panel">
       <h2>Paused</h2>
-      <p id="pause-live" class="small muted" hidden>You are on a server, so the match keeps going while this menu is open.</p>
+      <p id="pause-live" hidden>You are on a server, so the match keeps going while this menu is open.</p>
       <div class="stack">
         <!-- The settings: shown here, and moved into the Settings panel when the menu opens it (menu.js) -->
-        <div id="settings-fields" class="stack">
-          <label class="field"><span class="range-head">Mouse sensitivity <output id="out-sens"></output></span><input id="set-sens" type="range" min="0.2" max="3" step="0.05" /></label>
-          <label class="field"><span class="range-head">Field of view <output id="out-fov"></output></span><input id="set-fov" type="range" min="65" max="105" step="1" /></label>
-          <label class="field"><span class="range-head">Master volume <output id="out-vol"></output></span><input id="set-vol" type="range" min="0" max="1" step="0.05" /></label>
+        <div id="settings-fields">
+          <label class="field"><span class="label range-head">Mouse sensitivity <output id="out-sens"></output></span><input id="set-sens" type="range" min="0.2" max="3" step="0.05" /></label>
+          <label class="field"><span class="label range-head">Field of view <output id="out-fov"></output></span><input id="set-fov" type="range" min="65" max="105" step="1" /></label>
+          <label class="field"><span class="label range-head">Master volume <output id="out-vol"></output></span><input id="set-vol" type="range" min="0" max="1" step="0.05" /></label>
           <div class="field-row">
-            <label class="field"><span class="range-head">Ambience <output id="out-ambience"></output></span><input id="set-ambience" type="range" min="0" max="1" step="0.05" /></label>
-            <label class="field"><span class="range-head">Announcer <output id="out-announcer"></output></span><input id="set-announcer" type="range" min="0" max="1" step="0.05" /></label>
+            <label class="field"><span class="label range-head">Ambience <output id="out-ambience"></output></span><input id="set-ambience" type="range" min="0" max="1" step="0.05" /></label>
+            <label class="field"><span class="label range-head">Announcer <output id="out-announcer"></output></span><input id="set-announcer" type="range" min="0" max="1" step="0.05" /></label>
           </div>
-          <div class="field"><span class="label">Graphics</span><div id="set-quality" class="seg"><button data-v="AUTO">Auto</button><button data-v="HIGH">High</button><button data-v="MEDIUM">Medium</button><button data-v="LOW">Low</button></div><span id="quality-note" class="small muted"></span></div>
-          <div class="field-row switches">
+          <div class="field"><span class="label">Graphics</span><div id="set-quality" class="seg"><button data-v="AUTO">Auto</button><button data-v="HIGH">High</button><button data-v="MEDIUM">Medium</button><button data-v="LOW">Low</button></div><span id="quality-note" class="fine"></span></div>
+          <div class="field-row">
             <div class="field"><span class="label">Invert mouse</span><div id="set-invert" class="seg"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
             <div class="field"><span class="label">FPS counter</span><div id="set-fps" class="seg"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
             <div id="field-full" class="field"><span class="label">Full screen</span><div id="set-full" class="seg"><button data-v="false">Off</button><button data-v="true">On</button></div></div>
           </div>
-          <p id="full-note" class="small muted"></p>
+          <p id="full-note" class="fine"></p>
         </div>
         <div class="actions">
           <button id="btn-resume" class="btn primary">Resume</button>
@@ -193,18 +191,17 @@
           <button id="btn-pause-keys" class="btn">Controls</button>
           <button id="btn-kill" class="btn" title="Die now and respawn (counts as a death)">Kill and respawn</button>
           <button id="btn-admin" class="btn" hidden>Admin</button>
-          <button id="btn-leave" class="btn danger">Leave match</button>
+          <button id="btn-leave" class="btn">Leave match</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Admin panel (testing; opened by typing the admin code during a match) -->
   <!-- Admin panel (testing): for accounts the server marks as admin (the database's flag); the pause
        menu's Admin button or the ` key opens it. Built and wired by app/admin.js -->
   <div id="admin" class="layer center modal" hidden>
-    <div class="panel wide adm-panel">
-      <div class="result-head"><h2>Admin <span class="small muted">· testing</span></h2><button id="btn-admin-close" class="btn primary">Back to the game</button></div>
+    <div class="panel adm-panel">
+      <div class="result-head"><h2>Admin <small>for testing</small></h2><button id="btn-admin-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
       <div class="adm-cols">
         <section>
           <h3 class="adm-h">You</h3>
@@ -213,14 +210,14 @@
             <button class="btn adm-toggle" data-adm="noclip" data-label="Noclip">Noclip: off</button>
             <button class="btn adm-toggle" data-adm="infAmmo" data-label="Inf. ammo" title="Infinite ammo: the magazine and the grenades never go down">Inf. ammo: off</button>
           </div>
-          <p class="small muted">Noclip: fly where you look, through walls. Space up, C down, Shift faster.</p>
+          <p class="fine">Noclip: fly where you look, through walls. Space up, C down, Shift faster.</p>
           <h3 class="adm-h">World</h3>
           <div class="adm-grid">
             <button class="btn adm-toggle" data-world="freeze" data-label="Freeze AI">Freeze AI: off</button>
             <button class="btn" id="adm-speed">Speed: 1×</button>
             <button class="btn adm-toggle" data-world="stats" data-label="Stats">Stats: off</button>
           </div>
-          <p class="small muted" id="adm-world-note"></p>
+          <p class="fine" id="adm-world-note"></p>
           <div class="adm-ffa">
             <h3 class="adm-h">Free-for-all</h3>
             <div class="adm-grid"><button class="btn" data-act="killBots">Kill all bots</button></div>
@@ -242,7 +239,7 @@
             <div class="adm-round"><span class="label">Round</span><input id="adm-round" type="number" min="1" max="99" value="10"><button class="btn" data-act="round">Start it now</button></div>
             <div id="adm-drops" class="adm-grid"></div>
           </div>
-          <p class="small muted">A zombies run where any of this was used isn't saved to your records.</p>
+          <p class="fine">A zombies run where any of this was used isn't saved to your records.</p>
         </section>
       </div>
     </div>
@@ -250,229 +247,148 @@
 
   <!-- In-match loadout picker (opened from the pause menu; src/app/loadouts.js): equipped at the next spawn -->
   <div id="loadout" class="layer center modal" hidden>
-    <div class="panel wide lo-panel">
-      <div class="result-head"><h2>Change loadout <span class="small muted">· from your next spawn</span></h2><button id="btn-loadout-close" class="btn">Close</button></div>
+    <div class="panel lo-panel">
+      <div class="result-head"><h2>Change loadout <small>from your next spawn</small></h2><button id="btn-loadout-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
       <div class="lo-cols">
-        <div id="loadout-list" class="class-list"></div>
-        <div id="loadout-detail" class="class-detail lo-card"></div>
+        <div id="loadout-list" class="lo-list"></div>
+        <div id="loadout-detail" class="lo-cards"></div>
       </div>
     </div>
   </div>
 
   <!-- End of match -->
   <div id="results" class="layer center modal" hidden>
-    <div class="panel wide">
-      <div class="result-head"><div><div id="res-sub" class="small muted"></div><h2 id="res-title">Victory</h2></div><span id="res-mode" class="muted"></span></div>
+    <div class="panel">
+      <div class="result-head"><h2 id="res-title">Victory</h2><span id="res-mode"></span></div>
+      <p id="res-sub"></p>
       <div id="res-stats" class="stats-row"></div>
       <table class="scores"><thead id="res-head"><tr><th>Player</th><th>Kills</th><th>Deaths</th><th>Score</th></tr></thead><tbody id="res-body"></tbody></table>
       <p id="res-note" class="res-note" hidden></p>
-      <div class="actions row" style="margin-top:18px">
-        <button id="btn-again" class="btn primary">Play again</button>
-        <button id="btn-menu" class="btn">Main menu</button>
+      <div class="actions">
+        <button id="btn-again" class="btn primary">Play again <kbd>Enter</kbd></button>
+        <button id="btn-menu" class="btn"><span id="btn-menu-label">Main menu</span> <kbd>Esc</kbd></button>
       </div>
     </div>
   </div>
 
-  <!-- Main menu (src/app/menu.js): start (singleplayer or multiplayer) -> mode -> servers (multiplayer)
-       -> loadout screen (free-for-all) or briefing (the other modes) -> Deploy -->
+  <!-- Main menu (src/app/menu.js): the play screen (singleplayer's or multiplayer's modes) -> servers (multiplayer)
+       -> loadout screen (free-for-all) or briefing (the other modes) -> Deploy. The tabs at the top lead to the play
+       screen and the Armoury from anywhere -->
   <div id="lobby" class="lobby" data-screen="start" data-play="sp" data-mode="ffa">
     <div class="lobby-scrim"></div>
     <header class="topbar">
-      <button id="btn-back" class="tb-back" hidden><span aria-hidden="true">&lsaquo;</span> <span id="btn-back-label" class="tb-label">Back</span> <kbd>Esc</kbd></button>
-      <div class="wordmark"><b>Airblops</b><span id="brand-map"></span></div>
+      <div class="wordmark"><b>Airblops</b></div>
+      <nav class="tabs" aria-label="Menu">
+        <kbd id="tab-prev">Q</kbd>
+        <button id="play-sp" class="tab">Singleplayer</button>
+        <button id="play-mp" class="tab">Multiplayer<span id="mp-lock" class="tab-lock" hidden><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M6.5 10V7.5a5.5 5.5 0 0 1 11 0V10H19v11H5V10zm2.6 0h5.8V7.5a2.9 2.9 0 0 0-5.8 0z"/></svg></span></button>
+        <button id="play-armoury" class="tab">Armoury</button>
+        <kbd id="tab-next">E</kbd>
+      </nav>
       <div class="tb-right">
-        <label class="callsign"><span id="callsign-label">Callsign</span><input id="opt-name" type="text" maxlength="16" aria-label="Callsign" /></label>
+        <button id="btn-patch-notes" class="tb-btn">Patch notes</button>
+        <button id="btn-keys" class="tb-btn">Controls</button>
+        <button id="btn-settings" class="tb-btn">Settings</button>
         <button id="btn-login" class="tb-btn" hidden>Log in</button>
         <button id="btn-logout" class="tb-btn" hidden>Log out</button>
-        <button id="btn-patch-notes" class="tb-btn">Patch notes</button>
-        <button id="btn-settings" class="tb-btn">Settings</button>
-        <button id="btn-keys" class="tb-btn">Controls</button>
-        <button id="btn-music" class="tb-btn" aria-pressed="true">Music on</button>
+        <label class="callsign"><input id="opt-name" type="text" maxlength="16" aria-label="Your name" autocomplete="off" spellcheck="false" /></label>
       </div>
     </header>
 
-    <!-- Start: singleplayer or multiplayer -->
-    <section id="scr-start" class="scr scr-start">
-      <nav class="play-menu" aria-label="Play">
-        <button id="play-sp" class="play-item">
-          <span class="pi-key">1</span>
-          <strong>Singleplayer</strong>
-          <span class="pi-desc">Free-for-all or gun game against bots, a duel with one of them, or alone against the horde. No account needed.</span>
-        </button>
-        <button id="play-mp" class="play-item">
-          <span class="pi-key">2</span>
-          <strong>Multiplayer <em id="mp-lock" class="pi-lock" hidden>Account needed</em></strong>
-          <span class="pi-desc">Join a server with your friends, or open one. Free-for-all, co-op zombies, 1v1 or gun game.</span>
-        </button>
-        <button id="play-armoury" class="play-item small-item">
-          <span class="pi-key">3</span>
-          <strong>Armoury</strong>
-          <span class="pi-desc">Skins and attachments for your guns, all of them open.</span>
-        </button>
-      </nav>
-      <aside class="start-side">
-        <section id="guest-card" class="block guest-card" hidden>
-          <div class="block-head"><h3>Playing as a guest</h3></div>
-          <p class="small muted">Log in, or create an account for free: it opens multiplayer and keeps your records, the kills and deaths against real players and your best zombies run.</p>
-          <button id="guest-login" class="btn">Log in or create account</button>
-        </section>
-        <section id="records" class="block" hidden>
-          <div class="block-head"><h3>Records</h3></div>
-          <div id="rec-me" class="rec-me"></div>
-          <div class="rec-boards">
-            <div><div class="label">Zombies · best round</div><ol id="rec-zm" class="rec-list"></ol></div>
-            <div><div class="label">Multiplayer · kills</div><ol id="rec-mp" class="rec-list"></ol></div>
-          </div>
-          <span class="small faint">Kills and deaths count only between real players; bots never do.</span>
-        </section>
+    <!-- Play: the modes, singleplayer's or multiplayer's (the tab says which); your name over the first of the squad (backdrop.js) -->
+    <section id="scr-start" class="scr-start">
+      <div class="tiles">
+        <button id="mode-mp" class="mode-tile big"><span class="mt-art"></span><strong>Free-for-all</strong><span id="mode-mp-desc" class="mt-desc"></span></button>
+        <button id="mode-zm" class="mode-tile"><span class="mt-art"></span><strong>Zombies</strong><small id="mode-zm-desc"></small></button>
+        <button id="mode-ar" class="mode-tile"><span class="mt-art"></span><strong>Arena 1v1</strong><small id="mode-ar-desc"></small></button>
+        <button id="mode-gg" class="mode-tile"><span class="mt-art"></span><strong>Gun game</strong><small id="mode-gg-desc"></small></button>
+      </div>
+      <aside id="records" class="records mp-only" aria-label="Records" hidden>
+        <div id="rec-me" class="rec-me"></div>
+        <div class="rec-boards">
+          <div><h3>Kills against players</h3><ol id="rec-mp" class="rec-list"></ol></div>
+          <div><h3>Zombies, best round</h3><ol id="rec-zm" class="rec-list"></ol></div>
+        </div>
       </aside>
-    </section>
-
-    <!-- Mode: free-for-all, zombies, arena 1v1 or gun game -->
-    <section id="scr-modes" class="scr scr-modes" hidden>
-      <div class="modes-head">
-        <div class="eyebrow" id="modes-eyebrow">Singleplayer</div>
-        <h2 class="scr-title">Choose a mode</h2>
-      </div>
-      <div class="modes">
-        <button id="mode-mp" class="mode-tile mp">
-          <span class="mt-art"></span>
-          <span class="mt-key">1</span>
-          <span class="mt-body">
-            <span class="mt-eyebrow" id="mode-mp-eyebrow">Free-for-all</span>
-            <strong>Free-for-all</strong>
-            <span class="mt-desc" id="mode-mp-desc"></span>
-          </span>
-        </button>
-        <button id="mode-zm" class="mode-tile zm">
-          <span class="mt-art"></span>
-          <span class="mt-key">2</span>
-          <span class="mt-body">
-            <span class="mt-eyebrow" id="mode-zm-eyebrow">Co-op</span>
-            <strong>Zombies</strong>
-            <span class="mt-desc" id="mode-zm-desc"></span>
-          </span>
-        </button>
-        <button id="mode-ar" class="mode-tile ar">
-          <span class="mt-art"></span>
-          <span class="mt-key">3</span>
-          <span class="mt-body">
-            <span class="mt-eyebrow" id="mode-ar-eyebrow">Two players</span>
-            <strong>Arena 1v1</strong>
-            <span class="mt-desc" id="mode-ar-desc"></span>
-          </span>
-        </button>
-        <button id="mode-gg" class="mode-tile gg">
-          <span class="mt-art"></span>
-          <span class="mt-key">4</span>
-          <span class="mt-body">
-            <span class="mt-eyebrow" id="mode-gg-eyebrow">Against bots</span>
-            <strong>Gun game</strong>
-            <span class="mt-desc" id="mode-gg-desc"></span>
-          </span>
-        </button>
-      </div>
+      <div id="nameplate" class="nameplate" aria-hidden="true"></div>
     </section>
 
     <!-- Servers (multiplayer): the open servers of the chosen mode, and a form to open one -->
     <section id="scr-servers" class="scr scr-servers" hidden>
       <div class="srv-main">
-        <div class="eyebrow">Multiplayer</div>
         <div class="srv-heading">
           <h2 class="scr-title">Servers</h2>
-          <div id="srv-modes" class="seg" aria-label="Mode"></div>
+          <div id="srv-modes" class="subtabs" aria-label="Mode"></div>
         </div>
-        <div class="srv-table">
-          <div class="srv-head"><span>Server</span><span>Opened by</span><span class="ffa-only">Match</span><span class="zm-only">Map</span><span class="sh-count">Players</span><span></span></div>
-          <div id="srv-list" class="srv-list" role="list"></div>
-        </div>
+        <div id="srv-list" class="srv-list" role="list"></div>
         <div class="srv-foot">
-          <span id="srv-note" class="small muted" role="status" aria-live="polite"></span>
+          <span id="srv-note" role="status" aria-live="polite"></span>
           <button id="srv-refresh" class="btn">Refresh</button>
         </div>
       </div>
-      <aside class="srv-create block">
-        <div class="block-head"><h3>Open a server</h3></div>
+      <aside class="srv-create">
+        <h3>Open a server</h3>
         <label class="field"><span class="label">Name</span><input id="srv-name" type="text" maxlength="24" autocomplete="off" spellcheck="false" /></label>
-        <div class="field no-ar"><span class="label">Map</span><div id="srv-map" class="seg maps"></div></div>
+        <div class="field no-ar"><span class="label">Map</span><div id="srv-map" class="mb-maps"></div></div>
         <div class="field ffa-only"><span class="label">Players</span><div id="srv-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div>
-          <span class="small faint">Bots fill the slots nobody takes.</span></div>
+          <span class="fine">Bots fill the slots nobody takes.</span></div>
         <div class="field ffa-only"><span class="label">Bots</span><div id="srv-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
-        <p class="small faint zm-only">Everyone on the server plays the same zombies game. It stays open while anyone is on it.</p>
-        <p class="small faint ar-only">Two players, no bots, always in the office. You can wait there until someone joins.</p>
-        <button id="srv-create" class="btn block">Open and join</button>
+        <p class="zm-only">Everyone on the server plays the same zombies game. It stays open while anyone is on it.</p>
+        <p class="ar-only">Two players, no bots, always in the office. You can wait there until someone joins.</p>
+        <button id="srv-create" class="btn">Open and join</button>
       </aside>
     </section>
 
     <!-- Armoury (src/app/armoury.js): your guns, their skins and attachments; the gun itself hangs in the middle -->
     <section id="scr-armoury" class="scr scr-armoury" hidden>
       <div class="col-left">
-        <div class="eyebrow">Armoury</div>
-        <h2 class="scr-title">Your guns</h2>
-        <div id="arm-guns" class="class-list"></div>
+        <div class="col-head"><h2 class="scr-title">Armoury</h2></div>
+        <div id="arm-guns"></div>
       </div>
-      <div class="col-right">
-        <div class="class-detail arm-panel">
-          <div class="cd-head"><span id="arm-category" class="eyebrow"></span><h3 id="arm-gun"></h3></div>
-          <div id="arm-tabs" class="seg arm-tabs" role="tablist"><button data-v="skins" role="tab">Skins</button><button data-v="parts" role="tab">Attachments</button></div>
-          <div id="arm-skins" class="arm-skins arm-skin-tab"></div>
-          <p id="arm-desc" class="arm-desc arm-skin-tab"></p>
-          <button id="arm-action" class="btn primary big arm-skin-tab"></button>
-          <div id="arm-parts" class="arm-skins arm-part-tab"></div>
-          <p id="arm-part-desc" class="arm-desc arm-part-tab"></p>
-        </div>
+      <div class="col-right arm-panel">
+        <div class="col-head"><h3 id="arm-gun"></h3><span id="arm-category"></span></div>
+        <div id="arm-tabs" class="subtabs" role="tablist"><button data-v="skins" role="tab">Skins</button><button data-v="parts" role="tab">Attachments</button></div>
+        <div id="arm-skins" class="arm-skins arm-skin-tab"></div>
+        <p id="arm-desc" class="arm-desc arm-skin-tab"></p>
+        <button id="arm-action" class="btn primary arm-skin-tab"></button>
+        <div id="arm-parts" class="arm-parts arm-part-tab"></div>
+        <p id="arm-part-desc" class="arm-desc arm-part-tab"></p>
       </div>
       <div id="arm-stats" class="arm-stats" hidden></div>
     </section>
 
-    <!-- Edit loadout (src/app/loadout-edit.js): its slots, the gun looked at in the middle, and what it does -->
+    <!-- One card of a loadout (src/app/loadout-edit.js): what can go in it, what is looked at, and a gun's attachments -->
     <section id="scr-edit" class="scr scr-armoury scr-edit" hidden>
-      <div class="col-left">
-        <div id="edit-eyebrow" class="eyebrow">Edit loadout</div>
-        <h2 id="edit-title" class="scr-title" hidden></h2>
-        <input id="edit-name" class="le-name" type="text" maxlength="18" aria-label="Loadout name" spellcheck="false" autocomplete="off">
-        <div id="edit-list" class="class-list"></div>
-        <button id="edit-remove" class="le-remove" hidden></button>
-      </div>
-      <div class="col-right">
-        <div id="edit-detail" class="class-detail"></div>
-      </div>
-      <div id="edit-big" class="le-big"></div>
+      <div class="col-head"><h2 id="edit-title" class="scr-title"></h2><span id="edit-of"></span></div>
+      <div id="edit-tabs" class="subtabs" role="tablist"></div>
+      <div id="edit-list"></div>
+      <div id="edit-detail" class="class-detail"></div>
+      <div id="edit-parts" class="edit-parts"></div>
     </section>
 
-    <!-- Free-for-all: your loadouts (src/app/loadouts.js; the operator in the middle carries its gun) -->
-    <section id="scr-mp" class="scr scr-mp" hidden>
-      <div class="col-left">
-        <div class="eyebrow" id="mp-eyebrow">Free-for-all</div>
-        <h2 class="scr-title">Loadouts</h2>
-        <div id="class-list" class="class-list"></div>
-        <div class="block match-opts sp-only">
-          <div class="opt"><span class="label">Map</span><div id="opt-map" class="seg maps"></div></div>
-          <div class="opt"><span class="label">Players</span><div id="opt-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
-          <div class="opt"><span class="label">Bots</span><div id="opt-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
-        </div>
+    <!-- Free-for-all: your loadouts (src/app/loadouts.js; the operator in the middle carries its gun). A card opens #scr-edit -->
+    <section id="scr-mp" class="scr-mp" hidden>
+      <h2 class="lo-title">Free-for-all</h2>
+      <div id="class-list" class="lo-list"></div>
+      <div class="lo-head">
+        <input id="lo-name" class="lo-name" type="text" maxlength="18" aria-label="Loadout name" spellcheck="false" autocomplete="off">
+        <button id="lo-remove" class="lo-remove" hidden></button>
       </div>
-      <div class="col-right">
-        <div id="class-detail" class="class-detail lo-card"></div>
-      </div>
+      <div id="class-detail" class="lo-cards"></div>
     </section>
 
     <!-- Zombies: how it works -->
     <section id="scr-zm" class="scr scr-zm" hidden>
       <div class="col-left">
-        <div class="eyebrow" id="zm-eyebrow">Zombies</div>
-        <h2 class="scr-title">Survive the night</h2>
-        <div class="block match-opts zm-map sp-only">
-          <div class="opt"><span class="label">Map</span><div id="opt-zmap" class="seg maps"></div></div>
-        </div>
+        <h2 class="scr-title">Zombies</h2>
         <ol class="briefing">
-          <li><b>Rounds</b><span>Every round sends more of them, and later on faster ones. Listen for the scream: that one's a sprinter. Catch your breath between rounds.</span></li>
-          <li><b>Points</b><span>Kills pay, the same with every gun; headshots and the knife pay most. Buy guns off the wall racks, roll the loot crate (the only place to find the Zephyr ion pistol), clear the debris that closes off the best spots.</span></li>
-          <li><b>Perks</b><span>Four machines: Armour Plating, Fast Hands, Twin Feed and Second Wind.</span></li>
-          <li><b>Mk II</b><span>The overhaul bench doubles a gun's damage: <span id="zm-bench">on the bus's top deck</span>.</span></li>
-          <li><b>They climb</b><span><span id="zm-climb">Trucks, containers, the bus</span>: if you can get up there, so can they.</span></li>
-          <li><b>Power-ups</b><span>Kills sometimes drop Max Ammo, Insta-Kill, Kaboom or Double Points.</span></li>
-          <li><b>Downed</b><span class="mp-only">A teammate can hold F to revive you. When everyone is down, the run is over.</span><span class="sp-only">Alone, going down ends the run, unless you have Second Wind.</span></li>
+          <li><b>Rounds</b><span>Every round sends more of them. A scream means a sprinter.</span></li>
+          <li><b>Points</b><span>Headshots and the knife pay most. Buy guns, doors, the loot crate.</span></li>
+          <li><b>4 perks</b><span>Armour Plating, Fast Hands, Twin Feed and Second Wind.</span></li>
+          <li><b>Mk II</b><span>The bench doubles a gun's damage: <span id="zm-bench">on the bus's top deck</span>.</span></li>
+          <li><b>They climb</b><span><span id="zm-climb">Trucks, containers, the bus</span>: they follow you up.</span></li>
+          <li><b>Power-ups</b><span>Some kills drop Max Ammo, Insta-Kill, Kaboom or Double Points.</span></li>
+          <li><b>Downed</b><span class="mp-only">A teammate can revive you. With everyone down, it's over.</span><span class="sp-only">Going down ends the run, unless you have Second Wind.</span></li>
         </ol>
       </div>
     </section>
@@ -480,18 +396,14 @@
     <!-- Arena 1v1: how it works -->
     <section id="scr-ar" class="scr scr-ar" hidden>
       <div class="col-left">
-        <div class="eyebrow" id="ar-eyebrow">Arena 1v1</div>
-        <h2 class="scr-title">One against one</h2>
-        <div class="block match-opts sp-only">
-          <div class="opt"><span class="label">Bot</span><div id="opt-ar-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
-        </div>
+        <h2 class="scr-title">Arena 1v1</h2>
         <ol class="briefing">
-          <li><b>Rounds</b><span>One life each. First to 10 rounds wins the match.</span></li>
-          <li><b>Guns</b><span>Every round draws a gun at random, and both of you get the same one, with a knife, one frag and one flash grenade.</span></li>
-          <li><b>Ends</b><span>You start at opposite ends of the floor and swap after every round.</span></li>
-          <li><b>Health</b><span>100 each, and it doesn't come back until the next round.</span></li>
-          <li><b>Time</b><span>90 seconds. When they run out, whoever has more health takes the round; if it's equal, nobody does.</span></li>
-          <li class="mp-only"><b>Leaving</b><span>If your opponent is gone for 5 seconds, you win the match.</span></li>
+          <li><b>First to 10</b><span>One life each round. Ten rounds win the match.</span></li>
+          <li><b>Same gun</b><span>Drawn at random every round, with a knife, a frag and a flash.</span></li>
+          <li><b>Swap ends</b><span>You start at opposite ends and swap after every round.</span></li>
+          <li><b>100 health</b><span>It doesn't come back until the next round.</span></li>
+          <li><b>90 seconds</b><span>Then whoever has more health takes the round. Equal: nobody.</span></li>
+          <li class="mp-only"><b>Leaving</b><span>Gone for 5 seconds, and the other player wins the match.</span></li>
         </ol>
       </div>
     </section>
@@ -499,77 +411,75 @@
     <!-- Gun game: how it works -->
     <section id="scr-gg" class="scr scr-gg" hidden>
       <div class="col-left">
-        <div class="eyebrow" id="gg-eyebrow">Gun game</div>
-        <h2 class="scr-title">Climb the list</h2>
-        <div class="block match-opts sp-only">
-          <div class="opt"><span class="label">Map</span><div id="opt-gg-map" class="seg maps"></div></div>
-          <div class="opt"><span class="label">Players</span><div id="opt-gg-players" class="seg"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
-          <div class="opt"><span class="label">Bots</span><div id="opt-gg-skill" class="seg"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
-        </div>
+        <h2 class="scr-title">Gun game</h2>
         <ol class="briefing">
-          <li><b>Guns</b><span>Everyone starts with the same one. Nine are picked at random for each match, the same for everyone.</span></li>
-          <li><b>Kills</b><span>Two with a gun give you the next one.</span></li>
-          <li><b>Last step</b><span>The knife. The first to get a kill with it there wins: 19 kills in all.</span></li>
-          <li><b>Knife</b><span>You always carry it. Before the last step, a knife kill doesn't move you up, but sends the victim back one gun.</span></li>
-          <li><b>Time</b><span>8 minutes. If they run out, whoever is furthest up the list wins.</span></li>
-          <li><b>Equal</b><span>No loadouts, attachments, grenades or killstreaks. Your skins still show.</span></li>
+          <li><b>9 guns</b><span>Picked at random for each match, the same for everyone.</span></li>
+          <li><b>2 kills</b><span>With each gun, to get the next one.</span></li>
+          <li><b>Knife last</b><span>The first kill with it at the end wins: 19 kills in all.</span></li>
+          <li><b>Knife early</b><span>Sends the victim back one gun. You don't move up.</span></li>
+          <li><b>8 minutes</b><span>Out of time, whoever is furthest up the list wins.</span></li>
+          <li><b>No loadouts</b><span>No attachments, grenades or kill rewards. Your skins still show.</span></li>
           <li class="mp-only"><b>Bots</b><span>They fill the slots nobody takes, and climb the list too.</span></li>
         </ol>
       </div>
     </section>
 
-    <!-- Map, who you play with, and Deploy (loadout screen and briefings) -->
-    <footer class="deploy-bar">
-      <div class="map-card">
-        <canvas id="map-preview" width="400" height="286"></canvas>
-        <div class="meta">
-          <span class="eyebrow">Map</span>
-          <strong id="map-name">Ponte 25 de Abril</strong>
-          <span id="map-desc" class="small muted">War on the bridge, 35 m over the Tagus: two show houses turned strongholds face off across a burnt-out double-decker bus.</span>
-          <span id="map-credit" class="credit">Scenery from map data © OpenStreetMap contributors</span>
-        </div>
+    <!-- The match: its map, slots and bots (singleplayer picks them; else the map and who is there), and Deploy -->
+    <div class="match-bar">
+      <div class="match-opts sp-only">
+        <div class="mb-group no-ar"><span class="label">Map</span><div id="opt-map" class="mb-maps"></div></div>
+        <div class="mb-group ffa-only"><span class="label">Players</span><div id="opt-players" class="mb-opts"><button data-v="4">4</button><button data-v="6">6</button><button data-v="8">8</button></div></div>
+        <div class="mb-group no-zm"><span class="label" id="opt-skill-label">Bots</span><div id="opt-skill" class="mb-opts"><button data-v="0.75">Easy</button><button data-v="1">Normal</button><button data-v="1.3">Hard</button></div></div>
       </div>
+      <div class="mb-group mb-fixed"><span class="label">Map</span><div id="map-card" class="mb-map"><strong id="map-name"></strong></div></div>
       <div id="deploy-info" class="deploy-info"></div>
       <button id="btn-play" class="deploy"><span id="btn-play-label">Deploy</span> <kbd>Enter</kbd></button>
+    </div>
+
+    <footer class="lobby-foot">
+      <span class="foot-select"><kbd>Enter</kbd> Select</span>
+      <button id="btn-back" class="foot-btn" hidden><kbd>Esc</kbd> <span id="btn-back-label">Back</span></button>
+      <button id="btn-music" class="foot-btn" aria-pressed="true">Music on</button>
+      <span id="map-credit" class="credit"></span>
     </footer>
   </div>
 
   <!-- Settings (opened from the menu's top bar; the fields live in the pause menu until then) -->
   <div id="settings" class="layer center modal" hidden>
-    <div class="panel narrow">
-      <div class="result-head"><h2>Settings</h2><button id="btn-settings-close" class="btn">Close</button></div>
+    <div class="panel">
+      <div class="result-head"><h2>Settings</h2><button id="btn-settings-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
       <div id="settings-home"></div>
     </div>
   </div>
 
   <!-- Controls (opened from the menu's top bar or the pause menu) -->
   <div id="keys-help" class="layer center modal" hidden>
-    <div class="panel wide keys-panel">
-      <div class="result-head"><h2>Controls</h2><span class="keys-btns"><button id="btn-keys-reset" class="btn">Reset to defaults</button><button id="btn-keys-close" class="btn">Close</button></span></div>
-      <p class="small muted">Click a key to change it, then press the new key or mouse button (for the left button, click the same box again).</p>
+    <div class="panel">
+      <div class="result-head"><h2>Controls</h2><span class="keys-btns"><button id="btn-keys-reset" class="btn">Reset to defaults</button><button id="btn-keys-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></span></div>
+      <p class="fine">Click a key to change it, then press the new key or mouse button (for the left button, click the same box again).</p>
       <div id="keys-list" class="keys"></div>
-      <p id="keys-note" class="small keys-note" role="status"></p>
-      <p class="small muted">Always the same: <kbd>Esc</kbd> pause, and change class for your next spawn · <kbd>Mouse wheel</kbd> switch weapon</p>
+      <p id="keys-note" class="fine keys-note" role="status"></p>
+      <p class="fine">Always the same: <kbd>Esc</kbd> pause, and change loadout for your next spawn · <kbd>Mouse wheel</kbd> switch weapon</p>
     </div>
   </div>
 
   <!-- Patch notes (opened from the menu's top bar; src/app/patch-notes.js) -->
   <div id="patch-notes" class="layer center modal" role="dialog" aria-labelledby="patch-notes-title" hidden>
-    <div class="panel notes-panel">
-      <div class="result-head"><h2 id="patch-notes-title">Patch notes</h2><button id="btn-patch-notes-close" class="btn">Close</button></div>
+    <div class="panel">
+      <div class="result-head"><h2 id="patch-notes-title">Patch notes</h2><button id="btn-patch-notes-close" class="panel-back" type="button"><kbd>Esc</kbd> Back</button></div>
       <div id="patch-notes-list" class="notes" tabindex="0" aria-label="Updates, newest first"></div>
     </div>
   </div>
 
   <!-- Log in / create account (src/app/login.js) -->
   <div id="login" class="layer center modal access" hidden>
-    <div class="panel narrow">
+    <div class="panel">
       <header class="brand">
-        <button id="login-back" class="tb-back login-back" type="button"><span aria-hidden="true">&lsaquo;</span> Back <kbd>Esc</kbd></button>
         <h1>Airblops</h1>
+        <button id="login-back" class="panel-back" type="button"><kbd>Esc</kbd> Back</button>
         <p id="login-sub">Log in to play multiplayer.</p>
       </header>
-      <div id="login-tabs" class="seg" role="tablist">
+      <div id="login-tabs" class="subtabs" role="tablist">
         <button type="button" data-v="login" role="tab">Log in</button>
         <button type="button" data-v="signup" role="tab">Create account</button>
       </div>
@@ -581,10 +491,10 @@
         <label class="field signup-only"><span class="label">Confirm password</span>
           <input id="acc-confirm" type="password" maxlength="128" autocomplete="new-password" /></label>
         <label class="check"><input id="acc-remember" type="checkbox" checked /> Stay logged in on this device</label>
-        <div id="login-status" class="small" role="status" aria-live="polite"></div>
-        <button id="login-submit" class="btn primary block" type="submit">Log in</button>
+        <div id="login-status" role="status" aria-live="polite"></div>
+        <button id="login-submit" class="btn primary" type="submit">Log in</button>
       </form>
-      <p class="small muted login-safe">Your password is never stored, only a scrambled version of it (a salted scrypt hash). <a href="https://github.com/goncasfausto04/airblops/blob/main/server/src/passwords.js" target="_blank" rel="noopener noreferrer">See the code</a></p>
+      <p class="fine login-safe">Your password is never stored, only a scrambled version of it (a salted scrypt hash). <a href="https://github.com/goncasfausto04/airblops/blob/main/server/src/passwords.js" target="_blank" rel="noopener noreferrer">See the code</a></p>
     </div>
   </div>
 
