@@ -3,7 +3,7 @@
 Start at the top unless told otherwise, one step per session. Bugs go in [problems.txt](problems.txt), finished work in [the round history](docs/history.md). Try and keep this file tidy and easy to read.
 
 1. [Loadouts](#loadouts): in progress
-2. [Zombies](#zombies): barricades, then new layouts
+2. [Zombies](#zombies): barricades, new layouts, then new guns on the walls
 3. [Sound](#sound): from step 5 of 8
 4. [Graphics and guns](#graphics-and-guns)
 5. [Bots and multiplayer](#bots-and-multiplayer)
@@ -47,6 +47,10 @@ Start shut in a small place and pay to open the rest. The Oriente already works 
   - *(friends)* Harder with more players. Today only the number of zombies grows; health, spawn delay and the limit of 24 alive don't.
   - *(friends)* Zombies arrive in groups, not one at a time.
   - Prices, early rounds, and how the AWP and M870 feel.
+
+### New guns on the maps
+
+- [ ] *(friends)* **A different mix on each map's walls.** All three maps sell the same seven guns, and of the eight new ones only the UMP45 is among them. The G3, SCAR-H, PP-Bizon, Negev, Kar98k and SPAS-12 come only from the loot crate, and the Five-seveN from nowhere. Keep the wall spots there are (the racks in `zombies/places/`) and swap guns, so each map has its own; agree the mix and the prices first. Put the Five-seveN in the crate (`CRATE_POOL` in `zombies/rules.js`). It doesn't have to wait for the new layouts, which can keep the mix. Check with `tools/match/money.mjs` and `zones.mjs`.
 
 ## Sound
 
