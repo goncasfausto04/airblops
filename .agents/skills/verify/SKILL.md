@@ -22,12 +22,12 @@ description: Use before calling an Airblops change done, or when asked to test o
 |---|---|
 | The soldiers (`characters/`) | `characters/studio.mjs` and look at the pictures; `characters/holes.mjs` (40 cases ok) if a mesh changed; `characters/hitboxes.mjs` against the version before if the rig or `motion.js` changed |
 | Anything in a match | `match/botmatch.mjs ponte` and `aeroporto` (no page errors; draw calls); `MODE=ZM` for zombies |
-| Zombies health, damage, kinds' mix | `match/zbalance.mjs` (every case ok; a "no zombie in a clear line" miss: rerun once) |
+| Zombies health, damage, kinds' mix | `match/zbalance.mjs` (16 cases, all ok, in about 20 s) |
 | What zombies pay, zombies prices, ammo | `match/money.mjs` (when things are affordable, every gun paid the same) |
 | Zombie kinds, bloaters, cries | `match/kinds.mjs` (pictures of the four kinds, the burst, the cries) |
 | How zombies look, walk, swing, react to hits or fall | `match/zlooks.mjs` (look at the sheets), then `match/kinds.mjs` and `match/melee.mjs`; if the bodies changed, `match/flicker.mjs zombies` and `ui/pictures.mjs --save` for the pictures with zombies |
 | Zombies zones, doors, racks, crate spots, entries, or cover near them | `match/zones.mjs <map>` (every area sealed until its door is bought; exits 1 on a wrong place) |
-| How zombies climb or follow a player up high (`climbSpot`, `routePlan`, `stepUp`, `leap`, routes), or something new players can stand on | `match/highspots.mjs <map>`, doors shut and `DOORS=open` (safe spots: only the ones `problems.txt` lists) |
+| How zombies climb or follow a player up high (`climbSpot`, `routePlan`, `stepUp`, `leap`, routes), or something new players can stand on | `match/highspots.mjs <map> 9999`, doors shut and `DOORS=open` (every spot; none safe) |
 | Zombies perk machines | `match/perks.mjs <map> <quality> <perk>` on both maps (price, effect, flicker; look at the pictures) |
 | The overhaul machine | `match/overhaul.mjs <map> <quality> <gun>` on both maps, with a long and a short gun (price, time, flicker; look at the pictures) |
 | Buying back a dead teammate, zombies events | `match/buyback.mjs` (two browsers, its own server) |
@@ -47,8 +47,8 @@ description: Use before calling an Airblops change done, or when asked to test o
 | The Zephyr's look, flash, bolt or burst | `viewmodel/zephyr.mjs`, on HIGH and LOW (look at the pictures) |
 | Scenery, a map, props | `world/views.mjs` before and after; the area's AGENTS.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`); moved spawns or cover, `world/spawns.mjs`; after a change to the A350's flight deck or `world/physics.js`, `world/escape.mjs` |
 | Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures (`ui/pictures.mjs` takes those and the loading screen's again, after a change to a map they show); `ui/servers.mjs` for the login, the server list or joining; `ui/armoury.mjs` for the Armoury and skins |
-| Keys, mouse buttons, the Controls card | `ui/keys.mjs` (33 checks) |
-| Full screen, the keyboard lock | `ui/fullscreen.mjs` in Firefox (12 checks), and with `CHROME` set (13) |
+| Keys, mouse buttons, the Controls card | `ui/keys.mjs` (40 checks) |
+| Full screen, the keyboard lock | `ui/fullscreen.mjs` in Firefox (16 checks), and with `CHROME` set (17) |
 | The boot, the menu's background work, a map's `build`, a big texture | `ui/boot.mjs` on dev and on a production build, three times each (no menu frame over 50 ms; now and then one at 51 to 58) |
 | Performance | `match/profile.mjs` (time), `match/cost.mjs` (triangles and draw calls by direction), `match/gpu.mjs` (the graphics card's time: alone, old and new in turns) |
 | Light, surfaces, layered panels or decals | `world/flicker.mjs <map>` (0 seen to flicker; also `guns`, `soldiers`, `zombies`), `world/light.mjs` |

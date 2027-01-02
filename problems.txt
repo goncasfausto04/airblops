@@ -27,92 +27,26 @@ OPEN
           it went past about round 4, or the server restarted and they joined a co-op game late.
    Where: server/src/referee.js, hit-limits.js, runs.js, stats.js; shared/protocol.js
 
--- MENUS AND THE WINDOW --
-
-20. Making the window bigger while the game loads leaves the 3D picture small until the next resize or a reload
-    (seen by the user, reproduced 2027-01-02)
-   What:  the soldier and the room fill only the old window's size in the top left corner, with black round them. The
-          menus themselves grow as they should, and resizing after the game has loaded works, in the menu and in a match.
-   See:   open the page in a small window and maximise it during the loading screen (900x600 to 1600x900: the canvas
-          stays 900x600).
-   Where: client/src/app/main.js: bindInput, which listens for 'resize' (client/src/app/controls.js), runs last, after
-          the loading; the renderer got its size at the start. Calling onResize (client/src/app/renderer.js) there
-          should fix it.
-
-21. Some menu clicks make no sound when the game was just opened (seen by the user, reproduced 2027-01-02)
-   What:  the first press on Armoury is silent every time, and fine from the second on. Now and then another first press
-          is almost silent.
-   See:   reload the page, press Armoury, go back and press it again.
-   Notes: the click sound lasts 50 ms and starts at the moment of the press, but the page is then busy for about 50 ms
-          building the screen, so the sound is over before the browser plays it. Measured in Firefox only. Opening a
-          screen after the sound, or starting the sound a little later, are two ways out (not tried).
-          Separately, Settings, Controls, Patch notes and Music never make a click sound.
-   Where: client/src/audio/sfx.js (play, case 'ui'); client/src/app/menu.js (the handlers that open a screen)
-
-22. In full screen, Esc leaves full screen instead of going back a menu (a friend, 2027-01-01)
-   What:  only in browsers that don't let a page keep the Esc key: Firefox, Safari and Vivaldi. The Back at the bottom
-          or the top of each screen still works with the mouse.
-   Notes: the browser decides this, so the way out is a second key for Back. Read in the code, not tried in a browser.
-   Where: client/src/app/fullscreen.js (navigator.keyboard.lock), client/src/app/controls.js
-
-23. The Music button goes into full screen (a friend, 2027-01-01)
-   What:  with the Full screen setting on, a click on any button goes into full screen, since browsers allow it only
-          after a click. On Music (or after leaving with Esc) it looks like a mistake.
-   Notes: found in the code, not tried. Which buttons should do it is a choice: Deploy, Join and Resume may be enough.
-   Where: client/src/app/fullscreen.js (wireFullscreen)
-
--- ZOMBIES --
-
-16. Ponte: safe spots from round 1, with no door bought (found by simulated jumps, 2026-12-29)
-   What:  zombies never hit a player standing in two places:
-          - the narrow ledge of the containers along the east edge, x 35.6: y 2.6 at z 22.6, 15.1, 3.9, -0.8, -1.9,
-            -6.8, -11.5 and -25.6, and y 1.7 at z -15.8;
-          - the tower stairs, behind the debris: (23.2, 1.4, -5.7) and (-24.0, 1.7, -5.7). With the doors open, also
-            the sill over the stairs, (-23.1, 4.4, -5.9).
-   See:   cd tools, then node match/highspots.mjs ponte (DOORS=open for the doors). Nobody has tried them with real keys.
-   Notes: on the ledge climbSpot finds a climb, but the zombies slip off it, and because there is a climb they
-          don't leap.
-   Where: client/src/zombies/horde.js (climbSpot, leap), client/src/zombies/places/ponte.js (routes)
-
-17. Aeroporto and Oriente: a few small safe spots, most behind doors (found by simulated jumps, 2026-12-29)
-   What:  zombies never hit a player at:
-          - airport, doors open: lying on the A350's centre seats (2.3, 5.3, -0.4) and (1.0, 5.3, 0.4); on the
-            catering truck's box (8.4, 5.2, 6.9); and at (-22.5, 5.2, -0.5), (-20.3, 2.5, 2.4), (21.1, 4.2, -33.2);
-          - airport, no door bought: the edge of the tank (19.0, 3.5, 18.6), seen in one run but not in the last;
-          - Oriente, doors open: (0.5, 2.6, 0.1), (15.8, 2.2, -19.1), (-0.3, 3.3, 7.7).
-   See:   DOORS=open node match/highspots.mjs aeroporto (or oriente), in tools/. Nobody has tried them with real keys.
-   Notes: the truck needs a way up for the horde, which can be a route in client/src/zombies/places/aeroporto.js.
-   Where: client/src/zombies/horde.js (climbSpot, leap), client/src/zombies/places/
-
--- HOW THE MAPS LOOK --
-
-24. Oriente: the hedge in the planter has a hole at each end (a friend, 2027-01-01; seen 2027-01-02)
-   What:  a triangle is missing at the bottom of both ends, and the stone of the planter shows through.
-   See:   stand at (-7.5, 0, -19.1) or (-1.9, 0, -19.1) on the platform and look at the planter.
-   Where: client/src/maps/oriente/cover.js (planter): the outline of each end is open at the bottom
-
 -- MOVING AROUND --
 
-25. Oriente: jumping at the footbridge's guard rails throws the player to one side (a friend, 2027-01-01)
-   What:  a slow jump at a rail moved the body 27 cm sideways in one frame (simulated 2027-01-02, not with real keys).
-          Faster jumps go over it.
-   See:   on the footbridge, stand against a rail and jump at it slowly.
-   Notes: the rail's collider is 6 cm thick and 1.15 m high, so there is hardly anything to stand on (a guess).
-   Where: client/src/maps/oriente/bridge.js (guard), client/src/world/physics.js (resolveMovement)
+26. Bots and zombies that come down on a thin rail are still thrown up to 40 cm to one side (read in the code, 2027-01-02)
+   What:  the player now slides off a rail; the others still get the whole push in one frame. Players too are still moved
+          over 10 cm in one frame by 21 of the simulated jumps on the bridge and 9 in the office.
+   Where: client/src/world/physics.js (resolveMovement: only player.js passes `slide`)
 
 -- GUNS --
 
-18. Kar98k: the glove dips about 6 mm into the gun at one point while working the bolt (measured, 2026-12-31)
-   See:   cd tools, then node viewmodel/phases.mjs bolt with the Kar98k in hand
-   Where: client/src/weapons/poses.js, reload-grips.js (kar98kAction)
+27. Kar98k: the left hand goes up to 16.7 mm into the front of the stock during the reload (measured, 2027-01-02)
+   What:  for a moment, about 80 to 85% of the way through.
+   Where: client/src/player/reload.js (clip)
 
 -- TOOLS --
 
-19. match/zbalance.mjs sometimes fails, or takes over 10 minutes, with nothing wrong in the game (2026-12-31)
-   What:  "no zombie in a clear line" for the last guns, or "hit head for 575 ... left 205 hp" because another zombie
-          took the shot. Seen on the code from before round 156 too. A second run passed everything.
-   Where: tools/match/zbalance.mjs: it looks for walls in the line of fire but not for other zombies (a guess: it also
-          runs out of zombies to shoot at)
+28. Four small faults in the browser checks (2027-01-02)
+   What:  - viewmodel/states.mjs kar98k reload never reloads: it presses R while the bolt is still moving;
+          - match/kinds.mjs takes its front pictures from behind: z.yaw = P.yaw needs + Math.PI;
+          - match/money.mjs picks its targets from a loose horde, as zbalance.mjs did, so it could get stuck (a guess);
+          - any check can fail with "nothing after 30 s" when several run at once: the limit is in tools/lib/game.mjs.
 
 
 NOT CHECKED (may be fine)
@@ -130,3 +64,5 @@ NOT CHECKED (may be fine)
   - a sticky charge stuck to a bomb car, and joining a match while one is stuck to somebody;
   - the grenade names at the bottom right of the screen look faint over bright ground;
   - whether the eight guns feel balanced against each other with friends.
+- Back with Backspace (added 2027-01-02): not tried in Safari, nor in Chrome or Edge, where Esc should still go back in full
+  screen. Nor on the loadout screen while dead, or in the admin panel.
