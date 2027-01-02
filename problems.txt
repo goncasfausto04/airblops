@@ -27,6 +27,40 @@ OPEN
           it went past about round 4, or the server restarted and they joined a co-op game late.
    Where: server/src/referee.js, hit-limits.js, runs.js, stats.js; shared/protocol.js
 
+-- MENUS AND THE WINDOW --
+
+20. Making the window bigger while the game loads leaves the 3D picture small until the next resize or a reload
+    (seen by the user, reproduced 2027-01-02)
+   What:  the soldier and the room fill only the old window's size in the top left corner, with black round them. The
+          menus themselves grow as they should, and resizing after the game has loaded works, in the menu and in a match.
+   See:   open the page in a small window and maximise it during the loading screen (900x600 to 1600x900: the canvas
+          stays 900x600).
+   Where: client/src/app/main.js: bindInput, which listens for 'resize' (client/src/app/controls.js), runs last, after
+          the loading; the renderer got its size at the start. Calling onResize (client/src/app/renderer.js) there
+          should fix it.
+
+21. Some menu clicks make no sound when the game was just opened (seen by the user, reproduced 2027-01-02)
+   What:  the first press on Armoury is silent every time, and fine from the second on. Now and then another first press
+          is almost silent.
+   See:   reload the page, press Armoury, go back and press it again.
+   Notes: the click sound lasts 50 ms and starts at the moment of the press, but the page is then busy for about 50 ms
+          building the screen, so the sound is over before the browser plays it. Measured in Firefox only. Opening a
+          screen after the sound, or starting the sound a little later, are two ways out (not tried).
+          Separately, Settings, Controls, Patch notes and Music never make a click sound.
+   Where: client/src/audio/sfx.js (play, case 'ui'); client/src/app/menu.js (the handlers that open a screen)
+
+22. In full screen, Esc leaves full screen instead of going back a menu (a friend, 2027-01-01)
+   What:  only in browsers that don't let a page keep the Esc key: Firefox, Safari and Vivaldi. The Back at the bottom
+          or the top of each screen still works with the mouse.
+   Notes: the browser decides this, so the way out is a second key for Back. Read in the code, not tried in a browser.
+   Where: client/src/app/fullscreen.js (navigator.keyboard.lock), client/src/app/controls.js
+
+23. The Music button goes into full screen (a friend, 2027-01-01)
+   What:  with the Full screen setting on, a click on any button goes into full screen, since browsers allow it only
+          after a click. On Music (or after leaving with Esc) it looks like a mistake.
+   Notes: found in the code, not tried. Which buttons should do it is a choice: Deploy, Join and Resume may be enough.
+   Where: client/src/app/fullscreen.js (wireFullscreen)
+
 -- ZOMBIES --
 
 16. Ponte: safe spots from round 1, with no door bought (found by simulated jumps, 2026-12-29)
@@ -51,6 +85,20 @@ OPEN
    Where: client/src/zombies/horde.js (climbSpot, leap), client/src/zombies/places/
 
 -- HOW THE MAPS LOOK --
+
+24. Oriente: the hedge in the planter has a hole at each end (a friend, 2027-01-01; seen 2027-01-02)
+   What:  a triangle is missing at the bottom of both ends, and the stone of the planter shows through.
+   See:   stand at (-7.5, 0, -19.1) or (-1.9, 0, -19.1) on the platform and look at the planter.
+   Where: client/src/maps/oriente/cover.js (planter): the outline of each end is open at the bottom
+
+-- MOVING AROUND --
+
+25. Oriente: jumping at the footbridge's guard rails throws the player to one side (a friend, 2027-01-01)
+   What:  a slow jump at a rail moved the body 27 cm sideways in one frame (simulated 2027-01-02, not with real keys).
+          Faster jumps go over it.
+   See:   on the footbridge, stand against a rail and jump at it slowly.
+   Notes: the rail's collider is 6 cm thick and 1.15 m high, so there is hardly anything to stand on (a guess).
+   Where: client/src/maps/oriente/bridge.js (guard), client/src/world/physics.js (resolveMovement)
 
 -- GUNS --
 

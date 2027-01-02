@@ -67,6 +67,7 @@ More realistic, no flickering, and no slower. Keep LOW playable and enemies easy
 - [ ] **Vehicles and cover.** The bus, trucks and army truck are still boxy.
 - [ ] **Soldiers.**
 - [ ] **Airport and office details.**
+- [ ] *(friends)* **The 1v1 HUD without its dark patches.** They are shades at the top and in the bottom corners (`.mode-ar #hud::before` in `hud.css`), there because the text can't be read on the office's white walls. Find another way to keep it readable, such as an outline on the text or small boxes like the kill feed's, and show one example first.
 - [ ] **Last pass on the M4A1, M249 and M9**, one per session. Fix only what looks plain beside the rebuilt guns (round 101). Keep the surfaces a glove touches, or refit with `fit-hand`. Soldiers' copies stay under about 1,900 triangles.
 
 Decided against, for cost or because it wouldn't show: full-screen bloom, ambient occlusion, mirrored reflections, water caustics, rim light, and the ACES tone curve.

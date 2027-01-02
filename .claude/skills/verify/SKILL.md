@@ -34,10 +34,10 @@ description: Use before calling an Airblops change done, or when asked to test o
 | Watching teammates while dead (`zombies/spectate.js`) | `match/spectate.mjs` (three browsers, its own server); `match/watchcam.mjs all` for where the camera sits |
 | What others see in a player's hands (`net/remote-players.js`, `sendState`) | `match/held.mjs` (and `MODE=ar`), `match/showoff.mjs` |
 | Dropped guns, the weapon-slot inventory | `match/guns.mjs` (two browsers, its own server) |
-| Admin panel, admin tools, guns | `match/admin.mjs` (40 checks stubbed; 42 with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
+| Admin panel, admin tools, guns | `match/admin.mjs` (49 checks stubbed; a few more with a real local server: `SERVER`, `ADMIN`, `PLAYER`) |
 | Arena 1v1 (`match/arena*.js`, `maps/escritorio/`) | `node --test match/arena.test.mjs`; `match/arena.mjs` (against the bot); `match/arena-online.mjs` if the rounds or the net code changed; `world/slice.mjs escritorio` after moving cover |
 | Gun game (`match/gungame*.js`), a bot changing gun, bots with the knife | `node --test match/gungame.test.mjs`; `match/gungame.mjs` (against bots); `match/gungame-online.mjs` if the places, the net code or the bot host changed |
-| Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`, `match/my-loadouts.js`, `app/loadouts.js`) | `match/loadouts.mjs` (what each part does, an edited copy); `ui/loadouts.mjs` (the screen, saving, the picker); `ui/loadout-edit.mjs` (the Edit screen); `ui/attachments.mjs` for the chips |
+| Loadouts, perks, body types, which rewards a loadout has (`core/loadouts.js`, `match/my-loadouts.js`, `app/loadouts.js`) | `match/loadouts.mjs` (what each part does, an edited copy); `ui/loadouts.mjs` (the screen, saving, the picker); `ui/loadout-edit.mjs` (the screens its cards open); `ui/attachments.mjs` for a gun's attachments |
 | The bomb car, or how a drive takes over the camera and keys | `match/bomb-car.mjs` (alone, then two browsers on its own server) |
 | The sticky charge | `match/sticky.mjs` (alone, then two browsers on its own server) |
 | Melee, walls, swipes | `match/melee.mjs` |
@@ -47,7 +47,7 @@ description: Use before calling an Airblops change done, or when asked to test o
 | The Zephyr's look, flash, bolt or burst | `viewmodel/zephyr.mjs`, on HIGH and LOW (look at the pictures) |
 | Scenery, a map, props | `world/views.mjs` before and after; the area's CLAUDE.md for walk-through and slice checks; walk changed routes (`world/routes.mjs`); moved spawns or cover, `world/spawns.mjs`; after a change to the A350's flight deck or `world/physics.js`, `world/escape.mjs` |
 | Menu, HUD, panels | `ui/tour.mjs` at 1280×720 (and larger); `ui/home.mjs` for the menu's room and the mode pictures (`ui/pictures.mjs` takes those and the loading screen's again, after a change to a map they show); `ui/servers.mjs` for the login, the server list or joining; `ui/armoury.mjs` for the Armoury and skins |
-| Keys, mouse buttons, the Controls card | `ui/keys.mjs` (31 checks) |
+| Keys, mouse buttons, the Controls card | `ui/keys.mjs` (33 checks) |
 | Full screen, the keyboard lock | `ui/fullscreen.mjs` in Firefox (12 checks), and with `CHROME` set (13) |
 | The boot, the menu's background work, a map's `build`, a big texture | `ui/boot.mjs` on dev and on a production build, three times each (no menu frame over 50 ms; now and then one at 51 to 58) |
 | Performance | `match/profile.mjs` (time), `match/cost.mjs` (triangles and draw calls by direction), `match/gpu.mjs` (the graphics card's time: alone, old and new in turns) |
